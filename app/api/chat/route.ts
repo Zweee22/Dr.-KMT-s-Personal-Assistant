@@ -78,50 +78,50 @@ const useWeb = needsWebSearch(lastUserMessage.text || "");
     }
   }
 
-  if (useWeb) {
-  const response = await openai.responses.create({
-    model: "gpt-4.1",
-    tools: [
-      {
-        type: "web_search_preview",
-      },
-    ],
-   input: `
-${context}
-
---------------------------------
-USER QUESTION
---------------------------------
-
-${lastUserMessage.text}
-`
-  });
-
-  return Response.json({
-    reply: response.output_text,
-  });
-}
-
   // -----------------------------
   // OPENAI CALL
   // -----------------------------
-  const completion = await openai.chat.completions.create({
-    model: "gpt-4.1",
-    messages: [
+const response = await openai.responses.create({
+  model: "gpt-4.1",
+tools: useWeb
+  ? [
       {
-        role: "system",
-  content: context
+        type: "web_search_preview",
       },
+    ]
+  : undefined,
+  instructions: context,
+  input: [
 
-      // conversation history
-      ...messages.map((msg: any) => ({
-        role: msg.sender === "user" ? "user" : "assistant",
-        content: msg.text,
-      })),
-    ],
-  });
+// Previous conversation
+...messages.slice(0, -1).map((msg: any) => ({
+  role: msg.sender === "user" ? "user" : "assistant",
+  content: msg.text,
+})),
 
-  const reply = completion.choices[0].message.content;
+// Latest user message
+{
+  role: "user",
+  content: [
+    {
+      type: "input_text",
+      text: lastUserMessage.text || "",
+    },
+
+    ...(base64Image
+      ? [
+          {
+            type: "input_image",
+            image_url: `data:${(image as File).type};base64,${base64Image}`,
+          },
+        ]
+      : []),
+  ],
+},
+  ],
+});
+
+const reply = response.output_text;
 
   // -----------------------------
   // SAVE CHAT HISTORY
