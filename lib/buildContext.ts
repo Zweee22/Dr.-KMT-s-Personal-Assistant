@@ -3,36 +3,25 @@ import { constitution } from "./constitution";
 export function buildContext(
   profile: any,
   health: any,
+  wifeProfile: any,
+  wifeHealth: any,
   memoryContext: string
 ) {
   return `
 ${constitution}
 
---------------------------------
-USER PROFILE
---------------------------------
+================================
+PRIMARY USER
+================================
 
-Name: ${profile.full_name || profile.name || "Unknown"}
-Age: ${profile.age || ""}
-Gender: ${profile.gender || ""}
-Profession: ${profile.profession || ""}
-Education: ${profile.education || ""}
-Location: ${profile.location || ""}
-
-Living Situation:
-${profile.living_situation || ""}
-
-Technology Skill:
-${profile.tech_skill_level || ""}
-
-Learning Goals:
-${profile.learning_goals || ""}
-
-Language Preference:
-${profile.language_preference || "English"}
+Name: ${profile?.name || ""}
+Preferred Name: ${profile?.preferred_name || ""}
+Relationship: ${profile?.relationship || ""}
+Gender: ${profile?.gender || ""}
+Date of Birth: ${profile?.date_of_birth || ""}
 
 --------------------------------
-HEALTH INFORMATION
+HEALTH
 --------------------------------
 
 Conditions:
@@ -44,15 +33,44 @@ ${health?.medications || "None recorded"}
 Allergies:
 ${health?.allergies || "None recorded"}
 
-Doctor:
-${health?.primary_doctor || ""}
+Doctor Visit Frequency:
+${health?.doctor_visit_frequency || "None recorded"}
 
 Emergency Contact:
-${health?.emergency_contact || ""}
+${health?.emergency_contact || "None recorded"}
+
+================================
+SPOUSE
+================================
+
+Name: ${wifeProfile?.name || ""}
+Preferred Name: ${wifeProfile?.preferred_name || ""}
+Relationship: ${wifeProfile?.relationship || ""}
+Gender: ${wifeProfile?.gender || ""}
+Date of Birth: ${wifeProfile?.date_of_birth || ""}
 
 --------------------------------
-LIFE RECORDS
+HEALTH
 --------------------------------
+
+Conditions:
+${wifeHealth?.conditions || "None recorded"}
+
+Medications:
+${wifeHealth?.medications || "None recorded"}
+
+Allergies:
+${wifeHealth?.allergies || "None recorded"}
+
+Doctor Visit Frequency:
+${wifeHealth?.doctor_visit_frequency || "None recorded"}
+
+Emergency Contact:
+${wifeHealth?.emergency_contact || "None recorded"}
+
+================================
+LIFE RECORDS
+================================
 
 ${memoryContext || "No life records recorded yet."}
 `;

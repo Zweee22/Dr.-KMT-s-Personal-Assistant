@@ -39,6 +39,7 @@ if (image) {
 });
 
   const data = await response.json();
+  console.log(data);
 
   setMessages((current) => [
     ...current,

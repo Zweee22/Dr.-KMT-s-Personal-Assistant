@@ -15,19 +15,34 @@ export async function POST(request: Request) {
   // -----------------------------
   // PROFILE (caregiver data)
   // -----------------------------
-  const { data: profileData } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", "main-user")
-    .maybeSingle();
+// -----------------------------
+// MAIN USER PROFILE
+const { data: profile } = await supabase
+  .from("profiles")
+  .select("*")
+  .eq("id", "main-user")
+  .maybeSingle();
 
-    const { data: health } = await supabase
+// MAIN USER HEALTH
+const { data: health } = await supabase
   .from("health_info")
   .select("*")
   .eq("user_id", "main-user")
   .maybeSingle();
 
-  const safeProfile = profileData || {};
+// WIFE PROFILE
+const { data: wifeProfile } = await supabase
+  .from("profiles")
+  .select("*")
+  .eq("id", "wife")
+  .maybeSingle();
+
+// WIFE HEALTH
+const { data: wifeHealth } = await supabase
+  .from("health_info")
+  .select("*")
+  .eq("user_id", "wife")
+  .maybeSingle();
 
   // -----------------------------
   // MEMORIES (structured data)
@@ -44,8 +59,10 @@ export async function POST(request: Request) {
   .join("\n");
 
 const context = buildContext(
-  safeProfile,
+  profile,
   health,
+  wifeProfile,
+  wifeHealth,
   memoryContext
 );
 
@@ -137,7 +154,7 @@ const reply = response.output_text;
     },
   ]);
 
-  return Response.json({
-    reply,
-  });
+ return Response.json({
+  reply,
+});
 }
