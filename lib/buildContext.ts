@@ -1,24 +1,46 @@
 import { constitution } from "./constitution";
 
+type EndUserProfile = {
+  name?: string | null;
+  preferred_name?: string | null;
+  date_of_birth?: string | null;
+  gender?: string | null;
+  language?: string | null;
+  notes?: string | null;
+};
+
+type HealthInformation = {
+  conditions?: string | null;
+  medications?: string | null;
+  allergies?: string | null;
+  doctor_visit_frequency?: string | null;
+  emergency_contact?: string | null;
+};
+
+type Memory = { type?: string | null; content?: string | null };
+
 export function buildContext(
-  profile: any,
-  health: any,
-  wifeProfile: any,
-  wifeHealth: any,
-  memoryContext: string
+  profile: EndUserProfile,
+  health: HealthInformation | null,
+  memories: Memory[]
 ) {
+  const memoryContext = memories
+    .map((memory) => `- ${memory.type || "Note"}: ${memory.content || ""}`)
+    .join("\n");
+
   return `
 ${constitution}
 
 ================================
-PRIMARY USER
+COMPANION PROFILE
 ================================
 
-Name: ${profile?.name || ""}
-Preferred Name: ${profile?.preferred_name || ""}
-Relationship: ${profile?.relationship || ""}
-Gender: ${profile?.gender || ""}
-Date of Birth: ${profile?.date_of_birth || ""}
+Name: ${profile.name || ""}
+Preferred Name: ${profile.preferred_name || ""}
+Gender: ${profile.gender || ""}
+Date of Birth: ${profile.date_of_birth || ""}
+Language: ${profile.language || ""}
+Notes: ${profile.notes || ""}
 
 --------------------------------
 HEALTH
@@ -40,38 +62,9 @@ Emergency Contact:
 ${health?.emergency_contact || "None recorded"}
 
 ================================
-SPOUSE
+MEMORIES AND PERSONAL CONTEXT
 ================================
 
-Name: ${wifeProfile?.name || ""}
-Preferred Name: ${wifeProfile?.preferred_name || ""}
-Relationship: ${wifeProfile?.relationship || ""}
-Gender: ${wifeProfile?.gender || ""}
-Date of Birth: ${wifeProfile?.date_of_birth || ""}
-
---------------------------------
-HEALTH
---------------------------------
-
-Conditions:
-${wifeHealth?.conditions || "None recorded"}
-
-Medications:
-${wifeHealth?.medications || "None recorded"}
-
-Allergies:
-${wifeHealth?.allergies || "None recorded"}
-
-Doctor Visit Frequency:
-${wifeHealth?.doctor_visit_frequency || "None recorded"}
-
-Emergency Contact:
-${wifeHealth?.emergency_contact || "None recorded"}
-
-================================
-LIFE RECORDS
-================================
-
-${memoryContext || "No life records recorded yet."}
+${memoryContext || "No memories or personal context recorded yet."}
 `;
 }

@@ -1,160 +1,166 @@
 import OpenAI from "openai";
-import { supabase } from "@/lib/supabase";
 import { needsWebSearch } from "@/lib/router";
 import { buildContext } from "@/lib/buildContext";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const HISTORY_LIMIT = 100;
 
-export async function POST(request: Request) {
-  const formData = await request.formData();
-  const messages = JSON.parse(formData.get("messages") as string);
-  const image = formData.get("image");
+async function getOwnedProfile(profileId: string) {
+  const supabase = await createServerSupabaseClient();
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData.user) {
+    return { response: Response.json({ error: "Authentication required." }, { status: 401 }) };
+  }
 
-  // -----------------------------
-  // PROFILE (caregiver data)
-  // -----------------------------
-// -----------------------------
-// MAIN USER PROFILE
-const { data: profile } = await supabase
-  .from("profiles")
-  .select("*")
-  .eq("id", "main-user")
-  .maybeSingle();
-
-// MAIN USER HEALTH
-const { data: health } = await supabase
-  .from("health_info")
-  .select("*")
-  .eq("user_id", "main-user")
-  .maybeSingle();
-
-// WIFE PROFILE
-const { data: wifeProfile } = await supabase
-  .from("profiles")
-  .select("*")
-  .eq("id", "wife")
-  .maybeSingle();
-
-// WIFE HEALTH
-const { data: wifeHealth } = await supabase
-  .from("health_info")
-  .select("*")
-  .eq("user_id", "wife")
-  .maybeSingle();
-
-  // -----------------------------
-  // MEMORIES (structured data)
-  // -----------------------------
-  const { data: memories } = await supabase
-    .from("memories")
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
     .select("*")
-    .eq("user_id", "main-user")
-    .order("created_at", { ascending: false })
-    .limit(20);
+    .eq("id", profileId)
+    .eq("caregiver_id", authData.user.id)
+    .maybeSingle();
 
-    const memoryContext = (memories || [])
-  .map((m: any) => `- ${m.type}: ${m.content}`)
-  .join("\n");
-
-const context = buildContext(
-  profile,
-  health,
-  wifeProfile,
-  wifeHealth,
-  memoryContext
-);
-
-  // -----------------------------
-  // IMAGE HANDLING (optional)
-  // -----------------------------
-  let base64Image: string | null = null;
-
-  if (image instanceof File) {
-    const buffer = Buffer.from(await image.arrayBuffer());
-    base64Image = buffer.toString("base64");
+  if (profileError) {
+    console.error("Could not verify selected end-user profile.", profileError.message);
+    return { response: Response.json({ error: "Could not load this Companion." }, { status: 500 }) };
+  }
+  if (!profile) {
+    return { response: Response.json({ error: "Companion not found." }, { status: 404 }) };
   }
 
-  // -----------------------------
-  // DETECT "my name is"
-  // -----------------------------
-  const lastUserMessage = messages[messages.length - 1];
-  const text = lastUserMessage?.text?.toLowerCase();
-  
-const useWeb = needsWebSearch(lastUserMessage.text || "");
+  return { supabase, user: authData.user, profile };
+}
 
-  if (text?.includes("my name is")) {
-    const extractedName = lastUserMessage.text.split("my name is")[1]?.trim();
-
-    if (extractedName) {
-      await supabase.from("profiles").upsert({
-        id: "main-user",
-        name: extractedName,
-      });
-    }
-  }
-
-  // -----------------------------
-  // OPENAI CALL
-  // -----------------------------
-const response = await openai.responses.create({
-  model: "gpt-4.1",
-tools: useWeb
-  ? [
-      {
-        type: "web_search_preview",
-      },
-    ]
-  : undefined,
-  instructions: context,
-  input: [
-
-// Previous conversation
-...messages.slice(0, -1).map((msg: any) => ({
-  role: msg.sender === "user" ? "user" : "assistant",
-  content: msg.text,
-})),
-
-// Latest user message
-{
-  role: "user",
-  content: [
-    {
-      type: "input_text",
-      text: lastUserMessage.text || "",
-    },
-
-    ...(base64Image
-      ? [
-          {
-            type: "input_image",
-            image_url: `data:${(image as File).type};base64,${base64Image}`,
-          },
-        ]
-      : []),
-  ],
-},
-  ],
-});
-
-const reply = response.output_text;
-
-  // -----------------------------
-  // SAVE CHAT HISTORY
-  // -----------------------------
-  await supabase.from("messages").insert([
-    {
-      role: "user",
-      content: lastUserMessage.text,
-    },
-    {
-      role: "assistant",
-      content: reply,
-    },
+async function loadProfileContext(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profileId: string) {
+  const [healthResult, memoriesResult, historyResult] = await Promise.all([
+    supabase.from("health_info").select("*").eq("user_id", profileId).maybeSingle(),
+    supabase
+      .from("memories")
+      .select("type, content, created_at")
+      .eq("user_id", profileId)
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("messages")
+      .select("role, content, created_at")
+      .eq("user_id", profileId)
+      .order("created_at", { ascending: false })
+      .limit(HISTORY_LIMIT),
   ]);
 
- return Response.json({
-  reply,
-});
+  const loadError = healthResult.error || memoriesResult.error || historyResult.error;
+  if (loadError) throw new Error(loadError.message);
+
+  return {
+    health: healthResult.data,
+    memories: memoriesResult.data || [],
+    history: (historyResult.data || []).reverse(),
+  };
+}
+
+export async function GET(request: Request) {
+  const profileId = new URL(request.url).searchParams.get("profileId");
+  if (!profileId) return Response.json({ error: "An end-user profile ID is required." }, { status: 400 });
+
+  const owned = await getOwnedProfile(profileId);
+  if ("response" in owned) return owned.response;
+
+  try {
+    const { history } = await loadProfileContext(owned.supabase, profileId);
+    return Response.json({
+      messages: history.map((item) => ({
+        sender: item.role === "user" ? "user" : "assistant",
+        text: item.content,
+      })),
+    });
+  } catch (error) {
+    console.error("Could not load Companion history.", error);
+    return Response.json({ error: "Could not load conversation history." }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return Response.json({ error: "Invalid chat request." }, { status: 400 });
+  }
+
+  const profileId = formData.get("profileId");
+  const textValue = formData.get("message");
+  const image = formData.get("image");
+  if (typeof profileId !== "string" || !profileId) {
+    return Response.json({ error: "An end-user profile ID is required." }, { status: 400 });
+  }
+  if (typeof textValue !== "string" || (!textValue.trim() && !(image instanceof File))) {
+    return Response.json({ error: "Enter a message or attach an image." }, { status: 400 });
+  }
+
+  const owned = await getOwnedProfile(profileId);
+  if ("response" in owned) return owned.response;
+
+  try {
+    const { health, memories, history } = await loadProfileContext(owned.supabase, profileId);
+    let profile = owned.profile;
+
+    // Preserve the existing name-capture behavior, scoped to this owned profile.
+    const nameMatch = textValue.match(/my name is\s+(.+)/i);
+    const extractedName = nameMatch?.[1]?.trim();
+    if (extractedName) {
+      const { error: updateError } = await owned.supabase
+        .from("profiles")
+        .update({ name: extractedName })
+        .eq("id", profileId)
+        .eq("caregiver_id", owned.user.id);
+      if (updateError) throw new Error(updateError.message);
+      profile = { ...profile, name: extractedName };
+    }
+
+    const instructions = buildContext(profile, health, memories);
+    let base64Image: string | null = null;
+    const uploadedImage = image instanceof File ? image : null;
+    if (uploadedImage) {
+      base64Image = Buffer.from(await uploadedImage.arrayBuffer()).toString("base64");
+    }
+
+    const useWeb = needsWebSearch(textValue);
+    const input = [
+      ...history.map((item) => ({
+        role: item.role === "user" ? "user" as const : "assistant" as const,
+        content: item.content,
+      })),
+      {
+        role: "user" as const,
+        content: [
+          { type: "input_text" as const, text: textValue },
+          ...(base64Image && uploadedImage
+            ? [{
+                type: "input_image" as const,
+                image_url: `data:${uploadedImage.type};base64,${base64Image}`,
+              }]
+            : []),
+        ],
+      },
+    ];
+
+    const response = await openai.responses.create({
+      model: "gpt-4.1",
+      tools: useWeb ? [{ type: "web_search_preview" }] : undefined,
+      instructions,
+      input,
+    });
+    const reply = response.output_text;
+
+    const { error: saveError } = await owned.supabase.from("messages").insert([
+      { user_id: profileId, role: "user", content: textValue },
+      { user_id: profileId, role: "assistant", content: reply },
+    ]);
+    if (saveError) throw new Error(saveError.message);
+
+    return Response.json({ reply });
+  } catch (error) {
+    console.error("Companion chat request failed.", error);
+    return Response.json({ error: "The Companion could not complete that request." }, { status: 500 });
+  }
 }
