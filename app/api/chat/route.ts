@@ -35,7 +35,7 @@ async function loadProfileContext(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   profileId: string,
 ) {
-  const [healthResult, healthcareContactsResult, emergencyContactsResult, memoriesResult] = await Promise.all([
+  const [healthResult, healthcareContactsResult, emergencyContactsResult, memoriesResult, homeServicesResult] = await Promise.all([
     supabase
       .from("health_info")
       .select("conditions, medications, allergies, medical_notes, doctor_visit_frequency, emergency_contact")
@@ -57,12 +57,19 @@ async function loadProfileContext(
       .eq("user_id", profileId)
       .order("created_at", { ascending: false })
       .limit(20),
+    // Deliberately omit wifi_password; credentials must never enter AI context.
+    supabase
+      .from("home_services")
+      .select("home_address, home_type, floor, has_elevator, home_notes, internet_provider, internet_service_phone, wifi_network_name, electricity_provider, electricity_service_phone, electricity_notes, gas_provider, gas_service_phone, gas_notes, water_provider, water_service_phone, water_notes, notes")
+      .eq("user_id", profileId)
+      .maybeSingle(),
   ]);
 
   const loadError = healthResult.error
     || healthcareContactsResult.error
     || emergencyContactsResult.error
-    || memoriesResult.error;
+    || memoriesResult.error
+    || homeServicesResult.error;
   if (loadError) throw new Error(loadError.message);
 
   return {
@@ -70,6 +77,7 @@ async function loadProfileContext(
     healthcareContacts: healthcareContactsResult.data || [],
     emergencyContacts: emergencyContactsResult.data || [],
     memories: memoriesResult.data || [],
+    homeServices: homeServicesResult.data,
   };
 }
 
@@ -132,7 +140,7 @@ export async function POST(request: Request) {
   if ("response" in owned) return owned.response;
 
   try {
-    const [{ health, healthcareContacts, emergencyContacts, memories }, history] = await Promise.all([
+    const [{ health, healthcareContacts, emergencyContacts, memories, homeServices }, history] = await Promise.all([
       loadProfileContext(owned.supabase, profileId),
       loadConversationHistory(owned.supabase, profileId),
     ]);
@@ -157,6 +165,7 @@ export async function POST(request: Request) {
       memories,
       healthcareContacts,
       emergencyContacts,
+      homeServices,
     );
     let base64Image: string | null = null;
     const uploadedImage = image instanceof File ? image : null;

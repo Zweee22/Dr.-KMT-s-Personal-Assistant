@@ -38,6 +38,27 @@ export type EmergencyContactContext = {
   notes?: string | null;
 };
 
+export type HomeServicesContext = {
+  home_address?: string | null;
+  home_type?: string | null;
+  floor?: string | null;
+  has_elevator?: boolean | null;
+  home_notes?: string | null;
+  internet_provider?: string | null;
+  internet_service_phone?: string | null;
+  wifi_network_name?: string | null;
+  electricity_provider?: string | null;
+  electricity_service_phone?: string | null;
+  electricity_notes?: string | null;
+  gas_provider?: string | null;
+  gas_service_phone?: string | null;
+  gas_notes?: string | null;
+  water_provider?: string | null;
+  water_service_phone?: string | null;
+  water_notes?: string | null;
+  notes?: string | null;
+};
+
 function formatFields(fields: Array<[string, string | null | undefined]>) {
   return fields
     .filter(([, value]) => Boolean(value?.trim()))
@@ -78,6 +99,7 @@ export function buildContext(
   memories: Memory[],
   healthcareContacts: HealthcareContactContext[] = [],
   emergencyContacts: EmergencyContactContext[] = [],
+  homeServices: HomeServicesContext | null = null,
 ) {
   const memoryContext = memories
     .map((memory) => `- ${memory.type || "Note"}: ${memory.content || ""}`)
@@ -95,6 +117,38 @@ export function buildContext(
   const legacyEmergencyContact = formatFields([
     ["Previously recorded contact note", health?.emergency_contact],
   ]);
+  const homeInformation = formatFields([
+    ["Address", homeServices?.home_address],
+    ["Home type", homeServices?.home_type],
+    ["Floor", homeServices?.floor],
+    ["Elevator", homeServices?.has_elevator === null || homeServices?.has_elevator === undefined
+      ? null
+      : homeServices.has_elevator ? "Yes" : "No"],
+    ["Notes", homeServices?.home_notes],
+  ]);
+  const internetInformation = formatFields([
+    ["Provider", homeServices?.internet_provider],
+    ["Service phone", homeServices?.internet_service_phone],
+    ["Wi-Fi network name", homeServices?.wifi_network_name],
+  ]);
+  const utilityInformation = [
+    ["Electricity", formatFields([
+      ["Provider", homeServices?.electricity_provider],
+      ["Service phone", homeServices?.electricity_service_phone],
+      ["Notes", homeServices?.electricity_notes],
+    ])],
+    ["Gas", formatFields([
+      ["Provider", homeServices?.gas_provider],
+      ["Service phone", homeServices?.gas_service_phone],
+      ["Notes", homeServices?.gas_notes],
+    ])],
+    ["Water", formatFields([
+      ["Provider", homeServices?.water_provider],
+      ["Service phone", homeServices?.water_service_phone],
+      ["Notes", homeServices?.water_notes],
+    ])],
+    ["Other notes", formatFields([["Notes", homeServices?.notes]])],
+  ].filter(([, fields]) => Boolean(fields)).map(([label, fields]) => `${label}:\n${fields}`).join("\n");
 
   return `
 ${constitution}
@@ -146,6 +200,24 @@ ${emergencyContacts.length > 0
       ? "No structured emergency contacts are recorded."
       : "No emergency contacts are recorded."}
 ${legacyEmergencyContact ? `\n${legacyEmergencyContact}` : ""}
+
+--------------------------------
+HOME
+--------------------------------
+
+${homeInformation || "No home information is recorded."}
+
+--------------------------------
+INTERNET / WI-FI
+--------------------------------
+
+${internetInformation || "No internet information is recorded."}
+
+--------------------------------
+UTILITIES
+--------------------------------
+
+${utilityInformation || "No utility information is recorded."}
 
 ================================
 MEMORIES AND PERSONAL CONTEXT
