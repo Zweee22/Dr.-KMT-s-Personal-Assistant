@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import HealthHealthcareSection from "./health-healthcare-section";
 
 type EndUserProfile = {
   id: string;
@@ -451,9 +452,14 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
                     {isSaving ? "Saving…" : "Save changes"}
                   </button>
                 </form>
+              ) : section === "health" ? (
+                <HealthHealthcareSection
+                  caregiverId={caregiverId}
+                  profileId={selectedProfile.id}
+                />
               ) : (
                 <div className="mt-5 rounded-xl border p-5">
-                  <h3 className="text-base font-semibold">{section === "health" ? "Health & Healthcare" : "Home & Services"}</h3>
+                  <h3 className="text-base font-semibold">Home & Services</h3>
                   <p className="mt-2 text-sm text-gray-600">This section is coming next.</p>
                 </div>
               )}

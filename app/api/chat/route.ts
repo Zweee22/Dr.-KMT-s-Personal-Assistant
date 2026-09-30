@@ -31,31 +31,62 @@ async function getOwnedProfile(profileId: string) {
   return { supabase, user: authData.user, profile };
 }
 
-async function loadProfileContext(supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>, profileId: string) {
-  const [healthResult, memoriesResult, historyResult] = await Promise.all([
-    supabase.from("health_info").select("*").eq("user_id", profileId).maybeSingle(),
+async function loadProfileContext(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  profileId: string,
+) {
+  const [healthResult, healthcareContactsResult, emergencyContactsResult, memoriesResult] = await Promise.all([
+    supabase
+      .from("health_info")
+      .select("conditions, medications, allergies, medical_notes, doctor_visit_frequency, emergency_contact")
+      .eq("user_id", profileId)
+      .maybeSingle(),
+    supabase
+      .from("healthcare_contacts")
+      .select("type, name, specialty, organization_name, phone, address, notes")
+      .eq("user_id", profileId)
+      .order("created_at", { ascending: true }),
+    supabase
+      .from("emergency_contacts")
+      .select("name, relationship, phone, alternative_phone, notes")
+      .eq("user_id", profileId)
+      .order("created_at", { ascending: true }),
     supabase
       .from("memories")
       .select("type, content, created_at")
       .eq("user_id", profileId)
       .order("created_at", { ascending: false })
       .limit(20),
-    supabase
-      .from("messages")
-      .select("role, content, created_at")
-      .eq("user_id", profileId)
-      .order("created_at", { ascending: false })
-      .limit(HISTORY_LIMIT),
   ]);
 
-  const loadError = healthResult.error || memoriesResult.error || historyResult.error;
+  const loadError = healthResult.error
+    || healthcareContactsResult.error
+    || emergencyContactsResult.error
+    || memoriesResult.error;
   if (loadError) throw new Error(loadError.message);
 
   return {
     health: healthResult.data,
+    healthcareContacts: healthcareContactsResult.data || [],
+    emergencyContacts: emergencyContactsResult.data || [],
     memories: memoriesResult.data || [],
-    history: (historyResult.data || []).reverse(),
   };
+}
+
+async function loadConversationHistory(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  profileId: string,
+) {
+  const { data, error } = await supabase
+    .from("messages")
+    .select("role, content, created_at")
+    .eq("user_id", profileId)
+    .order("created_at", { ascending: false })
+    .order("role", { ascending: true })
+    .limit(HISTORY_LIMIT);
+
+  if (error) throw new Error(error.message);
+  return (data || []).reverse();
 }
 
 export async function GET(request: Request) {
@@ -66,7 +97,7 @@ export async function GET(request: Request) {
   if ("response" in owned) return owned.response;
 
   try {
-    const { history } = await loadProfileContext(owned.supabase, profileId);
+    const history = await loadConversationHistory(owned.supabase, profileId);
     return Response.json({
       messages: history.map((item) => ({
         sender: item.role === "user" ? "user" : "assistant",
@@ -101,7 +132,10 @@ export async function POST(request: Request) {
   if ("response" in owned) return owned.response;
 
   try {
-    const { health, memories, history } = await loadProfileContext(owned.supabase, profileId);
+    const [{ health, healthcareContacts, emergencyContacts, memories }, history] = await Promise.all([
+      loadProfileContext(owned.supabase, profileId),
+      loadConversationHistory(owned.supabase, profileId),
+    ]);
     let profile = owned.profile;
 
     // Preserve the existing name-capture behavior, scoped to this owned profile.
@@ -117,7 +151,13 @@ export async function POST(request: Request) {
       profile = { ...profile, name: extractedName };
     }
 
-    const instructions = buildContext(profile, health, memories);
+    const instructions = buildContext(
+      profile,
+      health,
+      memories,
+      healthcareContacts,
+      emergencyContacts,
+    );
     let base64Image: string | null = null;
     const uploadedImage = image instanceof File ? image : null;
     if (uploadedImage) {
