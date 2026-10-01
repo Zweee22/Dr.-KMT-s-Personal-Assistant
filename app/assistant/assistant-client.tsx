@@ -7,6 +7,7 @@ type ChatMessage = {
   sender: "user" | "assistant";
   text: string;
   image?: File | null;
+  referencePhoto?: { dataUrl: string; name: string };
 };
 
 export default function AssistantClient({
@@ -73,7 +74,11 @@ export default function AssistantClient({
       setMessages((current) => [
         ...current,
         { sender: "user", text: userMessage, image: selectedImage },
-        { sender: "assistant", text: data.reply },
+        {
+          sender: "assistant",
+          text: data.reply,
+          ...(data.referencePhoto ? { referencePhoto: data.referencePhoto } : {}),
+        },
       ]);
       setImage(null);
     } catch (sendError) {
@@ -106,6 +111,17 @@ export default function AssistantClient({
             {msg.image && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={URL.createObjectURL(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />
+            )}
+            {msg.referencePhoto && (
+              <div className="mb-3">
+                <p className="mb-1 text-xs font-medium text-gray-600">Reference photo: {msg.referencePhoto.name}</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={msg.referencePhoto.dataUrl}
+                  alt={`Reference photo: ${msg.referencePhoto.name}`}
+                  className="mb-2 max-h-80 max-w-full rounded-xl object-contain"
+                />
+              </div>
             )}
             {msg.text}
           </div>

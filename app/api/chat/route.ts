@@ -17,6 +17,11 @@ type ReferencePhotoMetadata = {
   location: string | null;
 };
 
+type RetrievedReferencePhoto = {
+  dataUrl: string;
+  name: string;
+};
+
 const referencePhotoTool = {
   type: "function" as const,
   name: "get_reference_photo_image",
@@ -108,9 +113,12 @@ async function getReferencePhotoToolOutput(
   allowImage: boolean,
 ) {
   const unavailable = (reason: string) => ({
-    type: "function_call_output" as const,
-    call_id: callId,
-    output: [{ type: "input_text" as const, text: reason }],
+    toolOutput: {
+      type: "function_call_output" as const,
+      call_id: callId,
+      output: [{ type: "input_text" as const, text: reason }],
+    },
+    retrievedPhoto: null,
   });
 
   if (!allowImage) {
@@ -158,6 +166,7 @@ async function getReferencePhotoToolOutput(
     }
 
     const base64 = Buffer.from(await imageFile.arrayBuffer()).toString("base64");
+    const dataUrl = `data:${contentType};base64,${base64}`;
     const metadata = JSON.stringify({
       name: photo.name,
       description: photo.description,
@@ -165,16 +174,19 @@ async function getReferencePhotoToolOutput(
     });
 
     return {
-      type: "function_call_output" as const,
-      call_id: callId,
-      output: [
-        { type: "input_text" as const, text: `Selected Reference Photo metadata: ${metadata}` },
-        {
-          type: "input_image" as const,
-          image_url: `data:${contentType};base64,${base64}`,
-          detail: "high" as const,
-        },
-      ],
+      toolOutput: {
+        type: "function_call_output" as const,
+        call_id: callId,
+        output: [
+          { type: "input_text" as const, text: `Selected Reference Photo metadata: ${metadata}` },
+          {
+            type: "input_image" as const,
+            image_url: dataUrl,
+            detail: "high" as const,
+          },
+        ],
+      },
+      retrievedPhoto: { dataUrl, name: photo.name },
     };
   } catch {
     return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
@@ -388,6 +400,7 @@ export async function POST(request: Request) {
     });
 
     let referencePhotoSelectionCount = 0;
+    let retrievedReferencePhoto: RetrievedReferencePhoto | null = null;
     for (let round = 0; round < REFERENCE_PHOTO_TOOL_ROUNDS; round += 1) {
       const functionCalls = response.output.filter((item) => item.type === "function_call");
       if (functionCalls.length === 0) break;
@@ -408,7 +421,7 @@ export async function POST(request: Request) {
 
         const allowImage = referencePhotoSelectionCount < REFERENCE_PHOTO_MAX_PER_REQUEST;
         referencePhotoSelectionCount += 1;
-        toolOutputs.push(await getReferencePhotoToolOutput(
+        const result = await getReferencePhotoToolOutput(
           owned.supabase,
           profileId,
           owned.user.id,
@@ -417,7 +430,9 @@ export async function POST(request: Request) {
           call.call_id,
           call.arguments,
           allowImage,
-        ));
+        );
+        toolOutputs.push(result.toolOutput);
+        if (result.retrievedPhoto) retrievedReferencePhoto = result.retrievedPhoto;
       }
 
       response = await openai.responses.create({
@@ -433,6 +448,9 @@ export async function POST(request: Request) {
     const reply = response.output_text || (remainingToolCall
       ? "I could not check the reference photo this time. Please try again or describe what you are looking at."
       : "I could not complete that response. Please try again.");
+    const referencePhotoUsedForReply = response.output_text && !remainingToolCall
+      ? retrievedReferencePhoto
+      : null;
 
     const { error: saveError } = await owned.supabase.from("messages").insert([
       { user_id: profileId, role: "user", content: textValue },
@@ -440,7 +458,10 @@ export async function POST(request: Request) {
     ]);
     if (saveError) throw new Error(saveError.message);
 
-    return Response.json({ reply });
+    return Response.json({
+      reply,
+      ...(referencePhotoUsedForReply ? { referencePhoto: referencePhotoUsedForReply } : {}),
+    });
   } catch (error) {
     console.error("Companion chat request failed.", error);
     return Response.json({ error: "The Companion could not complete that request." }, { status: 500 });
