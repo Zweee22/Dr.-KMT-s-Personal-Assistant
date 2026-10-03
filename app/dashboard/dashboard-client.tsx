@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import HealthHealthcareSection from "./health-healthcare-section";
 import HomeServicesSection from "./home-services-section";
 import ReferencePhotosSection from "./reference-photos-section";
+import CompanionAccessSection from "./companion-access-section";
 
 type EndUserProfile = {
   id: string;
@@ -30,7 +31,7 @@ type AboutForm = {
   notes: string;
 };
 
-type DashboardSection = "about" | "health" | "home" | "photos";
+type DashboardSection = "about" | "health" | "home" | "photos" | "access";
 
 const EMPTY_ABOUT_FORM: AboutForm = {
   name: "",
@@ -416,6 +417,7 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
                   ["health", "Health & Healthcare"],
                   ["home", "Home & Services"],
                   ["photos", "Reference Photos"],
+                  ["access", "Companion Access"],
                 ] as const).map(([id, label]) => (
                   <button
                     type="button"
@@ -465,10 +467,15 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
                   caregiverId={caregiverId}
                   profileId={selectedProfile.id}
                 />
-              ) : (
+              ) : section === "photos" ? (
                 <ReferencePhotosSection
                   key={selectedProfile.id}
                   caregiverId={caregiverId}
+                  profileId={selectedProfile.id}
+                />
+              ) : (
+                <CompanionAccessSection
+                  key={selectedProfile.id}
                   profileId={selectedProfile.id}
                 />
               )}
