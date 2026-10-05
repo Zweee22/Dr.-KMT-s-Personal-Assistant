@@ -43,12 +43,12 @@ export async function GET(_request: Request, context: RouteContext) {
     const admin = createPrivilegedSupabaseClient();
     const { data, error } = await admin
       .from("companion_access_codes")
-      .select("profile_id")
+      .select("pairing_id")
       .eq("profile_id", profileId)
       .maybeSingle();
 
     if (error) return json({ error: "Could not load Companion access status." }, 500);
-    return json({ hasAccessCode: Boolean(data) });
+    return json({ hasAccessCode: Boolean(data), pairingId: data?.pairing_id ?? null });
   } catch {
     return json({ error: "Could not load Companion access status." }, 500);
   }
