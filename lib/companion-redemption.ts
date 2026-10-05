@@ -7,7 +7,7 @@ import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 const PAIRING_ID_PATTERN = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/;
 const PAIRING_ERROR = "Could not pair Companion. Please try again.";
 
-// The future POST handler supplies this deferred resolver. It must establish
+// The POST handler supplies this deferred resolver. It must establish
 // or reuse a cookie-backed session and, if needed, create anonymous Auth only
 // when invoked here AFTER committed admission and the PIN precheck. Never
 // accept a caller-provided UID/anonymous boolean or create Auth in the browser.
@@ -17,7 +17,7 @@ function json(data: object, status = 200) {
   return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-/** Server-only orchestration; no public route or anonymous creation is wired yet. */
+/** Server-only orchestration; session resolution remains strictly post-precheck. */
 export async function redeemCompanion(input: unknown, resolveSession: ResolveSession): Promise<Response> {
   const body = input && typeof input === "object" && !Array.isArray(input)
     ? input as Record<string, unknown>
