@@ -3,12 +3,11 @@ import { needsWebSearch } from "@/lib/router";
 import { buildContext } from "@/lib/buildContext";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveCompanionAccess, type CompanionAccess } from "@/lib/companion-authorization";
+import { loadCompanionReferencePhoto } from "@/lib/companion-reference-photo";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const HISTORY_LIMIT = 100;
-const REFERENCE_PHOTO_BUCKET = "care-companion-reference-photos";
-const REFERENCE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const REFERENCE_PHOTO_MAX_PER_REQUEST = 1;
 const REFERENCE_PHOTO_TOOL_ROUNDS = 2;
 
@@ -20,6 +19,7 @@ type ReferencePhotoMetadata = {
 };
 
 type RetrievedReferencePhoto = {
+  id: string;
   dataUrl: string;
   name: string;
 };
@@ -131,42 +131,11 @@ async function getReferencePhotoToolOutput(
   }
 
   try {
-    const { data: photo, error: photoError } = await supabase
-      .from("reference_photos")
-      .select("id, user_id, name, description, location, storage_path")
-      .eq("id", photoId)
-      .eq("user_id", profileId)
-      .maybeSingle();
-
-    if (photoError || !photo || photo.user_id !== profileId) {
+    const photo = await loadCompanionReferencePhoto(supabase, profileId, photoId);
+    if (!photo) {
       return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
     }
-
-    const path = photo.storage_path;
-    if (
-      typeof path !== "string"
-      || !/^[^/]+\/[^/]+$/.test(path)
-      || path.split("/")[0] !== profileId
-    ) {
-      return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
-    }
-
-    const { data: imageFile, error: storageError } = await supabase
-      .storage
-      .from(REFERENCE_PHOTO_BUCKET)
-      .download(path);
-
-    if (storageError || !imageFile || imageFile.size > REFERENCE_PHOTO_MAX_BYTES) {
-      return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
-    }
-
-    const contentType = imageFile.type.toLowerCase();
-    if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
-      return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
-    }
-
-    const base64 = Buffer.from(await imageFile.arrayBuffer()).toString("base64");
-    const dataUrl = `data:${contentType};base64,${base64}`;
+    const dataUrl = photo.dataUrl;
     const metadata = JSON.stringify({
       name: photo.name,
       description: photo.description,
@@ -186,7 +155,7 @@ async function getReferencePhotoToolOutput(
           },
         ],
       },
-      retrievedPhoto: { dataUrl, name: photo.name },
+      retrievedPhoto: { id: photo.id, dataUrl, name: photo.name },
     };
   } catch {
     return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
@@ -241,19 +210,20 @@ async function readImage(image: FormDataEntryValue | null) {
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 
-async function saveExchange(access: CompanionAccess, userMessage: string, assistantMessage: string) {
+async function saveExchange(access: CompanionAccess, userMessage: string, assistantMessage: string, referencePhotoId: string | null) {
   if (access.mode === "end-user") {
     const { data, error } = await createPrivilegedSupabaseClient().rpc("persist_companion_end_user_exchange", {
       p_end_user_auth_id: access.user.id,
       p_expected_profile_id: access.profile.id,
       p_user_message: userMessage,
       p_assistant_message: assistantMessage,
+      p_reference_photo_id: referencePhotoId,
     });
     if (error || data !== true) throw new Error("Could not save conversation.");
   } else {
     const { error } = await access.supabase.from("messages").insert([
       { user_id: access.profile.id, role: "user", content: userMessage },
-      { user_id: access.profile.id, role: "assistant", content: assistantMessage },
+      { user_id: access.profile.id, role: "assistant", content: assistantMessage, reference_photo_id: referencePhotoId },
     ]);
     if (error) throw new Error("Could not save conversation.");
   }
@@ -315,7 +285,7 @@ async function loadConversationHistory(
 ) {
   const { data, error } = await supabase
     .from("messages")
-    .select("role, content, created_at")
+    .select("id, role, content, created_at, reference_photo_id")
     .eq("user_id", profileId)
     .order("created_at", { ascending: false })
     .order("role", { ascending: true })
@@ -332,6 +302,8 @@ export async function GET(request: Request) {
     const history = await loadConversationHistory(access.supabase, access.profile.id);
     return json({
       messages: history.map((item) => ({
+        id: item.id,
+        hasReferencePhoto: item.role === "assistant" && Boolean(item.reference_photo_id),
         sender: item.role === "user" ? "user" : "assistant",
         text: item.content,
       })),
@@ -481,11 +453,11 @@ export async function POST(request: Request) {
       ? retrievedReferencePhoto
       : null;
 
-    await saveExchange(owned, textValue, reply);
+    await saveExchange(owned, textValue, reply, referencePhotoUsedForReply?.id || null);
 
     return json({
       reply,
-      ...(referencePhotoUsedForReply ? { referencePhoto: referencePhotoUsedForReply } : {}),
+      ...(referencePhotoUsedForReply ? { referencePhoto: { dataUrl: referencePhotoUsedForReply.dataUrl, name: referencePhotoUsedForReply.name } } : {}),
     });
   } catch {
     return json({ error: "The Companion could not complete that request. Please try again." }, 503);

@@ -12,6 +12,8 @@ function load(file, deps, extra = {}) {
   return exports;
 }
 const photoId = '11111111-1111-4111-8111-111111111111';
+const messageId = '33333333-3333-4333-8333-333333333333';
+const foreignMessageId = '44444444-4444-4444-8444-444444444444';
 const foreignPhotoId = '22222222-2222-4222-8222-222222222222';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1cAAAAASUVORK5CYII=', 'base64');
 function fixture(options = {}) {
@@ -34,7 +36,7 @@ function fixture(options = {}) {
       let rows = [];
       if (table === 'profiles') rows = profiles;
       else if (table === 'companion_access_codes') rows = [{ profile_id: 'profile-a', pairing_id: 'pair-a' }, { profile_id: 'profile-b', pairing_id: 'pair-b' }];
-      else if (table === 'messages') rows = [{ user_id: 'profile-a', role: 'user', content: 'A history' }, { user_id: 'profile-b', role: 'user', content: 'B history' }];
+      else if (table === 'messages') rows = [{ id: messageId, user_id: 'profile-a', role: options.historicalPhoto ? 'assistant' : 'user', content: 'A history', reference_photo_id: options.historicalPhoto ? photoId : null }, { id: foreignMessageId, user_id: 'profile-b', role: 'assistant', content: 'B history', reference_photo_id: foreignPhotoId }];
       else if (table === 'reference_photos' && options.photos) rows = [{ id: photoId, user_id: 'profile-a', name: 'A object', storage_path: options.photoPath || 'profile-a/photo.png' }, { id: foreignPhotoId, user_id: 'profile-b', name: 'B object', storage_path: 'profile-b/photo.png' }];
       else if (table === 'memories') rows = [{ user_id: 'profile-a', content: 'A memory' }];
       else if (table === 'health_info') rows = [{ user_id: 'profile-a', conditions: 'A condition' }];
@@ -56,14 +58,16 @@ function fixture(options = {}) {
     if (options.photoCalls && responseCount === 1) return { id: 'response', output_text: '', output: options.photoCalls.map(id => ({ type: 'function_call', name: 'get_reference_photo_image', call_id: 'call', arguments: JSON.stringify({ photo_id: id }) })) };
     return { id: 'response', output_text: 'Safe reply', output: [] };
   } }; } }
-  const route = load('app/api/chat/route.ts', { openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: {} } });
+  const photoHelper = load('lib/companion-reference-photo.ts', { 'server-only': {} });
+  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
+  const route = load('app/api/chat/route.ts', { '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: {} } });
   function post({ profileId, message = 'Question', image } = {}) {
     const body = new FormData(); body.append('message', message);
     if (profileId !== undefined) body.append('profileId', profileId);
     if (image !== undefined) body.append('image', image);
     return route.POST(new Request('http://localhost/api/chat', { method: 'POST', body }));
   }
-  return { auth, route, post, events, modelInputs, session };
+  return { auth, route, historicalRoute, post, events, modelInputs, session };
 }
 
 test('verified identity controls resolution; anonymous supplied IDs never select a profile', async () => {
@@ -96,7 +100,7 @@ test('history is mapped-only, uncached and denies unsigned/unmapped/tampered req
   const f = fixture();
   const response = await f.route.GET(new Request('http://localhost/api/chat'));
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), { messages: [{ sender: 'user', text: 'A history' }] });
+  assert.deepEqual(await response.json(), { messages: [{ id: messageId, hasReferencePhoto: false, sender: 'user', text: 'A history' }] });
   const tamper = await f.route.GET(new Request('http://localhost/api/chat?profileId=profile-b'));
   assert.equal(tamper.status, 403); assert.ok(!(await tamper.text()).includes('profile-b'));
   for (const user of [null, { id: 'unmapped', is_anonymous: true }]) assert.ok(!(await fixture({ user }).route.GET(new Request('http://localhost/api/chat'))).ok);
@@ -195,5 +199,59 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const form = calls.find(c => c.options?.method === 'POST').options.body;
     assert.equal(form.get('profileId'), mode === 'caregiver' ? 'profile-a' : null);
     assert.equal(form.get('message'), 'Question');
+  }
+});
+
+
+test('selected saved photo is persisted only on assistant messages; live response hides its ID/path', async () => {
+  for (const user of [{ id: 'anonymous-a', is_anonymous: true }, { id: 'caregiver', is_anonymous: false }]) {
+    const f = fixture({ user, photos: true, photoCalls: [photoId] });
+    const response = await f.post(user.is_anonymous ? {} : { profileId: 'profile-a' });
+    const data = await response.json(); assert.deepEqual(Object.keys(data.referencePhoto).sort(), ['dataUrl','name']);
+    if (user.is_anonymous) assert.equal(f.events.find(e => e.action === 'rpc').args.p_reference_photo_id, photoId);
+    else {
+      const pair = f.events.find(e => e.action === 'insert').value;
+      assert.equal(pair[0].reference_photo_id, undefined); assert.equal(pair[1].reference_photo_id, photoId);
+    }
+  }
+  const f = fixture(); await f.post(); assert.equal(f.events.find(e => e.action === 'rpc').args.p_reference_photo_id, null);
+});
+
+test('historical endpoint uses message association and current profile; IDs are never authority', async () => {
+  for (const user of [{ id: 'anonymous-a', is_anonymous: true }, { id: 'caregiver', is_anonymous: false }]) {
+    const f = fixture({ user, photos: true, historicalPhoto: true });
+    const query = user.is_anonymous ? '' : '?profileId=profile-a';
+    const get = id => f.historicalRoute.GET(new Request('http://localhost/api/chat/messages/'+id+'/reference-photo'+query), { params: Promise.resolve({ messageId: id }) });
+    const response = await get(messageId);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
+    const body = await response.json();assert.deepEqual(Object.keys(body.referencePhoto).sort(),['dataUrl','name']);
+    assert.equal((await get(foreignMessageId)).status,404);
+    assert.equal((await get('malformed')).status,404);
+    const tamper = await f.historicalRoute.GET(new Request('http://localhost/api/chat/messages/'+messageId+'/reference-photo'+query+(query ? '&' : '?')+'photoId='+foreignPhotoId), { params: Promise.resolve({ messageId }) });
+    assert.equal((await tamper.json()).referencePhoto.name, 'A object');
+    const history = await f.route.GET(new Request('http://localhost/api/chat'+query));
+    const data = await history.json();assert.equal(data.messages[0].hasReferencePhoto,true);assert.ok(!JSON.stringify(data).includes(photoId));assert.ok(!JSON.stringify(data).includes('storage_path'));
+  }
+  for (const options of [{ user: null }, { user: { id: 'unmapped', is_anonymous: true } }, { historicalPhoto: false }, { photoPath: 'profile-b/photo.png' }, { storageMime: 'text/plain' }, { photos: false }]) {
+    const f = fixture({ photos: true, historicalPhoto: true, ...options });
+    const response = await f.historicalRoute.GET(new Request('http://localhost/api/chat/messages/'+messageId+'/reference-photo'),{ params: Promise.resolve({ messageId }) });assert.equal(response.status,404);
+    assert.equal(await response.text(),JSON.stringify({error:'Photo unavailable.'}));
+  }
+});
+
+test('client restores historical photos through authenticated message endpoint and keeps text on failure', async () => {
+  for (const mode of ['end-user','caregiver']) for (const available of [true,false]) {
+    const calls=[],effects=[];let state=0;let messages=[];
+    const states=['',[],false,true,null,''];
+    const react={useState:()=>{const index=state++;return [states[index],value=>{if(index===1)messages=typeof value==='function'?value(messages):value;}];},useRef:()=>({current:null}),useEffect:effect=>effects.push(effect)};
+    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'}},{AbortController,fetch:async(url)=>{
+      calls.push(url);
+      if(url.includes('/messages/'))return available?Response.json({referencePhoto:{dataUrl:'data:image/png;base64,test',name:'Fixture'}}):Response.json({error:'Photo unavailable.'},{status:404});
+      return Response.json({messages:[{id:messageId,sender:'assistant',text:'Historical answer',hasReferencePhoto:true},{id:foreignMessageId,sender:'user',text:'Old question',hasReferencePhoto:false}]});
+    }});
+    client.default({mode,profileName:'Test',...(mode==='caregiver'?{profileId:'profile-a'}:{})});effects.forEach(effect=>effect());await new Promise(resolve=>setTimeout(resolve,0));
+    assert.equal(messages[0].text,'Historical answer');assert.equal(Boolean(messages[0].referencePhoto),available);
+    assert.equal(messages[1].text,'Old question');assert.equal(messages[1].referencePhoto,undefined);
+    assert.equal(calls.filter(url=>url.includes('/messages/')).length,1);
+    assert.equal(calls[1],'/api/chat/messages/'+messageId+'/reference-photo'+(mode==='caregiver'?'?profileId=profile-a':''));
   }
 });

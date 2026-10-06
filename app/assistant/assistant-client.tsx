@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 type ChatMessage = {
+  id?: string;
+  hasReferencePhoto?: boolean;
   sender: "user" | "assistant";
   text: string;
   image?: File | null;
@@ -39,7 +41,28 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
           throw new Error("Could not load conversation. Please try again.");
         }
         const data = await response.json();
-        setMessages(data.messages || []);
+        const history: ChatMessage[] = data.messages || [];
+        setMessages(history);
+        setIsLoadingHistory(false);
+        // Load bounded history attachments separately; text remains usable if
+        // a photo has been deleted or the session can no longer read it.
+        for (const item of history) {
+          if (controller.signal.aborted) break;
+          if (!item.id || !item.hasReferencePhoto || item.sender !== "assistant") continue;
+          try {
+            const photoResponse = await fetch(
+              `/api/chat/messages/${encodeURIComponent(item.id)}/reference-photo`
+                + (mode === "caregiver" ? `?profileId=${encodeURIComponent(profileId)}` : ""),
+              { signal: controller.signal, cache: "no-store" },
+            );
+            if (!photoResponse.ok || !photoResponse.headers.get("content-type")?.includes("application/json")) continue;
+            const photo = await photoResponse.json();
+            if (!controller.signal.aborted && photo.referencePhoto) {
+              setMessages(current => current.map(message => message.id === item.id
+                ? { ...message, referencePhoto: photo.referencePhoto } : message));
+            }
+          } catch { /* Preserve historical text when an image is unavailable. */ }
+        }
       } catch {
         if (!controller.signal.aborted) {
           setError("Could not load conversation. Please try again.");
