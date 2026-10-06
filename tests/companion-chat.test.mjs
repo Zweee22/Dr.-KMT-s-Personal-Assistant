@@ -1,0 +1,199 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import * as jsxRuntime from 'react/jsx-runtime';
+
+function load(file, deps, extra = {}) {
+  const exports = {};
+  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  vm.runInNewContext(source, { exports, require: name => deps[name], Response, Request, FormData, File, URL, Buffer, Set, ...extra });
+  return exports;
+}
+const photoId = '11111111-1111-4111-8111-111111111111';
+const foreignPhotoId = '22222222-2222-4222-8222-222222222222';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1cAAAAASUVORK5CYII=', 'base64');
+function fixture(options = {}) {
+  const user = options.user === undefined ? { id: 'anonymous-a', is_anonymous: true } : options.user;
+  const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
+  const events = [], modelInputs = [];
+  let responseCount = 0;
+  function query(table, privileged = false) {
+    const filters = [], q = {
+      select() { return this; }, eq(k,v) { filters.push([k,v]); return this; }, order() { return this; }, limit() { return this; },
+      update(value) { events.push({ table, action: 'update', value, filters }); return this; },
+      async insert(value) { events.push({ table, action: 'insert', value }); return { error: null }; },
+      async maybeSingle() { return execute(true); },
+      then(resolve, reject) { return execute(false).then(resolve, reject); },
+    };
+    async function execute(single) {
+      events.push({ table, filters: [...filters], privileged });
+      if (options.queryError) return { error: { message: 'PRIVATE database error' }, data: null };
+      const id = filters.find(([k]) => k === 'user_id')?.[1];
+      let rows = [];
+      if (table === 'profiles') rows = profiles;
+      else if (table === 'companion_access_codes') rows = [{ profile_id: 'profile-a', pairing_id: 'pair-a' }, { profile_id: 'profile-b', pairing_id: 'pair-b' }];
+      else if (table === 'messages') rows = [{ user_id: 'profile-a', role: 'user', content: 'A history' }, { user_id: 'profile-b', role: 'user', content: 'B history' }];
+      else if (table === 'reference_photos' && options.photos) rows = [{ id: photoId, user_id: 'profile-a', name: 'A object', storage_path: options.photoPath || 'profile-a/photo.png' }, { id: foreignPhotoId, user_id: 'profile-b', name: 'B object', storage_path: 'profile-b/photo.png' }];
+      else if (table === 'memories') rows = [{ user_id: 'profile-a', content: 'A memory' }];
+      else if (table === 'health_info') rows = [{ user_id: 'profile-a', conditions: 'A condition' }];
+      else if (table === 'home_services') rows = [{ user_id: 'profile-a', home_address: 'A address' }];
+      rows = rows.filter(row => filters.every(([k,v]) => row[k] === v));
+      if (table !== 'profiles' && table !== 'companion_access_codes' && id) assert.equal(id, 'profile-a');
+      return { data: single ? rows[0] || null : rows, error: null };
+    }
+    return q;
+  }
+  const session = { auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
+  const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: 'rpc', name, args }); return { data: !options.claimRevoked, error: options.rpcError ? { message: 'PRIVATE RPC error' } : null }; } };
+  const auth = load('lib/companion-authorization.ts', { 'server-only': {}, '@/lib/supabase/server': { createServerSupabaseClient: async () => session }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
+  const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
+  class OpenAI { constructor() { this.responses = { create: async input => {
+    modelInputs.push(input); responseCount++;
+    if (options.modelError) throw new Error('PRIVATE model error');
+    if (options.beforeReply) await options.beforeReply();
+    if (options.photoCalls && responseCount === 1) return { id: 'response', output_text: '', output: options.photoCalls.map(id => ({ type: 'function_call', name: 'get_reference_photo_image', call_id: 'call', arguments: JSON.stringify({ photo_id: id }) })) };
+    return { id: 'response', output_text: 'Safe reply', output: [] };
+  } }; } }
+  const route = load('app/api/chat/route.ts', { openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: {} } });
+  function post({ profileId, message = 'Question', image } = {}) {
+    const body = new FormData(); body.append('message', message);
+    if (profileId !== undefined) body.append('profileId', profileId);
+    if (image !== undefined) body.append('image', image);
+    return route.POST(new Request('http://localhost/api/chat', { method: 'POST', body }));
+  }
+  return { auth, route, post, events, modelInputs, session };
+}
+
+test('verified identity controls resolution; anonymous supplied IDs never select a profile', async () => {
+  const f = fixture();
+  assert.equal((await f.auth.resolveCompanionAccess()).profile.id, 'profile-a');
+  assert.equal((await f.auth.resolveCompanionAccess('profile-a')).ok, true);
+  assert.equal((await f.auth.resolveCompanionAccess('profile-b')).ok, false);
+  assert.equal((await f.auth.resolveCompanionAccess('')).ok, false);
+  for (const user of [null, { id: 'unmapped', is_anonymous: true }, { id: 'caregiver' }]) assert.equal((await fixture({ user }).auth.resolveCompanionAccess('profile-a')).ok, false);
+  const caregiver = fixture({ user: { id: 'caregiver', is_anonymous: false } });
+  assert.equal((await caregiver.auth.resolveCompanionAccess()).ok, false);
+  for (const id of ['profile-a','profile-b']) assert.equal((await caregiver.auth.resolveCompanionAccess(id)).mode, 'caregiver');
+  assert.equal((await caregiver.auth.resolveCompanionAccess('foreign')).ok, false);
+  assert.equal((await caregiver.auth.resolveCompanionAccess(null, 'pair-a')).ok, false);
+});
+
+test('parent rendering requires the exact active pairing row and exposes no internal identity props', async () => {
+  const f = fixture();
+  assert.equal((await f.auth.resolveCompanionAccess(null, 'pair-b')).ok, false);
+  const Chat = () => null, Pin = () => null;
+  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
+  const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
+  assert.equal(result.type, Chat);
+  assert.deepEqual(Object.keys(result.props).sort(), ['mode','profileName']);
+  assert.equal(result.props.mode, 'end-user');
+  assert.notEqual((await page.default({ params: Promise.resolve({ pairingId: 'pair-b' }) })).type, Chat);
+});
+
+test('history is mapped-only, uncached and denies unsigned/unmapped/tampered requests', async () => {
+  const f = fixture();
+  const response = await f.route.GET(new Request('http://localhost/api/chat'));
+  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { messages: [{ sender: 'user', text: 'A history' }] });
+  const tamper = await f.route.GET(new Request('http://localhost/api/chat?profileId=profile-b'));
+  assert.equal(tamper.status, 403); assert.ok(!(await tamper.text()).includes('profile-b'));
+  for (const user of [null, { id: 'unmapped', is_anonymous: true }]) assert.ok(!(await fixture({ user }).route.GET(new Request('http://localhost/api/chat'))).ok);
+});
+
+test('parent context and writes use only resolved profile; name capture cannot update profile', async () => {
+  const f = fixture();
+  const response = await f.post({ message: 'my name is New name' }); assert.equal(response.status, 200);
+  assert.ok(f.modelInputs[0].instructions.includes('Only A context'));
+  for (const value of ['A history','A memory','A condition','A address']) assert.ok(JSON.stringify(f.modelInputs[0]).includes(value));
+  assert.ok(!JSON.stringify(f.modelInputs).includes('Only B context'));
+  assert.ok(!f.events.some(e => e.action === 'update' || e.action === 'insert'));
+  const rpc = f.events.find(e => e.action === 'rpc'); assert.equal(rpc.name, 'persist_companion_end_user_exchange');
+  assert.equal(rpc.args.p_expected_profile_id, 'profile-a'); assert.equal(rpc.args.p_end_user_auth_id, 'anonymous-a');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+});
+
+test('caregiver retains owned history, context, name capture and ordinary message inserts', async () => {
+  const f = fixture({ user: { id: 'caregiver', is_anonymous: false } });
+  assert.equal((await f.route.GET(new Request('http://localhost/api/chat?profileId=profile-a'))).status, 200);
+  assert.equal((await f.post({ profileId: 'profile-a', message: 'my name is New name' })).status, 200);
+  assert.ok(f.events.some(e => e.action === 'update' && e.value.name === 'New name'));
+  const insert = f.events.find(e => e.action === 'insert'); assert.equal(insert.value.length, 2);assert.equal(insert.value[0].user_id, 'profile-a');
+  assert.ok(!f.events.some(e => e.action === 'rpc'));
+});
+
+test('revoked final mapping or RPC failure returns generic failure with no privileged insert fallback', async () => {
+  for (const options of [{ claimRevoked: true }, { rpcError: true }, { modelError: true }]) {
+    const f = fixture(options); const response = await f.post(); assert.equal(response.status, 503);
+    const body = await response.text(); for (const value of ['PRIVATE','profile-a','anonymous-a']) assert.ok(!body.includes(value));
+    assert.ok(!f.events.some(e => e.action === 'insert'));
+  }
+  const f = fixture(); assert.equal((await f.post({ profileId: 'profile-b' })).status, 403); assert.equal(f.modelInputs.length, 0);
+});
+
+test('reference photos retain allowlist, profile path, MIME and one-image restrictions in both modes', async () => {
+  for (const user of [{ id: 'anonymous-a', is_anonymous: true }, { id: 'caregiver', is_anonymous: false }]) {
+    const f = fixture({ user, photos: true, photoCalls: [photoId,foreignPhotoId] });
+    const response = await f.post(user.is_anonymous ? {} : { profileId: 'profile-a' }); assert.equal(response.status, 200);
+    assert.equal(f.events.filter(e => e.action === 'download').length, 1);
+    assert.equal((await response.json()).referencePhoto.name, 'A object');
+  }
+  for (const options of [{ photoCalls: [foreignPhotoId] }, { photoCalls: [photoId], photoPath: 'profile-b/photo.png' }, { photoCalls: [photoId], storageMime: 'text/plain' }]) {
+    const f = fixture({ photos: true, ...options }); const response = await f.post(); assert.equal(response.status, 200); assert.ok(!(await response.json()).referencePhoto);
+  }
+});
+
+test('attachments are bounded and MIME/signature validated before model or persistence', async () => {
+  for (const image of [new File(['bad'], 'bad.png', { type: 'image/png' }), new File([png], 'bad.txt', { type: 'text/plain' }), new File([], 'empty.png', { type: 'image/png' }), new File([Buffer.alloc(5*1024*1024+1)], 'large.png', { type: 'image/png' }), 'malformed']) {
+    const f = fixture(); assert.equal((await f.post({ image })).status, 400); assert.equal(f.modelInputs.length, 0); assert.ok(!f.events.some(e => e.action === 'rpc'));
+  }
+  const f = fixture(); assert.equal((await f.post({ message: '', image: new File([png], 'valid.png', { type: 'image/png' }) })).status, 200);
+  assert.ok(f.modelInputs[0].input.at(-1).content.some(item => item.type === 'input_image'));
+  const oversize = await f.route.POST(new Request('http://localhost/api/chat', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=test' }, body: 'x'.repeat(6*1024*1024+1) }));assert.equal(oversize.status,400);
+});
+
+test('dashboard and assistant explicitly exclude anonymous sessions without rendering caregiver UI', async () => {
+  const redirect = path => { throw new Error('redirect:' + path); };
+  const f = fixture();
+  const dashboard = load('app/dashboard/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect }, '@/lib/supabase/server': { createServerSupabaseClient: async () => f.session }, './dashboard-client': { default: () => null } });
+  await assert.rejects(dashboard.default(), /redirect:\//);
+  const assistant = load('app/assistant/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect }, '@/lib/companion-authorization': f.auth, './assistant-client': { default: () => null } });
+  await assert.rejects(assistant.default({ searchParams: Promise.resolve({ profileId: 'profile-a' }) }), /redirect:\//);
+});
+
+test('mapping lost during generation rejects the final write and withholds the generated reply', async () => {
+  const options = {};
+  options.beforeReply = async () => { options.claimRevoked = true; };
+  const f = fixture(options);
+  const response = await f.post();
+  assert.equal(f.modelInputs.length, 1);
+  assert.ok(f.events.some(e => e.action === 'rpc'));
+  assert.equal(response.status, 503);
+  assert.ok(!(await response.text()).includes('Safe reply'));
+  assert.ok(!f.events.some(e => e.action === 'insert'));
+});
+
+test('shared UI omits parent profile selection and retains caregiver requests/navigation', async () => {
+  for (const mode of ['end-user','caregiver']) {
+    const calls = [], effects = [];
+    let state = 0;
+    const states = ['Question', [], false, false, null, ''];
+    const react = { useState: () => [states[state++], () => {}], useRef: () => ({ current: null }), useEffect: effect => effects.push(effect) };
+    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' } }, {
+      AbortController,
+      fetch: async (url, options) => { calls.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'Reply' } : { messages: [] }); },
+    });
+    const tree = client.default({ mode, profileName: 'Test', ...(mode === 'caregiver' ? { profileId: 'profile-a' } : {}) });
+    function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
+    const nodes = elements(tree);
+    assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
+    effects.forEach(effect => effect());
+    nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(calls[0].url, mode === 'caregiver' ? '/api/chat?profileId=profile-a' : '/api/chat');
+    const form = calls.find(c => c.options?.method === 'POST').options.body;
+    assert.equal(form.get('profileId'), mode === 'caregiver' ? 'profile-a' : null);
+    assert.equal(form.get('message'), 'Question');
+  }
+});

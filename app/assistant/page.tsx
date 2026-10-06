@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import AssistantClient from "./assistant-client";
 
 type AssistantPageProps = {
@@ -10,21 +10,14 @@ export default async function AssistantPage({ searchParams }: AssistantPageProps
   const { profileId } = await searchParams;
   if (typeof profileId !== "string" || !profileId) redirect("/dashboard");
 
-  const supabase = await createServerSupabaseClient();
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData.user) redirect("/");
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("id, name, preferred_name")
-    .eq("id", profileId)
-    .eq("caregiver_id", authData.user.id)
-    .maybeSingle();
-
-  if (profileError || !profile) redirect("/dashboard");
+  const access = await resolveCompanionAccess(profileId);
+  if (!access.ok) redirect(access.status === 401 ? "/" : "/dashboard");
+  if (access.mode !== "caregiver") redirect("/");
+  const profile = access.profile;
 
   return (
     <AssistantClient
+      mode="caregiver"
       profileId={profile.id}
       profileName={profile.preferred_name || profile.name}
     />

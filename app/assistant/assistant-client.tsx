@@ -10,13 +10,12 @@ type ChatMessage = {
   referencePhoto?: { dataUrl: string; name: string };
 };
 
-export default function AssistantClient({
-  profileId,
-  profileName,
-}: {
-  profileId: string;
-  profileName: string;
-}) {
+type AssistantClientProps = { profileName: string } & (
+  | { mode: "caregiver"; profileId: string }
+  | { mode: "end-user"; profileId?: never }
+);
+
+export default function AssistantClient({ profileId, profileName, mode }: AssistantClientProps) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -33,15 +32,17 @@ export default function AssistantClient({
       setError("");
       try {
         const response = await fetch(
-          `/api/chat?profileId=${encodeURIComponent(profileId)}`,
-          { signal: controller.signal }
+          mode === "caregiver" ? `/api/chat?profileId=${encodeURIComponent(profileId)}` : "/api/chat",
+          { signal: controller.signal, cache: "no-store" }
         );
+        if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
+          throw new Error("Could not load conversation. Please try again.");
+        }
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "Could not load chat history.");
         setMessages(data.messages || []);
-      } catch (loadError) {
+      } catch {
         if (!controller.signal.aborted) {
-          setError(loadError instanceof Error ? loadError.message : "Could not load chat history.");
+          setError("Could not load conversation. Please try again.");
         }
       } finally {
         if (!controller.signal.aborted) setIsLoadingHistory(false);
@@ -50,7 +51,7 @@ export default function AssistantClient({
 
     void loadHistory();
     return () => controller.abort();
-  }, [profileId]);
+  }, [profileId, mode]);
 
   const sendMessage = async () => {
     if ((message.trim() === "" && !image) || isLoading) return;
@@ -62,14 +63,16 @@ export default function AssistantClient({
     setIsLoading(true);
 
     const formData = new FormData();
-    formData.append("profileId", profileId);
+    if (mode === "caregiver") formData.append("profileId", profileId);
     formData.append("message", userMessage);
     if (selectedImage) formData.append("image", selectedImage);
 
     try {
       const response = await fetch("/api/chat", { method: "POST", body: formData });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error("Could not send your message. Please try again.");
+      }
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not send message.");
 
       setMessages((current) => [
         ...current,
@@ -81,9 +84,9 @@ export default function AssistantClient({
         },
       ]);
       setImage(null);
-    } catch (sendError) {
+    } catch {
       setMessage(userMessage);
-      setError(sendError instanceof Error ? sendError.message : "Could not send message.");
+      setError("Could not send your message. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -91,7 +94,7 @@ export default function AssistantClient({
 
   return (
     <main className="flex min-h-screen flex-col p-8">
-      <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>
+      {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
       <h1 className="text-3xl font-bold">Hello, {profileName}</h1>
       <p className="mt-2 text-gray-600">How can I help you today?</p>
 
@@ -141,7 +144,7 @@ export default function AssistantClient({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             className="hidden"
             onChange={(event) => setImage(event.target.files?.[0] || null)}
           />

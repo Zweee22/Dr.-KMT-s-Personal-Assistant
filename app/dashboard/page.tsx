@@ -4,10 +4,10 @@ import DashboardClient from "./dashboard-client";
 
 export default async function DashboardPage() {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase.auth.getClaims();
-  const caregiverId = data?.claims?.sub;
+  const { data, error } = await supabase.auth.getUser();
+  const caregiverId = data.user?.id;
 
-  if (error || typeof caregiverId !== "string") {
+  if (error || typeof caregiverId !== "string" || data.user?.is_anonymous !== false) {
     redirect("/");
   }
 

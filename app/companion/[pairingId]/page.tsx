@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { isOwnCompanion } from "@/lib/companion-pairing-session";
+import { resolveCompanionAccess } from "@/lib/companion-authorization";
+import AssistantClient from "@/app/assistant/assistant-client";
 import CompanionPinForm from "./pin-form";
 
 export const dynamic = "force-dynamic";
@@ -12,21 +12,16 @@ export const metadata: Metadata = {
 
 export default async function CompanionPage({ params }: { params: Promise<{ pairingId: string }> }) {
   const { pairingId } = await params;
-  let paired = false;
-  try {
-    paired = await isOwnCompanion(pairingId, await createServerSupabaseClient());
-  } catch { /* An unavailable check reveals no target information. */ }
+  const access = await resolveCompanionAccess(null, pairingId);
+  if (access.ok && access.mode === "end-user") {
+    return <AssistantClient mode="end-user" profileName={access.profile.preferred_name || access.profile.name || "there"} />;
+  }
 
   return (
     <main className="flex flex-1 items-center justify-center bg-stone-50 px-5 py-12 text-stone-900">
       <section className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-7 shadow-sm" aria-labelledby="companion-heading">
         <p className="mb-6 text-lg font-semibold">Care Companion</p>
-        {paired ? (
-          <>
-            <h1 id="companion-heading" className="text-3xl font-semibold leading-tight">Care Companion is ready</h1>
-            <p className="mt-5 text-xl leading-relaxed text-stone-600">You’re connected.</p>
-          </>
-        ) : <CompanionPinForm pairingId={pairingId} />}
+        <CompanionPinForm pairingId={pairingId} />
       </section>
     </main>
   );

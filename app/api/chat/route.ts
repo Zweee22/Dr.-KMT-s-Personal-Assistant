@@ -2,6 +2,8 @@ import OpenAI from "openai";
 import { needsWebSearch } from "@/lib/router";
 import { buildContext } from "@/lib/buildContext";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { resolveCompanionAccess, type CompanionAccess } from "@/lib/companion-authorization";
+import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 const HISTORY_LIMIT = 100;
@@ -105,8 +107,6 @@ function parsePhotoId(argumentsText: string): string | null {
 async function getReferencePhotoToolOutput(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   profileId: string,
-  caregiverId: string,
-  profileCaregiverId: string | null,
   allowedPhotoIds: Set<string>,
   callId: string,
   argumentsText: string,
@@ -126,7 +126,7 @@ async function getReferencePhotoToolOutput(
   }
 
   const photoId = parsePhotoId(argumentsText);
-  if (!photoId || !allowedPhotoIds.has(photoId) || profileCaregiverId !== caregiverId) {
+  if (!photoId || !allowedPhotoIds.has(photoId)) {
     return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
   }
 
@@ -193,29 +193,70 @@ async function getReferencePhotoToolOutput(
   }
 }
 
-async function getOwnedProfile(profileId: string) {
-  const supabase = await createServerSupabaseClient();
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData.user) {
-    return { response: Response.json({ error: "Authentication required." }, { status: 401 }) };
-  }
+function json(data: object, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+}
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", profileId)
-    .eq("caregiver_id", authData.user.id)
-    .maybeSingle();
+function denied(status: number) {
+  return json({ error: "Could not open Care Companion. Please try again." }, status);
+}
 
-  if (profileError) {
-    console.error("Could not verify selected end-user profile.", profileError.message);
-    return { response: Response.json({ error: "Could not load this Companion." }, { status: 500 }) };
-  }
-  if (!profile) {
-    return { response: Response.json({ error: "Companion not found." }, { status: 404 }) };
-  }
+const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const CHAT_BODY_MAX_BYTES = IMAGE_MAX_BYTES + 1024 * 1024;
 
-  return { supabase, user: authData.user, profile };
+async function readChatForm(request: Request) {
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data;") || !request.body) {
+    throw new Error("Invalid chat request.");
+  }
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > CHAT_BODY_MAX_BYTES) {
+        await reader.cancel();
+        throw new Error("Invalid chat request.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  return new Response(Buffer.concat(chunks), { headers: request.headers }).formData();
+}
+
+async function readImage(image: FormDataEntryValue | null) {
+  if (image === null) return null;
+  if (!(image instanceof File) || image.size === 0 || image.size > IMAGE_MAX_BYTES) {
+    throw new Error("Invalid image.");
+  }
+  const mime = image.type.toLowerCase();
+  const bytes = Buffer.from(await image.arrayBuffer());
+  const valid = (mime === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
+    || (mime === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))
+    || (mime === "image/webp" && bytes.subarray(0, 4).toString("ascii") === "RIFF"
+      && bytes.subarray(8, 12).toString("ascii") === "WEBP");
+  if (!valid) throw new Error("Invalid image.");
+  return `data:${mime};base64,${bytes.toString("base64")}`;
+}
+
+async function saveExchange(access: CompanionAccess, userMessage: string, assistantMessage: string) {
+  if (access.mode === "end-user") {
+    const { data, error } = await createPrivilegedSupabaseClient().rpc("persist_companion_end_user_exchange", {
+      p_end_user_auth_id: access.user.id,
+      p_expected_profile_id: access.profile.id,
+      p_user_message: userMessage,
+      p_assistant_message: assistantMessage,
+    });
+    if (error || data !== true) throw new Error("Could not save conversation.");
+  } else {
+    const { error } = await access.supabase.from("messages").insert([
+      { user_id: access.profile.id, role: "user", content: userMessage },
+      { user_id: access.profile.id, role: "assistant", content: assistantMessage },
+    ]);
+    if (error) throw new Error("Could not save conversation.");
+  }
 }
 
 async function loadProfileContext(
@@ -257,7 +298,7 @@ async function loadProfileContext(
     || emergencyContactsResult.error
     || memoriesResult.error
     || homeServicesResult.error;
-  if (loadError) throw new Error(loadError.message);
+  if (loadError) throw new Error("Could not load Companion context.");
 
   return {
     health: healthResult.data,
@@ -280,51 +321,47 @@ async function loadConversationHistory(
     .order("role", { ascending: true })
     .limit(HISTORY_LIMIT);
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error("Could not load conversation.");
   return (data || []).reverse();
 }
 
 export async function GET(request: Request) {
-  const profileId = new URL(request.url).searchParams.get("profileId");
-  if (!profileId) return Response.json({ error: "An end-user profile ID is required." }, { status: 400 });
-
-  const owned = await getOwnedProfile(profileId);
-  if ("response" in owned) return owned.response;
-
+  const access = await resolveCompanionAccess(new URL(request.url).searchParams.get("profileId"));
+  if (!access.ok) return denied(access.status);
   try {
-    const history = await loadConversationHistory(owned.supabase, profileId);
-    return Response.json({
+    const history = await loadConversationHistory(access.supabase, access.profile.id);
+    return json({
       messages: history.map((item) => ({
         sender: item.role === "user" ? "user" : "assistant",
         text: item.content,
       })),
     });
-  } catch (error) {
-    console.error("Could not load Companion history.", error);
-    return Response.json({ error: "Could not load conversation history." }, { status: 500 });
+  } catch {
+    return json({ error: "Could not load conversation. Please try again." }, 503);
   }
 }
 
 export async function POST(request: Request) {
   let formData: FormData;
   try {
-    formData = await request.formData();
+    formData = await readChatForm(request);
   } catch {
-    return Response.json({ error: "Invalid chat request." }, { status: 400 });
+    return json({ error: "Invalid chat request." }, 400);
   }
 
-  const profileId = formData.get("profileId");
   const textValue = formData.get("message");
   const image = formData.get("image");
-  if (typeof profileId !== "string" || !profileId) {
-    return Response.json({ error: "An end-user profile ID is required." }, { status: 400 });
+  if (formData.getAll("profileId").length > 1 || formData.getAll("message").length !== 1
+      || formData.getAll("image").length > 1
+      || typeof textValue !== "string" || (!textValue.trim() && !(image instanceof File))) {
+    return json({ error: "Enter a message or attach a supported image." }, 400);
   }
-  if (typeof textValue !== "string" || (!textValue.trim() && !(image instanceof File))) {
-    return Response.json({ error: "Enter a message or attach an image." }, { status: 400 });
-  }
-
-  const owned = await getOwnedProfile(profileId);
-  if ("response" in owned) return owned.response;
+  const owned = await resolveCompanionAccess(formData.get("profileId"));
+  if (!owned.ok) return denied(owned.status);
+  const profileId = owned.profile.id;
+  let imageDataUrl: string | null;
+  try { imageDataUrl = await readImage(image); }
+  catch { return json({ error: "Use a JPEG, PNG or WebP image up to 5 MB." }, 400); }
 
   try {
     const [
@@ -341,13 +378,13 @@ export async function POST(request: Request) {
     // Preserve the existing name-capture behavior, scoped to this owned profile.
     const nameMatch = textValue.match(/my name is\s+(.+)/i);
     const extractedName = nameMatch?.[1]?.trim();
-    if (extractedName) {
+    if (extractedName && owned.mode === "caregiver") {
       const { error: updateError } = await owned.supabase
         .from("profiles")
         .update({ name: extractedName })
         .eq("id", profileId)
         .eq("caregiver_id", owned.user.id);
-      if (updateError) throw new Error(updateError.message);
+      if (updateError) throw new Error("Could not update Companion name.");
       profile = { ...profile, name: extractedName };
     }
 
@@ -360,12 +397,6 @@ export async function POST(request: Request) {
       homeServices,
     );
     const instructions = buildReferencePhotoInstructions(profileInstructions, referencePhotos);
-    let base64Image: string | null = null;
-    const uploadedImage = image instanceof File ? image : null;
-    if (uploadedImage) {
-      base64Image = Buffer.from(await uploadedImage.arrayBuffer()).toString("base64");
-    }
-
     const useWeb = needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),
@@ -382,10 +413,10 @@ export async function POST(request: Request) {
         role: "user" as const,
         content: [
           { type: "input_text" as const, text: textValue },
-          ...(base64Image && uploadedImage
+          ...(imageDataUrl
             ? [{
                 type: "input_image" as const,
-                image_url: `data:${uploadedImage.type};base64,${base64Image}`,
+                image_url: imageDataUrl,
               }]
             : []),
         ],
@@ -424,8 +455,6 @@ export async function POST(request: Request) {
         const result = await getReferencePhotoToolOutput(
           owned.supabase,
           profileId,
-          owned.user.id,
-          typeof profile.caregiver_id === "string" ? profile.caregiver_id : null,
           allowedReferencePhotoIds,
           call.call_id,
           call.arguments,
@@ -452,18 +481,13 @@ export async function POST(request: Request) {
       ? retrievedReferencePhoto
       : null;
 
-    const { error: saveError } = await owned.supabase.from("messages").insert([
-      { user_id: profileId, role: "user", content: textValue },
-      { user_id: profileId, role: "assistant", content: reply },
-    ]);
-    if (saveError) throw new Error(saveError.message);
+    await saveExchange(owned, textValue, reply);
 
-    return Response.json({
+    return json({
       reply,
       ...(referencePhotoUsedForReply ? { referencePhoto: referencePhotoUsedForReply } : {}),
     });
-  } catch (error) {
-    console.error("Companion chat request failed.", error);
-    return Response.json({ error: "The Companion could not complete that request." }, { status: 500 });
+  } catch {
+    return json({ error: "The Companion could not complete that request. Please try again." }, 503);
   }
 }
