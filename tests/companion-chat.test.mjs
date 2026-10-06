@@ -184,7 +184,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     let state = 0;
     const states = ['Question', [], false, false, null, ''];
     const react = { useState: () => [states[state++], () => {}], useRef: () => ({ current: null }), useEffect: effect => effects.push(effect) };
-    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' } }, {
+    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' } }, {
       AbortController,
       fetch: async (url, options) => { calls.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'Reply' } : { messages: [] }); },
     });
@@ -192,6 +192,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
     const nodes = elements(tree);
     assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
+    assert.equal(nodes.some(n => n.type === 'logout-control'), mode === 'end-user');
     effects.forEach(effect => effect());
     nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
     await new Promise(resolve => setTimeout(resolve, 0));
@@ -243,7 +244,7 @@ test('client restores historical photos through authenticated message endpoint a
     const calls=[],effects=[];let state=0;let messages=[];
     const states=['',[],false,true,null,''];
     const react={useState:()=>{const index=state++;return [states[index],value=>{if(index===1)messages=typeof value==='function'?value(messages):value;}];},useRef:()=>({current:null}),useEffect:effect=>effects.push(effect)};
-    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'}},{AbortController,fetch:async(url)=>{
+    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'}},{AbortController,fetch:async(url)=>{
       calls.push(url);
       if(url.includes('/messages/'))return available?Response.json({referencePhoto:{dataUrl:'data:image/png;base64,test',name:'Fixture'}}):Response.json({error:'Photo unavailable.'},{status:404});
       return Response.json({messages:[{id:messageId,sender:'assistant',text:'Historical answer',hasReferencePhoto:true},{id:foreignMessageId,sender:'user',text:'Old question',hasReferencePhoto:false}]});

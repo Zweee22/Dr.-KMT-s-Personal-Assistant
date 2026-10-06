@@ -65,6 +65,22 @@ export function createCompanionPairingSession(request: NextRequest) {
     applyCookies(response: NextResponse) {
       pending.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
     },
+    /** Call only after confirmed release; also handles provider sign-out failure. */
+    clearAuthCookies(response: NextResponse) {
+      const key = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+      const roots = [key, `${key}-code-verifier`, `${key}-user`];
+      const names = new Set([
+        ...roots,
+        ...request.cookies.getAll().map(cookie => cookie.name),
+        ...pending.keys(),
+      ]);
+      for (const name of names) {
+        if (roots.some(root => name === root || (name.startsWith(`${root}.`)
+            && /^[0-9]+$/.test(name.slice(root.length + 1))))) {
+          response.cookies.set(name, "", { path: "/", sameSite: "lax", maxAge: 0, expires: new Date(0) });
+        }
+      }
+    },
     get verifiedExistingSession() { return verifiedExistingSession; },
     async discardNewIdentity() {
       if (!createdUserId) return;

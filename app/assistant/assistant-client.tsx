@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import CompanionLogout from "./companion-logout";
 
 type ChatMessage = {
   id?: string;
@@ -118,6 +119,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   return (
     <main className="flex min-h-screen flex-col p-8">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
+      {mode === "end-user" && <CompanionLogout />}
       <h1 className="text-3xl font-bold">Hello, {profileName}</h1>
       <p className="mt-2 text-gray-600">How can I help you today?</p>
 
