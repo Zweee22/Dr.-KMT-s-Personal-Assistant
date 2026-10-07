@@ -48,6 +48,7 @@ function fixture(options = {}) {
   });
   const route = load('app/api/companion/[pairingId]/redeem/route.ts', {
     'next/server': { NextRequest, NextResponse },
+    '@/lib/companion-request-origin': load('lib/companion-request-origin.ts', { 'server-only': {} }, { process: { env: { NODE_ENV: 'development', DEV_ALLOWED_ORIGINS: 'lan-test.example' } } }),
     '@/lib/companion-redemption': backend,
     '@/lib/companion-pairing-session': { ...sessionModule, isOwnCompanion: async () => Boolean(options.ambiguousSuccess) },
   });
@@ -140,4 +141,11 @@ test('unverifiable incoming Auth cookies never authorize creating a replacement 
   assert.equal(response.status, 503);
   assert.ok(!f.events.includes('create'));
   assert.equal(response.headers.get('set-cookie'), null);
+});
+
+test('configured LAN origin reaches normal PIN admission and claim despite normalized localhost URL', async () => {
+  const f = fixture();
+  const response = await f.route.POST(f.request({ pin: '0123' }, { Host: 'lan-test.example:3000', Origin: 'http://lan-test.example:3000' }), context);
+  assert.equal(response.status, 200);
+  assert.ok(f.events.includes('redeem_companion_access'));
 });

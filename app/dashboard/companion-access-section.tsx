@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import CompanionPairingQr from "./companion-pairing-qr";
 
 type Props = { profileId: string };
 
@@ -186,6 +187,7 @@ export default function CompanionAccessSection({ profileId }: Props) {
                 Copy link
               </button>
               {copyMessage && <p role="status" className="text-sm text-gray-600">{copyMessage}</p>}
+              <CompanionPairingQr key={pairingUrl} pairingUrl={pairingUrl} disabled={isSaving || isRevoking} />
               <p className="text-sm text-gray-600">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</p>
             </div>
           )}

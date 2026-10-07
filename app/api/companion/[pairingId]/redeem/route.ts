@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { redeemCompanion } from "@/lib/companion-redemption";
 import { createCompanionPairingSession, isOwnCompanion } from "@/lib/companion-pairing-session";
 
@@ -7,7 +8,7 @@ const MAX_BODY_BYTES = 1024;
 
 async function readPin(request: NextRequest): Promise<unknown> {
   // No origin/IP trust beyond this same-origin browser POST boundary.
-  if (request.headers.get("origin") !== new URL(request.url).origin
+  if (!isSameOriginCompanionRequest(request)
       || request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json"
       || !request.body) return undefined;
   const reader = request.body.getReader();

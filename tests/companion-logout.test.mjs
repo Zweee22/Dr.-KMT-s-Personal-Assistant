@@ -26,7 +26,7 @@ function fixture(options = {}) {
   } };
   const session = load('lib/companion-pairing-session.ts', { 'server-only': {}, '@supabase/ssr': { createServerClient: (_u, _k, settings) => { cookieMethods = settings.cookies; return client; } }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'public' } } });
   const backend = load('lib/companion-logout.ts', { 'server-only': {}, 'next/server': { NextResponse }, '@/lib/companion-pairing-session': session, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
-  const route = load('app/api/companion/logout/route.ts', { 'next/server': { NextResponse }, '@/lib/companion-logout': backend });
+  const route = load('app/api/companion/logout/route.ts', { 'next/server': { NextResponse }, '@/lib/companion-request-origin': load('lib/companion-request-origin.ts', { 'server-only': {} }, { process: { env: { NODE_ENV: 'development', DEV_ALLOWED_ORIGINS: 'lan-test.example' } } }), '@/lib/companion-logout': backend });
   const request = origin => new NextRequest('http://localhost:3000/api/companion/logout', { method: 'POST', headers: { ...(origin === null ? {} : { Origin: origin ?? 'http://localhost:3000' }), Cookie: 'sb-project-auth-token.0=old; sb-project-auth-token.1=old; sb-other-auth-token=keep; preference=keep' }, body: JSON.stringify({ profileId: 'other-profile', authId: 'other-identity' }) });
   return { route, request, events, mapped: () => mapped, stage: () => cookieMethods.setAll([{ name: 'sb-project-auth-token.2', value: 'refreshed', options: { path: '/' } }]) };
 }
@@ -74,4 +74,12 @@ test('non-JSON or unsuccessful logout retains Companion and gives only a generic
   for (const response of [new Response('<html>failure</html>', { status: 503 }), Response.json({ error: 'internal detail' }, { status: 400 }), Response.json({ ok: false })]) {
     const f = uiFixture(response); f.buttons[2].props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); assert.deepEqual(f.redirects, []); assert.equal(f.errors.at(-1), 'Could not log out. Please try again.');
   }
+});
+
+test('configured LAN logout uses the same origin boundary and still releases before signout', async () => {
+  const f = fixture(); const request = f.request('http://lan-test.example:3000');
+  request.headers.set('host', 'lan-test.example:3000');
+  const response = await f.route.POST(request);
+  assert.equal(response.status, 200);
+  assert.deepEqual(f.events, ['verify', 'mapping', 'release', 'signout']);
 });
