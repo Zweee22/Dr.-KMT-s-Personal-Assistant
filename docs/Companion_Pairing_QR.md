@@ -6,7 +6,7 @@ Configured Companion Access displays a QR alongside the existing copyable link. 
 
 `qrcode.react` 4.2.0 is pinned as the only new runtime dependency. It supports React 19, includes TypeScript declarations, has no runtime dependencies, and generates the QR locally. No URL is submitted to a QR service.
 
-The SVG is black on white, 288 pixels wide, with Q error correction and a four-module quiet zone. It scales down on narrow screens. **Download QR** serializes the displayed SVG with its namespace and white background into a local Blob, downloads `care-companion-qr.svg`, then revokes the Blob URL. The neutral filename and SVG title contain no profile information. SVG remains scalable for later physical-card placement; card layout and graphics are outside this phase.
+The on-screen SVG is black on white, 288 pixels wide, with Q error correction and a four-module quiet zone. Download QR (PNG) uses a local canvas with the identical URL/settings and exports an exact 1024×1024 PNG, with smoothing disabled, as `care-companion-qr.png`. No external service is used. Blob URLs are revoked after download; the filename contains no profile information. Card layout remains outside scope.
 
 The caregiver explanation is: “Scan this QR code to open Care Companion. The PIN is still required to connect.” The parent Companion has no QR controls.
 
@@ -14,7 +14,7 @@ The caregiver explanation is: “Scan this QR code to open Care Companion. The P
 
 The QR is navigation only. The destination remains the existing `/companion/[pairingId]` route, with unchanged session, PIN, admission-limit and mapping checks. Revocation destroys its pairing target; configuring access again creates a new target and QR. A PIN-only change preserves the target and QR. PIN verification and mapped-profile authorization are unchanged. No database migration, policy or grant change is introduced.
 
-An old downloaded SVG cannot be recalled; after revoke its URL cannot redeem access. A QR generated on localhost encodes localhost, just like Copy link. Phone use requires the caregiver dashboard to be opened at an address reachable by that phone; this phase introduces no separate public-origin configuration.
+An old downloaded QR cannot be recalled; after revoke its URL cannot redeem access. A QR generated on localhost encodes localhost, just like Copy link. Phone use requires the caregiver dashboard to be opened at an address reachable by that phone; this phase introduces no separate public-origin configuration.
 
 ## Development origin compatibility
 

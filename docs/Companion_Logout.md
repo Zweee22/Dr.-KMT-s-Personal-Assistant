@@ -1,6 +1,6 @@
 # Companion logout and device release
 
-Mapped end users see **Log out** in Care Companion. A confirmation explains that the PIN will be needed to connect again. Cancel leaves the current session untouched. A successful logout reloads the same validated `/companion/[pairingId]` route to show the PIN form; it does not create an identity or redeem access automatically. Caregiver mode does not render this control.
+Mapped end users access **Log out** through the secondary **⋯** options disclosure in a persistent sticky Care Companion header. Both the labelled keyboard-accessible opener and the logout item have a minimum 48-pixel tap height; Escape closes the disclosure. A confirmation explains that the PIN will be needed to connect again. Cancel leaves the current session untouched. A successful logout reloads the same validated `/companion/[pairingId]` route to show the PIN form; it does not create an identity or redeem access automatically. Caregiver mode does not render this control.
 
 ## Server boundary and ordering
 

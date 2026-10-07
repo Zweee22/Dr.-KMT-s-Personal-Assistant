@@ -183,9 +183,9 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const calls = [], effects = [];
     let state = 0;
     const states = ['Question', [], false, false, null, ''];
-    const react = { useState: () => [states[state++], () => {}], useRef: () => ({ current: null }), useEffect: effect => effects.push(effect) };
+    const react = { useState: () => [states[state++], () => {}], useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
     const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' } }, {
-      AbortController,
+      window: { addEventListener() {}, removeEventListener() {} }, AbortController,
       fetch: async (url, options) => { calls.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'Reply' } : { messages: [] }); },
     });
     const tree = client.default({ mode, profileName: 'Test', ...(mode === 'caregiver' ? { profileId: 'profile-a' } : {}) });
@@ -243,8 +243,8 @@ test('client restores historical photos through authenticated message endpoint a
   for (const mode of ['end-user','caregiver']) for (const available of [true,false]) {
     const calls=[],effects=[];let state=0;let messages=[];
     const states=['',[],false,true,null,''];
-    const react={useState:()=>{const index=state++;return [states[index],value=>{if(index===1)messages=typeof value==='function'?value(messages):value;}];},useRef:()=>({current:null}),useEffect:effect=>effects.push(effect)};
-    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'}},{AbortController,fetch:async(url)=>{
+    const react={useState:()=>{const index=state++;return [states[index],value=>{if(index===1)messages=typeof value==='function'?value(messages):value;}];},useRef:initial=>({current:initial}),useEffect:effect=>effects.push(effect)};
+    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'}},{window:{addEventListener(){},removeEventListener(){}},AbortController,fetch:async(url)=>{
       calls.push(url);
       if(url.includes('/messages/'))return available?Response.json({referencePhoto:{dataUrl:'data:image/png;base64,test',name:'Fixture'}}):Response.json({error:'Photo unavailable.'},{status:404});
       return Response.json({messages:[{id:messageId,sender:'assistant',text:'Historical answer',hasReferencePhoto:true},{id:foreignMessageId,sender:'user',text:'Old question',hasReferencePhoto:false}]});
@@ -254,5 +254,38 @@ test('client restores historical photos through authenticated message endpoint a
     assert.equal(messages[1].text,'Old question');assert.equal(messages[1].referencePhoto,undefined);
     assert.equal(calls.filter(url=>url.includes('/messages/')).length,1);
     assert.equal(calls[1],'/api/chat/messages/'+messageId+'/reference-photo'+(mode==='caregiver'?'?profileId=profile-a':''));
+  }
+});
+
+test('history positions once at newest, accommodates saved photos, and stops following after browsing', async () => {
+  for (const empty of [false, true]) {
+    const states = [], refs = [], dependencies = [], listeners = {}; let s = 0, r = 0, e = 0, pending = [], scrolls = 0;
+    const react = {
+      useState(initial) { const i = s++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; },
+      useRef(initial) { const i = r++; return refs[i] ??= { current: initial }; },
+      useEffect(fn, deps) { const i = e++; if (!dependencies[i] || deps.some((v, j) => v !== dependencies[i][j])) pending.push(fn); dependencies[i] = deps; },
+    };
+    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' } }, {
+      AbortController, window: { addEventListener: (name, fn) => { listeners[name] = fn; }, removeEventListener() {} },
+      fetch: async url => Response.json(url.includes('/messages/') ? { referencePhoto: { dataUrl: 'data:image/png;base64,test', name: 'Saved' } } : { messages: empty ? [] : [{ id: messageId, sender: 'assistant', text: 'Latest', hasReferencePhoto: true }] }),
+    });
+    const render = () => {
+      s = r = e = 0; pending = [];
+      const tree = client.default({ mode: 'end-user', profileName: 'Test' });
+      refs[1].current = { scrollIntoView: options => { assert.equal(options.block, 'end'); scrolls++; } };
+      function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
+      const nodes = elements(tree); pending.forEach(fn => fn()); return nodes;
+    };
+    render(); await new Promise(resolve => setTimeout(resolve, 0));
+    const nodes = render(); assert.equal(scrolls, empty ? 0 : 1);
+    assert.ok(nodes.find(n => n.type === 'header').props.className.includes('sticky'));
+    if (!empty) {
+      const photo = nodes.find(n => n.type === 'img' && n.props.onLoad);
+      photo.props.onLoad(); assert.equal(scrolls, 2);
+      listeners.wheel(); photo.props.onLoad(); assert.equal(scrolls, 2);
+      states[1] = [...states[1], { sender: 'assistant', text: 'New reply' }]; render(); assert.equal(scrolls, 2);
+    } else {
+      states[1] = [{ sender: 'assistant', text: 'First reply' }]; render(); assert.equal(scrolls, 0);
+    }
   }
 });

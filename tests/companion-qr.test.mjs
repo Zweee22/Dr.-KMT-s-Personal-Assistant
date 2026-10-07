@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 const pairingId = 'A'.repeat(43);
 const origin = 'https://companion.example';
 const jsx = (type, props, key) => ({ type, props, key });
@@ -45,16 +45,16 @@ test('access lifecycle uses one identical URL for QR, visible link and clipboard
   assert.notEqual(f.render().find(n => n.type === 'pairing-qr').props.pairingUrl, url);
   assert.ok(f.calls.filter(c => !c.options?.method).every(c => c.options.cache === 'no-store'));
 });
-function qrFixture({ fail = false } = {}) {
-  const errors = [], downloads = [], revoked = []; let blob;
-  const image = { setAttribute: (name, value) => { assert.equal(name, 'xmlns'); assert.equal(value, 'http://www.w3.org/2000/svg'); } };
-  const component = load('app/dashboard/companion-pairing-qr.tsx', { react: { useRef: () => ({ current: { cloneNode: () => image } }), useState: () => ['', value => errors.push(value)] }, 'react/jsx-runtime': runtime, 'qrcode.react': { QRCodeSVG } }, {
-    Blob, XMLSerializer: class { serializeToString(node) { assert.equal(node, image); return '<svg>same rendered QR</svg>'; } },
+function qrFixture({ fail = false, emptyBlob = false } = {}) {
+  const errors = [], downloads = [], revoked = [], draws = []; let blob;
+  const source = {}; const context = { drawImage: (...args) => draws.push(args) };
+  const image = { getContext: () => context, toBlob: (callback, type) => callback(emptyBlob ? null : new Blob(['png'], { type })) };
+  const component = load('app/dashboard/companion-pairing-qr.tsx', { react: { useRef: () => ({ current: source }), useState: () => ['', value => errors.push(value)] }, 'react/jsx-runtime': runtime, 'qrcode.react': { QRCodeSVG, QRCodeCanvas } }, {
     URL: { createObjectURL: value => { blob = value; return 'blob:local-qr'; }, revokeObjectURL: url => revoked.push(url) },
-    document: { createElement: () => { const link = { click() { if (fail) throw new Error('internal failure'); downloads.push({ href: this.href, filename: this.download }); }, remove() {} }; return link; }, body: { appendChild() {} } }, setTimeout: fn => fn(),
+    document: { createElement: tag => tag === 'canvas' ? image : { click() { if (fail) throw new Error('internal failure'); downloads.push({ href: this.href, filename: this.download }); }, remove() {} }, body: { appendChild() {} } }, setTimeout: fn => fn(),
   });
   const nodes = elements(component.default({ pairingUrl: origin + '/companion/' + pairingId, disabled: false }));
-  return { nodes, downloads, errors, revoked, blob: () => blob };
+  return { nodes, downloads, errors, revoked, draws, image, context, source, blob: () => blob };
 }
 test('local high-contrast SVG receives only pairing URL with a four-module quiet zone', () => {
   const f = qrFixture(); const qr = f.nodes.find(n => n.type === QRCodeSVG);
@@ -63,10 +63,22 @@ test('local high-contrast SVG receives only pairing URL with a four-module quiet
   const svg = renderToStaticMarkup(React.createElement(QRCodeSVG, qr.props)); assert.ok(svg.includes('<svg')); assert.ok(svg.includes('<path'));
   const changed = renderToStaticMarkup(React.createElement(QRCodeSVG, { ...qr.props, value: origin + '/companion/' + 'B'.repeat(42) + 'A' })); assert.notEqual(svg, changed);
 });
-test('download exports the displayed SVG locally with a neutral filename and cleans up its blob URL', async () => {
-  const f = qrFixture(); f.nodes.find(n => n.type === 'button').props.onClick();
-  assert.deepEqual(f.downloads, [{ href: 'blob:local-qr', filename: 'care-companion-qr.svg' }]); assert.equal(f.blob().type, 'image/svg+xml;charset=utf-8'); assert.equal(await f.blob().text(), '<svg>same rendered QR</svg>'); assert.deepEqual(f.revoked, ['blob:local-qr']);
-  const g = qrFixture({ fail: true }); g.nodes.find(n => n.type === 'button').props.onClick(); assert.equal(g.errors.at(-1), 'Could not download the QR code. Please try again.'); assert.deepEqual(g.revoked, ['blob:local-qr']);
+test('PNG export uses the same URL, exact 1024 pixel dimensions and neutral filename, cleaning up on failure', async () => {
+  const f = qrFixture();
+  const canvas = f.nodes.find(n => n.type === QRCodeCanvas);
+  const svg = f.nodes.find(n => n.type === QRCodeSVG);
+  for (const key of ['value', 'level', 'marginSize', 'bgColor', 'fgColor']) assert.equal(canvas.props[key], svg.props[key]);
+  assert.equal(canvas.props.size, 1024);
+  f.nodes.find(n => n.type === 'button').props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(f.downloads, [{ href: 'blob:local-qr', filename: 'care-companion-qr.png' }]);
+  assert.equal(f.blob().type, 'image/png'); assert.equal(f.image.width, 1024); assert.equal(f.image.height, 1024);
+  assert.deepEqual(f.draws, [[f.source, 0, 0, 1024, 1024]]); assert.equal(f.context.imageSmoothingEnabled, false);
+  assert.deepEqual(f.revoked, ['blob:local-qr']);
+  for (const options of [{ fail: true }, { emptyBlob: true }]) {
+    const g = qrFixture(options); g.nodes.find(n => n.type === 'button').props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(g.errors.at(-1), 'Could not download the QR code. Please try again.');
+    assert.deepEqual(g.revoked, options.fail ? ['blob:local-qr'] : []);
+  }
 });
 
 test('caregiver API keeps profile isolation and exposes only active pairing identifier, with no browser table access added', async () => {

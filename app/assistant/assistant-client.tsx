@@ -26,9 +26,37 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const conversationEnd = useRef<HTMLDivElement>(null);
+  const initiallyPositioned = useRef(false);
+  const adjustInitialPhotos = useRef(true);
+
+  useEffect(() => {
+    const stopAdjusting = () => { adjustInitialPhotos.current = false; };
+    const stopOnKey = (event: KeyboardEvent) => {
+      if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) stopAdjusting();
+    };
+    window.addEventListener("wheel", stopAdjusting, { passive: true });
+    window.addEventListener("touchstart", stopAdjusting, { passive: true });
+    window.addEventListener("pointerdown", stopAdjusting, { passive: true });
+    window.addEventListener("keydown", stopOnKey);
+    return () => {
+      window.removeEventListener("wheel", stopAdjusting);
+      window.removeEventListener("touchstart", stopAdjusting);
+      window.removeEventListener("pointerdown", stopAdjusting);
+      window.removeEventListener("keydown", stopOnKey);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isLoadingHistory || initiallyPositioned.current) return;
+    initiallyPositioned.current = true;
+    if (messages.length && adjustInitialPhotos.current) conversationEnd.current?.scrollIntoView({ block: "end", behavior: "instant" });
+  }, [isLoadingHistory, messages.length]);
 
   useEffect(() => {
     const controller = new AbortController();
+    initiallyPositioned.current = false;
+    adjustInitialPhotos.current = true;
 
     const loadHistory = async () => {
       setIsLoadingHistory(true);
@@ -119,7 +147,12 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   return (
     <main className="flex min-h-screen flex-col p-8">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
-      {mode === "end-user" && <CompanionLogout />}
+      {mode === "end-user" && (
+        <header className="sticky top-0 z-10 -mx-8 -mt-8 mb-6 flex items-center justify-between border-b bg-white px-8 py-2">
+          <span className="text-sm font-medium text-gray-600">Care Companion</span>
+          <CompanionLogout />
+        </header>
+      )}
       <h1 className="text-3xl font-bold">Hello, {profileName}</h1>
       <p className="mt-2 text-gray-600">How can I help you today?</p>
 
@@ -146,6 +179,11 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={msg.referencePhoto.dataUrl}
+                  onLoad={() => {
+                    if (msg.id && initiallyPositioned.current && adjustInitialPhotos.current) {
+                      conversationEnd.current?.scrollIntoView({ block: "end", behavior: "instant" });
+                    }
+                  }}
                   alt={`Reference photo: ${msg.referencePhoto.name}`}
                   className="mb-2 max-h-80 max-w-full rounded-xl object-contain"
                 />
@@ -195,6 +233,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
           </button>
         </div>
       </div>
+      <div ref={conversationEnd} aria-hidden="true" />
     </main>
   );
 }

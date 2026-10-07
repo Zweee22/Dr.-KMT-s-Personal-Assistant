@@ -53,7 +53,7 @@ test('provider signout failures cannot leave cookies published after release', a
   for (const options of [{ signoutError: true }, { signoutThrows: true }]) { const f = fixture(options); const r = await f.route.POST(f.request()); assert.equal(r.status, 200); assert.equal(f.mapped(), false); assert.ok(r.cookies.getAll().every(c => c.maxAge === 0)); }
 });
 function uiFixture(response) {
-  const refs = [{ current: { showModal() { shown++; }, close() { closed++; } } }, { current: { focus() {} } }, { current: false }];
+  const refs = [{ current: { showModal() { shown++; }, close() { closed++; } } }, { current: { focus() {} } }, { current: false }, { current: { open: true } }];
   let index = 0, state = 0, shown = 0, closed = 0; const errors = [], calls = [], redirects = [];
   const jsx = (type, props) => ({ type, props });
   const component = load('app/assistant/companion-logout.tsx', { react: { useRef: () => refs[index++], useState: () => { const n = state++; return [n === 0 ? false : '', v => { if (n === 1) errors.push(v); }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' } }, {
@@ -65,6 +65,10 @@ function uiFixture(response) {
 }
 test('confirmation cancel sends no request; confirmed success returns to the same safe pairing route', async () => {
   const f = uiFixture(Response.json({ ok: true }));
+  const summary = f.nodes.find(n => n.type === 'summary');
+  assert.equal(summary.props['aria-label'], 'Care Companion options');
+  assert.ok(summary.props.className.includes('min-h-12'));
+  assert.ok(summary.props.className.includes('min-w-12'));
   f.buttons[0].props.onClick(); assert.equal(f.shown(), 1); f.buttons[1].props.onClick(); assert.equal(f.closed(), 1); assert.equal(f.calls.length, 0);
   f.buttons[2].props.onClick(); f.buttons[2].props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(f.calls.length, 1); assert.equal(f.calls[0][0], '/api/companion/logout'); assert.equal(f.calls[0][1].body, undefined); assert.equal(f.calls[0][1].credentials, 'same-origin');
