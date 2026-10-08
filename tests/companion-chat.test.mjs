@@ -3,19 +3,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
 
 function load(file, deps, extra = {}) {
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(source, { exports, require: name => deps[name], Response, Request, FormData, File, URL, Buffer, Set, ...extra });
+  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, ...extra });
   return exports;
 }
+const imageDeps = {};
+const imageLimits = load('lib/companion-image-limits.ts', {});
+imageDeps['@/lib/companion-image-limits'] = imageDeps['./companion-image-limits'] = imageLimits;
+const imageServer = load('lib/companion-image-server.ts', { 'server-only': {}, sharp: { default: sharp } });
+imageDeps['@/lib/companion-image-server'] = imageDeps['./companion-image-server'] = imageServer;
+imageDeps['@/lib/companion-image-client'] = { prepareCompanionChatImage: async image => image };
 const photoId = '11111111-1111-4111-8111-111111111111';
 const messageId = '33333333-3333-4333-8333-333333333333';
 const foreignMessageId = '44444444-4444-4444-8444-444444444444';
 const foreignPhotoId = '22222222-2222-4222-8222-222222222222';
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS1cAAAAASUVORK5CYII=', 'base64');
+const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).png().toBuffer();
 function fixture(options = {}) {
   const user = options.user === undefined ? { id: 'anonymous-a', is_anonymous: true } : options.user;
   const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
@@ -36,7 +43,7 @@ function fixture(options = {}) {
       let rows = [];
       if (table === 'profiles') rows = profiles;
       else if (table === 'companion_access_codes') rows = [{ profile_id: 'profile-a', pairing_id: 'pair-a' }, { profile_id: 'profile-b', pairing_id: 'pair-b' }];
-      else if (table === 'messages') rows = [{ id: messageId, user_id: 'profile-a', role: options.historicalPhoto ? 'assistant' : 'user', content: 'A history', reference_photo_id: options.historicalPhoto ? photoId : null }, { id: foreignMessageId, user_id: 'profile-b', role: 'assistant', content: 'B history', reference_photo_id: foreignPhotoId }];
+      else if (table === 'messages') rows = [{ id: messageId, user_id: 'profile-a', role: options.historicalPhoto ? 'assistant' : 'user', content: options.historyText || 'A history', reference_photo_id: options.historicalPhoto ? photoId : null }, { id: foreignMessageId, user_id: 'profile-b', role: 'assistant', content: 'B history', reference_photo_id: foreignPhotoId }];
       else if (table === 'reference_photos' && options.photos) rows = [{ id: photoId, user_id: 'profile-a', name: 'A object', storage_path: options.photoPath || 'profile-a/photo.png' }, { id: foreignPhotoId, user_id: 'profile-b', name: 'B object', storage_path: 'profile-b/photo.png' }];
       else if (table === 'memories') rows = [{ user_id: 'profile-a', content: 'A memory' }];
       else if (table === 'health_info') rows = [{ user_id: 'profile-a', conditions: 'A condition' }];
@@ -47,7 +54,7 @@ function fixture(options = {}) {
     }
     return q;
   }
-  const session = { auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
+  const session = { auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
   const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: 'rpc', name, args }); return { data: !options.claimRevoked, error: options.rpcError ? { message: 'PRIVATE RPC error' } : null }; } };
   const auth = load('lib/companion-authorization.ts', { 'server-only': {}, '@/lib/supabase/server': { createServerSupabaseClient: async () => session }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
   const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
@@ -56,11 +63,11 @@ function fixture(options = {}) {
     if (options.modelError) throw new Error('PRIVATE model error');
     if (options.beforeReply) await options.beforeReply();
     if (options.photoCalls && responseCount === 1) return { id: 'response', output_text: '', output: options.photoCalls.map(id => ({ type: 'function_call', name: 'get_reference_photo_image', call_id: 'call', arguments: JSON.stringify({ photo_id: id }) })) };
-    return { id: 'response', output_text: 'Safe reply', output: [] };
+    return { id: 'response', output_text: options.reply || 'Safe reply', output: [] };
   } }; } }
   const photoHelper = load('lib/companion-reference-photo.ts', { 'server-only': {} });
-  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
-  const route = load('app/api/chat/route.ts', { '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: {} } });
+  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
+  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: {} } });
   function post({ profileId, message = 'Question', image } = {}) {
     const body = new FormData(); body.append('message', message);
     if (profileId !== undefined) body.append('profileId', profileId);
@@ -149,7 +156,7 @@ test('reference photos retain allowlist, profile path, MIME and one-image restri
 });
 
 test('attachments are bounded and MIME/signature validated before model or persistence', async () => {
-  for (const image of [new File(['bad'], 'bad.png', { type: 'image/png' }), new File([png], 'bad.txt', { type: 'text/plain' }), new File([], 'empty.png', { type: 'image/png' }), new File([Buffer.alloc(5*1024*1024+1)], 'large.png', { type: 'image/png' }), 'malformed']) {
+  for (const image of [new File(['bad'], 'bad.png', { type: 'image/png' }), new File([png], 'bad.txt', { type: 'text/plain' }), new File([], 'empty.png', { type: 'image/png' }), new File([Buffer.alloc(2*1024*1024+1)], 'large.png', { type: 'image/png' }), 'malformed']) {
     const f = fixture(); assert.equal((await f.post({ image })).status, 400); assert.equal(f.modelInputs.length, 0); assert.ok(!f.events.some(e => e.action === 'rpc'));
   }
   const f = fixture(); assert.equal((await f.post({ message: '', image: new File([png], 'valid.png', { type: 'image/png' }) })).status, 200);
@@ -195,7 +202,9 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     assert.equal(nodes.some(n => n.type === 'logout-control'), mode === 'end-user');
     effects.forEach(effect => effect());
     nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
+    nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
     await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(calls.filter(c => c.options?.method === 'POST').length, 1);
     assert.equal(calls[0].url, mode === 'caregiver' ? '/api/chat?profileId=profile-a' : '/api/chat');
     const form = calls.find(c => c.options?.method === 'POST').options.body;
     assert.equal(form.get('profileId'), mode === 'caregiver' ? 'profile-a' : null);
@@ -288,4 +297,49 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       states[1] = [{ sender: 'assistant', text: 'First reply' }]; render(); assert.equal(scrolls, 0);
     }
   }
+});
+
+test('large private originals stay intact for vision while live/history display payloads are bounded', async () => {
+  const pixels = Buffer.alloc(1200 * 1200 * 3);
+  let seed = 7; for (let i = 0; i < pixels.length; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; pixels[i] = seed >>> 24; }
+  const original = await sharp(pixels, { raw: { width: 1200, height: 1200, channels: 3 } }).png().toBuffer();
+  assert.ok(original.length > 2 * 1024 * 1024 && original.length <= 5 * 1024 * 1024);
+  for (const user of [{ id: 'anonymous-a', is_anonymous: true }, { id: 'caregiver', is_anonymous: false }]) {
+    const f = fixture({ user, photos: true, historicalPhoto: true, photoCalls: [photoId], storageBytes: original });
+    const live = await f.post(user.is_anonymous ? {} : { profileId: 'profile-a' });
+    assert.equal(live.status, 200); const text = await live.text(); assert.ok(Buffer.byteLength(text) < 4_000_000);
+    assert.ok(JSON.stringify(f.modelInputs).includes(original.toString('base64')));
+    const payload = JSON.parse(text); assert.ok(Buffer.from(payload.referencePhoto.dataUrl.split(',')[1], 'base64').length <= 2 * 1024 * 1024);
+    const historical = await f.historicalRoute.GET(new Request('http://localhost/api/chat/messages/'+messageId+'/reference-photo'+(user.is_anonymous ? '' : '?profileId=profile-a')), { params: Promise.resolve({ messageId }) });
+    assert.equal(historical.status, 200); assert.ok(Buffer.byteLength(await historical.text()) < 4_000_000);
+  }
+});
+
+test('display conversion failure preserves text, association and one atomic exchange without a retry error', async () => {
+  const f = fixture({ photos: true, historicalPhoto: true, photoCalls: [photoId], displayFailure: true });
+  const response = await f.post(); assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { reply: 'Safe reply' });
+  const writes = f.events.filter(e => e.action === 'rpc'); assert.equal(writes.length, 1); assert.equal(writes[0].args.p_reference_photo_id, photoId);
+  assert.equal(writes[0].args.p_assistant_message, 'Safe reply');
+  const historical = await f.historicalRoute.GET(new Request('http://localhost/api/chat/messages/'+messageId+'/reference-photo'), { params: Promise.resolve({ messageId }) });
+  assert.equal(historical.status, 404); assert.equal(await historical.text(), JSON.stringify({ error: 'Photo unavailable.' }));
+});
+
+test('large legacy history and model output stay within full JSON response budgets', async () => {
+  const f = fixture({ historyText: '"'.repeat(3_000_000), reply: '\\'.repeat(3_000_000) });
+  const history = await f.route.GET(new Request('http://localhost/api/chat'));
+  assert.equal(history.status, 200); assert.ok(Buffer.byteLength(await history.text()) < 4_000_000);
+  const post = await f.post(); assert.equal(post.status, 200); const payload = await post.text(); assert.ok(Buffer.byteLength(payload) < 4_000_000);
+  assert.equal(JSON.parse(payload).reply, f.events.find(e => e.action === 'rpc').args.p_assistant_message);
+  const rejected = fixture(); assert.equal((await rejected.post({ message: 'x'.repeat(100_001) })).status, 400); assert.equal(rejected.modelInputs.length, 0);
+});
+
+test('oversized streaming multipart is cancelled before model/persistence; transport boundary stays at 2 MiB', async () => {
+  const f = fixture(); let cancelled = false;
+  const stream = new ReadableStream({ start(controller) { controller.enqueue(new Uint8Array(4_000_001)); }, cancel() { cancelled = true; } });
+  const response = await f.route.POST(new Request('http://localhost/api/chat', { method: 'POST', body: stream, duplex: 'half', headers: { 'content-type': 'multipart/form-data; boundary=test' } }));
+  assert.equal(response.status, 400); assert.equal(cancelled, true); assert.equal(f.modelInputs.length, 0);
+  const exact = Buffer.concat([png, Buffer.alloc(2 * 1024 * 1024 - png.length)]);
+  assert.equal((await fixture().post({ image: new File([exact], 'boundary.png', { type: 'image/png' }) })).status, 200);
+  assert.equal((await fixture().post({ image: new File([exact, new Uint8Array(1)], 'over.png', { type: 'image/png' }) })).status, 400);
 });

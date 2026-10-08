@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { prepareCompanionChatImage } from "@/lib/companion-image-client";
+import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import CompanionLogout from "./companion-logout";
 
 type ChatMessage = {
@@ -29,6 +31,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const conversationEnd = useRef<HTMLDivElement>(null);
   const initiallyPositioned = useRef(false);
   const adjustInitialPhotos = useRef(true);
+  const sending = useRef(false);
 
   useEffect(() => {
     const stopAdjusting = () => { adjustInitialPhotos.current = false; };
@@ -106,7 +109,8 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   }, [profileId, mode]);
 
   const sendMessage = async () => {
-    if ((message.trim() === "" && !image) || isLoading) return;
+    if ((message.trim() === "" && !image) || isLoading || sending.current) return;
+    sending.current = true;
 
     const userMessage = message.trim();
     const selectedImage = image;
@@ -117,9 +121,12 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
     const formData = new FormData();
     if (mode === "caregiver") formData.append("profileId", profileId);
     formData.append("message", userMessage);
-    if (selectedImage) formData.append("image", selectedImage);
-
+    let preparing = true;
     try {
+      if (userMessage.length > 100_000) throw new Error("Message too large.");
+      if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
+      if ((await new Response(formData).blob()).size > IMAGE_PAYLOAD_BYTES - 1024) throw new Error("Request too large.");
+      preparing = false;
       const response = await fetch("/api/chat", { method: "POST", body: formData });
       if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("Could not send your message. Please try again.");
@@ -138,8 +145,11 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       setImage(null);
     } catch {
       setMessage(userMessage);
-      setError("Could not send your message. Please try again.");
+      setError(preparing
+        ? "Could not prepare your message. Use a JPEG, PNG or WebP image up to 5 MB and try a shorter message."
+        : "Could not send your message. Please try again.");
     } finally {
+      sending.current = false;
       setIsLoading(false);
     }
   };

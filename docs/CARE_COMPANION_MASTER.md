@@ -1,6 +1,6 @@
 # Care Companion — Master Project Document
 
-Last updated: 2026-10-07
+Last updated: 2026-10-08
 
 **Status: Core MVP complete; entering Study-Ready MVP.** This is the high-level current-state reference for development, thesis work, future Codex sessions, and study preparation. Implementation, forward migrations, and tests remain authoritative for technical details. This document describes repository state and the project owner's reported manual verification; it is not a fresh audit of remote infrastructure or live data.
 
@@ -72,7 +72,7 @@ The AI Constitution (`lib/constitution.ts`) specifies respectful short responses
 
 History loads the latest **100 messages**, reverses them into chronological display order, and uses the same recent text history for model input. Up to **20 most recent memories** enter context. Existing conversations initially position at the newest messages; late historical photo loads can adjust that initial position until user browsing begins. Subsequent updates do not continuously force-scroll someone reading older messages. Empty conversations behave normally.
 
-User image input supports nonempty JPEG/PNG/WebP up to 5 MiB with MIME/signature validation; the multipart body is bounded to 6 MiB. **Known limitation:** uploaded chat images are transient client/model input. Only text persists for those messages; reload cannot restore the upload or provide its pixels to later turns. Saved Reference Photos use a separate durable association described below.
+User image selections support nonempty JPEG/PNG/WebP originals up to 5 MiB; oversized selections are resized/compressed locally to at most 2 MiB before transmission. Server MIME/signature, decode and dimension validation remains authoritative; complete multipart bodies are bounded to 4,000,000 bytes. See [image compatibility](Companion_Image_Compatibility.md). **Known limitation:** uploaded chat images are transient client/model input. Only text persists for those messages; reload cannot restore the upload or provide its pixels to later turns. Saved Reference Photos use a separate durable association described below.
 
 Caregiver text matching the existing “my name is …” capture can update that owned profile's name; end-user mode cannot edit profile fields. The chat route reads memories but does not implement automatic memory extraction/write-back. A memories table is not evidence of a complete conversational learning feature.
 
@@ -82,12 +82,12 @@ Caregiver text matching the existing “my name is …” capture can update tha
 
 - Private bucket: `care-companion-reference-photos`; object paths have exactly two parts, `<profile-id>/<file-name>`.
 - Database enforces a maximum of ten metadata rows per profile, including concurrent inserts through a per-profile advisory transaction lock.
-- Bucket and application restrict supported MIME types to JPEG, PNG, WebP and size to 5 MiB. User chat uploads have additional signature checks; do not assume the saved-photo loader performs those same signature checks.
+- Bucket and application restrict supported MIME types to JPEG, PNG, WebP and size to 5 MiB. The saved-photo loader and chat upload both perform server signature/decode validation, with decoded dimension/pixel bounds.
 - The model sees only the authorized index (photo ID/name/description/location), not Storage paths. Tool requests must be valid photo IDs present in that request's allowlist.
 - At most one saved image is retrieved per chat request, with at most two tool rounds. The loader rechecks photo/profile matching, two-part path/profile prefix, MIME, size, and session-scoped Storage permission.
 - Metadata is treated as data rather than instructions. Tool guidance forbids transcribing visible credentials and requires honesty if retrieval fails. These prompt safeguards require adversarial/privacy testing; they are not a deterministic redaction filter.
 
-`messages.reference_photo_id` associates an assistant message with a same-profile photo. Composite/standalone foreign keys enforce scope and clear the association when the photo is deleted without removing message text. History returns message IDs and `hasReferencePhoto`, not photo IDs or private paths. `GET /api/chat/messages/[messageId]/reference-photo` verifies current authorization and the stored association, then returns only photo name and image data URL with `Cache-Control: no-store`. Text remains usable if an attachment is inaccessible or deleted.
+`messages.reference_photo_id` associates an assistant message with a same-profile photo. Composite/standalone foreign keys enforce scope and clear the association when the photo is deleted without removing message text. History returns message IDs and `hasReferencePhoto`, not photo IDs or private paths. `GET /api/chat/messages/[messageId]/reference-photo` verifies current authorization and the stored association, then returns only photo name and a bounded, at-most-2-MiB display derivative data URL with `Cache-Control: no-store`. Text remains usable if an attachment is inaccessible or deleted.
 
 **Known limitations:** this stores an association, not an image snapshot. Replacing the saved photo changes what historical messages display; exact version persistence is future work. Old messages lacking an association cannot be reliably backfilled. Historical image bytes are reconstructed for display, while subsequent model history uses message text rather than automatically replaying all saved image pixels.
 

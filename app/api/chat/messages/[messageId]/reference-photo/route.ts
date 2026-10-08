@@ -1,3 +1,5 @@
+import { createCompanionDisplayImage } from "@/lib/companion-image-server";
+import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { loadCompanionReferencePhoto } from "@/lib/companion-reference-photo";
 
@@ -18,7 +20,9 @@ export async function GET(request: Request, context: { params: Promise<{ message
     // The association is authoritative. Client photo IDs/paths never select an image.
     const photo = await loadCompanionReferencePhoto(access.supabase, access.profile.id, message.reference_photo_id);
     if (!photo) return unavailable();
-    return Response.json({ referencePhoto: { dataUrl: photo.dataUrl, name: photo.name } }, {
+    const payload = { referencePhoto: { dataUrl: await createCompanionDisplayImage(photo.bytes, photo.mime), name: photo.name.slice(0, 1024) } };
+    if (Buffer.byteLength(JSON.stringify(payload)) > IMAGE_PAYLOAD_BYTES) return unavailable();
+    return Response.json(payload, {
       headers: { "Cache-Control": "no-store" },
     });
   } catch { return unavailable(); }

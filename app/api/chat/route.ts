@@ -1,3 +1,5 @@
+import { validateCompanionImage, createCompanionDisplayImage } from "@/lib/companion-image-server";
+import { IMAGE_PAYLOAD_BYTES, TRANSPORT_IMAGE_BYTES } from "@/lib/companion-image-limits";
 import OpenAI from "openai";
 import { needsWebSearch } from "@/lib/router";
 import { buildContext } from "@/lib/buildContext";
@@ -22,6 +24,8 @@ type RetrievedReferencePhoto = {
   id: string;
   dataUrl: string;
   name: string;
+  bytes: Buffer;
+  mime: string;
 };
 
 const referencePhotoTool = {
@@ -155,7 +159,7 @@ async function getReferencePhotoToolOutput(
           },
         ],
       },
-      retrievedPhoto: { id: photo.id, dataUrl, name: photo.name },
+      retrievedPhoto: { id: photo.id, dataUrl, name: photo.name, bytes: photo.bytes, mime: photo.mime },
     };
   } catch {
     return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
@@ -170,8 +174,8 @@ function denied(status: number) {
   return json({ error: "Could not open Care Companion. Please try again." }, status);
 }
 
-const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-const CHAT_BODY_MAX_BYTES = IMAGE_MAX_BYTES + 1024 * 1024;
+const IMAGE_MAX_BYTES = TRANSPORT_IMAGE_BYTES;
+const CHAT_BODY_MAX_BYTES = IMAGE_PAYLOAD_BYTES;
 
 async function readChatForm(request: Request) {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("multipart/form-data;") || !request.body) {
@@ -202,11 +206,7 @@ async function readImage(image: FormDataEntryValue | null) {
   }
   const mime = image.type.toLowerCase();
   const bytes = Buffer.from(await image.arrayBuffer());
-  const valid = (mime === "image/jpeg" && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)
-    || (mime === "image/png" && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])))
-    || (mime === "image/webp" && bytes.subarray(0, 4).toString("ascii") === "RIFF"
-      && bytes.subarray(8, 12).toString("ascii") === "WEBP");
-  if (!valid) throw new Error("Invalid image.");
+  await validateCompanionImage(bytes, mime, IMAGE_MAX_BYTES);
   return `data:${mime};base64,${bytes.toString("base64")}`;
 }
 
@@ -300,14 +300,15 @@ export async function GET(request: Request) {
   if (!access.ok) return denied(access.status);
   try {
     const history = await loadConversationHistory(access.supabase, access.profile.id);
-    return json({
-      messages: history.map((item) => ({
-        id: item.id,
-        hasReferencePhoto: item.role === "assistant" && Boolean(item.reference_photo_id),
-        sender: item.role === "user" ? "user" : "assistant",
-        text: item.content,
-      })),
-    });
+    const messages = history.map(item => ({
+      id: item.id,
+      hasReferencePhoto: item.role === "assistant" && Boolean(item.reference_photo_id),
+      sender: item.role === "user" ? "user" : "assistant",
+      text: item.content.slice(0, 100_000),
+    }));
+    // Budget the actual wire representation, including old oversized rows.
+    while (messages.length && Buffer.byteLength(JSON.stringify({ messages })) > IMAGE_PAYLOAD_BYTES) messages.shift();
+    return json({ messages });
   } catch {
     return json({ error: "Could not load conversation. Please try again." }, 503);
   }
@@ -325,7 +326,7 @@ export async function POST(request: Request) {
   const image = formData.get("image");
   if (formData.getAll("profileId").length > 1 || formData.getAll("message").length !== 1
       || formData.getAll("image").length > 1
-      || typeof textValue !== "string" || (!textValue.trim() && !(image instanceof File))) {
+      || typeof textValue !== "string" || textValue.length > 100_000 || (!textValue.trim() && !(image instanceof File))) {
     return json({ error: "Enter a message or attach a supported image." }, 400);
   }
   const owned = await resolveCompanionAccess(formData.get("profileId"));
@@ -333,7 +334,7 @@ export async function POST(request: Request) {
   const profileId = owned.profile.id;
   let imageDataUrl: string | null;
   try { imageDataUrl = await readImage(image); }
-  catch { return json({ error: "Use a JPEG, PNG or WebP image up to 5 MB." }, 400); }
+  catch { return json({ error: "Could not read the prepared image. Please choose another JPEG, PNG or WebP image." }, 400); }
 
   try {
     const [
@@ -446,19 +447,30 @@ export async function POST(request: Request) {
     }
 
     const remainingToolCall = response.output.some((item) => item.type === "function_call");
-    const reply = response.output_text || (remainingToolCall
+    const rawReply = response.output_text || (remainingToolCall
       ? "I could not check the reference photo this time. Please try again or describe what you are looking at."
       : "I could not complete that response. Please try again.");
+    // Bound text before persistence so delivery and history retain identical text.
+    const reply = rawReply.slice(0, 100_000);
     const referencePhotoUsedForReply = response.output_text && !remainingToolCall
       ? retrievedReferencePhoto
       : null;
 
+    let referencePhoto: { dataUrl: string; name: string } | undefined;
+    if (referencePhotoUsedForReply) {
+      try {
+        referencePhoto = {
+          dataUrl: await createCompanionDisplayImage(referencePhotoUsedForReply.bytes, referencePhotoUsedForReply.mime),
+          name: referencePhotoUsedForReply.name.slice(0, 1024),
+        };
+      } catch { /* A display failure must not fail or duplicate an exchange. */ }
+    }
+    let payload = JSON.stringify({ reply, ...(referencePhoto ? { referencePhoto } : {}) });
+    if (Buffer.byteLength(payload) > IMAGE_PAYLOAD_BYTES) payload = JSON.stringify({ reply });
+    // Prepare bounded delivery BEFORE the final authorized write. No fallible
+    // transformation runs after persistence; retain the photo association on failure.
     await saveExchange(owned, textValue, reply, referencePhotoUsedForReply?.id || null);
-
-    return json({
-      reply,
-      ...(referencePhotoUsedForReply ? { referencePhoto: { dataUrl: referencePhotoUsedForReply.dataUrl, name: referencePhotoUsedForReply.name } } : {}),
-    });
+    return new Response(payload, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   } catch {
     return json({ error: "The Companion could not complete that request. Please try again." }, 503);
   }

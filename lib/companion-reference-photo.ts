@@ -1,5 +1,6 @@
 import "server-only";
 
+import { validateCompanionImage } from "./companion-image-server";
 import type { CompanionAccess } from "@/lib/companion-authorization";
 
 /** Used by live tool retrieval and historical attachments; never returns paths. */
@@ -19,12 +20,15 @@ export async function loadCompanionReferencePhoto(
     if (storageError || !image || image.size > 5 * 1024 * 1024) return null;
     const mime = image.type.toLowerCase();
     if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) return null;
+    const bytes = Buffer.from(await image.arrayBuffer());
+    await validateCompanionImage(bytes, mime);
     return {
+      bytes, mime,
       id: photo.id as string,
       name: photo.name as string,
       description: photo.description as string | null,
       location: photo.location as string | null,
-      dataUrl: `data:${mime};base64,${Buffer.from(await image.arrayBuffer()).toString("base64")}`,
+      dataUrl: `data:${mime};base64,${bytes.toString("base64")}`,
     };
   } catch { return null; }
 }
