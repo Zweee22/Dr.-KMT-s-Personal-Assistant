@@ -1,0 +1,245 @@
+# Care Companion — Master Project Document
+
+Last updated: 2026-10-07
+
+**Status: Core MVP complete; entering Study-Ready MVP.** This is the high-level current-state reference for development, thesis work, future Codex sessions, and study preparation. Implementation, forward migrations, and tests remain authoritative for technical details. This document describes repository state and the project owner's reported manual verification; it is not a fresh audit of remote infrastructure or live data.
+
+## 1. Project Overview
+
+Care Companion is a Master's thesis prototype that gives an older adult a simple, personalized AI Companion. A caregiver configures factual information about that person; the older user interacts with the Companion without managing a conventional account or dashboard.
+
+**Caregiver → End User → Individual Companion**
+
+Each profile has its own context, history, and saved Reference Photos. The caregiver can also open that person's Companion for testing and assistance. The research prototype is not a production healthcare product, medical record system, or substitute for professional care. The existing product brief proposes five caregiver/end-user pairs for evaluation; this is a study sample, not an application capacity limit or a claim that recruitment has occurred.
+
+## 2. Product Principles
+
+- Keep interaction simple, respectful, and accessible for older users.
+- Let caregivers manage factual context; define Companion behavior centrally through system instructions rather than caregiver-created personalities.
+- Keep caregiver configuration and end-user interaction separate.
+- Preserve privacy and isolation between profiles and households.
+- Minimize the older user's authentication burden while retaining authorization checks.
+- Exclude sensitive credentials from normal AI context. A saved photo must not become a way to disclose a visible password or PIN.
+- Do not represent AI conversation as verification of real-world actions. A future medication feature may record a user's confirmation, but cannot verify ingestion.
+- Preserve working functionality and build the smallest approved increment.
+
+These are product principles, not guarantees that model responses will always comply. Production and study review must assess actual behavior.
+
+## 3. User Roles
+
+| Role | Implemented capabilities and boundary |
+| --- | --- |
+| Caregiver | Permanent Supabase email/password account; sign-up/login; caregiver dashboard; creation and management of up to two profiles through the current UI; factual configuration, photos, access configuration, and access to an owned profile's Companion. |
+| End user | Older user entering through a pairing URL/Joker QR and a caregiver-chosen 4–6 digit PIN; genuine Supabase anonymous Auth identity; access to the currently mapped profile's Companion only. No caregiver dashboard privileges. |
+
+**Implemented:** one active end-user Auth identity per profile. The nullable `profiles.end_user_auth_id` has a uniqueness constraint, so one identity cannot map to multiple profiles. “Anonymous” means no conventional email/password account; it still has a verified Supabase session and uses the `authenticated` database role. It does not mean unrestricted unauthenticated access.
+
+**Known limitation:** the two-profile maximum is a UI/query guard, not a database-enforced per-caregiver maximum. End-user device access is intentionally single-identity, not simultaneous multi-device support.
+
+## 4. Current User Journeys
+
+**Caregiver:** sign up/log in → select or create a person → About, Health & Healthcare, Home & Services → upload Reference Photos → Companion Access → configure PIN → copy pairing link or display/download QR. Configuration sections can be revisited; there is no requirement to complete every optional field before use.
+
+**End user:** scan Joker QR/open `/companion/<pairing-id>` → enter PIN → personalized Companion → chat, recent history, user image input, and saved photos → optional Log out. A still-valid mapped cookie session bypasses PIN entry when revisiting its own pairing route. The pairing page does not reveal profile identity before authorization.
+
+**Device transfer:** Log out → confirm → release server mapping and clear local session → PIN entry → another unsigned device uses the same QR/link and PIN. History and saved photos remain with the profile.
+
+**Known limitation — abandoned session:** closing a browser/private session without Logout can destroy the local anonymous session while leaving the server mapping active. A new device then cannot claim the profile. Current recovery is caregiver PIN change/reset, which clears the mapping while preserving the pairing ID/link/QR. An explicit caregiver **Disconnect Device** action is a Study-Ready task, not implemented functionality.
+
+## 5. Caregiver Configuration
+
+The People dashboard manages the selected person's five sections. Fields below reflect current UI and schema, rather than proposed future forms.
+
+| Section | Implemented information |
+| --- | --- |
+| About | Full name (required), preferred name, date of birth, gender, primary language, other languages (stored as an array), notes. |
+| Health & Healthcare | Health conditions, medications, allergies, important medical notes; family doctor (name, practice/clinic, phone, address); specialists (name, specialty, clinic/hospital, phone, address, notes); pharmacy (name, phone, address, notes); emergency contacts (name, relationship, phone, alternative phone, notes). |
+| Home & Services | Home address, home type, floor, elevator, home notes; internet provider/service phone, Wi-Fi network name and password; electricity, gas, and water provider/service phone/notes; other notes. |
+| Reference Photos | Up to ten saved photos per profile, with required name, optional description/location, and private image upload; editing/replacement and deletion. |
+| Companion Access | Set/change a 4–6 digit PIN, view configured access status, copy/select pairing URL, view QR, download PNG, revoke access. The stored PIN cannot be retrieved. |
+
+`lib/buildContext.ts` combines the AI Constitution, basic profile fields, health information, healthcare and emergency contacts, home/service information, and recent stored memories. The chat route selects only the intended context columns. Reference Photo metadata is appended separately as a tool-selection index.
+
+**Important exclusions and differences:** Wi-Fi password is deliberately absent from chat's SELECT and context-builder type/output. Pairing credentials, Auth/session secrets, and access-row internals are not model context. Other languages are editable/stored but are not selected into the current shared profile context; primary language is included. Legacy `doctor_visit_frequency` and free-text `emergency_contact` can still enter context, although the new UI uses structured contacts and does not edit those legacy fields. Free-text notes are contextual data, not a new configurable personality system.
+
+## 6. Companion Chat
+
+**Implemented:** caregiver and end-user modes share `app/assistant/assistant-client.tsx`, `/api/chat`, the same context builder, and model pipeline. `/assistant` is caregiver-only; the parent uses `/companion/[pairingId]`. `lib/companion-authorization.ts` verifies the session with `getUser()`: caregivers request an owned profile; end users resolve exclusively from their current mapping. Client UI mode or a supplied profile ID never establishes authorization. Parent requests omit profile IDs, and parent page rendering additionally checks the exact active pairing target.
+
+The server uses the OpenAI **Responses API**, with **`gpt-4.1` hard-coded in the current chat route**, for text and image understanding. A keyword router conditionally enables `web_search_preview`; this is a heuristic, not comprehensive current-information detection. Saved-photo retrieval is a bounded function tool. Responses are returned as completed JSON rather than token streaming.
+
+The AI Constitution (`lib/constitution.ts`) specifies respectful short responses, incremental teaching, stored-context personalization, no diagnosis/invented medical facts, and honesty about missing information. It currently defaults time interpretation to Myanmar Time unless the caregiver specifies otherwise, and normally suppresses web citations unless asked. These defaults need review for the actual study population; there is no structured timezone configuration in the current forms.
+
+History loads the latest **100 messages**, reverses them into chronological display order, and uses the same recent text history for model input. Up to **20 most recent memories** enter context. Existing conversations initially position at the newest messages; late historical photo loads can adjust that initial position until user browsing begins. Subsequent updates do not continuously force-scroll someone reading older messages. Empty conversations behave normally.
+
+User image input supports nonempty JPEG/PNG/WebP up to 5 MiB with MIME/signature validation; the multipart body is bounded to 6 MiB. **Known limitation:** uploaded chat images are transient client/model input. Only text persists for those messages; reload cannot restore the upload or provide its pixels to later turns. Saved Reference Photos use a separate durable association described below.
+
+Caregiver text matching the existing “my name is …” capture can update that owned profile's name; end-user mode cannot edit profile fields. The chat route reads memories but does not implement automatic memory extraction/write-back. A memories table is not evidence of a complete conversational learning feature.
+
+## 7. Reference Photo Architecture
+
+**Implemented path:** caregiver private upload → per-profile metadata index → model requests a saved image only when useful → server validates the request and reauthorizes profile/photo/Storage access → private image becomes vision input → optional display with assistant response → opaque photo association persists for history.
+
+- Private bucket: `care-companion-reference-photos`; object paths have exactly two parts, `<profile-id>/<file-name>`.
+- Database enforces a maximum of ten metadata rows per profile, including concurrent inserts through a per-profile advisory transaction lock.
+- Bucket and application restrict supported MIME types to JPEG, PNG, WebP and size to 5 MiB. User chat uploads have additional signature checks; do not assume the saved-photo loader performs those same signature checks.
+- The model sees only the authorized index (photo ID/name/description/location), not Storage paths. Tool requests must be valid photo IDs present in that request's allowlist.
+- At most one saved image is retrieved per chat request, with at most two tool rounds. The loader rechecks photo/profile matching, two-part path/profile prefix, MIME, size, and session-scoped Storage permission.
+- Metadata is treated as data rather than instructions. Tool guidance forbids transcribing visible credentials and requires honesty if retrieval fails. These prompt safeguards require adversarial/privacy testing; they are not a deterministic redaction filter.
+
+`messages.reference_photo_id` associates an assistant message with a same-profile photo. Composite/standalone foreign keys enforce scope and clear the association when the photo is deleted without removing message text. History returns message IDs and `hasReferencePhoto`, not photo IDs or private paths. `GET /api/chat/messages/[messageId]/reference-photo` verifies current authorization and the stored association, then returns only photo name and image data URL with `Cache-Control: no-store`. Text remains usable if an attachment is inaccessible or deleted.
+
+**Known limitations:** this stores an association, not an image snapshot. Replacing the saved photo changes what historical messages display; exact version persistence is future work. Old messages lacking an association cannot be reliably backfilled. Historical image bytes are reconstructed for display, while subsequent model history uses message text rather than automatically replaying all saved image pixels.
+
+## 8. Authentication & Pairing Architecture
+
+Caregivers use permanent Supabase Auth accounts and SSR cookie sessions. Parent pairing uses the existing URL route plus PIN, followed by a verified anonymous session.
+
+**Pairing ID:** 32 cryptographically random PostgreSQL `pgcrypto` bytes, encoded as canonical unpadded base64url (43 characters), unique and non-null per active access row. The migration explicitly checks for `extensions.gen_random_bytes(integer)`. The identifier selects a profile; possessing it alone grants no access. It may appear in a URL/QR, but should still be handled as a private navigational link rather than shared in logs or analytics unnecessarily.
+
+**PIN:** caregiver-chosen ASCII digit string of length 4–6; leading zeros survive. The server computes HMAC-SHA-256 using dedicated server-only `COMPANION_ACCESS_CODE_HMAC_KEY` (minimum 32 UTF-8 bytes). The database stores an exact 32-byte verifier, not plaintext. Verifiers are not globally unique: different profiles may share a PIN. Verification always targets the pairing ID's row, never a global verifier lookup. Key changes need an explicit credential migration/reissue plan; current rows depend on the configured key.
+
+**Redemption sequence:** global admission → private target lookup and target admission → PIN validation/HMAC → target-specific precheck → establish/reuse session only after precheck → verify anonymous identity through Auth → atomic database claim → publish new SSR session cookies only after success. A permanent caregiver session is not replaced. Unverifiable existing Auth cookies prevent silent replacement. Failed newly created identities are cleaned up best effort; ambiguous claims are reconciled against the verified identity/target before recovery.
+
+**Persistent limits:** singleton global row permits 100 submissions per 15-minute fixed window across the MVP. Each existing target permits five submissions per 15-minute fixed window in its access row. Database wall-clock time is authoritative; row locking serializes concurrent admission. Unknown identifiers allocate no per-target rows. Infrastructure failure fails closed. Later failures and successes do not roll back/reset admitted budgets; PIN changes and release do not reset them. Revoke deletes the target and its budget. This is an MVP-wide safeguard that can deny service to all users when saturated, not production-scale abuse protection. No IP limiter exists because a trusted client-IP source has not been established.
+
+**Atomic lifecycle:** claim locks the profile before rechecking its access row, verifier, credential generation, unmapped state, and genuine non-deleted anonymous Auth identity. Concurrent claims cannot overwrite a mapping. Every PIN set rotates the generation marker, even for the same PIN; stale prechecks cannot survive PIN change or revoke/recreation. PIN change clears the mapping and refreshes issuance while preserving the pairing ID. Revoke clears mapping and deletes the access row; new configuration creates a new pairing ID.
+
+Redemption/logout require a valid serialized same-origin Origin. Production compares it to the canonical request URL and ignores development hosts. Development compensates for Next.js LAN URL normalization using the incoming Host, only localhost/loopback or exact `DEV_ALLOWED_ORIGINS` hosts, and matching protocol/port. Forwarded headers cannot authorize an alternate origin. Missing, malformed, or cross-origin requests fail closed. This must be revalidated for any production proxy topology rather than adding blind forwarded-header trust.
+
+Logout verifies the current anonymous identity, releases only its mapping, then signs out locally and expires project-scoped cookies. Release preserves PIN, pairing ID, budgets, history, and photos. If release cannot be confirmed, the UI keeps the session and returns a generic error. Normal logout does not delete Auth users. The secondary parent-only sticky `⋯` disclosure has labelled keyboard support and minimum 48px targets; confirmation/Cancel remain explicit.
+
+## 9. Database & Storage Architecture
+
+Profile IDs are text; Auth identities are UUIDs. Many child tables use the legacy column name `user_id` to mean **profile ID**, not Auth UID.
+
+| Structure | Current role/relationships |
+| --- | --- |
+| `profiles` | Personal details; caregiver Auth foreign key; nullable unique end-user Auth mapping. Mapping writes reserved for trusted paths. |
+| `health_info` | One row per profile (`user_id` unique); health text and retained legacy fields. |
+| `healthcare_contacts` | Per-profile family doctor/specialist/pharmacy records. |
+| `emergency_contacts` | Per-profile named contacts and phone/relationship/notes. |
+| `home_services` | One row per profile; home, internet/Wi-Fi and utility information, including the separately excluded password. |
+| `memories` | Profile-linked type/content/timestamp rows; recent rows feed context. |
+| `messages` | Profile-scoped role/content/timestamp history, plus nullable assistant-only saved-photo association. Profile deletion sets message profile reference to NULL rather than necessarily deleting history. |
+| `reference_photos` | Profile-owned descriptive metadata and private Storage path, timestamps, path constraints, and ten-row cap. |
+| `companion_access_codes` | Private one-row-per-profile access configuration: verifier, pairing ID, issuance/update times, credential version, target limiter state. |
+| `companion_redemption_global_limit` | Private singleton bounded admission state, shared across server instances. |
+
+Auth accounts/sessions belong to Supabase Auth; image objects belong to private Supabase Storage. Most configuration children cascade with profile deletion. Message orphan behavior and independent Storage object lifecycle need explicit retention/deletion review before study use; a foreign key does not prove full erasure of all data or objects.
+
+**Migration interpretation:** the tracked migration sequence extends an existing prototype database; it does not contain complete original CREATE TABLE definitions for all baseline tables (notably profiles, health_info, messages). Old unassigned profiles/messages and legacy health fields must not be mistaken for current onboarding design. `main-user`/`wife` concepts in the early brief are historical, not the active authorization model. A fresh-environment bootstrap/backup plan should verify the missing baseline rather than assume migration files alone rebuild everything.
+
+## 10. Security Model
+
+**Implemented protections:**
+
+- RLS restricts caregiver CRUD to owned profiles and mapped end-user SELECT to the currently mapped profile/context/history/photos. Anonymous accounts are excluded from caregiver policies and page entry.
+- Browser roles cannot write `end_user_auth_id`; profile creation/edit grants enumerate allowed columns. Private access/limiter tables have RLS and no browser direct privileges.
+- Trusted set/revoke/admit/precheck/claim/release/message RPCs use established privileged patterns: explicit validation, `SECURITY DEFINER` where needed, empty `search_path`, fully qualified objects, and execution restricted to `service_role` rather than PUBLIC/anon/authenticated.
+- End-user persistence independently locks/rechecks the expected mapping and authoritative anonymous identity, then inserts one user/assistant pair atomically. Saved-photo IDs must match the profile. Lost authorization fails without either half or a privileged fallback; generated reply is withheld on persistence failure. Caregiver persistence remains session-scoped ordinary inserts.
+- TRUNCATE was revoked from PUBLIC/anon/authenticated on profiles, health_info, contacts, home_services, memories, messages, and reference_photos. Ordinary required CRUD/RLS remains intact.
+- Private Storage enforces profile-prefixed reads and caregiver-only mutation. Application authorization and image limits complement Storage policies.
+- Server-only modules hold HMAC, OpenAI, and privileged Supabase credentials. Browser Supabase public configuration is not a service-role secret. Access status exposes only configured state/pairing identifier to an authorized caregiver.
+- Pairing failures avoid ordinary target/profile/claim-state disclosure; generic rate-limit and unavailable responses are distinct. Sensitive route responses use no-store; parent entry adds no-index/no-referrer protections. There is no temporary redemption stage logging.
+
+**Known security/privacy backlog — Study-Ready review:**
+
+1. `home_services.wifi_password` is excluded from AI context, but mapped end-user row SELECT plus existing table-level SELECT can still expose that column directly. Context omission is not a database confidentiality boundary. Audit and narrow this privilege/storage design without breaking caregiver editing.
+2. Audit production secrets, proxy/origin configuration, cookies/HTTPS, headers, Auth redirects, anonymous Auth abuse controls, provider quotas, and production logging/analytics. Current global limiter is insufficient as a complete denial-of-service/abuse design.
+3. Establish study consent, data minimization, provider processing/retention expectations, backup/erasure procedures, and access to real personal/health information. Authorized context/images are sent to OpenAI; private Storage does not mean data never leaves Supabase.
+4. Review free-text/prompt injection and visible-image credential safeguards, medical safety, factual reliability, timezone behavior, and sensitive model output. Prompt instructions alone do not enforce all desired guarantees.
+5. Review abandoned sessions, orphan anonymous identities after exceptional provider failures, session recovery/expiry, orphan messages/Storage, and database bootstrap completeness.
+
+Core MVP completion is not a claim of production security certification, regulatory compliance, clinical effectiveness, or completed study approval.
+
+## 11. Joker Card / QR Design
+
+**Joker QR → pairing URL → PIN → Companion**
+
+The physical card is a simple entry aid. Current software displays the caregiver QR beside the copyable link using their single shared URL source: dashboard origin plus `/companion/<pairing-id>`. QR generation is local through `qrcode.react`, with no external QR service. Payload contains only that complete URL; never PIN, verifier, profile information, Auth UID, or session token.
+
+On-screen QR is black/white, 288px, Q error correction, four-module quiet zone. Primary download is an exact 1024×1024 PNG with a neutral filename. PIN change preserves URL/QR; revoke invalidates the target; configuring new access produces a new QR. A downloaded old image cannot be recalled, but its revoked URL cannot pair. Plain HTTP LAN clipboard restrictions retain the selectable manual-copy fallback. Physical graphic design, printable card layout, and card-export infrastructure are not implemented.
+
+## 12. Current Technology Stack
+
+Versions below are package.json declarations; caret ranges can resolve newer compatible versions through package-lock.json.
+
+| Component | Current declaration/use |
+| --- | --- |
+| Next.js / React | Next.js `16.2.9`, React/React DOM `19.2.4`; App Router, client/server components, route handlers, SSR cookies/session proxy. |
+| Supabase | `@supabase/supabase-js ^2.110.0`, `@supabase/ssr ^0.8.0`; Postgres, Auth, private Storage, RLS, service-only RPCs. |
+| OpenAI | SDK `^6.45.0`; Responses API, `gpt-4.1`, vision and conditional web search. |
+| TypeScript | `^5`; strict project type checking through `npx tsc --noEmit`. |
+| Styling/lint | Tailwind CSS `^4`, ESLint `^9`, eslint-config-next `16.2.9`. |
+| QR | `qrcode.react 4.2.0`, local SVG display/canvas PNG export. |
+| Tests/tooling | Node test runner, TypeScript transpilation/VM dependency mocks; SQL security tests; npm/package-lock; Git workflow. |
+
+**Deployment status:** local development and physical LAN testing are verified. Production deployment is the next phase; no completed Vercel deployment is asserted. PWA manifest/service worker/installability/push are not implemented.
+
+## 13. Testing & Verification
+
+Focused Node suites in [`../tests/`](../tests/) cover authorization/context isolation, redemption/limiter ordering, anonymous identity boundaries, SSR cookie publication, origin checks including LAN/proxy spoofing, release/logout, saved-photo history, caregiver QR lifecycle/PNG export, and initial-scroll behavior. They use mocked dependencies and do not substitute for live integration or concurrency testing.
+
+Rollback-oriented SQL suites in [`../supabase/tests/`](../supabase/tests/) cover redemption, message persistence, and saved-photo constraints/authorization/atomicity. Existing phase documents record live SQL, concurrent-connection, HTTP/model/Storage checks and disposable-fixture cleanup. Do not rerun them against legitimate profiles or assume cleanup from an old report proves today's live state.
+
+Routine checks: `npx tsc --noEmit`, `npm run lint`, `node --test tests/companion-*.test.mjs`, and `git diff --check`. No npm test script is currently defined. Counts are deliberately omitted so this reference remains maintainable.
+
+**Manually verified by the project owner:** real-phone QR scan → PIN → personalized Companion context → persistent chat history → saved Reference Photo display and persistence → Logout → same QR/PIN re-pairing with prior history. Session reload persistence also passed. Latest polish verification passed for downloaded PNG scanning, long-history initial positioning, browsing without forced scroll, saved-photo behavior, sticky phone options menu, and secondary logout confirmation.
+
+## 14. Core MVP Status
+
+**Complete.** The caregiver can configure individual factual profiles, private photos, PIN access and QR entry; an older user can pair a device, use personalized multimodal chat, recover recent text/saved-photo history on reload, and release the device through logout. The single-device mapping and caregiver recovery path are deliberate current constraints. Completion refers to these verified core flows, not completion of the Study-Ready backlog below.
+
+## 15. Study-Ready MVP Pipeline
+
+The approved order is:
+
+1. **Master project document — current task.** Consolidate current architecture, limits, and scope in this file.
+2. **Production deployment.** Establish hosted HTTPS operation and environment-specific configuration; verify real-device access.
+3. **Production security/privacy audit and known cleanup.** Review the actual deployed boundaries and resolve known risks before study use, including Wi-Fi password privileges and data handling.
+4. **PWA foundation/installability.** Add installation/device foundation after hosting; no push/reminder functionality implied.
+5. **Caregiver Disconnect Device.** Explicit recovery/release without forcing a PIN change; not yet implemented.
+6. **Copy assistant response.** Simple user-facing copying; not yet implemented.
+7. **Additional Information / caregiver-defined knowledge.** Preserve structured configuration while potentially adding caregiver-defined **Title + Information** entries. Direction recorded, design/implementation still pending; not caregiver-defined personality.
+8. **Final real-device regression.** Repeat caregiver and parent lifecycle/history/photo/recovery checks on intended study devices and deployed environment.
+9. **Feature freeze → user study.** Stabilize the evaluated version and proceed with study preparation/approval and evaluation.
+
+## 16. Post-MVP / Product & Research Roadmap
+
+**Future / not implemented:** medication schedules; PWA push notifications; explicit medication confirmation/history; possible native Share; durable user-uploaded chat images; improved expiration/session recovery; possible multi-device support; exact saved Reference Photo version persistence; DB-level two-profile enforcement; password recovery UX; further elderly-user UX testing/refinement.
+
+For medication reminders, the system may record **“user confirmed taken”**, never verified ingestion. It must not improvise dose changes or missed-dose medical advice. Scheduling, notification delivery, confirmation semantics, and clinical safety require explicit design rather than inference from current medication text fields.
+
+## 17. Deliberate Scope Boundaries
+
+Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation and images; voice controls, medication automation, push reminders, card-layout tooling, and simultaneous multi-device access must not be inferred from the product vision.
+
+## 18. Development Workflow
+
+**Scope → inspect → decide → implement → test → commit → push → next task**
+
+ChatGPT/product discussion handles direction, UX, architecture, and thesis/evaluation reasoning. Codex handles repository inspection, implementation, debugging, tests, and local Git work. Preserve working functionality, limit changes to approved scope, and avoid unrelated redesign/refactoring. Commit and push are separate actions requiring the owner's instruction; successful tests do not authorize starting the next feature.
+
+Read applicable AGENTS.md guidance. In particular, this repository requires reading relevant installed Next.js guides before writing framework code because version-specific behavior matters. Apply database changes as new forward migrations; protect legitimate live sessions/data and prefer rollback-only fixtures for security verification. Update this master when architecture/current status changes, without copying secrets or personal study data into documentation.
+
+## 19. Production / Deployment Notes
+
+Deployment is the next phase. Hosted HTTPS provides a reachable secure application; PWA work adds installability/device capabilities. They are distinct. Vercel may be considered, but neither it nor Cloudflare is assumed to be already configured or required.
+
+Before selecting deployment settings, inspect actual Next.js host/proxy behavior, Supabase Auth redirect/Site URLs, server-only secret provisioning, cookie behavior, model/Storage connectivity, and operating limits. Keep machine-specific development origins in ignored `.env.development.local`; never track local LAN addresses or reuse temporary LAN settings as production defaults. The project owner reports temporary Supabase LAN URL settings restored after phone tests.
+
+Introduce security infrastructure in response to concrete production requirements and threats rather than complexity alone. Deployment must be followed by the approved security/privacy review and final real-device regression before study freeze.
+
+## Source Map and Documentation Discrepancies
+
+Primary repository anchors for future work:
+
+- Product/UI: [`Project_Scope.md`](Project_Scope.md), [`../app/dashboard/`](../app/dashboard/), [`../app/assistant/`](../app/assistant/), [`../app/companion/`](../app/companion/).
+- Context/model: [`../lib/constitution.ts`](../lib/constitution.ts), [`../lib/buildContext.ts`](../lib/buildContext.ts), [`../lib/router.ts`](../lib/router.ts), [`../app/api/chat/route.ts`](../app/api/chat/route.ts).
+- Authorization/pairing: [`../lib/companion-authorization.ts`](../lib/companion-authorization.ts), access-PIN/redemption/pairing-session/logout/request-origin helpers in `lib`, caregiver access API and parent redeem/logout routes.
+- Database: [`../supabase/migrations/`](../supabase/migrations/) in filename order, especially mapping protection, anonymous caregiver exclusion, pairing/redemption, trusted message persistence, and saved-photo history migrations. Later definitions supersede earlier RPCs/policies.
+- Feature detail: [`Companion_Redemption_Backend.md`](Companion_Redemption_Backend.md), [`Companion_Pairing_Flow.md`](Companion_Pairing_Flow.md), [`Companion_Logout.md`](Companion_Logout.md), [`Companion_Pairing_QR.md`](Companion_Pairing_QR.md), [`Reference_Photo_History.md`](Reference_Photo_History.md).
+- Stack/verification: [`../package.json`](../package.json), package-lock.json, next.config.ts, session proxy/Supabase helpers, Node suites and SQL suites linked above.
+
+**Meaningful discrepancies:** Project_Scope.md combines early prototype/target plans: its hard-coded-user description, broad dashboard/onboarding proposal, and implied hard two-profile limit are not the current implementation. Earlier phase docs intentionally say endpoints/chat/logout/QR are future or excluded; later code now implements them. Reference_Photo_History.md retains its phase-time “no connected browser” note, superseded by the owner's successful manual reload verification. Memories are consumed as stored context, not automatically learned by the current chat route. Complete original database bootstrap and today's remote configuration cannot be established from this repository-only documentation task; verify them explicitly when preparing deployment.
