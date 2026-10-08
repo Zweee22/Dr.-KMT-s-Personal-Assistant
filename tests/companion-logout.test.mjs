@@ -53,15 +53,19 @@ test('provider signout failures cannot leave cookies published after release', a
   for (const options of [{ signoutError: true }, { signoutThrows: true }]) { const f = fixture(options); const r = await f.route.POST(f.request()); assert.equal(r.status, 200); assert.equal(f.mapped(), false); assert.ok(r.cookies.getAll().every(c => c.maxAge === 0)); }
 });
 function uiFixture(response) {
-  const refs = [{ current: { showModal() { shown++; }, close() { closed++; } } }, { current: { focus() {} } }, { current: false }, { current: { open: true } }];
+  const listeners = new Map(), cleanups = [];
+  let focused = 0;
+  const inside = {}, outside = {};
+  const refs = [{ current: { showModal() { shown++; }, close() { closed++; } } }, { current: { focus() { focused++; } } }, { current: false }, { current: { open: true, contains: target => target === inside } }];
   let index = 0, state = 0, shown = 0, closed = 0; const errors = [], calls = [], redirects = [];
   const jsx = (type, props) => ({ type, props });
-  const component = load('app/assistant/companion-logout.tsx', { react: { useRef: () => refs[index++], useState: () => { const n = state++; return [n === 0 ? false : '', v => { if (n === 1) errors.push(v); }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' } }, {
+  const component = load('app/assistant/companion-logout.tsx', { react: { useEffect: effect => cleanups.push(effect()), useRef: () => refs[index++], useState: () => { const n = state++; return [n === 0 ? false : '', v => { if (n === 1) errors.push(v); }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' } }, {
+    document: { addEventListener: (type, listener) => listeners.set(type, listener), removeEventListener: (type, listener) => { assert.equal(listeners.get(type), listener); listeners.delete(type); } },
     fetch: async (...args) => { calls.push(args); return response; }, window: { location: { pathname: '/companion/' + 'A'.repeat(43), replace: path => redirects.push(path) } },
   });
   function elements(n) { return n && typeof n === 'object' ? [n, ...[n.props?.children].flat(Infinity).flatMap(elements)] : []; }
   const nodes = elements(component.default()), buttons = nodes.filter(n => n.type === 'button');
-  return { buttons, nodes, errors, calls, redirects, shown: () => shown, closed: () => closed };
+  return { buttons, nodes, errors, calls, redirects, listeners, cleanups, inside, outside, menu: refs[3].current, focused: () => focused, shown: () => shown, closed: () => closed };
 }
 test('confirmation cancel sends no request; confirmed success returns to the same safe pairing route', async () => {
   const f = uiFixture(Response.json({ ok: true }));
@@ -86,4 +90,32 @@ test('configured LAN logout uses the same origin boundary and still releases bef
   const response = await f.route.POST(request);
   assert.equal(response.status, 200);
   assert.deepEqual(f.events, ['verify', 'mapping', 'release', 'signout']);
+});
+
+test('internal mobile pointerdown and null-target blur preserve the logout click; outside pointer and keyboard dismiss', () => {
+  const f = uiFixture(Response.json({ ok: true }));
+  const details = f.nodes.find(n => n.type === 'details');
+  f.listeners.get('pointerdown')({ target: f.inside });
+  details.props.onBlur({ currentTarget: f.menu, relatedTarget: null });
+  assert.equal(f.menu.open, true);
+  f.buttons[0].props.onClick();
+  assert.equal(f.shown(), 1);
+  assert.equal(f.menu.open, false);
+  assert.equal(f.calls.length, 0);
+  f.buttons[1].props.onClick();
+  assert.equal(f.focused(), 1);
+  f.menu.open = true;
+  f.listeners.get('pointerdown')({ target: f.outside });
+  assert.equal(f.menu.open, false);
+  f.menu.open = true;
+  details.props.onBlur({ currentTarget: f.menu, relatedTarget: f.inside });
+  assert.equal(f.menu.open, true);
+  details.props.onBlur({ currentTarget: f.menu, relatedTarget: f.outside });
+  assert.equal(f.menu.open, false);
+  f.menu.open = true;
+  details.props.onKeyDown({ key: 'Escape' });
+  assert.equal(f.menu.open, false);
+  assert.equal(f.focused(), 2);
+  f.cleanups.forEach(cleanup => cleanup());
+  assert.equal(f.listeners.size, 0);
 });

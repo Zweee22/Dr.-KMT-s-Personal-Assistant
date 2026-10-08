@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export default function CompanionLogout() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -9,6 +9,16 @@ export default function CompanionLogout() {
   const menu = useRef<HTMLDetailsElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    function dismissOutside(event: PointerEvent) {
+      if (menu.current?.open && !menu.current.contains(event.target as Node)) {
+        menu.current.open = false;
+      }
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    return () => document.removeEventListener("pointerdown", dismissOutside);
+  }, []);
 
   function cancel() {
     dialog.current?.close();
@@ -41,7 +51,9 @@ export default function CompanionLogout() {
           opener.current?.focus();
         }
       }} onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null) && menu.current) menu.current.open = false;
+        // Keyboard focus leaving the menu dismisses it. A null target can be
+        // an internal Safari tap; outside taps are handled by pointerdown.
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node) && menu.current) menu.current.open = false;
       }}>
         <summary ref={opener} aria-label="Care Companion options" className="flex min-h-12 min-w-12 cursor-pointer list-none items-center justify-center rounded-lg text-3xl text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true">⋯</span>
