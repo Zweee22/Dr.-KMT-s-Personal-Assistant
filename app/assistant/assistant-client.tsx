@@ -155,7 +155,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   };
 
   return (
-    <main className="flex min-h-screen flex-col p-8">
+    <main className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
       {mode === "end-user" && (
         <header className="sticky top-0 z-10 -mx-8 -mt-8 mb-6 flex items-center justify-between border-b bg-white px-8 py-2">
@@ -167,7 +167,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       <p className="mt-2 text-gray-600">How can I help you today?</p>
 
       <div className="mt-8 flex flex-col gap-4">
-        <div className="max-w-xl rounded-2xl bg-gray-100 p-4">
+        <div className="max-w-xl rounded-2xl bg-gray-100 p-4 text-gray-900">
           <p>Welcome back. I&apos;m ready whenever you need help.</p>
         </div>
 
@@ -176,8 +176,8 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
           <div
             key={`${index}-${msg.sender}`}
             className={msg.sender === "user"
-              ? "ml-auto max-w-xl rounded-2xl bg-blue-500 p-4 text-white"
-              : "mr-auto max-w-xl rounded-2xl bg-gray-200 p-4"}
+              ? "ml-auto max-w-xl rounded-2xl bg-blue-600 p-4 text-white"
+              : "mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900"}
           >
             {msg.image && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -203,7 +203,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
           </div>
         ))}
 
-        {isLoading && <div className="mr-auto max-w-xl rounded-2xl bg-gray-200 p-4">Thinking...</div>}
+        {isLoading && <div className="mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900">Thinking...</div>}
       </div>
 
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
@@ -229,7 +229,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
             onKeyDown={(event) => {
               if (event.key === "Enter") void sendMessage();
             }}
-            className="flex-1 text-lg outline-none"
+            className="flex-1 text-lg outline-none placeholder:text-gray-600"
           />
           <button type="button" className="text-2xl" aria-label="Attach image" onClick={() => fileInputRef.current?.click()}>📷</button>
           <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>

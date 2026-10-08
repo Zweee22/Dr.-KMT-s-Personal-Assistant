@@ -46,7 +46,7 @@ export default function CompanionLogout() {
         <summary ref={opener} aria-label="Care Companion options" className="flex min-h-12 min-w-12 cursor-pointer list-none items-center justify-center rounded-lg text-3xl text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
           <span aria-hidden="true">⋯</span>
         </summary>
-        <div className="absolute right-0 top-full mt-1 min-w-40 rounded-xl border bg-white p-2 shadow-lg">
+        <div className="absolute right-0 top-full mt-1 min-w-40 rounded-xl border bg-white p-2 text-gray-900 shadow-lg">
           <button type="button" className="min-h-12 w-full rounded-lg px-4 py-3 text-left text-base focus-visible:outline-2" onClick={() => {
             if (menu.current) menu.current.open = false;
             setError("");
@@ -54,7 +54,7 @@ export default function CompanionLogout() {
           }}>Log out</button>
         </div>
       </details>
-      <dialog ref={dialog} aria-labelledby="logout-title" aria-describedby="logout-detail" className="m-auto max-w-sm rounded-2xl p-6 backdrop:bg-black/40" onCancel={event => { if (busy) event.preventDefault(); }}>
+      <dialog ref={dialog} aria-labelledby="logout-title" aria-describedby="logout-detail" className="m-auto max-w-sm rounded-2xl bg-white p-6 text-gray-900 backdrop:bg-black/40" onCancel={event => { if (busy) event.preventDefault(); }}>
         <h2 id="logout-title" className="text-xl font-semibold">Log out of Care Companion?</h2>
         <p id="logout-detail" className="mt-3">You&apos;ll need your PIN to connect this or another device again.</p>
         {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
