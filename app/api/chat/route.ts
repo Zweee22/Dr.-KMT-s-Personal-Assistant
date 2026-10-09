@@ -255,7 +255,6 @@ async function loadProfileContext(
       .eq("user_id", profileId)
       .order("created_at", { ascending: false })
       .limit(20),
-    // Deliberately omit wifi_password; credentials must never enter AI context.
     supabase
       .from("home_services")
       .select("home_address, home_type, floor, has_elevator, home_notes, internet_provider, internet_service_phone, wifi_network_name, electricity_provider, electricity_service_phone, electricity_notes, gas_provider, gas_service_phone, gas_notes, water_provider, water_service_phone, water_notes, notes")

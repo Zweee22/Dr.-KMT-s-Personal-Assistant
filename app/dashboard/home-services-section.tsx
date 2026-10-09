@@ -12,7 +12,6 @@ type HomeServices = {
   internet_provider: string | null;
   internet_service_phone: string | null;
   wifi_network_name: string | null;
-  wifi_password: string | null;
   electricity_provider: string | null;
   electricity_service_phone: string | null;
   electricity_notes: string | null;
@@ -34,7 +33,6 @@ type HomeServicesForm = {
   internet_provider: string;
   internet_service_phone: string;
   wifi_network_name: string;
-  wifi_password: string;
   electricity_provider: string;
   electricity_service_phone: string;
   electricity_notes: string;
@@ -58,7 +56,6 @@ const EMPTY_FORM: HomeServicesForm = {
   internet_provider: "",
   internet_service_phone: "",
   wifi_network_name: "",
-  wifi_password: "",
   electricity_provider: "",
   electricity_service_phone: "",
   electricity_notes: "",
@@ -73,14 +70,14 @@ const EMPTY_FORM: HomeServicesForm = {
 
 const HOME_FIELDS = ["home_address", "home_type", "floor", "home_notes"] as const;
 const INTERNET_FIELDS = [
-  "internet_provider", "internet_service_phone", "wifi_network_name", "wifi_password",
+  "internet_provider", "internet_service_phone", "wifi_network_name",
 ] as const;
 const UTILITIES_FIELDS = [
   "electricity_provider", "electricity_service_phone", "electricity_notes",
   "gas_provider", "gas_service_phone", "gas_notes",
   "water_provider", "water_service_phone", "water_notes", "notes",
 ] as const;
-const SELECT_FIELDS = "home_address, home_type, floor, has_elevator, home_notes, internet_provider, internet_service_phone, wifi_network_name, wifi_password, electricity_provider, electricity_service_phone, electricity_notes, gas_provider, gas_service_phone, gas_notes, water_provider, water_service_phone, water_notes, notes";
+const SELECT_FIELDS = "home_address, home_type, floor, has_elevator, home_notes, internet_provider, internet_service_phone, wifi_network_name, electricity_provider, electricity_service_phone, electricity_notes, gas_provider, gas_service_phone, gas_notes, water_provider, water_service_phone, water_notes, notes";
 
 const LABELS: Record<keyof HomeServicesForm, string> = {
   home_address: "Home address",
@@ -91,7 +88,6 @@ const LABELS: Record<keyof HomeServicesForm, string> = {
   internet_provider: "Internet provider",
   internet_service_phone: "Service phone",
   wifi_network_name: "Wi-Fi network name",
-  wifi_password: "Wi-Fi password",
   electricity_provider: "Provider",
   electricity_service_phone: "Service phone",
   electricity_notes: "Notes",
@@ -115,7 +111,6 @@ function toForm(row: HomeServices | null): HomeServicesForm {
     internet_provider: row.internet_provider || "",
     internet_service_phone: row.internet_service_phone || "",
     wifi_network_name: row.wifi_network_name || "",
-    wifi_password: row.wifi_password || "",
     electricity_provider: row.electricity_provider || "",
     electricity_service_phone: row.electricity_service_phone || "",
     electricity_notes: row.electricity_notes || "",
@@ -236,7 +231,6 @@ export default function HomeServicesSection({
         type={type}
         value={form[field]}
         onChange={(event) => setField(field, event.target.value)}
-        autoComplete={field === "wifi_password" ? "new-password" : undefined}
         className="w-full rounded-lg border p-3 text-base font-normal"
       />
     </label>
@@ -291,11 +285,11 @@ export default function HomeServicesSection({
 
           <form onSubmit={(event) => void saveSection("internet", event)} className="rounded-xl border p-5">
             <h3 className="text-base font-semibold">Internet / Wi-Fi</h3>
+            <p className="mt-2 text-sm text-gray-600">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {input("internet_provider")}
               {input("internet_service_phone", "tel")}
               {input("wifi_network_name")}
-              {input("wifi_password", "password")}
             </div>
             {saveButton("internet", "internet details")}
           </form>

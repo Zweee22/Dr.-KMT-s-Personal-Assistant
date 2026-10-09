@@ -119,7 +119,7 @@ Profile IDs are text; Auth identities are UUIDs. Many child tables use the legac
 | `health_info` | One row per profile (`user_id` unique); health text and retained legacy fields. |
 | `healthcare_contacts` | Per-profile family doctor/specialist/pharmacy records. |
 | `emergency_contacts` | Per-profile named contacts and phone/relationship/notes. |
-| `home_services` | One row per profile; home, internet/Wi-Fi and utility information, including the separately excluded password. |
+| `home_services` | One row per profile; home, internet/Wi-Fi and utility information, including network name and general instructions; no dedicated password storage after the removal migration. |
 | `memories` | Profile-linked type/content/timestamp rows; recent rows feed context. |
 | `messages` | Profile-scoped role/content/timestamp history, plus nullable assistant-only saved-photo association. Profile deletion sets message profile reference to NULL rather than necessarily deleting history. |
 | `reference_photos` | Profile-owned descriptive metadata and private Storage path, timestamps, path constraints, and ten-row cap. |
@@ -145,7 +145,7 @@ Auth accounts/sessions belong to Supabase Auth; image objects belong to private 
 
 **Known security/privacy backlog — Study-Ready review:**
 
-1. `home_services.wifi_password` is excluded from AI context, but mapped end-user row SELECT plus existing table-level SELECT can still expose that column directly. Context omission is not a database confidentiality boundary. Audit and narrow this privilege/storage design without breaking caregiver editing.
+1. Wi-Fi password storage is discontinued. The caregiver form no longer reads/writes credentials and advises keeping passwords outside Care Companion. `20261009120000_remove_wifi_password.sql` drops the old column with `RESTRICT`, preserving other home-services data and policies. This migration is prepared but not yet applied to production: S02 remains open there until application and verification. The reported production preflight found one row with a non-NULL password; applying the migration permanently removes that value. Historical backups may retain it. Free-text notes, messages, and photos must not contain actual passwords; guidance is not automated redaction. Deploy the compatible UI before applying the migration, and reload old dashboard tabs. Do not roll back to code expecting the removed column or create a replacement credential table.
 2. Audit production secrets, proxy/origin configuration, cookies/HTTPS, headers, Auth redirects, anonymous Auth abuse controls, provider quotas, and production logging/analytics. Current global limiter is insufficient as a complete denial-of-service/abuse design.
 3. Establish study consent, data minimization, provider processing/retention expectations, backup/erasure procedures, and access to real personal/health information. Authorized context/images are sent to OpenAI; private Storage does not mean data never leaves Supabase.
 4. Review free-text/prompt injection and visible-image credential safeguards, medical safety, factual reliability, timezone behavior, and sensitive model output. Prompt instructions alone do not enforce all desired guarantees.
