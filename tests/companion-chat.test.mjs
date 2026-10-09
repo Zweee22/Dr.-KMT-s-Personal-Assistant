@@ -12,7 +12,7 @@ function load(file, deps, extra = {}) {
   vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, ...extra });
   return exports;
 }
-const imageDeps = {};
+const imageDeps = { '@/app/companion-logo': { default: 'companion-logo' } };
 const approval = load('lib/caregiver-approval.ts', { 'server-only': {} });
 imageDeps['@/lib/caregiver-approval'] = approval;
 const imageLimits = load('lib/companion-image-limits.ts', {});
@@ -193,8 +193,9 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const calls = [], effects = [];
     let state = 0;
     const states = ['Question', [], false, false, null, ''];
-    const react = { useState: () => [states[state++], () => {}], useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
-    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' } }, {
+    let draft = states[0];
+    const react = { useState: () => { const i = state++; return [states[i], value => { if (i === 0) draft = typeof value === 'function' ? value(draft) : value; }]; }, useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
+    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
       window: { addEventListener() {}, removeEventListener() {} }, AbortController,
       fetch: async (url, options) => { calls.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'Reply' } : { messages: [] }); },
     });
@@ -203,6 +204,12 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const nodes = elements(tree);
     assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
     assert.equal(nodes.some(n => n.type === 'logout-control'), mode === 'end-user');
+    assert.equal(nodes.find(n => n.type === 'main').props['data-parent-chat'], mode === 'end-user' ? 'true' : undefined);
+    assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
+    assert.equal(nodes.some(n => n.type === 'voice-control'), mode === 'end-user');
+    assert.equal(nodes.some(n => n.type === 'companion-logo'), mode === 'end-user');
+    assert.ok(nodes.some(n => n.props?.['data-conversation'] !== undefined));
+
     effects.forEach(effect => effect());
     nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
     nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
@@ -212,6 +219,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const form = calls.find(c => c.options?.method === 'POST').options.body;
     assert.equal(form.get('profileId'), mode === 'caregiver' ? 'profile-a' : null);
     assert.equal(form.get('message'), 'Question');
+    if (mode === 'end-user') { draft = 'Existing typed words'; nodes.find(n => n.type === 'voice-control').props.onTranscript('spoken words'); assert.equal(draft, 'Existing typed words spoken words'); assert.equal(calls.filter(c => c.options?.method === 'POST').length, 1); }
   }
 });
 
@@ -256,7 +264,7 @@ test('client restores historical photos through authenticated message endpoint a
     const calls=[],effects=[];let state=0;let messages=[];
     const states=['',[],false,true,null,''];
     const react={useState:()=>{const index=state++;return [states[index],value=>{if(index===1)messages=typeof value==='function'?value(messages):value;}];},useRef:initial=>({current:initial}),useEffect:effect=>effects.push(effect)};
-    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'}},{window:{addEventListener(){},removeEventListener(){}},AbortController,fetch:async(url)=>{
+    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'},'./voice-input':{default:'voice-control'}},{window:{addEventListener(){},removeEventListener(){}},AbortController,fetch:async(url)=>{
       calls.push(url);
       if(url.includes('/messages/'))return available?Response.json({referencePhoto:{dataUrl:'data:image/png;base64,test',name:'Fixture'}}):Response.json({error:'Photo unavailable.'},{status:404});
       return Response.json({messages:[{id:messageId,sender:'assistant',text:'Historical answer',hasReferencePhoto:true},{id:foreignMessageId,sender:'user',text:'Old question',hasReferencePhoto:false}]});
@@ -277,7 +285,7 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       useRef(initial) { const i = r++; return refs[i] ??= { current: initial }; },
       useEffect(fn, deps) { const i = e++; if (!dependencies[i] || deps.some((v, j) => v !== dependencies[i][j])) pending.push(fn); dependencies[i] = deps; },
     };
-    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' } }, {
+    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
       AbortController, window: { addEventListener: (name, fn) => { listeners[name] = fn; }, removeEventListener() {} },
       fetch: async url => Response.json(url.includes('/messages/') ? { referencePhoto: { dataUrl: 'data:image/png;base64,test', name: 'Saved' } } : { messages: empty ? [] : [{ id: messageId, sender: 'assistant', text: 'Latest', hasReferencePhoto: true }] }),
     });

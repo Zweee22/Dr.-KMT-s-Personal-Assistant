@@ -1,0 +1,97 @@
+/* Parent-only styles; caregiver layouts retain their existing presentation. */
+[data-parent-chat="true"] {
+  position: fixed;
+  top: var(--chat-top, 0px);
+  inset-inline: 0;
+  height: var(--chat-height, 100dvh);
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  background: #f4f7f5;
+  color: #111827;
+  color-scheme: light;
+}
+[data-parent-chat="true"] > header {
+  position: relative;
+  flex-shrink: 0;
+  margin: 0;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.75rem max(1rem, env(safe-area-inset-left));
+  background: #fff;
+  border-color: #dce5e0;
+}
+[data-parent-chat="true"] [data-conversation] {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  margin: 0;
+  padding: 1.25rem max(1rem, env(safe-area-inset-right)) 1.25rem max(1rem, env(safe-area-inset-left));
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+[data-parent-chat="true"] [data-conversation] > div:not([aria-hidden]) {
+  max-width: min(88%, 36rem);
+  padding: 0.875rem 1rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 4%);
+}
+[data-parent-chat="true"] [data-conversation] img { max-width: 100%; }
+[data-parent-chat="true"] > [role="alert"] {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  font-size: 1rem;
+  background: #fff;
+}
+[data-parent-chat="true"] [data-composer] {
+  flex-shrink: 0;
+  margin: 0;
+  border-radius: 0;
+  border-inline: 0;
+  border-bottom: 0;
+  background: #fff;
+  padding: 0.75rem max(1rem, env(safe-area-inset-right)) 0.25rem max(1rem, env(safe-area-inset-left));
+}
+[data-parent-chat="true"] [data-composer] > img { max-height: 6rem; max-width: 100%; object-fit: contain; margin-bottom: 0.5rem; }
+[data-parent-chat="true"] [data-composer] > div {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) 3rem auto;
+  gap: 0.375rem;
+  margin: 0;
+}
+[data-parent-chat="true"] [data-composer] input[type="text"] {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  border-radius: 1.5rem;
+  background: #f1f5f3;
+  padding: 0.75rem;
+  font-size: 1.125rem;
+}
+[data-parent-chat="true"] [data-composer] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  min-width: 3rem;
+  padding: 0.5rem;
+  border-radius: 1.5rem;
+}
+[data-parent-chat="true"] [data-composer] button[aria-label="Attach image"] { grid-column: 1; grid-row: 1; }
+[data-parent-chat="true"] [data-composer] button[aria-label="Audio input"] { grid-column: 3; grid-row: 1; opacity: 0.45; }
+[data-parent-chat="true"] [data-composer] > div > button:last-child { grid-column: 4; grid-row: 1; background: #115e59; }
+[data-parent-chat="true"] :is(button, input, summary):focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
+[data-parent-chat="true"] [data-dictation-help] {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0.25rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+  text-align: center;
+  background: #fff;
+}
+
+[data-parent-chat="true"] [data-voice-input] { display: contents; }
+[data-parent-chat="true"] button[aria-label="Record a voice message"] { grid-column: 3; grid-row: 1; color: #115e59; background: #e7eeeb; }
+[data-parent-chat="true"] [data-voice-status] { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; color: #134e4a; }
+[data-parent-chat="true"] [data-voice-status] p { flex: 1; }
+[data-parent-chat="true"] [data-voice-error] { grid-column: 1 / -1; color: #991b1b; }

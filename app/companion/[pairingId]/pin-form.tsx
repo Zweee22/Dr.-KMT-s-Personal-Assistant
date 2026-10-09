@@ -46,8 +46,8 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
 
   return (
     <>
-      <h1 id="companion-heading" className="text-3xl font-semibold">Enter your PIN</h1>
-      <p id="pin-help" className="mt-4 text-lg leading-relaxed text-stone-600">Use the PIN your caregiver or family member gave you.</p>
+      <h1 id="companion-heading" className="text-center text-2xl font-semibold">Enter your PIN</h1>
+      <p id="pin-help" className="mt-3 text-center text-lg leading-relaxed text-stone-600">Use the PIN your caregiver or family member gave you.</p>
       <form onSubmit={submit} className="mt-7 space-y-5">
         <label htmlFor="companion-pin" className="block text-lg font-medium">Your PIN</label>
         <input
@@ -55,11 +55,11 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
           pattern="[0-9]{4,6}" minLength={4} maxLength={6} required autoFocus
           value={pin} onChange={event => setPin(event.target.value)} disabled={isSubmitting}
           aria-describedby={error ? "pin-help pin-length-help pairing-error" : "pin-help pin-length-help"} aria-invalid={Boolean(error)}
-          className="w-full rounded-xl border-2 border-stone-400 px-4 py-4 text-2xl tracking-widest focus:border-stone-900 focus:outline-none focus:ring-2 focus:ring-stone-900 disabled:opacity-60"
+          className="w-full rounded-xl border-2 border-stone-300 px-4 py-4 text-2xl text-center tracking-[0.4em] focus:border-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-800 disabled:opacity-60"
         />
         <p id="pin-length-help" className="text-lg text-stone-600">Enter your 4–6 digit PIN.</p>
         {error && <p id="pairing-error" role="alert" className="text-lg leading-relaxed text-red-800">{error}</p>}
-        <button type="submit" disabled={isSubmitting} className="w-full rounded-xl bg-stone-900 px-5 py-4 text-xl font-semibold text-white focus:outline-none focus:ring-2 focus:ring-stone-900 focus:ring-offset-2 disabled:opacity-60">
+        <button type="submit" disabled={isSubmitting} className="w-full rounded-xl bg-teal-800 px-5 py-4 text-xl font-semibold text-white focus:outline-none focus:ring-2 focus:ring-teal-800 focus:ring-offset-2 disabled:opacity-60">
           {isSubmitting ? "Connecting…" : "Continue"}
         </button>
         {isSubmitting && <p role="status" className="text-lg text-stone-600">Connecting Care Companion…</p>}
