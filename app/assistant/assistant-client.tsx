@@ -122,12 +122,17 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
     if (mode === "caregiver") formData.append("profileId", profileId);
     formData.append("message", userMessage);
     let preparing = true;
+    let dailyLimitReached = false;
     try {
       if (userMessage.length > 100_000) throw new Error("Message too large.");
       if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
       if ((await new Response(formData).blob()).size > IMAGE_PAYLOAD_BYTES - 1024) throw new Error("Request too large.");
       preparing = false;
       const response = await fetch("/api/chat", { method: "POST", body: formData });
+      if (response.status === 429 && response.headers.get("content-type")?.includes("application/json")) {
+        const failure = await response.json();
+        dailyLimitReached = failure.code === "daily_ai_limit";
+      }
       if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) {
         throw new Error("Could not send your message. Please try again.");
       }
@@ -145,7 +150,9 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       setImage(null);
     } catch {
       setMessage(userMessage);
-      setError(preparing
+      setError(dailyLimitReached
+        ? "Care Companion has reached today’s message limit. Please come back tomorrow."
+        : preparing
         ? "Could not prepare your message. Use a JPEG, PNG or WebP image up to 5 MB and try a shorter message."
         : "Could not send your message. Please try again.");
     } finally {

@@ -8,7 +8,7 @@ import { resolveCompanionAccess, type CompanionAccess } from "@/lib/companion-au
 import { loadCompanionReferencePhoto } from "@/lib/companion-reference-photo";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 1 });
 const HISTORY_LIMIT = 100;
 const REFERENCE_PHOTO_MAX_PER_REQUEST = 1;
 const REFERENCE_PHOTO_TOOL_ROUNDS = 2;
@@ -336,6 +336,18 @@ export async function POST(request: Request) {
   catch { return json({ error: "Could not read the prepared image. Please choose another JPEG, PNG or WebP image." }, 400); }
 
   try {
+    const admission = await createPrivilegedSupabaseClient().rpc("admit_companion_ai_message", {
+      p_profile_id: profileId,
+      p_auth_user_id: owned.user.id,
+    });
+    if (admission.error || typeof admission.data !== "boolean") {
+      return json({ error: "Could not send your message. Please try again later." }, 503);
+    }
+    if (!admission.data) {
+      return json({ code: "daily_ai_limit", error: "Care Companion has reached today's message limit. Please come back tomorrow." }, 429);
+    }
+    // One deadline across all model/tool rounds, including SDK retries.
+    const modelSignal = AbortSignal.timeout(90_000);
     const [
       { health, healthcareContacts, emergencyContacts, memories, homeServices },
       history,
@@ -397,10 +409,11 @@ export async function POST(request: Request) {
 
     let response = await openai.responses.create({
       model: "gpt-4.1",
+      max_output_tokens: 800,
       tools: responseTools,
       instructions,
       input,
-    });
+    }, { signal: modelSignal });
 
     let referencePhotoSelectionCount = 0;
     let retrievedReferencePhoto: RetrievedReferencePhoto | null = null;
@@ -438,11 +451,12 @@ export async function POST(request: Request) {
 
       response = await openai.responses.create({
         model: "gpt-4.1",
+        max_output_tokens: 800,
         tools: responseTools,
         instructions,
         previous_response_id: response.id,
         input: toolOutputs,
-      });
+      }, { signal: modelSignal });
     }
 
     const remainingToolCall = response.output.some((item) => item.type === "function_call");

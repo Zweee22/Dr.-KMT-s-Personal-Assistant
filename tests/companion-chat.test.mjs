@@ -9,7 +9,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 function load(file, deps, extra = {}) {
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, ...extra });
+  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, ...extra });
   return exports;
 }
 const imageDeps = {};
@@ -57,10 +57,11 @@ function fixture(options = {}) {
     return q;
   }
   const session = { rpc: async () => ({ data: options.approved !== false, error: options.approvalError || null }), auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
-  const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: 'rpc', name, args }); return { data: !options.claimRevoked, error: options.rpcError ? { message: 'PRIVATE RPC error' } : null }; } };
+  const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: name === 'admit_companion_ai_message' ? 'admission' : 'rpc', name, args }); return { data: name === "admit_companion_ai_message" ? options.admissionData ?? !options.dailyLimit : !options.claimRevoked, error: (name === "admit_companion_ai_message" ? options.admissionError : options.rpcError) ? { message: 'PRIVATE RPC error' } : null }; } };
   const auth = load('lib/companion-authorization.ts', { 'server-only': {}, '@/lib/supabase/server': { createServerSupabaseClient: async () => session }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
   const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
-  class OpenAI { constructor() { this.responses = { create: async input => {
+  class OpenAI { constructor(config) { assert.equal(config.timeout, 30_000); assert.equal(config.maxRetries, 1); this.responses = { create: async (input, requestOptions) => {
+    assert.ok(requestOptions.signal instanceof AbortSignal);
     modelInputs.push(input); responseCount++;
     if (options.modelError) throw new Error('PRIVATE model error');
     if (options.beforeReply) await options.beforeReply();
@@ -354,4 +355,19 @@ test('oversized streaming multipart is cancelled before model/persistence; trans
    }
    const f = fixture({ approved: false, approvalError: { message: 'private' } });
    assert.equal((await f.auth.resolveCompanionAccess()).ok, true);
+ });
+
+ test('daily quota is admitted before AI; limits and database failures fail closed', async () => {
+   for (const options of [{ dailyLimit: true }, { admissionError: true }, { admissionData: 'invalid' }]) {
+     const f = fixture(options);
+     const result = await f.post();
+     assert.equal(result.status, options.dailyLimit ? 429 : 503);
+     if (options.dailyLimit) assert.equal((await result.json()).code, 'daily_ai_limit');
+     assert.equal(f.modelInputs.length, 0);
+     assert.ok(!f.events.some(e => e.action === 'rpc' || e.action === 'insert'));
+   }
+   const f = fixture({ photos: true, photoCalls: [photoId] });
+   assert.equal((await f.post()).status, 200);
+   assert.equal(f.events.filter(e => e.action === 'admission').length, 1);
+   assert.ok(f.modelInputs.every(input => input.max_output_tokens === 800));
  });
