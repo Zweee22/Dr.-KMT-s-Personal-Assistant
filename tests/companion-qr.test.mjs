@@ -85,6 +85,7 @@ test('caregiver API keeps profile isolation and exposes only active pairing iden
   for (const identity of ['owner', 'other-caregiver', 'anonymous', null]) {
     const events = []; const filters = [];
     const route = load('app/api/profiles/[profileId]/companion-access/route.ts', {
+      '@/lib/caregiver-approval': { isApprovedCaregiver: async () => true },
       '@/lib/companion-access-pin': {},
       '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user: identity ? { id: identity, is_anonymous: identity === 'anonymous' } : null }, error: null }) }, from: () => ({ select: () => ({ eq: (field, value) => { filters.push([field, value]); return { eq: (field, value) => { filters.push([field, value]); return { maybeSingle: async () => ({ data: identity === 'owner' ? { id: 'owned-profile' } : null, error: null }) }; } }; } }) }) }) },
       '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => { events.push('admin'); return { from: () => ({ select: column => { assert.equal(column, 'pairing_id'); return { eq: (field, value) => { assert.equal(field, 'profile_id'); assert.equal(value, 'owned-profile'); return { maybeSingle: async () => ({ data: { pairing_id: pairingId }, error: null }) }; } }; } }) }; } },

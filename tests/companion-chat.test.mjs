@@ -13,6 +13,8 @@ function load(file, deps, extra = {}) {
   return exports;
 }
 const imageDeps = {};
+const approval = load('lib/caregiver-approval.ts', { 'server-only': {} });
+imageDeps['@/lib/caregiver-approval'] = approval;
 const imageLimits = load('lib/companion-image-limits.ts', {});
 imageDeps['@/lib/companion-image-limits'] = imageDeps['./companion-image-limits'] = imageLimits;
 const imageServer = load('lib/companion-image-server.ts', { 'server-only': {}, sharp: { default: sharp } });
@@ -54,7 +56,7 @@ function fixture(options = {}) {
     }
     return q;
   }
-  const session = { auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
+  const session = { rpc: async () => ({ data: options.approved !== false, error: options.approvalError || null }), auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
   const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: 'rpc', name, args }); return { data: !options.claimRevoked, error: options.rpcError ? { message: 'PRIVATE RPC error' } : null }; } };
   const auth = load('lib/companion-authorization.ts', { 'server-only': {}, '@/lib/supabase/server': { createServerSupabaseClient: async () => session }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
   const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
@@ -343,3 +345,13 @@ test('oversized streaming multipart is cancelled before model/persistence; trans
   assert.equal((await fixture().post({ image: new File([exact], 'boundary.png', { type: 'image/png' }) })).status, 200);
   assert.equal((await fixture().post({ image: new File([exact, new Uint8Array(1)], 'over.png', { type: 'image/png' }) })).status, 400);
 });
+
+ test('unapproved caregiver and approval failure cannot generate chat while anonymous access skips approval', async () => {
+   for (const options of [{ approved: false }, { approvalError: { message: 'private' } }]) {
+     const f = fixture({ ...options, user: { id: 'caregiver', is_anonymous: false } });
+     assert.equal((await f.auth.resolveCompanionAccess('profile-a')).status, 403);
+     assert.equal(f.modelInputs.length, 0);
+   }
+   const f = fixture({ approved: false, approvalError: { message: 'private' } });
+   assert.equal((await f.auth.resolveCompanionAccess()).ok, true);
+ });

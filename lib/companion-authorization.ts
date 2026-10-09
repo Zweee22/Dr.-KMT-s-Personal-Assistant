@@ -3,6 +3,8 @@ import "server-only";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
+import { isApprovedCaregiver } from "@/lib/caregiver-approval";
+
 export type CompanionAccessMode = "caregiver" | "end-user";
 
 /** UI mode and requested IDs never establish authorization. */
@@ -19,6 +21,7 @@ export async function resolveCompanionAccess(requestedProfileId: unknown = null,
     let query = supabase.from("profiles")
       .select("id, caregiver_id, name, preferred_name, date_of_birth, gender, language, notes");
     if (mode === "caregiver") {
+      if (!(await isApprovedCaregiver(supabase))) return { ok: false as const, status: 403 };
       if (pairingId !== undefined || typeof requestedProfileId !== "string" || !requestedProfileId) {
         return { ok: false as const, status: 403 };
       }

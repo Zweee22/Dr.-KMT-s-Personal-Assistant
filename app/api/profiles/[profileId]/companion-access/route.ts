@@ -1,3 +1,4 @@
+import { isApprovedCaregiver } from "@/lib/caregiver-approval";
 import { createCompanionPinVerifier, isValidCompanionPin } from "@/lib/companion-access-pin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -15,6 +16,10 @@ async function authorizeCaregiver(profileId: string) {
   const supabase = await createServerSupabaseClient();
   const { data: authData, error: authError } = await supabase.auth.getUser();
   if (authError || !authData.user) return { response: json({ error: "Sign in is required." }, 401) };
+
+  if (authData.user.is_anonymous !== false || !(await isApprovedCaregiver(supabase))) {
+    return { response: json({ error: "Caregiver approval is required." }, 403) };
+  }
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
