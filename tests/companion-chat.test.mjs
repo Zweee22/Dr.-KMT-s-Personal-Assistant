@@ -13,6 +13,7 @@ function load(file, deps, extra = {}) {
   return exports;
 }
 const imageDeps = { '@/app/companion-logo': { default: 'companion-logo' } };
+imageDeps['@/lib/companion-time'] = load('lib/companion-time.ts', { 'server-only': {} });
 const approval = load('lib/caregiver-approval.ts', { 'server-only': {} });
 imageDeps['@/lib/caregiver-approval'] = approval;
 const imageLimits = load('lib/companion-image-limits.ts', {});
@@ -27,7 +28,7 @@ const foreignPhotoId = '22222222-2222-4222-8222-222222222222';
 const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).png().toBuffer();
 function fixture(options = {}) {
   const user = options.user === undefined ? { id: 'anonymous-a', is_anonymous: true } : options.user;
-  const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
+  const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', timezone: options.timezone, notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
   const events = [], modelInputs = [];
   let responseCount = 0;
   function query(table, privileged = false) {
@@ -62,6 +63,8 @@ function fixture(options = {}) {
   const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
   class OpenAI { constructor(config) { assert.equal(config.timeout, 30_000); assert.equal(config.maxRetries, 1); this.responses = { create: async (input, requestOptions) => {
     assert.ok(requestOptions.signal instanceof AbortSignal);
+    assert.ok(input.instructions.includes('AUTHORITATIVE SERVER CLOCK'));
+    assert.ok(input.instructions.includes('Parent timezone: ' + (options.timezone || 'Asia/Yangon')));
     modelInputs.push(input); responseCount++;
     if (options.modelError) throw new Error('PRIVATE model error');
     if (options.beforeReply) await options.beforeReply();
@@ -379,3 +382,13 @@ test('oversized streaming multipart is cancelled before model/persistence; trans
    assert.equal(f.events.filter(e => e.action === 'admission').length, 1);
    assert.ok(f.modelInputs.every(input => input.max_output_tokens === 800));
  });
+
+test('chat supplies a fresh profile-scoped clock on successive submissions', async () => {
+  const f = fixture({ timezone: 'Europe/Berlin' });
+  assert.equal((await f.post()).status, 200);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal((await f.post()).status, 200);
+  const times = f.modelInputs.map(input => input.instructions.match(/UTC timestamp: ([^\n]+)/)[1]);
+  assert.notEqual(times[0], times[1]);
+  assert.ok(f.modelInputs.every(input => input.instructions.includes('Parent timezone: Europe/Berlin')));
+});

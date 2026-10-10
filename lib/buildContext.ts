@@ -1,6 +1,7 @@
 import { constitution } from "./constitution";
 
 type EndUserProfile = {
+  timezone?: string | null;
   name?: string | null;
   preferred_name?: string | null;
   date_of_birth?: string | null;

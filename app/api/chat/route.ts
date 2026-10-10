@@ -2,6 +2,7 @@ import { validateCompanionImage, createCompanionDisplayImage } from "@/lib/compa
 import { IMAGE_PAYLOAD_BYTES, TRANSPORT_IMAGE_BYTES } from "@/lib/companion-image-limits";
 import OpenAI from "openai";
 import { needsWebSearch } from "@/lib/router";
+import { buildCompanionClock } from "@/lib/companion-time";
 import { buildContext } from "@/lib/buildContext";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveCompanionAccess, type CompanionAccess } from "@/lib/companion-authorization";
@@ -380,7 +381,7 @@ export async function POST(request: Request) {
       emergencyContacts,
       homeServices,
     );
-    const instructions = buildReferencePhotoInstructions(profileInstructions, referencePhotos);
+    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}`;
     const useWeb = needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),

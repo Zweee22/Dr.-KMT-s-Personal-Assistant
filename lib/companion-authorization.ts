@@ -19,7 +19,7 @@ export async function resolveCompanionAccess(requestedProfileId: unknown = null,
     }
     const mode: CompanionAccessMode = user.is_anonymous ? "end-user" : "caregiver";
     let query = supabase.from("profiles")
-      .select("id, caregiver_id, name, preferred_name, date_of_birth, gender, language, notes");
+      .select("id, caregiver_id, name, preferred_name, date_of_birth, gender, language, notes, timezone");
     if (mode === "caregiver") {
       if (!(await isApprovedCaregiver(supabase))) return { ok: false as const, status: 403 };
       if (pairingId !== undefined || typeof requestedProfileId !== "string" || !requestedProfileId) {
