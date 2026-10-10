@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
 
 function load(file, deps, extra = {}) {
+  if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, ...extra });
@@ -14,6 +15,8 @@ function load(file, deps, extra = {}) {
 }
 const imageDeps = { '@/app/companion-logo': { default: 'companion-logo' } };
 imageDeps['@/lib/companion-time'] = load('lib/companion-time.ts', { 'server-only': {} });
+imageDeps['@/lib/companion-history'] = load('lib/companion-history.ts', { 'server-only': {} });
+imageDeps['@/lib/companion-history-scroll'] = load('lib/companion-history-scroll.ts', {});
 const approval = load('lib/caregiver-approval.ts', { 'server-only': {} });
 imageDeps['@/lib/caregiver-approval'] = approval;
 const imageLimits = load('lib/companion-image-limits.ts', {});
@@ -113,7 +116,7 @@ test('history is mapped-only, uncached and denies unsigned/unmapped/tampered req
   const f = fixture();
   const response = await f.route.GET(new Request('http://localhost/api/chat'));
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), { messages: [{ id: messageId, hasReferencePhoto: false, sender: 'user', text: 'A history' }] });
+  assert.deepEqual(await response.json(), { messages: [{ id: messageId, hasReferencePhoto: false, sender: 'user', text: 'A history' }], nextCursor: null });
   const tamper = await f.route.GET(new Request('http://localhost/api/chat?profileId=profile-b'));
   assert.equal(tamper.status, 403); assert.ok(!(await tamper.text()).includes('profile-b'));
   for (const user of [null, { id: 'unmapped', is_anonymous: true }]) assert.ok(!(await fixture({ user }).route.GET(new Request('http://localhost/api/chat'))).ok);
@@ -283,6 +286,7 @@ test('client restores historical photos through authenticated message endpoint a
 test('history positions once at newest, accommodates saved photos, and stops following after browsing', async () => {
   for (const empty of [false, true]) {
     const states = [], refs = [], dependencies = [], listeners = {}; let s = 0, r = 0, e = 0, pending = [], scrolls = 0;
+    const viewport = { scrollHeight: 900, scrollTop: 0, setAttribute() {} };
     const react = {
       useState(initial) { const i = s++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; },
       useRef(initial) { const i = r++; return refs[i] ??= { current: initial }; },
@@ -295,18 +299,17 @@ test('history positions once at newest, accommodates saved photos, and stops fol
     const render = () => {
       s = r = e = 0; pending = [];
       const tree = client.default({ mode: 'end-user', profileName: 'Test' });
-      refs[1].current = { scrollIntoView: options => { assert.equal(options.block, 'end'); scrolls++; } };
       function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
-      const nodes = elements(tree); pending.forEach(fn => fn()); return nodes;
+      const nodes = elements(tree); nodes.find(n => n.props?.['data-conversation'] !== undefined).props.ref.current = viewport; pending.forEach(fn => fn()); return nodes;
     };
     render(); await new Promise(resolve => setTimeout(resolve, 0));
-    const nodes = render(); assert.equal(scrolls, empty ? 0 : 1);
+    const nodes = render(); assert.equal(viewport.scrollTop, 900); assert.equal(scrolls, 0);
     assert.ok(nodes.find(n => n.type === 'header').props.className.includes('sticky'));
     if (!empty) {
       const photo = nodes.find(n => n.type === 'img' && n.props.onLoad);
-      photo.props.onLoad(); assert.equal(scrolls, 2);
-      listeners.wheel(); photo.props.onLoad(); assert.equal(scrolls, 2);
-      states[1] = [...states[1], { sender: 'assistant', text: 'New reply' }]; render(); assert.equal(scrolls, 2);
+      viewport.scrollTop = 20; photo.props.onLoad(); assert.equal(viewport.scrollTop, 20);
+      listeners.wheel(); viewport.scrollTop = 20; photo.props.onLoad(); assert.equal(viewport.scrollTop, 20);
+      states[1] = [...states[1], { sender: 'assistant', text: 'New reply' }]; render(); assert.equal(viewport.scrollTop, 20);
     } else {
       states[1] = [{ sender: 'assistant', text: 'First reply' }]; render(); assert.equal(scrolls, 0);
     }
@@ -391,4 +394,21 @@ test('chat supplies a fresh profile-scoped clock on successive submissions', asy
   const times = f.modelInputs.map(input => input.instructions.match(/UTC timestamp: ([^\n]+)/)[1]);
   assert.notEqual(times[0], times[1]);
   assert.ok(f.modelInputs.every(input => input.instructions.includes('Parent timezone: Europe/Berlin')));
+});
+
+test('parent earlier-page action prepends once and preserves scroll before paint', async () => {
+  const states=[],refs=[],deps=[];let s=0,r=0,e=0,pending=[];
+  const calls=[], viewport={scrollHeight:400,scrollTop:0,setAttribute(){}};
+  const react={useState(initial){const i=s++;if(!(i in states))states[i]=initial;return [states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){const i=r++;return refs[i]??={current:initial};},useEffect(fn,values){const i=e++;if(!deps[i]||values.some((v,j)=>v!==deps[i][j]))pending.push(fn);deps[i]=values;}};
+  react.useLayoutEffect=react.useEffect;
+  const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,window:{addEventListener(){},removeEventListener(){}},fetch:async url=>{calls.push(url);return Response.json(url.includes('before=')?{messages:[{id:'older',sender:'user',text:'Older'}],nextCursor:null}:{messages:[{id:messageId,sender:'assistant',text:'Latest'}],nextCursor:messageId});}});
+  function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
+  function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;pending.forEach(fn=>fn());return tree;}
+  let tree=render();assert.equal(tree.find(n=>n.props?.['data-conversation']!==undefined).props['data-history-ready'],'false');
+  await new Promise(resolve=>setTimeout(resolve,0));tree=render();assert.equal(viewport.scrollTop,400);
+  viewport.scrollTop=30;
+  const button=tree.find(n=>n.type==='button'&&n.props.children==='View earlier messages');button.props.onClick();button.props.onClick();
+  await new Promise(resolve=>setTimeout(resolve,0));viewport.scrollHeight=650;render();
+  assert.equal(viewport.scrollTop,280);assert.equal(calls.filter(url=>url.includes('before=')).length,1);
+  assert.equal(states[1][0].id,'older');assert.equal(states[1][1].id,messageId);
 });

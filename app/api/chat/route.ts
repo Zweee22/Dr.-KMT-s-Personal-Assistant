@@ -1,5 +1,6 @@
 import { validateCompanionImage, createCompanionDisplayImage } from "@/lib/companion-image-server";
 import { IMAGE_PAYLOAD_BYTES, TRANSPORT_IMAGE_BYTES } from "@/lib/companion-image-limits";
+import { loadParentHistoryPage } from "@/lib/companion-history";
 import OpenAI from "openai";
 import { needsWebSearch } from "@/lib/router";
 import { buildCompanionClock } from "@/lib/companion-time";
@@ -299,7 +300,10 @@ export async function GET(request: Request) {
   const access = await resolveCompanionAccess(new URL(request.url).searchParams.get("profileId"));
   if (!access.ok) return denied(access.status);
   try {
-    const history = await loadConversationHistory(access.supabase, access.profile.id);
+    const page = access.mode === "end-user"
+      ? await loadParentHistoryPage(access.supabase, access.profile.id, new URL(request.url).searchParams.get("before"))
+      : null;
+    const history = page ? page.history : await loadConversationHistory(access.supabase, access.profile.id);
     const messages = history.map(item => ({
       id: item.id,
       hasReferencePhoto: item.role === "assistant" && Boolean(item.reference_photo_id),
@@ -308,7 +312,8 @@ export async function GET(request: Request) {
     }));
     // Budget the actual wire representation, including old oversized rows.
     while (messages.length && Buffer.byteLength(JSON.stringify({ messages })) > IMAGE_PAYLOAD_BYTES) messages.shift();
-    return json({ messages });
+    const clipped = messages.length < history.length;
+    return json(page ? { messages, nextCursor: (clipped || page.nextCursor) && messages.length ? messages[0].id : null } : { messages });
   } catch {
     return json({ error: "Could not load conversation. Please try again." }, 503);
   }

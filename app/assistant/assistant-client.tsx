@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { restorePrependedScroll } from "@/lib/companion-history-scroll";
 import Link from "next/link";
 import CompanionLogo from "@/app/companion-logo";
 import { prepareCompanionChatImage } from "@/lib/companion-image-client";
@@ -12,6 +13,7 @@ import CompanionLogout from "./companion-logout";
 type ChatMessage = {
   id?: string;
   hasReferencePhoto?: boolean;
+  photoUnavailable?: boolean;
   sender: "user" | "assistant";
   text: string;
   image?: File | null;
@@ -23,6 +25,21 @@ type AssistantClientProps = { profileName: string } & (
   | { mode: "end-user"; profileId?: never }
 );
 
+async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, suffix: string, update: (fn: (messages: ChatMessage[]) => ChatMessage[]) => void) {
+  for (const item of history) {
+    if (signal.aborted) break;
+    if (!item.id || !item.hasReferencePhoto || item.sender !== "assistant") continue;
+    try {
+      const response = await fetch(`/api/chat/messages/${encodeURIComponent(item.id)}/reference-photo${suffix}`, { signal, cache: "no-store" });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error("Unavailable photo");
+      const photo = await response.json();
+      if (!signal.aborted) update(current => current.map(message => message.id === item.id ? { ...message, referencePhoto: photo.referencePhoto, photoUnavailable: !photo.referencePhoto } : message));
+    } catch {
+      if (!signal.aborted) update(current => current.map(message => message.id === item.id ? { ...message, photoUnavailable: true } : message));
+    }
+  }
+}
+
 export default function AssistantClient({ profileId, profileName, mode }: AssistantClientProps) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -30,6 +47,11 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState("");
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
+  const conversation = useRef<HTMLDivElement>(null);
+  const prepend = useRef<{ height: number; top: number } | null>(null);
+  const earlierRequest = useRef<AbortController | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const conversationEnd = useRef<HTMLDivElement>(null);
   const initiallyPositioned = useRef(false);
@@ -54,11 +76,19 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (mode === "end-user" && prepend.current && conversation.current) {
+      restorePrependedScroll(conversation.current, prepend.current);
+      prepend.current = null;
+      return;
+    }
     if (isLoadingHistory || initiallyPositioned.current) return;
     initiallyPositioned.current = true;
-    if (messages.length && adjustInitialPhotos.current) conversationEnd.current?.scrollIntoView({ block: "end", behavior: "instant" });
-  }, [isLoadingHistory, messages.length]);
+    if (mode === "end-user") {
+      if (conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight;
+      conversation.current?.setAttribute("data-history-ready", "true");
+    } else if (messages.length && adjustInitialPhotos.current) conversationEnd.current?.scrollIntoView({ block: "end", behavior: "instant" });
+  }, [isLoadingHistory, messages, mode]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,6 +97,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
 
     const loadHistory = async () => {
       setIsLoadingHistory(true);
+      setNextCursor(null);
       setError("");
       try {
         const response = await fetch(
@@ -80,25 +111,8 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
         const history: ChatMessage[] = data.messages || [];
         setMessages(history);
         setIsLoadingHistory(false);
-        // Load bounded history attachments separately; text remains usable if
-        // a photo has been deleted or the session can no longer read it.
-        for (const item of history) {
-          if (controller.signal.aborted) break;
-          if (!item.id || !item.hasReferencePhoto || item.sender !== "assistant") continue;
-          try {
-            const photoResponse = await fetch(
-              `/api/chat/messages/${encodeURIComponent(item.id)}/reference-photo`
-                + (mode === "caregiver" ? `?profileId=${encodeURIComponent(profileId)}` : ""),
-              { signal: controller.signal, cache: "no-store" },
-            );
-            if (!photoResponse.ok || !photoResponse.headers.get("content-type")?.includes("application/json")) continue;
-            const photo = await photoResponse.json();
-            if (!controller.signal.aborted && photo.referencePhoto) {
-              setMessages(current => current.map(message => message.id === item.id
-                ? { ...message, referencePhoto: photo.referencePhoto } : message));
-            }
-          } catch { /* Preserve historical text when an image is unavailable. */ }
-        }
+        setNextCursor(data.nextCursor ?? null);
+        void loadHistoryPhotos(history, controller.signal, mode === "caregiver" ? `?profileId=${encodeURIComponent(profileId)}` : "", setMessages);
       } catch {
         if (!controller.signal.aborted) {
           setError("Could not load conversation. Please try again.");
@@ -109,8 +123,34 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
     };
 
     void loadHistory();
-    return () => controller.abort();
+    return () => { controller.abort(); earlierRequest.current?.abort(); };
   }, [profileId, mode]);
+
+  const loadEarlier = async () => {
+    if (mode !== "end-user" || !nextCursor || earlierRequest.current) return;
+    const controller = new AbortController();
+    earlierRequest.current = controller;
+    setIsLoadingEarlier(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/chat?before=${encodeURIComponent(nextCursor)}`, { signal: controller.signal, cache: "no-store" });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error("Unavailable history");
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      const older: ChatMessage[] = data.messages;
+      if (!Array.isArray(older)) throw new Error("Invalid history");
+      if (conversation.current) prepend.current = { height: conversation.current.scrollHeight, top: conversation.current.scrollTop };
+      setMessages(current => [...older.filter(item => !current.some(message => message.id === item.id)), ...current]);
+      setNextCursor(data.nextCursor ?? null);
+      // Keep the request guard until photos settle; fixed slots prevent movement.
+      await loadHistoryPhotos(older, controller.signal, "", setMessages);
+    } catch {
+      if (!controller.signal.aborted) setError("Could not load earlier messages. Please try again.");
+    } finally {
+      earlierRequest.current = null;
+      if (!controller.signal.aborted) setIsLoadingEarlier(false);
+    }
+  };
 
   // iOS Safari may resize the visual viewport rather than the layout viewport
   // when its keyboard opens. Do not override pinch-zoom or conversation scroll.
@@ -198,12 +238,15 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       )}
       {mode === "caregiver" && <><h1 className="text-3xl font-bold">Hello, {profileName}</h1><p className="mt-2 text-gray-600">How can I help you today?</p></>}
 
-      <div data-conversation className="mt-8 flex flex-col gap-4" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+      <div ref={conversation} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+        {mode === "end-user" && <p role="status" data-history-loading>Loading conversation…</p>}
+        <div data-history-content className="contents">
+        {mode === "end-user" && <div data-history-pagination>{nextCursor && <button type="button" onClick={() => void loadEarlier()} disabled={isLoadingEarlier}>{isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"}</button>}</div>}
         <div className="max-w-xl rounded-2xl bg-gray-100 p-4 text-gray-900">
           <p>Welcome back. I&apos;m ready whenever you need help.</p>
         </div>
 
-        {isLoadingHistory && <p role="status">Loading conversation…</p>}
+        {mode === "caregiver" && isLoadingHistory && <p role="status">Loading conversation…</p>}
         {messages.map((msg, index) => (
           <div
             key={`${index}-${msg.sender}`}
@@ -215,14 +258,15 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
               // eslint-disable-next-line @next/next/no-img-element
               <img src={URL.createObjectURL(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />
             )}
+            {mode === "end-user" && msg.hasReferencePhoto && !msg.referencePhoto && <div data-historical-photo><p>Saved reference photo</p><div role="status">{msg.photoUnavailable ? "Photo unavailable" : "Loading photo…"}</div></div>}
             {msg.referencePhoto && (
-              <div className="mb-3">
+              <div data-historical-photo={mode === "end-user" && msg.hasReferencePhoto ? true : undefined} className="mb-3">
                 <p className={mode === "end-user" ? "mb-2 text-base font-medium text-gray-600" : "mb-1 text-xs font-medium text-gray-600"}>Reference photo: {msg.referencePhoto.name}</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={msg.referencePhoto.dataUrl}
                   onLoad={() => {
-                    if (msg.id && initiallyPositioned.current && adjustInitialPhotos.current) {
+                    if (mode === "caregiver" && msg.id && initiallyPositioned.current && adjustInitialPhotos.current) {
                       conversationEnd.current?.scrollIntoView({ block: "end", behavior: "instant" });
                     }
                   }}
@@ -237,6 +281,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
 
         {isLoading && <div role="status" className="mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900">Thinking...</div>}
         <div ref={conversationEnd} aria-hidden="true" />
+        </div>
       </div>
 
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
