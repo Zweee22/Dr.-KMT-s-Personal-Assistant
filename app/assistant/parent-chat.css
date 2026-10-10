@@ -107,3 +107,7 @@
 [data-parent-chat="true"] [data-historical-photo] > div { display: flex; align-items: center; justify-content: center; }
 
 [data-parent-chat="true"] [data-history-ready="true"] [data-history-loading] { display: none; }
+
+[data-parent-chat="true"] [data-latest-control] { position: relative; height: 0; flex-shrink: 0; z-index: 20; }
+[data-parent-chat="true"] [data-latest-control] button { position: absolute; bottom: 0.75rem; left: 50%; transform: translateX(-50%); min-height: 3rem; padding: 0.625rem 1rem; border: 1px solid #a6c1b6; border-radius: 1.5rem; background: #fff; color: #115e59; font-size: 1.125rem; font-weight: 600; white-space: nowrap; }
+[data-parent-chat="true"] [data-latest-control] button[hidden] { display: none; }

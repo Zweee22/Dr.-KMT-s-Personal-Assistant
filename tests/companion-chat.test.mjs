@@ -412,3 +412,30 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   assert.equal(viewport.scrollTop,280);assert.equal(calls.filter(url=>url.includes('before=')).length,1);
   assert.equal(states[1][0].id,'older');assert.equal(states[1][1].id,messageId);
 });
+
+test('parent Latest messages reacts to scroll, photos and keyboard geometry without forcing scroll; respects reduced motion', () => {
+  for (const reduced of [false,true]) {
+    const effects=[], listeners={}, windowEvents={}, keyboardEvents={}, resizeCallbacks=[], scrolls=[];
+    let state=0;
+    const initial=['',[],false,false,null,'',null,false];
+    const react={useState:()=>[initial[state++],()=>{}],useRef:value=>({current:value}),useEffect:fn=>effects.push(fn),useLayoutEffect:fn=>effects.push(fn)};
+    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,
+      ResizeObserver:class {constructor(fn){resizeCallbacks.push(fn);}observe(){}disconnect(){}},
+      window:{addEventListener:(event,fn)=>windowEvents[event]=fn,removeEventListener(){},matchMedia:()=>({matches:reduced}),visualViewport:{scale:1,height:600,offsetTop:0,addEventListener:(event,fn)=>{(keyboardEvents[event]??=[]).push(fn);},removeEventListener(){}}},fetch:()=>new Promise(()=>{}),
+    });
+    function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
+    const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));
+    const viewport={scrollHeight:1200,clientHeight:400,scrollTop:0,setAttribute(){},addEventListener:(event,fn)=>listeners[event]=fn,removeEventListener(){},querySelectorAll:()=>[],scrollTo:options=>scrolls.push(options)};
+    tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;
+    const button=tree.find(n=>n.type==='button'&&n.props['aria-label']==='Go to latest messages');const domButton={hidden:true};button.props.ref.current=domButton;
+    effects.forEach(fn=>fn());assert.equal(domButton.hidden,true);
+    viewport.scrollTop=500;listeners.scroll();assert.equal(domButton.hidden,false);assert.equal(scrolls.length,0);
+    viewport.scrollTop=600;listeners.scroll();assert.equal(domButton.hidden,true);
+    viewport.scrollHeight=1500;listeners.load();assert.equal(domButton.hidden,false);
+    viewport.scrollTop=1000;resizeCallbacks.forEach(fn=>fn());assert.equal(domButton.hidden,true);
+    viewport.clientHeight=200;keyboardEvents.resize.forEach(fn=>fn());assert.equal(domButton.hidden,false);assert.equal(scrolls.length,0);
+    button.props.onClick();assert.equal(scrolls[0].top,1500);assert.equal(scrolls[0].behavior,reduced?'auto':'smooth');
+    viewport.scrollTop=1300;listeners.scroll();assert.equal(domButton.hidden,true);
+    assert.ok(tree.find(n=>n.props?.['data-latest-control']!==undefined));
+  }
+});

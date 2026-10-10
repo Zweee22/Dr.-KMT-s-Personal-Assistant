@@ -49,6 +49,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const [error, setError] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
+  const latestButton = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
   const prepend = useRef<{ height: number; top: number } | null>(null);
   const earlierRequest = useRef<AbortController | null>(null);
@@ -151,6 +152,32 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       if (!controller.signal.aborted) setIsLoadingEarlier(false);
     }
   };
+
+  // Observe geometry, not just message count: photos and the iPhone keyboard
+  // can change the distance from the bottom without adding a message.
+  useEffect(() => {
+    if (mode !== "end-user" || !conversation.current) return;
+    const viewport = conversation.current;
+    const update = () => {
+      if (latestButton.current) latestButton.current.hidden = isLoadingHistory
+        || viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 200;
+    };
+    viewport.addEventListener?.("scroll", update, { passive: true });
+    viewport.addEventListener?.("load", update, true);
+    window.addEventListener("resize", update);
+    window.visualViewport?.addEventListener("resize", update);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(viewport);
+    viewport.querySelectorAll?.("[data-history-content] > div").forEach(node => observer?.observe(node));
+    update();
+    return () => {
+      viewport.removeEventListener?.("scroll", update);
+      viewport.removeEventListener?.("load", update, true);
+      window.removeEventListener("resize", update);
+      window.visualViewport?.removeEventListener("resize", update);
+      observer?.disconnect();
+    };
+  }, [mode, messages, isLoadingHistory, isLoadingEarlier, image]);
 
   // iOS Safari may resize the visual viewport rather than the layout viewport
   // when its keyboard opens. Do not override pinch-zoom or conversation scroll.
@@ -286,6 +313,13 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
 
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
 
+      {mode === "end-user" && <div data-latest-control>
+        <button ref={latestButton} type="button" hidden aria-label="Go to latest messages" onClick={() => {
+          const viewport = conversation.current;
+          if (!viewport) return;
+          viewport.scrollTo({ top: viewport.scrollHeight, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        }}>↓ Latest messages</button>
+      </div>}
       <div data-composer className="mt-8 rounded-2xl border p-3">
         {image && (
           // eslint-disable-next-line @next/next/no-img-element
