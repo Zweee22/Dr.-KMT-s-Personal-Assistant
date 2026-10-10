@@ -20,6 +20,8 @@ type ChatMessage = {
   referencePhoto?: { dataUrl: string; name: string };
 };
 
+type PendingSend = { id: string; text: string; image: File | null; status: "sending" | "retry" | "uncertain" | "checked" };
+
 type AssistantClientProps = { profileName: string } & (
   | { mode: "caregiver"; profileId: string }
   | { mode: "end-user"; profileId?: never }
@@ -49,6 +51,8 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const [error, setError] = useState("");
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
+  const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
+  const scrollSent = useRef(false);
   const latestButton = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
   const prepend = useRef<{ height: number; top: number } | null>(null);
@@ -78,6 +82,10 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   }, []);
 
   useLayoutEffect(() => {
+    if (scrollSent.current && conversation.current) {
+      scrollSent.current = false;
+      conversation.current.scrollTop = conversation.current.scrollHeight;
+    }
     if (mode === "end-user" && prepend.current && conversation.current) {
       restorePrependedScroll(conversation.current, prepend.current);
       prepend.current = null;
@@ -198,12 +206,19 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
     };
   }, [mode]);
 
-  const sendMessage = async () => {
-    if ((message.trim() === "" && !image) || isLoading || sending.current) return;
+  const sendMessage = async (retry?: PendingSend) => {
+    if ((!retry && (message.trim() === "" && !image)) || isLoading || isLoadingHistory || sending.current || (mode === "end-user" && pendingSend && !retry)) return;
     sending.current = true;
 
-    const userMessage = message.trim();
-    const selectedImage = image;
+    const userMessage = retry?.text ?? message.trim();
+    const selectedImage = retry?.image ?? image;
+    const localId = retry?.id ?? `local-${Date.now()}`;
+    if (mode === "end-user") {
+      setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: "sending" });
+      if (!retry) setMessages(current => [...current, { id: localId, sender: "user", text: userMessage, image: selectedImage }]);
+      scrollSent.current = true;
+      setImage(null);
+    }
     setMessage("");
     setError("");
     setIsLoading(true);
@@ -211,6 +226,8 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
     const formData = new FormData();
     if (mode === "caregiver") formData.append("profileId", profileId);
     formData.append("message", userMessage);
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     let preparing = true;
     let dailyLimitReached = false;
     try {
@@ -218,7 +235,8 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
       if ((await new Response(formData).blob()).size > IMAGE_PAYLOAD_BYTES - 1024) throw new Error("Request too large.");
       preparing = false;
-      const response = await fetch("/api/chat", { method: "POST", body: formData });
+      timeout = setTimeout(() => controller.abort(), 120_000);
+      const response = await fetch("/api/chat", { method: "POST", body: formData, signal: controller.signal });
       if (response.status === 429 && response.headers.get("content-type")?.includes("application/json")) {
         const failure = await response.json();
         dailyLimitReached = failure.code === "daily_ai_limit";
@@ -227,10 +245,11 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
         throw new Error("Could not send your message. Please try again.");
       }
       const data = await response.json();
+      if (typeof data.reply !== "string") throw new Error("Invalid response");
 
       setMessages((current) => [
         ...current,
-        { sender: "user", text: userMessage, image: selectedImage },
+        ...(mode === "caregiver" ? [{ sender: "user" as const, text: userMessage, image: selectedImage }] : []),
         {
           sender: "assistant",
           text: data.reply,
@@ -238,14 +257,44 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
         },
       ]);
       setImage(null);
+      setPendingSend(null);
     } catch {
-      setMessage(userMessage);
+      if (mode === "caregiver") setMessage(userMessage);
+      else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: preparing ? "retry" : "uncertain" });
       setError(dailyLimitReached
         ? "Care Companion has reached today’s message limit. Please come back tomorrow."
         : preparing
         ? "Could not prepare your message. Use a JPEG, PNG or WebP image up to 5 MB and try a shorter message."
-        : "Could not send your message. Please try again.");
+        : mode === "end-user" ? "We could not confirm your message. It may have gone through. Check the conversation before sending it again." : "Could not send your message. Please try again.");
     } finally {
+      if (timeout) clearTimeout(timeout);
+      sending.current = false;
+      setIsLoading(false);
+    }
+  };
+
+  const checkConversation = async () => {
+    if (sending.current || !pendingSend) return;
+    sending.current = true;
+    setIsLoading(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30_000);
+    try {
+      const response = await fetch("/api/chat", { cache: "no-store", signal: controller.signal });
+      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error();
+      const data = await response.json();
+      if (!Array.isArray(data.messages)) throw new Error();
+      const latest: ChatMessage[] = data.messages;
+      // History is authoritative. Remove local placeholders, merge by persisted
+      // identity, and retain older paginated rows. Never infer delivery from text.
+      setMessages(current => [...current.filter(item => item.id && !item.id.startsWith("local-") && !latest.some(saved => saved.id === item.id)), ...latest]);
+      setPendingSend(current => current ? { ...current, status: "checked" } : null);
+      setError("The latest conversation is shown. We cannot confirm this message’s status. Your words are kept below; please check before sending them again.");
+      void loadHistoryPhotos(latest, controller.signal, "", setMessages);
+    } catch {
+      setError("We could not check the conversation. Your message is still here. Please try checking again.");
+    } finally {
+      clearTimeout(timeout);
       sending.current = false;
       setIsLoading(false);
     }
@@ -276,7 +325,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
         {mode === "caregiver" && isLoadingHistory && <p role="status">Loading conversation…</p>}
         {messages.map((msg, index) => (
           <div
-            key={`${index}-${msg.sender}`}
+            key={msg.id ?? `${index}-${msg.sender}`}
             className={msg.sender === "user"
               ? "ml-auto max-w-xl rounded-2xl bg-blue-600 p-4 text-white"
               : "mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900"}
@@ -306,11 +355,22 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
           </div>
         ))}
 
-        {isLoading && <div role="status" className="mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900">Thinking...</div>}
+        {isLoading && <div role="status" className="mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900">{mode === "end-user" ? (pendingSend?.status === "sending" ? "Care Companion is replying…" : "Checking conversation…") : "Thinking..."}</div>}
         <div ref={conversationEnd} aria-hidden="true" />
         </div>
       </div>
 
+      {mode === "end-user" && pendingSend && pendingSend.status !== "sending" && <section aria-label="Message status" className="mt-3 rounded-xl border border-gray-300 p-3 text-lg">
+        {pendingSend.status === "checked" && <><p>Your saved draft (delivery not confirmed):</p><p className="whitespace-pre-wrap">{pendingSend.text}</p>{pendingSend.image && <p>Your attached photo is also kept for this visit.</p>}</>}
+        <button type="button" disabled={isLoading} className="min-h-12 rounded-xl border px-4 py-3" onClick={() => void (pendingSend.status === "retry" ? sendMessage(pendingSend) : checkConversation())}>{pendingSend.status === "retry" ? "Retry message" : "Check conversation"}</button>
+        {(pendingSend.status === "checked" || pendingSend.status === "retry") && <button type="button" disabled={isLoading} className="min-h-12 rounded-xl border px-4 py-3" onClick={() => {
+          setMessage(current => current ? `${current} ${pendingSend.text}` : pendingSend.text);
+          if (pendingSend.image && !image) setImage(pendingSend.image);
+          setMessages(current => current.filter(item => item.id !== pendingSend.id));
+          setPendingSend(null);
+          setError("Please check the conversation before sending your draft again.");
+        }}>Keep text in input</button>}
+      </section>}
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
 
       {mode === "end-user" && <div data-latest-control>
@@ -344,11 +404,11 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
             }}
             className="flex-1 text-lg outline-none placeholder:text-gray-600"
           />
-          <button type="button" className="text-2xl" aria-label="Attach image" title="Choose or take a photo" onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg> : "📷"}</button>
+          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className="text-2xl" aria-label="Attach image" title="Choose or take a photo" onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg> : "📷"}</button>
           {mode === "end-user" ? <VoiceInput disabled={isLoading || isLoadingHistory} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
           <button
             type="button"
-            disabled={isLoading || isLoadingHistory}
+            disabled={isLoading || isLoadingHistory || (mode === "end-user" && Boolean(pendingSend))}
             onClick={() => void sendMessage()}
             className="rounded-xl bg-black px-5 py-2 text-white disabled:opacity-60"
           >

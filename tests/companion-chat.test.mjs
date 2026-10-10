@@ -10,7 +10,7 @@ function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, ...extra });
+  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, ...extra });
   return exports;
 }
 const imageDeps = { '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
@@ -438,4 +438,65 @@ test('parent Latest messages reacts to scroll, photos and keyboard geometry with
     viewport.scrollTop=1300;listeners.scroll();assert.equal(domButton.hidden,true);
     assert.ok(tree.find(n=>n.props?.['data-latest-control']!==undefined));
   }
+});
+
+function optimisticFixture(fetchImpl, prepare = async value => value, runtime = {}) {
+  const states = ['Hello', [], false, false, null, ''], refs = []; let stateIndex = 0, refIndex = 0;
+  const react = { useState: initial => { const i = stateIndex++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; }, useRef: initial => { const i = refIndex++; return refs[i] ??= { current: initial }; }, useEffect() {}, useLayoutEffect() {} };
+  const component = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout' }, './voice-input': { default: 'voice' }, '@/lib/companion-image-client': { prepareCompanionChatImage: prepare } }, { AbortController, fetch: fetchImpl, ...runtime });
+  function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
+  const render = () => { stateIndex = refIndex = 0; return nodes(component.default({ mode: 'end-user', profileName: 'Test' })); };
+  return { states, render, button: label => render().find(n => n.type === 'button' && n.props.children === label) };
+}
+
+test('parent message appears before response, clears draft, blocks double submissions and adds only one reply', async () => {
+ let resolve, posts = 0;
+ const waiting = new Promise(done => { resolve = done; });
+ const f = optimisticFixture(async () => { posts++; return waiting; });
+ f.button('Send').props.onClick(); f.button('Send').props.onClick();
+ assert.equal(f.states[0], ''); assert.equal(f.states[1].length, 1); assert.equal(f.states[1][0].text, 'Hello');
+ assert.ok(f.render().some(n => n.props?.role === 'status' && n.props.children === 'Care Companion is replying…'));
+ await new Promise(done => setTimeout(done, 0)); assert.equal(posts, 1);
+ resolve(Response.json({ reply: 'Reply' })); await new Promise(done => setTimeout(done, 0));
+ assert.deepEqual(Array.from(f.states[1], m => m.sender), ['user', 'assistant']);
+});
+
+test('uncertain result checks authoritative IDs without another POST and preserves text as an unconfirmed draft', async () => {
+ let posts = 0, gets = 0;
+ const f = optimisticFixture(async (_url, options) => {
+  if (options?.method === 'POST') { posts++; throw new Error('Network lost after possible persistence'); }
+  gets++; return Response.json({ messages: [{ id: 'saved-user', sender: 'user', text: 'Hello' }, { id: 'saved-reply', sender: 'assistant', text: 'Reply' }] });
+ });
+ f.button('Send').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ assert.equal(f.states[1].length, 1); assert.ok(f.button('Check conversation'));
+ await f.button('Check conversation').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ assert.equal(posts, 1); assert.equal(gets, 1); assert.equal(f.states[1].length, 2);
+ assert.equal(f.states[1].filter(m => m.text === 'Hello').length, 1);
+ assert.ok(f.render().some(n => n.props?.children === 'Your saved draft (delivery not confirmed):'));
+ f.button('Keep text in input').props.onClick(); assert.equal(f.states[0], 'Hello'); assert.equal(posts, 1);
+});
+
+test('preparation failure retries the same optimistic row without submitting the failed preparation', async () => {
+ let attempts = 0, posts = 0;
+ const f = optimisticFixture(async () => { posts++; return Response.json({ reply: 'Reply' }); }, async image => { if (++attempts === 1) throw new Error('Conversion failed'); return image; });
+ f.states[4] = new File(['image'], 'test.png', { type: 'image/png' });
+ f.button('Send').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ assert.equal(posts, 0); assert.equal(f.states[1].length, 1);
+ f.button('Retry message').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ assert.equal(posts, 1); assert.equal(f.states[1].length, 2);
+});
+
+test('request timeout is uncertain and a failed history check keeps the original text without resending', async () => {
+ let timeout, posts = 0;
+ const f = optimisticFixture(async (_url, options) => {
+  if (options.method === 'POST') { posts++; return new Promise((_resolve, reject) => options.signal.addEventListener('abort', () => reject(new Error('Timeout')))); }
+  return Response.json({ error: 'Unavailable' }, { status: 503 });
+ }, undefined, { setTimeout: callback => { timeout = callback; return 1; }, clearTimeout() {} });
+ f.button('Send').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ timeout(); await new Promise(done => setTimeout(done, 0));
+ assert.equal(posts, 1); assert.equal(f.states[1][0].text, 'Hello');
+ f.button('Check conversation').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ assert.equal(posts, 1); assert.equal(f.states[1][0].text, 'Hello');
+ assert.match(f.states[5], /message is still here/);
+ assert.equal(f.button('Retry message'), undefined);
 });
