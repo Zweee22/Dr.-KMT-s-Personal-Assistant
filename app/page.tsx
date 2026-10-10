@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -13,17 +13,26 @@ export default function Home() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  const submitting = useRef(false);
+  const navigating = useRef(false);
+
   useEffect(() => {
     const supabase = createBrowserSupabaseClient();
     let mounted = true;
 
+    const restoreSession = () => {
+      if (!mounted || submitting.current || navigating.current) return;
+      navigating.current = true;
+      router.replace("/dashboard");
+    };
+
     void supabase.auth.getSession().then(({ data }) => {
-      if (mounted && data.session) router.replace("/dashboard");
+      if (data.session) restoreSession();
     });
 
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (mounted && event === "SIGNED_IN" && session) {
-        router.replace("/dashboard");
+        restoreSession();
       }
     });
 
@@ -35,6 +44,8 @@ export default function Home() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting.current || navigating.current) return;
+    submitting.current = true;
     setIsLoading(true);
     setError("");
     setMessage("");
@@ -54,20 +65,24 @@ export default function Home() {
         if (authError) throw authError;
 
         if (data.session) {
+          navigating.current = true;
           router.replace("/dashboard");
           router.refresh();
         } else {
           setMessage("Account created. Check your email to confirm, then log in.");
         }
       } else {
-        const { error: authError } = await supabase.auth.signInWithPassword({
+        const { data, error: authError } = await supabase.auth.signInWithPassword({
           email,
           password,
         });
 
         if (authError) throw authError;
-        router.replace("/dashboard");
-        router.refresh();
+        if (!data.session?.access_token || !data.session.user) {
+          throw new Error("Authentication failed. Please try again.");
+        }
+        navigating.current = true;
+        window.location.replace("/dashboard");
       }
     } catch (authError) {
       setError(
@@ -76,6 +91,7 @@ export default function Home() {
           : "Authentication failed. Please try again.",
       );
     } finally {
+      submitting.current = false;
       setIsLoading(false);
     }
   };
