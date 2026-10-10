@@ -228,7 +228,7 @@ Production verification below is reported by the project owner, not a new produc
 | 2A.2 | Caregiver login fix | Complete; production verified (`83773ed`) |
 | 2A.3 | Parent loading, history pagination, latest-message navigation | Complete; iPhone verified (`9709ca2`, `bd1d5f8`) |
 | Branding | Minimal hand-drawn oval logo | Implemented locally; awaiting production verification |
-| 2A.4 | PWA installation and persistent parent login | Next; not implemented |
+| 2A.4 | PWA installation and persistent parent login | Implemented locally; deployment and actual-iPhone verification pending |
 | 2B.1 | Caregiver-managed parent timezone selection | Planned |
 | 2B.2 | Medication schedule management | Planned |
 | 2C.1 | Push notifications | Planned |
@@ -236,11 +236,23 @@ Production verification below is reported by the project owner, not a new produc
 
 Caregiver email/password login now performs a single full navigation to `/dashboard` after a valid returned session. Session restoration is guarded against duplicate redirects; dashboard identity and approval checks remain intact. The caregiver still manages profiles, QR/link + PIN access, and can read the profile's existing conversations through Companion UI/API and ownership permissions. **Parent conversations are not private from their caregivers.** No author separation or private parent-only thread was added.
 
-Parents enter with a PIN without registration, email, or password; anonymous Supabase Auth operates behind the scenes. Existing mapped sessions persist across reloads, but installed-iPhone-PWA persistence is not yet implemented or verified. Mobile chat supports text, photo input, editable voice transcription, continuous history, pagination, and jump-to-latest navigation. Existing messages are preserved.
+Parents enter with a PIN without registration, email, or password; anonymous Supabase Auth operates behind the scenes. Existing mapped sessions persist across reloads. Home Screen launch reuses the same Supabase cookies and refresh flow; installed-iPhone persistence requires verification on actual study devices. Mobile chat supports text, photo input, editable voice transcription, continuous history, pagination, and jump-to-latest navigation. Existing messages are preserved.
 
 Profile-scoped authorization remains in place. Persistent database quotas allow 50 AI chat admissions and 20 transcription admissions per profile per UTC day; failures consume admission, and the quotas are separate. These are request limits, not dollar spending caps. See [AI usage](Companion_AI_Usage.md) and [voice input](Companion_Voice_Input.md). Caregiver approval foundation and application checks are deployed; the S06-A RLS/Storage enforcement migration remains deferred and the Auth hook is not activated. Application approval does not establish complete direct-database enrollment enforcement. See [approval rollout and limitations](Caregiver_Approval.md); unrelated rollback SQL test edits remain outside this checkpoint.
 
-The logo in `app/companion-logo.tsx` is a transparent SVG with irregular, overlapping forest-green oval strokes. It preserves existing sizes, layout, and Care Companion text, and was checked at 48, 96, and 240 px. It may form the visual basis of future PWA icons; no manifest or installation feature is included.
+The logo in `app/companion-logo.tsx` is a transparent SVG with irregular, overlapping forest-green oval strokes. It preserves existing sizes, layout, and Care Companion text, and was checked at 48, 96, and 240 px. The same artwork now supplies opaque cream-background 180, 192, and 512 px Home Screen icons in the local PWA implementation.
+
+### Parent Home Screen installation and session recovery
+
+The parent layout links `/companion/manifest.webmanifest`, with standalone display, start URL `/companion`, and scope `/companion`. The scope deliberately includes the launch URL; `/companion/` would exclude it. Scope controls app navigation, not authorization. Caregiver pages do not link this manifest. No installation or persistent-session guarantee is asserted before real-device testing.
+
+The parent-only `/companion` launch page checks the verified anonymous session and current profile mapping before opening that profile's existing pairing/chat route. Without valid access it displays generic pairing guidance, never profile details or caregiver login. A same-origin pairing-link field lets the caregiver reopen the existing PIN page inside the installed app; it does not authenticate, store the PIN, or automatically remap a device.
+
+In Safari, open the caregiver's pairing link, choose **Share → Add to Home Screen**, enable Open as Web App if offered, and add Care Companion. Prefer installing **before initial PIN pairing**, then open the Home Screen app and reopen/paste the caregiver's pairing link there if needed. Enter the PIN inside that app. Do not assume Safari cookies transfer on every iOS version, or that QR scans automatically open the installed app. Safari and standalone app storage can be separate; signing out of a copied session may also invalidate that identity's active mapping.
+
+Closing and reopening should retain access while the existing cookies and refresh session remain valid. No token lifetime is extended and no PIN is stored. Browser storage deletion, expiration, logout, PIN change, and revocation can require pairing again. If an old mapping prevents recovery, the caregiver can use **Change PIN**, which clears the mapping while preserving the pairing link, then assist with pairing. Invalid leftover cookies may also require clearing the installed app's site data before retrying; Change PIN alone does not repair cookies. No automatic device remapping is introduced.
+
+There is no service worker, offline conversation cache, or push notification implementation. Existing private-response caching protections remain in place. Installation, first pairing, close/reopen persistence, voice/photo input, logout/re-pairing, and caregiver Change PIN/revocation must be tested on the actual study iPhones before relying on installation for participants.
 
 Next-phase implementation principles:
 
@@ -259,7 +271,7 @@ For medication reminders, the system may record **“user confirmed taken”**, 
 
 ## 17. Deliberate Scope Boundaries
 
-Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation, images, and parent voice-to-text drafts. Medication automation, PWA installation, push reminders, card-layout tooling, and simultaneous multi-device access remain unimplemented.
+Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation, images, and parent voice-to-text drafts. Medication automation, push reminders, card-layout tooling, and simultaneous multi-device access remain unimplemented. Local PWA installation work still requires deployment and actual-device verification.
 
 ## 18. Development Workflow
 

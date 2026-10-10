@@ -13,7 +13,7 @@ function load(file, deps, extra = {}) {
   vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, ...extra });
   return exports;
 }
-const imageDeps = { '@/app/companion-logo': { default: 'companion-logo' } };
+const imageDeps = { '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
 imageDeps['@/lib/companion-time'] = load('lib/companion-time.ts', { 'server-only': {} });
 imageDeps['@/lib/companion-history'] = load('lib/companion-history.ts', { 'server-only': {} });
 imageDeps['@/lib/companion-history-scroll'] = load('lib/companion-history-scroll.ts', {});

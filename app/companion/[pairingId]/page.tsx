@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import AssistantClient from "@/app/assistant/assistant-client";
 import CompanionLogo from "@/app/companion-logo";
+import InstallInstructions from "../install-instructions";
 import CompanionPinForm from "./pin-form";
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f4f7f5" };
@@ -28,6 +29,7 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
           <p className="text-2xl font-semibold tracking-tight">Care Companion</p>
         </div>
         <CompanionPinForm pairingId={pairingId} />
+        <InstallInstructions />
       </section>
     </main>
   );
