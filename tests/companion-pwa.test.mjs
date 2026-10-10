@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as jsx from 'react/jsx-runtime';
-function load(file,deps,extra={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name],...extra});return exports;}
+function load(file,deps,extra={},append=""){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8') + append,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name],...extra});return exports;}
 function launch(access,row={data:{pairing_id:'a'.repeat(43)}}){const calls=[];const page=load('app/companion/page.tsx',{'react/jsx-runtime':jsx,'next/navigation':{redirect:path=>{throw Error('redirect:'+path);}},'@/lib/companion-authorization':{resolveCompanionAccess:async()=>access},'@/lib/supabase/admin':{createPrivilegedSupabaseClient:()=>({from:table=>{calls.push(table);return {select(){return this;},eq(k,v){calls.push([k,v]);return this;},maybeSingle:async()=>row};}})},'@/app/companion-logo':{default:'logo'},'./install-instructions':{default:'instructions'},'./open-pairing-link':{default:'link-form'}});return {page,calls};}
 test('mapped parent launch resolves only its verified profile and redirects to existing pairing page',async()=>{
  const f=launch({ok:true,mode:'end-user',profile:{id:'authorized-profile'}});
@@ -22,9 +22,9 @@ test('icons have exact dimensions, opaque cream backgrounds and forest-green art
 });
 test('link handoff accepts only same-origin pairing navigation, no automatic pairing',()=>{
  const navigations=[],errors=[];const component=load('app/companion/open-pairing-link.tsx',{'react/jsx-runtime':jsx,react:{useState:()=>['',value=>errors.push(value)]}},{URL,FormData:class{constructor(form){this.form=form;}get(){return this.form.value;}},window:{location:{origin:'https://app.example',replace:path=>navigations.push(path)}}});
- const form=component.default();for(const value of ['https://evil.example/companion/'+'a'.repeat(43),'https://app.example/dashboard','javascript:alert(1)','https://app.example/companion/'+'a'.repeat(43)+'?pin=1234'])form.props.onSubmit({preventDefault(){},currentTarget:{value}});
+ const form=component.default();for(const value of ['https://evil.example/companion/'+('a'.repeat(42) + 'A'),'https://app.example/dashboard','javascript:alert(1)','https://app.example/companion/'+('a'.repeat(42) + 'A')+'?pin=1234'])form.props.onSubmit({preventDefault(){},currentTarget:{value}});
  assert.equal(navigations.length,0);assert.equal(errors.length,4);
- form.props.onSubmit({preventDefault(){},currentTarget:{value:'https://app.example/companion/'+'a'.repeat(43)}});assert.deepEqual(navigations,['/companion/'+'a'.repeat(43)]);
+ form.props.onSubmit({preventDefault(){},currentTarget:{value:'https://app.example/companion/'+('a'.repeat(42) + 'A')}});assert.deepEqual(navigations,['/companion/'+('a'.repeat(42) + 'A')]);
 });
 
 test('parent manifest includes its stable launch URL and existing pairing routes within standalone scope', async () => {
@@ -46,4 +46,46 @@ test('parent manifest includes its stable launch URL and existing pairing routes
  assert.equal(layout.metadata.appleWebApp.capable, true);
  assert.equal(layout.metadata.icons.apple[0].url, '/companion/icon-180.png');
  assert.ok(!fs.readFileSync('app/layout.tsx', 'utf8').includes('manifest:'));
+});
+
+test('actual caregiver-generated production and preview links navigate only within the matching app origin', async () => {
+ const id = 'a'.repeat(42) + 'A';
+ for (const origin of ['https://care.example', 'https://care-preview.vercel.app']) {
+  const generator = load('app/dashboard/companion-access-section.tsx', {
+   react: {}, 'react/jsx-runtime': jsx, './companion-pairing-qr': { default: 'qr' },
+  }, { URL, window: { location: { origin } }, fetch: async () => Response.json({ hasAccessCode: true, pairingId: id }) }, '\nexport { fetchAccessStatus };');
+  const { pairingUrl } = await generator.fetchAccessStatus('synthetic-profile');
+  assert.equal(pairingUrl, origin + '/companion/' + id);
+  for (const appOrigin of ['https://care.example', 'https://care-preview.vercel.app']) {
+   const errors = [], navigations = [];
+   const form = load('app/companion/open-pairing-link.tsx', {
+    'react/jsx-runtime': jsx, react: { useState: () => ['', message => errors.push(message)] },
+   }, { URL, FormData: class { get() { return '  ' + pairingUrl + '  '; } }, window: { location: { origin: appOrigin, replace: path => navigations.push(path) } } }).default();
+   form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
+   if (appOrigin === origin) assert.deepEqual(navigations, ['/companion/' + id]);
+   else { assert.equal(navigations.length, 0); assert.match(errors.at(-1), /different Care Companion address/); }
+  }
+ }
+});
+
+test('malformed, credential-bearing, noncanonical and secret-bearing links are rejected without navigation', () => {
+ const id = 'a'.repeat(42) + 'A';
+ const values = ['https://user:pass@care.example/companion/' + id, 'https://care.example/companion/' + 'a'.repeat(43), 'https://care.example/companion/' + id + '?pin=1234', 'https://care.example/companion/' + id + '#token', 'https://care.example/dashboard', 'javascript:alert(1)', 'https://[broken', ''];
+ for (const value of values) {
+  const errors = [], navigations = [];
+  const form = load('app/companion/open-pairing-link.tsx', { 'react/jsx-runtime': jsx, react: { useState: () => ['', message => errors.push(message)] } }, { URL, FormData: class { get() { return value; } }, window: { location: { origin: 'https://care.example', replace: path => navigations.push(path) } } }).default();
+  form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
+  assert.equal(navigations.length, 0); assert.match(errors.at(-1), /complete pairing link/);
+ }
+});
+
+test('shared caregiver generator uses canonical production origin and keeps local/preview origins explicit', async () => {
+ for (const [origin, pairingOrigin, expected] of [
+  ['https://deployment.vercel.app', 'https://dr-kmt-s-personal-assistant.vercel.app', 'https://dr-kmt-s-personal-assistant.vercel.app'],
+  ['https://preview.vercel.app', null, 'https://preview.vercel.app'],
+  ['http://localhost:3000', null, 'http://localhost:3000'],
+ ]) {
+  const generator = load('app/dashboard/companion-access-section.tsx', { react: {}, 'react/jsx-runtime': jsx, './companion-pairing-qr': { default: 'qr' } }, { URL, window: { location: { origin } }, fetch: async () => Response.json({ hasAccessCode: true, pairingId: 'A'.repeat(43), pairingOrigin }) }, '\nexport { fetchAccessStatus };');
+  assert.equal((await generator.fetchAccessStatus('synthetic-profile')).pairingUrl, expected + '/companion/' + 'A'.repeat(43));
+ }
 });

@@ -228,7 +228,7 @@ Production verification below is reported by the project owner, not a new produc
 | 2A.2 | Caregiver login fix | Complete; production verified (`83773ed`) |
 | 2A.3 | Parent loading, history pagination, latest-message navigation | Complete; iPhone verified (`9709ca2`, `bd1d5f8`) |
 | Branding | Minimal hand-drawn oval logo | Implemented locally; awaiting production verification |
-| 2A.4 | PWA installation and persistent parent login | Implemented locally; deployment and actual-iPhone verification pending |
+| 2A.4 | PWA installation and persistent parent login | Deployed; real-device testing passed (project owner reported) |
 | 2B.1 | Caregiver-managed parent timezone selection | Planned |
 | 2B.2 | Medication schedule management | Planned |
 | 2C.1 | Push notifications | Planned |
@@ -244,7 +244,7 @@ The logo in `app/companion-logo.tsx` is a transparent SVG with irregular, overla
 
 ### Parent Home Screen installation and session recovery
 
-The parent layout links `/companion/manifest.webmanifest`, with standalone display, start URL `/companion`, and scope `/companion`. The scope deliberately includes the launch URL; `/companion/` would exclude it. Scope controls app navigation, not authorization. Caregiver pages do not link this manifest. No installation or persistent-session guarantee is asserted before real-device testing.
+The parent layout links `/companion/manifest.webmanifest`, with standalone display, start URL `/companion`, and scope `/companion`. The scope deliberately includes the launch URL; `/companion/` would exclude it. Scope controls app navigation, not authorization. Caregiver pages do not link this manifest. Phase 2A.4 real-device testing passed, as reported by the project owner; iOS storage limitations still apply. Production caregiver links and QR codes use `https://dr-kmt-s-personal-assistant.vercel.app`, including when the dashboard is opened on a production deployment-specific hostname. Vercel preview deployments and local development retain their own current origin. Cross-origin links remain blocked by the installed app.
 
 The parent-only `/companion` launch page checks the verified anonymous session and current profile mapping before opening that profile's existing pairing/chat route. Without valid access it displays generic pairing guidance, never profile details or caregiver login. A same-origin pairing-link field lets the caregiver reopen the existing PIN page inside the installed app; it does not authenticate, store the PIN, or automatically remap a device.
 
@@ -271,7 +271,7 @@ For medication reminders, the system may record **“user confirmed taken”**, 
 
 ## 17. Deliberate Scope Boundaries
 
-Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation, images, and parent voice-to-text drafts. Medication automation, push reminders, card-layout tooling, and simultaneous multi-device access remain unimplemented. Local PWA installation work still requires deployment and actual-device verification.
+Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation, images, and parent voice-to-text drafts. Medication automation, push reminders, card-layout tooling, and simultaneous multi-device access remain unimplemented. PWA installation has passed real-device testing; each study device still requires verification.
 
 ## 18. Development Workflow
 

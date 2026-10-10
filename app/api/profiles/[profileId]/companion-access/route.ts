@@ -53,7 +53,11 @@ export async function GET(_request: Request, context: RouteContext) {
       .maybeSingle();
 
     if (error) return json({ error: "Could not load Companion access status." }, 500);
-    return json({ hasAccessCode: Boolean(data), pairingId: data?.pairing_id ?? null });
+    // Vercel production aliases and deployment URLs must share one pairing origin.
+    // Preview and local development deliberately retain their current origin.
+    const pairingOrigin = process.env.VERCEL_ENV === "production"
+      ? "https://dr-kmt-s-personal-assistant.vercel.app" : null;
+    return json({ hasAccessCode: Boolean(data), pairingId: data?.pairing_id ?? null, pairingOrigin });
   } catch {
     return json({ error: "Could not load Companion access status." }, 500);
   }

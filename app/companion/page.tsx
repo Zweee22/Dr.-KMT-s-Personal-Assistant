@@ -26,9 +26,9 @@ export default async function CompanionLaunch() {
     <section className="w-full max-w-md rounded-3xl bg-white p-6" aria-labelledby="launch-heading">
       <CompanionLogo className="mx-auto h-24 w-24" />
       <h1 id="launch-heading" className="mt-3 text-center text-2xl font-semibold">Care Companion</h1>
-      <p className="mt-5 text-lg leading-relaxed">To connect, use the pairing link your caregiver gave you. You will need your PIN.</p>
+      <p className="mt-5 text-lg leading-relaxed">Paste the pairing link your family member gave you, then enter your PIN.</p>
       <OpenPairingLink />
-      <p className="mt-4 text-lg leading-relaxed">If you were connected before and cannot reconnect, ask your caregiver to use Change PIN, then help you pair again. Do not log out of Safari after copying an active session to this app unless you intend to disconnect it.</p>
+      <p className="mt-4 text-lg leading-relaxed">If you cannot connect, ask your family member to help you.</p>
       <InstallInstructions />
     </section>
   </main>;

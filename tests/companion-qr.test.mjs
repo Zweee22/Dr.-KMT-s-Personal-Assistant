@@ -13,7 +13,7 @@ const runtime = { jsx, jsxs: jsx, Fragment: 'fragment' };
 function load(file, deps, extra = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name], URL, Response, Error, ...extra });
+    { exports, require: name => deps[name], URL, Response, Error, process: { env: {} }, ...extra });
   return exports;
 }
 function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
@@ -92,7 +92,21 @@ test('caregiver API keeps profile isolation and exposes only active pairing iden
     });
     const response = await route.GET(new Request(origin), { params: Promise.resolve({ profileId: 'owned-profile' }) });
     assert.equal(response.headers.get('cache-control'), 'no-store');
-    if (identity === 'owner') { assert.equal(response.status, 200); assert.deepEqual(await response.json(), { hasAccessCode: true, pairingId }); assert.deepEqual(filters, [['id', 'owned-profile'], ['caregiver_id', 'owner']]); }
+    if (identity === 'owner') { assert.equal(response.status, 200); assert.deepEqual(await response.json(), { hasAccessCode: true, pairingId, pairingOrigin: null }); assert.deepEqual(filters, [['id', 'owned-profile'], ['caregiver_id', 'owner']]); }
     else { assert.ok(!response.ok); assert.deepEqual(events, []); }
+  }
+});
+
+test('production access response selects canonical origin; preview and development do not', async () => {
+  for (const environment of ['production', 'preview', 'development', undefined]) {
+    const chain = { select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { pairing_id: pairingId } }) };
+    const route = load('app/api/profiles/[profileId]/companion-access/route.ts', {
+      '@/lib/caregiver-approval': { isApprovedCaregiver: async () => true },
+      '@/lib/companion-access-pin': {},
+      '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'owner', is_anonymous: false } } }) }, from: () => ({ ...chain, maybeSingle: async () => ({ data: { id: 'owned-profile' } }) }) }) },
+      '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ from: () => chain }) },
+    }, { process: { env: { VERCEL_ENV: environment } } });
+    const result = await (await route.GET(new Request('https://preview.example'), { params: Promise.resolve({ profileId: 'owned-profile' }) })).json();
+    assert.equal(result.pairingOrigin, environment === 'production' ? 'https://dr-kmt-s-personal-assistant.vercel.app' : null);
   }
 });

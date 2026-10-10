@@ -43,7 +43,8 @@ async function fetchAccessStatus(profileId: string): Promise<AccessStatus> {
   }
   return {
     hasAccessCode,
-    pairingUrl: hasAccessCode ? new URL(`/companion/${result.pairingId}`, window.location.origin).href : "",
+    pairingUrl: hasAccessCode ? new URL(`/companion/${result.pairingId}`, (result.pairingOrigin === "https://dr-kmt-s-personal-assistant.vercel.app"
+      ? result.pairingOrigin : window.location.origin)).href : "",
   };
 }
 
