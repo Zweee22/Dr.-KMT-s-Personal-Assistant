@@ -68,9 +68,11 @@ The People dashboard manages the selected person's five sections. Fields below r
 
 The server uses the OpenAI **Responses API**, with **`gpt-4.1` hard-coded in the current chat route**, for text and image understanding. A keyword router conditionally enables `web_search_preview`; this is a heuristic, not comprehensive current-information detection. Saved-photo retrieval is a bounded function tool. Responses are returned as completed JSON rather than token streaming.
 
-The AI Constitution (`lib/constitution.ts`) specifies respectful short responses, incremental teaching, stored-context personalization, no diagnosis/invented medical facts, and honesty about missing information. It currently defaults time interpretation to Myanmar Time unless the caregiver specifies otherwise, and normally suppresses web citations unless asked. These defaults need review for the actual study population; there is no structured timezone configuration in the current forms.
+The AI Constitution (`lib/constitution.ts`) specifies respectful short responses, incremental teaching, stored-context personalization, no diagnosis/invented medical facts, and honesty about missing information. Each chat request receives a fresh authoritative UTC timestamp and parent-local date, weekday, time, timezone, and offset from `lib/companion-time.ts`; tool follow-ups reuse that request snapshot. Profiles store a validated IANA timezone, defaulting to `Asia/Yangon`. The production-applied migration is `20261010120000_companion_profile_timezone.sql`. There is no caregiver timezone selector yet; add caregiver-managed selection before medication scheduling.
 
-History loads the latest **100 messages**, reverses them into chronological display order, and uses the same recent text history for model input. Up to **20 most recent memories** enter context. Existing conversations initially position at the newest messages; late historical photo loads can adjust that initial position until user browsing begins. Subsequent updates do not continuously force-scroll someone reading older messages. Empty conversations behave normally.
+Parent history initially loads **20 recent message rows**. **View earlier messages** uses profile-scoped cursor pagination with timestamp/role/ID tie-breakers and preserves the reader's scroll position. Initial positioning occurs before history is revealed; historical photos reserve fixed layout space. The parent-only floating **↓ Latest messages** control appears more than 200 px above the bottom, hides near the bottom, and scrolls only when tapped, respecting reduced motion. Caregiver history and AI text context remain independently bounded at **100 messages**. Up to **20 most recent memories** enter context. The MVP retains one continuous profile history, not separate conversation threads.
+
+Parent voice input records supported MP4/WebM audio for up to 60 seconds in the browser, with a 2 MiB upload bound. Server-side `gpt-4o-mini-transcribe` returns a transcript that the client appends to an editable draft; sending remains manual and existing typed text is preserved. Audio is not stored in Supabase or application files. The server independently enforces size and admission, not decoded duration. See [voice implementation and limitations](Companion_Voice_Input.md).
 
 User image selections support nonempty JPEG/PNG/WebP originals up to 5 MiB; oversized selections are resized/compressed locally to at most 2 MiB before transmission. Server MIME/signature, decode and dimension validation remains authoritative; complete multipart bodies are bounded to 4,000,000 bytes. See [image compatibility](Companion_Image_Compatibility.md). **Known limitation:** uploaded chat images are transient client/model input. Only text persists for those messages; reload cannot restore the upload or provide its pixels to later turns. Saved Reference Photos use a separate durable association described below.
 
@@ -216,6 +218,39 @@ The approved order is:
 8. **Final real-device regression.** Repeat caregiver and parent lifecycle/history/photo/recovery checks on intended study devices and deployed environment.
 9. **Feature freeze → user study.** Stabilize the evaluated version and proceed with study preparation/approval and evaluation.
 
+## Phase 2A checkpoint — October 10, 2026
+
+Production verification below is reported by the project owner, not a new production test performed during this documentation checkpoint.
+
+| Phase | Feature | Status |
+| --- | --- | --- |
+| 2A.1 | AI timezone correction | Complete; production verified (`768e03e`) |
+| 2A.2 | Caregiver login fix | Complete; production verified (`83773ed`) |
+| 2A.3 | Parent loading, history pagination, latest-message navigation | Complete; iPhone verified (`9709ca2`, `bd1d5f8`) |
+| Branding | Minimal hand-drawn oval logo | Implemented locally; awaiting production verification |
+| 2A.4 | PWA installation and persistent parent login | Next; not implemented |
+| 2B.1 | Caregiver-managed parent timezone selection | Planned |
+| 2B.2 | Medication schedule management | Planned |
+| 2C.1 | Push notifications | Planned |
+| 2C.2 | Medication acknowledgment: Taken / Not yet | Planned |
+
+Caregiver email/password login now performs a single full navigation to `/dashboard` after a valid returned session. Session restoration is guarded against duplicate redirects; dashboard identity and approval checks remain intact. The caregiver still manages profiles, QR/link + PIN access, and can read the profile's existing conversations through Companion UI/API and ownership permissions. **Parent conversations are not private from their caregivers.** No author separation or private parent-only thread was added.
+
+Parents enter with a PIN without registration, email, or password; anonymous Supabase Auth operates behind the scenes. Existing mapped sessions persist across reloads, but installed-iPhone-PWA persistence is not yet implemented or verified. Mobile chat supports text, photo input, editable voice transcription, continuous history, pagination, and jump-to-latest navigation. Existing messages are preserved.
+
+Profile-scoped authorization remains in place. Persistent database quotas allow 50 AI chat admissions and 20 transcription admissions per profile per UTC day; failures consume admission, and the quotas are separate. These are request limits, not dollar spending caps. See [AI usage](Companion_AI_Usage.md) and [voice input](Companion_Voice_Input.md). Caregiver approval foundation and application checks are deployed; the S06-A RLS/Storage enforcement migration remains deferred and the Auth hook is not activated. Application approval does not establish complete direct-database enrollment enforcement. See [approval rollout and limitations](Caregiver_Approval.md); unrelated rollback SQL test edits remain outside this checkpoint.
+
+The logo in `app/companion-logo.tsx` is a transparent SVG with irregular, overlapping forest-green oval strokes. It preserves existing sizes, layout, and Care Companion text, and was checked at 48, 96, and 240 px. It may form the visual basis of future PWA icons; no manifest or installation feature is included.
+
+Next-phase implementation principles:
+
+- Medication reminders must use deterministic scheduling, never AI-generated timing, and the parent's selected IANA timezone, accounting for daylight-saving changes.
+- AI must not prescribe medications or decide dosages.
+- Push notifications should minimize sensitive information on the lock screen.
+- No acknowledgment does not automatically mean a medication was missed; acknowledgment does not verify ingestion.
+- Test PWA installation and authentication persistence on an actual iPhone.
+- Preserve existing messages and AI context; avoid unnecessary schema changes and architectural complexity.
+
 ## 16. Post-MVP / Product & Research Roadmap
 
 **Future / not implemented:** medication schedules; PWA push notifications; explicit medication confirmation/history; possible native Share; durable user-uploaded chat images; improved expiration/session recovery; possible multi-device support; exact saved Reference Photo version persistence; DB-level two-profile enforcement; password recovery UX; further elderly-user UX testing/refinement.
@@ -224,7 +259,7 @@ For medication reminders, the system may record **“user confirmed taken”**, 
 
 ## 17. Deliberate Scope Boundaries
 
-Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation and images; voice controls, medication automation, push reminders, card-layout tooling, and simultaneous multi-device access must not be inferred from the product vision.
+Care Companion is not a medical diagnosis system, medication verification system, emergency monitoring service, unrestricted autonomous agent, full medical-record platform, or multi-household enterprise administration product. It does not monitor whether someone took medicine, guarantee emergency response, execute arbitrary actions, or provide continuous background care. Current modalities are typed conversation, images, and parent voice-to-text drafts. Medication automation, PWA installation, push reminders, card-layout tooling, and simultaneous multi-device access remain unimplemented.
 
 ## 18. Development Workflow
 
