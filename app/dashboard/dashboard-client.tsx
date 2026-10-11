@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import HealthHealthcareSection from "./health-healthcare-section";
 import HomeServicesSection from "./home-services-section";
 import ReferencePhotosSection from "./reference-photos-section";
+import TimezoneSection from "./timezone-section";
 import CompanionAccessSection from "./companion-access-section";
 
 type EndUserProfile = {
@@ -19,6 +20,7 @@ type EndUserProfile = {
   language: string | null;
   other_languages: string[] | null;
   notes: string | null;
+  timezone: string;
 };
 
 type AboutForm = {
@@ -44,7 +46,7 @@ const EMPTY_ABOUT_FORM: AboutForm = {
 };
 
 const PROFILE_SELECT =
-  "id, caregiver_id, name, preferred_name, date_of_birth, gender, language, other_languages, notes";
+  "id, caregiver_id, name, preferred_name, date_of_birth, gender, language, other_languages, notes, timezone";
 
 function profileToAboutForm(profile: EndUserProfile): AboutForm {
   return {
@@ -432,6 +434,7 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
               </nav>
 
               {section === "about" ? (
+                <>
                 <form onSubmit={saveAbout} className="mt-5 rounded-xl border p-5">
                   <h3 className="text-base font-semibold">About</h3>
                   <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -457,6 +460,8 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
                     {isSaving ? "Saving…" : "Save changes"}
                   </button>
                 </form>
+                <TimezoneSection key={selectedProfile.id} profileId={selectedProfile.id} timezone={selectedProfile.timezone} onSaved={timezone => setProfiles(current => current.map(profile => profile.id === selectedProfile.id ? { ...profile, timezone } : profile))} />
+                </>
               ) : section === "health" ? (
                 <HealthHealthcareSection
                   caregiverId={caregiverId}
