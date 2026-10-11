@@ -7,6 +7,7 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import HealthHealthcareSection from "./health-healthcare-section";
 import HomeServicesSection from "./home-services-section";
 import ReferencePhotosSection from "./reference-photos-section";
+import MedicationsSection from "./medications-section";
 import TimezoneSection from "./timezone-section";
 import CompanionAccessSection from "./companion-access-section";
 
@@ -33,7 +34,7 @@ type AboutForm = {
   notes: string;
 };
 
-type DashboardSection = "about" | "health" | "home" | "photos" | "access";
+type DashboardSection = "about" | "health" | "home" | "photos" | "access" | "medications";
 
 const EMPTY_ABOUT_FORM: AboutForm = {
   name: "",
@@ -417,6 +418,7 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
                 {([
                   ["about", "About"],
                   ["health", "Health & Healthcare"],
+                  ["medications", "Medications"],
                   ["home", "Home & Services"],
                   ["photos", "Reference Photos"],
                   ["access", "Companion Access"],
@@ -433,7 +435,9 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
                 ))}
               </nav>
 
-              {section === "about" ? (
+              {section === "medications" ? (
+                <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
+              ) : section === "about" ? (
                 <>
                 <form onSubmit={saveAbout} className="mt-5 rounded-xl border p-5">
                   <h3 className="text-base font-semibold">About</h3>

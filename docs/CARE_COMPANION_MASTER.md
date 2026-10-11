@@ -229,8 +229,8 @@ Production verification below is reported by the project owner, not a new produc
 | 2A.3 | Parent loading, history pagination, latest-message navigation | Complete; iPhone verified (`9709ca2`, `bd1d5f8`) |
 | Branding | Minimal hand-drawn oval logo | Implemented locally; awaiting production verification |
 | 2A.4 | PWA installation and persistent parent login | Deployed; real-device testing passed (project owner reported) |
-| 2B.1 | Caregiver-managed parent timezone selection | Planned |
-| 2B.2 | Medication schedule management | Planned |
+| 2B.1 | Caregiver-managed parent timezone selection | Implemented and deployed (`e894d5f`) |
+| 2B.2A | Caregiver medication schedule management | Implemented locally; forward migration and production rollout pending |
 | 2C.1 | Push notifications | Planned |
 | 2C.2 | Medication acknowledgment: Taken / Not yet | Planned |
 
@@ -241,6 +241,10 @@ Parents enter with a PIN without registration, email, or password; anonymous Sup
 Profile-scoped authorization remains in place. Persistent database quotas allow 50 AI chat admissions and 20 transcription admissions per profile per UTC day; failures consume admission, and the quotas are separate. These are request limits, not dollar spending caps. See [AI usage](Companion_AI_Usage.md) and [voice input](Companion_Voice_Input.md). Caregiver approval foundation and application checks are deployed; the S06-A RLS/Storage enforcement migration remains deferred and the Auth hook is not activated. Application approval does not establish complete direct-database enrollment enforcement. See [approval rollout and limitations](Caregiver_Approval.md); unrelated rollback SQL test edits remain outside this checkpoint.
 
 The logo in `app/companion-logo.tsx` is a transparent SVG with irregular, overlapping forest-green oval strokes. It preserves existing sizes, layout, and Care Companion text, and was checked at 48, 96, and 240 px. The same artwork now supplies opaque cream-background 180, 192, and 512 px Home Screen icons in the local PWA implementation.
+
+### Caregiver medication configuration (Phase 2B.2A)
+
+The local Medications section supports manually entered dose slots, daily/weekday recurrence, multiple times, next-parent-day edits/pause/resume/archive, and preserved schedule versions. The new trusted timezone RPC preserves medication timezone snapshots and versions future configurations atomically. No occurrences, parent acknowledgments, reminders, appointments, or AI medication queries are implemented. DST gaps require caregiver review in the future occurrence phase; no automatic gap adjustment is authorized. Retention/deletion procedures must be established before participant recruitment. See [caregiver medication design and rollout](Caregiver_Medications.md).
 
 ### Parent Home Screen installation and session recovery
 

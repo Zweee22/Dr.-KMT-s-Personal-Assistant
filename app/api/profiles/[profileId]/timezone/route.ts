@@ -24,12 +24,11 @@ export async function POST(request: Request, context: { params: Promise<{ profil
     const owned = await session.from("profiles").select("id").eq("id", profileId).eq("caregiver_id", data.user.id).maybeSingle();
     if (owned.error) return json({ error: "Could not verify profile access." }, 503);
     if (!owned.data) return json({ error: "Profile not found." }, 404);
-    // Browser UPDATE grants intentionally exclude timezone. Recheck ownership
-    // in the trusted write and update this column only, never a client object.
-    const result = await createPrivilegedSupabaseClient().from("profiles").update({ timezone })
-      .eq("id", profileId).eq("caregiver_id", data.user.id).select("timezone").maybeSingle();
-    if (result.error) return json({ error: "Could not save timezone. Please try again." }, 503);
-    if (!result.data) return json({ error: "Profile not found." }, 404);
-    return json({ timezone: result.data.timezone });
+    // Profile timezone and future medication versions change atomically.
+    const result = await createPrivilegedSupabaseClient().rpc("set_caregiver_profile_timezone", {
+      p_profile_id: profileId, p_actor: data.user.id, p_timezone: timezone,
+    });
+    if (result.error || typeof result.data !== "string") return json({ error: "Could not save timezone. Please try again." }, 503);
+    return json({ timezone: result.data });
   } catch { return json({ error: "Could not save timezone. Please try again." }, 503); }
 }

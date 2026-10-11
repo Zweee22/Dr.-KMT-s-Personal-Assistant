@@ -11,23 +11,24 @@ function load(file, deps = {}, extra = {}) {
 }
 const clock = load('lib/companion-time.ts', { 'server-only': {} });
 function fixture({ user = { id: 'owner', is_anonymous: false }, approved = true, owned = true, origin = true, writeError = false } = {}) {
- const writes = [], filters = [];
+ const writes = [], filters = [], rpcCalls = [];
  const query = (admin = false) => ({ select() { return this; }, eq(k,v) { filters.push([admin,k,v]); return this; }, update(value) { writes.push(value); return this; }, maybeSingle: async () => admin ? { data: writeError ? null : { timezone: writes[0].timezone }, error: writeError ? {} : null } : { data: owned ? { id: 'profile' } : null } });
  const route = load('app/api/profiles/[profileId]/timezone/route.ts', {
   '@/lib/caregiver-approval': { isApprovedCaregiver: async () => approved },
   '@/lib/companion-time': clock,
   '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => origin },
   '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) }, from: () => query() }) },
-  '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ from: () => query(true) }) },
+  '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, args) => { rpcCalls.push([name,args]); writes.push({ timezone: args.p_timezone }); return { data: writeError ? null : args.p_timezone, error: writeError ? {} : null }; } }) },
  });
- return { writes, filters, post: (body = { timezone: 'Europe/Berlin' }) => route.POST(new Request('https://app.example/api', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ profileId: 'profile' }) }) };
+ return { writes, filters, rpcCalls, post: (body = { timezone: 'Europe/Berlin' }) => route.POST(new Request('https://app.example/api', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ profileId: 'profile' }) }) };
 }
 test('approved owner writes only valid timezone with ownership checks and no-store response', async () => {
  for (const timezone of ['Asia/Yangon', 'Europe/Berlin', 'America/New_York']) {
   const f = fixture(), response = await f.post({ timezone, end_user_auth_id: 'tampered', caregiver_id: 'tampered' });
   assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal(JSON.stringify(f.writes), JSON.stringify([{ timezone }]));
-  assert.deepEqual(f.filters, [[false,'id','profile'],[false,'caregiver_id','owner'],[true,'id','profile'],[true,'caregiver_id','owner']]);
+  assert.deepEqual(f.filters, [[false,'id','profile'],[false,'caregiver_id','owner']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(f.rpcCalls)), [['set_caregiver_profile_timezone', { p_profile_id: 'profile', p_actor: 'owner', p_timezone: timezone }]]);
   assert.equal((await response.json()).timezone, timezone);
  }
 });
