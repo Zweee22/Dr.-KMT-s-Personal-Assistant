@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MedicationSchedule, MedicationVersion } from '@/lib/medication-schedules';
+import MedicationHistory from '@/app/medication-history';
 const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 function effectiveLabel(version: MedicationVersion) {
   return new Intl.DateTimeFormat('en-GB', { timeZone: version.timezone_snapshot, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(version.effective_from));
@@ -68,7 +69,7 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
     <h3 className="text-lg font-semibold">Medications</h3>
     <p className="mt-2">Parent timezone: <strong>{timezone}</strong></p>
     <p className="mt-2 text-sm text-gray-600">Enter the schedule provided by your parent’s healthcare professional. This section does not give medical advice or send reminders. Changes, pauses, resumptions and archives start on the next parent-local day; today’s schedule stays unchanged.</p>
-    <p className="mt-2 text-sm text-gray-600">Times affected by daylight-saving gaps will require caregiver review before future reminders can be enabled.</p>
+    <p className="mt-2 text-sm text-gray-600">Times affected by daylight-saving gaps require review in the medication reports section below.</p>
     {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
     {success && <p role="status" className="mt-4 text-green-800">{success}</p>}
     {loading ? <p role="status" className="mt-4">Loading medications…</p> : <>
@@ -98,5 +99,6 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
         {editing && <button type="button" disabled={busy} onClick={reset} className="ml-3 rounded-lg border px-4 py-3">Cancel edit</button>}
       </form>
     </>}
+    <div className="mt-8 border-t pt-6"><MedicationHistory key={profileId} mode="caregiver" profileId={profileId} /></div>
   </section>;
 }

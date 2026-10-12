@@ -1,6 +1,6 @@
 # Phase 2B.2A — caregiver medication schedules
 
-Local implementation only. No production SQL has been executed by Codex.
+Phase 2B.2A is deployed and manually tested, as reported by the project owner. No production SQL has been executed by Codex. The scope below describes 2B.2A; see [Phase 2B.2B reporting and history](Medication_Acknowledgments.md) for the subsequent local implementation pending review.
 
 ## Scope and workflow
 

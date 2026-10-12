@@ -230,7 +230,8 @@ Production verification below is reported by the project owner, not a new produc
 | Branding | Minimal hand-drawn oval logo | Implemented locally; awaiting production verification |
 | 2A.4 | PWA installation and persistent parent login | Deployed; real-device testing passed (project owner reported) |
 | 2B.1 | Caregiver-managed parent timezone selection | Implemented and deployed (`e894d5f`) |
-| 2B.2A | Caregiver medication schedule management | Implemented locally; forward migration and production rollout pending |
+| 2B.2A | Caregiver medication schedule management | Deployed; manual testing passed (project owner reported) |
+| 2B.2B | Parent medication reports and date-based history | Implemented locally; review and forward migration pending |
 | 2C.1 | Push notifications | Planned |
 | 2C.2 | Medication acknowledgment: Taken / Not yet | Planned |
 
@@ -244,7 +245,9 @@ The logo in `app/companion-logo.tsx` is a transparent SVG with irregular, overla
 
 ### Caregiver medication configuration (Phase 2B.2A)
 
-The local Medications section supports manually entered dose slots, daily/weekday recurrence, multiple times, next-parent-day edits/pause/resume/archive, and preserved schedule versions. The new trusted timezone RPC preserves medication timezone snapshots and versions future configurations atomically. No occurrences, parent acknowledgments, reminders, appointments, or AI medication queries are implemented. DST gaps require caregiver review in the future occurrence phase; no automatic gap adjustment is authorized. Retention/deletion procedures must be established before participant recruitment. See [caregiver medication design and rollout](Caregiver_Medications.md).
+Phase 2B.2A has been deployed and manually tested successfully, as reported by the project owner. Medications supports manually entered dose slots, daily/weekday recurrence, multiple times, next-parent-day edits/pause/resume/archive, and preserved schedule versions. The trusted timezone RPC preserves medication timezone snapshots and versions future configurations atomically. See [caregiver medication design and rollout](Caregiver_Medications.md).
+
+Phase 2B.2B is implemented locally: parents view daily doses and record Taken / Not yet / I'm not sure, with Not confirmed for missing reports. Corrections append audit events; approved caregivers view reports but cannot submit intake acknowledgments. Occurrences retain original local dates and timezone/content snapshots, with one occurrence per recurring slot/date. History selection covers 90 dates without deleting older records. DST gaps require a separate caregiver time/skip review; overlaps use the first valid instant. Ambiguous historical versions are flagged rather than guessed. No reminders, notifications, appointments, or AI medication queries are implemented. Retention/deletion procedures must be established before participant recruitment. See [medication reporting, limits and rollout](Medication_Acknowledgments.md).
 
 ### Parent Home Screen installation and session recovery
 
