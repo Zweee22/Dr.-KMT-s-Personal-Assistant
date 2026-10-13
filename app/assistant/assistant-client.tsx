@@ -260,9 +260,17 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       setPendingSend(null);
     } catch {
       if (mode === "caregiver") setMessage(userMessage);
+      else if (dailyLimitReached) {
+        // This explicit rejection occurs before persistence. Restore the draft
+        // instead of leaving an optimistic bubble or claiming delivery uncertainty.
+        setMessages(current => current.filter(item => item.id !== localId));
+        setMessage(current => current ? `${userMessage}\n${current}` : userMessage);
+        setImage(current => current ?? selectedImage);
+        setPendingSend(null);
+      }
       else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: preparing ? "retry" : "uncertain" });
       setError(dailyLimitReached
-        ? "Care Companion has reached today’s message limit. Please come back tomorrow."
+        ? "Care Companion has reached today’s message limit. Your message was not sent. Your draft is kept in the input. Please come back tomorrow."
         : preparing
         ? "Could not prepare your message. Use a JPEG, PNG or WebP image up to 5 MB and try a shorter message."
         : mode === "end-user" ? "We could not confirm your message. It may have gone through. Check the conversation before sending it again." : "Could not send your message. Please try again.");

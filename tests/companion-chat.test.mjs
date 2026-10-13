@@ -476,6 +476,37 @@ test('uncertain result checks authoritative IDs without another POST and preserv
  f.button('Keep text in input').props.onClick(); assert.equal(f.states[0], 'Hello'); assert.equal(posts, 1);
 });
 
+test('confirmed daily quota rejection restores text and photo without a delivered bubble or uncertain recovery', async () => {
+ let posts = 0;
+ const f = optimisticFixture(async () => {
+  posts++; return Response.json({ code: 'daily_ai_limit', error: 'Daily limit reached' }, { status: 429 });
+ });
+ const photo = new File(['image'], 'test.png', { type: 'image/png' });
+ f.states[4] = photo;
+ f.states[1] = [{ id: 'earlier', sender: 'assistant', text: 'Earlier reply' }];
+ f.button('Send').props.onClick();
+ assert.equal(f.states[1].length, 2);
+ await new Promise(done => setTimeout(done, 0));
+ assert.equal(posts, 1);
+ assert.equal(f.states[0], 'Hello');
+ assert.equal(f.states[4], photo);
+ assert.equal(f.states[1].length, 1);
+ assert.equal(f.states[1][0].id, 'earlier');
+ assert.match(f.states[5], /today’s message limit.*not sent.*draft is kept/);
+ assert.equal(f.button('Check conversation'), undefined);
+ assert.equal(f.button('Retry message'), undefined);
+ assert.ok(!f.render().some(n => n.props?.role === 'status' && n.props.children === 'Care Companion is replying…'));
+});
+
+test('unrecognized 429 remains uncertain rather than assuming the message was not saved', async () => {
+ const f = optimisticFixture(async () => Response.json({ error: 'Unknown rejection' }, { status: 429 }));
+ f.button('Send').props.onClick(); await new Promise(done => setTimeout(done, 0));
+ assert.ok(f.button('Check conversation'));
+ assert.equal(f.states[1][0].text, 'Hello');
+ assert.match(f.states[5], /may have gone through/);
+ assert.equal(f.button('Retry message'), undefined);
+});
+
 test('preparation failure retries the same optimistic row without submitting the failed preparation', async () => {
  let attempts = 0, posts = 0;
  const f = optimisticFixture(async () => { posts++; return Response.json({ reply: 'Reply' }); }, async image => { if (++attempts === 1) throw new Error('Conversion failed'); return image; });
