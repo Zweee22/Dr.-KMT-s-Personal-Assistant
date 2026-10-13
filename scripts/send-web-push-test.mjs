@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
-import { loadEnvConfig } from '@next/env';
+import nextEnv from '@next/env';
 import webpush from 'web-push';
 import { pushTestConfig,verifyPushTest } from '../lib/web-push-test.mjs';
-loadEnvConfig(process.cwd(),false,{info(){},error(){}});
+nextEnv.loadEnvConfig(process.cwd(),false,{info(){},error(){}});
 async function main() {
   const file=process.argv[2];if(!file?.endsWith('.web-push-test.json')||process.argv.length!==3)throw new Error('Usage: node scripts/send-web-push-test.mjs <private-file.web-push-test.json>');
   const config=pushTestConfig(process.env);

@@ -2,16 +2,38 @@
 
 This is a manual capability test, not scheduled medication reminders. No database migration, scheduler, medication dispatch, acknowledgment changes, fetch handler, or offline cache is introduced.
 
+## Verified result — Vercel Preview only
+
+On October 13, 2026, the project owner reported successful testing on a real iPhone using branch `test/iphone-web-push` and a dedicated dummy parent profile:
+
+- The Vercel Preview PWA was installed from Safari and the dummy profile paired successfully.
+- Notification permission was granted and the private subscription export completed.
+- The local administrator sender successfully delivered test notifications through the push service.
+- A notification arrived while the PWA was not in the foreground.
+- Tapping the notification opened `/companion/medications`, including when Chat had been the last active page.
+
+These are **Preview-only, real-device capability results**, not Production verification. They do not establish guaranteed delivery, behavior after app termination/reinstallation, long-term session or Deployment Protection cookie persistence, or automatic medication scheduling. The exact iOS version and those additional cases were not recorded. **Automatic medication reminders are not implemented.**
+
+## Troubleshooting lessons
+
+- Save `.env.local` after editing. Validate key-pair matching and the `mailto:` subject without displaying values; a bare email address is invalid.
+- The installed Node.js runtime required a CommonJS-compatible default import of `@next/env`, followed by `nextEnv.loadEnvConfig(...)`, in the local sender.
+- A Downloads read denied by macOS access controls is not evidence of malformed JSON. Copy the export privately to `/private/tmp` before validation; do not print its contents.
+- Exports expire after 10 minutes. Re-export when expired, and restrict the transferred file to mode `600`.
+- A `.used` marker blocks reuse of a file path. For a fresh export, prefer a new filename ending in `.web-push-test.json`; preserve the old marker rather than blindly retrying a prior dispatch.
+- Use one Preview hostname for installation, pairing and API requests. Generate pairing links from that Preview dashboard. A shared Supabase project still has shared parent mappings, so use a dummy profile instead of disrupting an active Production parent.
+- Push-service acceptance and actual device delivery are separate results. Both were observed in this test, followed by successful notification-click navigation.
+
 ## Configuration
 
-Use ignored `.env.local`: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (valid mailto contact URI), and `WEB_PUSH_TEST_ENABLED=true`. Only the public key is returned to a verified paired parent. Production test configuration must be added manually only when a deployment is approved. VAPID keys must match between the deployment that exports the subscription and the administrator computer. Never prefix private keys with NEXT_PUBLIC.
+Use ignored `.env.local`: `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (valid mailto contact URI), and `WEB_PUSH_TEST_ENABLED=true`. For hosted capability testing, configure these only for the approved Preview test branch; keep the test disabled in Production. Only the public key is returned to a verified paired parent. VAPID keys must match between the deployment that exports the subscription and the administrator computer. Never prefix private keys with NEXT_PUBLIC.
 
 `web-push@3.6.7` is a development-only dependency for the local Node administrator script, not a production notification-sending API. Its standard encrypted Web Push sender was inspected before installation.
 
 ## Physical iPhone test
 
-1. A real iPhone needs iOS 16.4+, an HTTPS origin, and the Home Screen installation. A plain HTTP LAN origin is unsuitable. No deployment is performed as part of this implementation. Until deployment is approved, a reachable HTTPS local-development origin is required; its session is separate from production, so use a legitimate test profile without disrupting an existing production parent mapping.
-2. Restart the development server after configuring variables. In the installed app, connect using the existing pairing link/PIN and open **Medications**.
+1. A real iPhone needs iOS 16.4+, an HTTPS origin, and the Home Screen installation. A plain HTTP LAN origin is unsuitable. Use an approved Vercel Preview deployment or reachable HTTPS development origin. Its session is separate from Production, but its Supabase mappings may be shared; use a dedicated dummy profile.
+2. After configuring variables, create a new approved Preview build (or restart the development server). Install from the selected hostname. In the installed app, connect using that hostname's pairing link/PIN and open **Medications**.
 3. Tap **Enable reminders**, then allow notifications. Permission is requested only from this tap. The control explicitly says medication reminders are not active.
 4. Tap **Export private test file**. Save/download the JSON and transfer it privately to the administrator Mac (for example AirDrop). Never paste it into chat, email, logs or a Git commit. The file contains sensitive push endpoint/keys but no medication, parent identity, profile ID or pairing URL. Export requires the current verified parent mapping and active pairing row, same-origin POST, and enabled test flag. It is signed and expires after 10 minutes.
 5. In the project directory, restrict permissions and invoke the local sender:
