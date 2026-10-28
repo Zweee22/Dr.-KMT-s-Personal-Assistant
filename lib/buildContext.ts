@@ -118,6 +118,8 @@ export function buildContext(
   const legacyEmergencyContact = formatFields([
     ["Previously recorded contact note", health?.emergency_contact],
   ]);
+  // Household free-text stays in the authenticated reference screen. It may
+  // contain instructions or private household details; never inject it here.
   const homeInformation = formatFields([
     ["Address", homeServices?.home_address],
     ["Home type", homeServices?.home_type],
@@ -125,7 +127,6 @@ export function buildContext(
     ["Elevator", homeServices?.has_elevator === null || homeServices?.has_elevator === undefined
       ? null
       : homeServices.has_elevator ? "Yes" : "No"],
-    ["Notes", homeServices?.home_notes],
   ]);
   const internetInformation = formatFields([
     ["Provider", homeServices?.internet_provider],
@@ -136,19 +137,15 @@ export function buildContext(
     ["Electricity", formatFields([
       ["Provider", homeServices?.electricity_provider],
       ["Service phone", homeServices?.electricity_service_phone],
-      ["Notes", homeServices?.electricity_notes],
     ])],
     ["Gas", formatFields([
       ["Provider", homeServices?.gas_provider],
       ["Service phone", homeServices?.gas_service_phone],
-      ["Notes", homeServices?.gas_notes],
     ])],
     ["Water", formatFields([
       ["Provider", homeServices?.water_provider],
       ["Service phone", homeServices?.water_service_phone],
-      ["Notes", homeServices?.water_notes],
     ])],
-    ["Other notes", formatFields([["Notes", homeServices?.notes]])],
   ].filter(([, fields]) => Boolean(fields)).map(([label, fields]) => `${label}:\n${fields}`).join("\n");
 
   return `

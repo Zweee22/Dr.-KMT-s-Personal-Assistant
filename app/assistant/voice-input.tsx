@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 const MAX_BYTES = 2 * 1024 * 1024;
 
-export default function VoiceInput({ onTranscript, disabled }: { onTranscript: (text: string) => void; disabled: boolean }) {
+export default function VoiceInput({ onTranscript, disabled, label }: { onTranscript: (text: string) => void; disabled: boolean; label?: string }) {
   const [status, setStatus] = useState<"idle" | "starting" | "recording" | "transcribing">("idle");
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
@@ -104,7 +104,7 @@ export default function VoiceInput({ onTranscript, disabled }: { onTranscript: (
     }
   }
   return <div data-voice-input>
-    <button type="button" aria-label="Record a voice message" disabled={disabled || status !== 'idle'} onClick={() => void start()}><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" /></svg></button>
+    <button type="button" data-voice-record aria-label={label || "Record a voice message"} disabled={disabled || status !== 'idle'} onClick={() => void start()}><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" /></svg>{label && <span>{label}</span>}</button>
     {status !== 'idle' && <div data-voice-status>
       <p role="status">{status === 'recording' ? `Recording · ${seconds}s / 60s` : status === 'starting' ? 'Opening microphone…' : 'Transcribing…'}</p>
       {status === 'recording' && <button type="button" onClick={() => { if (recorder.current?.state === "recording") recorder.current.stop(); }}>Stop</button>}

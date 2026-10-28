@@ -1,0 +1,170 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import * as React from 'react';
+import * as jsx from 'react/jsx-runtime';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+function load(file, dependencies = {}, globals = {}) {
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
+    exports, require: name => dependencies[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), ...globals,
+  });
+  return exports;
+}
+const library = JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8'));
+const images = JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8'));
+const catalog = load('lib/learning-catalog.ts', { '../data/care_companion_card_library.json': { default: library }, '../data/card-image-manifest.json': { default: images } });
+const copy = load('lib/learner-copy.ts');
+const activities = load('lib/learning-activities.ts');
+function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
+function hooks(initial = []) {
+  const states = [...initial], refs = [], effects = []; let s = 0, r = 0;
+  return { states, refs, effects, reset() { s = r = 0; effects.length = 0; }, react: {
+    useState(value) { const index = s++; if (!(index in states)) states[index] = value; return [states[index], next => { states[index] = typeof next === 'function' ? next(states[index]) : next; }]; },
+    useRef(value) { const index = r++; return refs[index] ??= { current: value }; }, useEffect(fn) { effects.push(fn); }, useLayoutEffect() {},
+  } };
+}
+function experience({ history = [], draft = '', language } = {}) {
+  const h = hooks([draft, history, false, false, null, '']);
+  const requests = [], windowEvents = {}, documentEvents = {};
+  const component = load('app/assistant/assistant-client.tsx', {
+    react: h.react, 'next/link': { default: 'a' }, '@/lib/companion-history-scroll': { restorePrependedScroll() {} },
+    '@/app/companion-logo': { default: 'logo' }, '@/lib/companion-image-client': { prepareCompanionChatImage: async value => value },
+    '@/lib/companion-image-limits': { IMAGE_PAYLOAD_BYTES: 2 * 1024 * 1024 }, './voice-input': { default: 'voice-input' }, './companion-logout': { default: 'options' },
+    './learning-card-preview': { default: 'card-preview' }, './learner-home': { default: 'learner-home' }, './card-learning-game': { default: 'learning-explorer' }, './learning-reply': { default: 'learning-reply' }, './reference-information': { default: 'reference-information' }, '@/lib/learner-copy': copy,
+  }, {
+    Response, FormData, AbortController, URL, setTimeout, clearTimeout,
+    fetch: async (url, options) => { requests.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'A reply' } : { messages: history }); },
+    window: { addEventListener(name, fn) { windowEvents[name] = fn; }, removeEventListener() {} },
+    document: { hidden: false, addEventListener(name, fn) { documentEvents[name] = fn; }, removeEventListener() {}, getElementById() { return null; } },
+    requestAnimationFrame: fn => fn(),
+  });
+  const render = () => { h.reset(); return nodes(component.default({ mode: 'end-user', profileName: 'Daw Mya', profileLanguage: language })); };
+  return { ...h, requests, windowEvents, documentEvents, render };
+}
+
+test('Learning Home opens for new and returning learners without automatically sending anything', async () => {
+  for (const history of [[], [{ id: 'saved', sender: 'user', text: 'Earlier question' }]]) {
+    const f = experience({ history }), initial = f.render();
+    assert.equal(initial.find(node => node.type === 'main').props['data-learner-view'], 'home');
+    assert.equal(initial.find(node => node.props?.['data-conversation'] !== undefined).props.hidden, true);
+    assert.equal(initial.find(node => node.type === 'learner-home').props.name, 'Daw Mya');
+    const effects = [...f.effects]; effects.forEach(fn => fn()); await new Promise(resolve => setTimeout(resolve, 0));
+    const tree = f.render(); assert.ok(tree.some(node => node.type === 'learner-home'));
+    assert.equal(typeof tree.find(node => node.type === 'learner-home').props.onHealth, 'function');
+    assert.equal(f.requests.filter(request => request.options?.method === 'POST').length, 0);
+    tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+    assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'chat');
+    f.windowEvents.pageshow(); assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+    tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick(); f.documentEvents.visibilitychange();
+    assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+  }
+});
+
+test('navigation preserves drafts; Ask About This Card prepares an editable question without an AI request', async () => {
+  const f = experience({ draft: 'Keep my question' });
+  f.render().find(node => node.type === 'learner-home').props.onExplore();
+  const explorer = f.render().find(node => node.type === 'learning-explorer');
+  explorer.props.onPrepareQuestion(catalog.catalogCards.find(card => card.id === 'clubs-10'));
+  let tree = f.render();
+  assert.ok(tree.find(node => node.type === 'textarea').props.value.includes('Keep my question\n\nPlease explain clubs 10.'));
+  assert.equal(f.requests.length, 0);
+  assert.ok(tree.some(node => node.props?.role === 'status' && String(node.props.children).includes('existing draft')));
+  tree.find(node => node.props?.className === 'learning-home-link').props.onClick();
+  assert.equal(f.states[0], 'Keep my question\n\nPlease explain clubs 10.');
+  assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'cards');
+  assert.equal(typeof f.render().find(node => node.type === 'learning-explorer').props.onPrepareQuestion, 'function');
+  tree = f.render(); tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  tree = f.render(); tree.find(node => node.type === 'textarea').props.onChange({ target: { value: 'Can we talk about cooking instead?\nI have a question.' } });
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'textarea').props.onKeyDown, undefined);
+  tree.find(node => node.type === 'button' && node.props.children === 'Send').props.onClick();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(f.requests.length, 1);
+  assert.equal(f.requests[0].options.body.get('message'), 'Can we talk about cooking instead?\nI have a question.');
+  assert.equal(f.requests[0].options.body.has('profileId'), false);
+});
+
+test('revised Home has three reference/activity tiles and a separate floating Ask action', () => {
+  const Home = load('app/assistant/learner-home.tsx').default;
+  const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels }));
+  for (const text of ['Explore Games', 'My Health', 'My Home', 'Hello', 'Mya!', 'What would you like to do?']) assert.ok(html.includes(text));
+  for (const text of ['Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(!html.includes(text));
+  assert.ok(!html.includes('Continue Learning'));
+  const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
+  let tree = f.render();
+  assert.equal(tree.find(node => node.props?.['data-composer'] !== undefined).props.hidden, true);
+  assert.ok(tree.some(node => node.props?.['data-floating-chat'] !== undefined));
+  tree.find(node => node.type === 'learner-home').props.onHealth();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'health');
+  assert.ok(tree.some(node => node.props?.['data-floating-chat'] !== undefined));
+  tree.find(node => node.props?.className === 'learning-home-link').props.onClick();
+  tree = f.render(); tree.find(node => node.type === 'learner-home').props.onHousehold();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'home');
+  tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  tree = f.render(); assert.equal(tree.find(node => node.props?.['data-conversation'] !== undefined).props.hidden, false);
+  assert.equal(f.states[1][0].text, 'Earlier conversation');
+  assert.equal(f.requests.length, 0);
+});
+
+test('the catalog has 13 cards per topic, readable identities and verified unchanged printed content', () => {
+  assert.equal(catalog.catalogCards.length, 52);
+  for (const topic of catalog.learningTopics) {
+    const cards = catalog.catalogCards.filter(card => card.suit === topic.suit);
+    assert.equal(cards.length, 13);
+    assert.equal(new Set(cards.map(card => card.title)).size, 13);
+    for (const card of cards) {
+      assert.equal(card.printed_content, library.cards.find(item => item.id === card.id).printed_content);
+      assert.ok(card.name.endsWith('of ' + topic.name)); assert.ok(card.title.length > 5);
+    }
+  }
+});
+
+test('topic browsing and suit/rank lookup open the correct detail without sending requests', () => {
+  const h = hooks(), prepared = [];
+  const Explorer = load('app/assistant/learning-explorer.tsx', { react: h.react, '@/lib/learner-copy': copy, '@/lib/learning-catalog': catalog, '@/lib/learning-activities': activities, './card-image-viewer': { default: 'card-viewer' } }, { requestAnimationFrame: fn => fn() }).default;
+  const render = () => { h.reset(); return nodes(Explorer({ onPrepareQuestion: card => prepared.push(card.id) })); };
+  let tree = render(); const selects = tree.filter(node => node.type === 'select');
+  selects[0].props.onChange({ target: { value: 'clubs' } }); selects[1].props.onChange({ target: { value: '10' } });
+  render().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  tree = render(); assert.equal(tree.find(node => node.type === 'card-viewer').props.card.id, 'clubs-10');
+  assert.ok(tree.some(node => node.type === 'p' && node.props.lang === 'en' && node.props.children.includes('Mobile data on')));
+  assert.equal(prepared.length, 0);
+  tree.find(node => node.type === 'button' && node.props.children === 'Ask About This Card').props.onClick(); assert.deepEqual(prepared, ['clubs-10']);
+  tree.find(node => node.props?.className === 'learning-back').props.onClick();
+  tree = render(); const topics = tree.find(node => node.props?.className === 'learning-topic-list');
+  nodes(topics).filter(node => node.type === 'button')[0].props.onClick();
+  const cards = nodes(render().find(node => node.props?.className === 'learning-card-list')).filter(node => node.type === 'button');
+  assert.equal(cards.length, 13); cards[6].props.onClick();
+  assert.equal(render().find(node => node.type === 'card-viewer').props.card.id, 'spades-7');
+});
+
+test('reply formatting renders paragraphs, emphasis and lists while escaping HTML and unsafe links', () => {
+  const Reply = load('app/assistant/learning-reply.tsx').default;
+  const html = renderToStaticMarkup(React.createElement(Reply, { text: '## An explanation\n\nThis is **important**.\n\n- First item\n- Second item\n\n1. One step\n2. Another step\n\n<script>alert(1)</script>\n\n[Unsafe](javascript:alert) [Source](https://example.com)' }));
+  for (const tag of ['<h3>', '<strong>', '<ul>', '<li>', '<ol', '<p>']) assert.ok(html.includes(tag));
+  assert.ok(!html.includes('**')); assert.ok(!html.includes('<script>')); assert.ok(!html.includes('href="javascript:'));
+  assert.ok(html.includes('&lt;script&gt;')); assert.ok(html.includes('rel="noopener noreferrer"'));
+});
+
+test('core labels follow the existing language preference with a safe English fallback', () => {
+  assert.equal(copy.getLearnerCopy('Burmese').lang, 'my');
+  assert.equal(copy.getLearnerCopy('my-MM').labels.send, 'ပို့မယ်');
+  assert.equal(copy.getLearnerCopy('English').labels.send, 'Send');
+  assert.equal(copy.getLearnerCopy(null).lang, 'en');
+  assert.equal(experience({ language: 'Burmese' }).render().find(node => node.type === 'main').props.lang, 'my');
+});
+
+test('learner card enlargement closes on Escape and returns focus without leaving the conversation', () => {
+  const h = hooks(); const Viewer = load('app/assistant/card-image-viewer.tsx', { react: h.react, '@/lib/learner-copy': copy }).default;
+  const card = { ...images.images[6], name: 'Seven of Spades' };
+  h.reset(); const tree = nodes(Viewer({ card })); let opened = 0, closed = 0, focused = 0, prevented = 0;
+  const button = tree.find(node => node.props?.className === 'learning-enlarge'); const dialog = tree.find(node => node.type === 'dialog');
+  button.props.ref.current = { focus() { focused++; } }; dialog.props.ref.current = { showModal() { opened++; }, close() { closed++; } };
+  button.props.onClick(); assert.equal(opened, 1);
+  dialog.props.onCancel({ preventDefault() { prevented++; } });
+  assert.equal(closed, 1); assert.equal(focused, 1); assert.equal(prevented, 1);
+  assert.ok(!tree.some(node => node.type === 'a' && node.props.target === '_blank'));
+});

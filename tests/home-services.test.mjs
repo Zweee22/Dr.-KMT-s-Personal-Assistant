@@ -58,6 +58,6 @@ test('context uses connection information but ignores a legacy credential proper
   });
   assert.ok(context.includes('Fixture network'));
   assert.ok(context.includes('Fixture ISP'));
-  assert.ok(context.includes('Look at the card near the router'));
+  assert.ok(!context.includes('Look at the card near the router'));
   assert.ok(!context.includes('SYNTHETIC_CREDENTIAL_MARKER'));
 });

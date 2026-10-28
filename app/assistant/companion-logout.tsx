@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 
-export default function CompanionLogout() {
+export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications" }: { showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement>(null);
   const pending = useRef(false);
@@ -55,10 +56,11 @@ export default function CompanionLogout() {
         // an internal Safari tap; outside taps are handled by pointerdown.
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node) && menu.current) menu.current.open = false;
       }}>
-        <summary ref={opener} aria-label="Care Companion options" className="flex min-h-12 min-w-12 cursor-pointer list-none items-center justify-center rounded-lg text-3xl text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
-          <span aria-hidden="true">⋯</span>
+        <summary ref={opener} aria-label={optionsLabel || "Care Companion options"} className="flex min-h-12 min-w-12 cursor-pointer list-none items-center justify-center rounded-lg text-3xl text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+          {!optionsLabel && <span aria-hidden="true">⋯</span>}{optionsLabel && <span className="learning-options-label">{optionsLabel}</span>}
         </summary>
         <div className="absolute right-0 top-full mt-1 min-w-40 rounded-xl border bg-white p-2 text-gray-900 shadow-lg">
+          {showMedications && <Link href="/companion/medications" className="flex min-h-12 items-center rounded-lg px-4 py-3 text-base">{medicationsLabel}</Link>}
           <button type="button" className="min-h-12 w-full rounded-lg px-4 py-3 text-left text-base focus-visible:outline-2" onClick={() => {
             if (menu.current) menu.current.open = false;
             setError("");

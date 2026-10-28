@@ -11,6 +11,12 @@ import VoiceInput from "./voice-input";
 import CompanionLogout from "./companion-logout";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
+import LearnerHome from "./learner-home";
+import CardLearningGame from "./card-learning-game";
+import LearningReply from "./learning-reply";
+import ReferenceInformation from "./reference-information";
+import { getLearnerCopy } from "@/lib/learner-copy";
+import type { CatalogCard } from "@/lib/learning-catalog";
 
 type ChatMessage = {
   id?: string;
@@ -25,7 +31,7 @@ type ChatMessage = {
 
 type PendingSend = { id: string; text: string; image: File | null; status: "sending" | "retry" | "uncertain" | "checked" };
 
-type AssistantClientProps = { profileName: string } & (
+type AssistantClientProps = { profileName: string; profileLanguage?: string | null; learnerProgressId?: string } & (
   | { mode: "caregiver"; profileId: string }
   | { mode: "end-user"; profileId?: never }
 );
@@ -45,7 +51,7 @@ async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, su
   }
 }
 
-export default function AssistantClient({ profileId, profileName, mode }: AssistantClientProps) {
+export default function AssistantClient({ profileId, profileName, profileLanguage, mode, learnerProgressId }: AssistantClientProps) {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -55,6 +61,10 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
+  // Never restore a navigation preference: every opening begins at Learning Home.
+  const [learnerView, setLearnerView] = useState<"home" | "cards" | "chat" | "health" | "household">("home");
+  const [draftNotice, setDraftNotice] = useState("");
+  const { labels, lang } = getLearnerCopy(profileLanguage);
   const scrollSent = useRef(false);
   const latestButton = useRef<HTMLButtonElement>(null);
   const conversation = useRef<HTMLDivElement>(null);
@@ -66,6 +76,46 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const adjustInitialPhotos = useRef(true);
   const sending = useRef(false);
   const chatLayout = useRef<HTMLElement>(null);
+  const learnerInput = useRef<HTMLTextAreaElement>(null);
+  const focusQuestion = useRef(false);
+  const homeOpener = useRef<HTMLButtonElement>(null);
+  const [returnToGame, setReturnToGame] = useState(false);
+
+  function openConversation(focusInput = false) {
+    if (learnerView === "cards") setReturnToGame(true);
+    else if (learnerView !== "chat") setReturnToGame(false);
+    focusQuestion.current = focusInput;
+    setLearnerView("chat");
+  }
+  function goHome() {
+    setLearnerView("home");
+    setDraftNotice("");
+    requestAnimationFrame(() => document.getElementById("learning-home-title")?.focus());
+  }
+  function openReference(kind: "health" | "household") {
+    setLearnerView(kind);
+    requestAnimationFrame(() => document.getElementById("reference-title")?.focus());
+  }
+  function prepareCardQuestion(card: CatalogCard) {
+    const question = lang === "my" ? `${card.suit} ${card.rank} အကြောင်း ရှင်းပြပေးပါ။` : `Please explain ${card.suit} ${card.rank}.`;
+    setDraftNotice(message.trim() ? labels.draftKept : labels.draftReady);
+    setMessage(current => current.trim() ? `${current}\n\n${question}` : question);
+    openConversation(true);
+  }
+  useEffect(() => {
+    if (mode !== "end-user") return;
+    const reopen = () => { setLearnerView("home"); focusQuestion.current = false; };
+    const visibility = () => { if (!document.hidden) reopen(); };
+    window.addEventListener("pageshow", reopen);
+    document.addEventListener("visibilitychange", visibility);
+    return () => { window.removeEventListener("pageshow", reopen); document.removeEventListener("visibilitychange", visibility); };
+  }, [mode]);
+  useEffect(() => {
+    if (mode === "end-user" && learnerView === "chat" && focusQuestion.current) {
+      focusQuestion.current = false;
+      learnerInput.current?.focus();
+    }
+  }, [learnerView, mode]);
 
   useEffect(() => {
     const stopAdjusting = () => { adjustInitialPhotos.current = false; };
@@ -85,6 +135,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   }, []);
 
   useLayoutEffect(() => {
+    if (mode === "end-user" && learnerView !== "chat") { initiallyPositioned.current = false; return; }
     if (scrollSent.current && conversation.current) {
       scrollSent.current = false;
       conversation.current.scrollTop = conversation.current.scrollHeight;
@@ -100,7 +151,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       if (conversation.current) conversation.current.scrollTop = conversation.current.scrollHeight;
       conversation.current?.setAttribute("data-history-ready", "true");
     } else if (messages.length && adjustInitialPhotos.current) conversationEnd.current?.scrollIntoView({ block: "end", behavior: "instant" });
-  }, [isLoadingHistory, messages, mode]);
+  }, [isLoadingHistory, messages, mode, learnerView]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -188,7 +239,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       window.visualViewport?.removeEventListener("resize", update);
       observer?.disconnect();
     };
-  }, [mode, messages, isLoadingHistory, isLoadingEarlier, image]);
+  }, [mode, messages, isLoadingHistory, isLoadingEarlier, image, learnerView]);
 
   // iOS Safari may resize the visual viewport rather than the layout viewport
   // when its keyboard opens. Do not override pinch-zoom or conversation scroll.
@@ -212,6 +263,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   const sendMessage = async (retry?: PendingSend) => {
     if ((!retry && (message.trim() === "" && !image)) || isLoading || isLoadingHistory || sending.current || (mode === "end-user" && pendingSend && !retry)) return;
     sending.current = true;
+    if (mode === "end-user") { setLearnerView("chat"); setDraftNotice(""); }
 
     const userMessage = retry?.text ?? message.trim();
     const selectedImage = retry?.image ?? image;
@@ -305,25 +357,27 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
   };
 
   return (
-    <main ref={chatLayout} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
+    <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
       {mode === "end-user" && (
-        <header className="sticky top-0 z-10 -mx-8 -mt-8 mb-6 flex items-center justify-between border-b bg-white px-8 py-2">
-          <div className="flex min-w-0 items-center gap-3">
-            <CompanionLogo className="h-12 w-12 shrink-0" />
-            <div className="min-w-0"><h1 className="text-xl font-semibold text-gray-900">Care Companion</h1><p className="text-base text-gray-600">Here for you, {profileName}</p><Link href="/companion/medications" className="mt-1 inline-flex min-h-12 items-center rounded-lg border px-3 text-base font-semibold text-[#245545]">Medications</Link></div>
-          </div>
-          <CompanionLogout />
+        <header className="learning-header">
+          <div className="learning-brand"><CompanionLogo className="h-10 w-10 shrink-0" /><div><h1>Care Companion</h1></div></div>
+          <CompanionLogout showMedications optionsLabel={labels.options} medicationsLabel={labels.medications} />
+          {learnerView !== "home" && learnerView !== "cards" && <button ref={homeOpener} type="button" className="learning-home-link" onClick={() => { if (learnerView === "chat" && returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); } else goHome(); }}>← {learnerView === "chat" && returnToGame ? labels.exploreGames : labels.home}</button>}
         </header>
       )}
+      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} onExplore={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
+      {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} onHome={goHome} onPrepareQuestion={prepareCardQuestion} /></div>}
+      {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} /></div>}
+      {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true">?</span>{labels.ask}</button></div>}
       {mode === "caregiver" && <><h1 className="text-3xl font-bold">Hello, {profileName}</h1><p className="mt-2 text-gray-600">How can I help you today?</p></>}
 
-      <div ref={conversation} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions">
+      <div ref={conversation} hidden={mode === "end-user" && learnerView !== "chat"} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label={mode === "end-user" ? labels.conversation : "Conversation"} aria-live={mode === "end-user" && learnerView !== "chat" ? "off" : "polite"} aria-relevant="additions">
         {mode === "end-user" && <p role="status" data-history-loading>Loading conversation…</p>}
         <div data-history-content className="contents">
         {mode === "end-user" && <div data-history-pagination>{nextCursor && <button type="button" onClick={() => void loadEarlier()} disabled={isLoadingEarlier}>{isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"}</button>}</div>}
         <div className="max-w-xl rounded-2xl bg-gray-100 p-4 text-gray-900">
-          <p>Welcome back. I&apos;m ready whenever you need help.</p>
+          <p>{mode === "end-user" ? labels.greeting : "Welcome back. I’m ready whenever you need help."}</p>
         </div>
 
         {mode === "caregiver" && isLoadingHistory && <p role="status">Loading conversation…</p>}
@@ -335,7 +389,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
               : "mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900"}
           >
             {msg.sender === "assistant" && msg.cardPreviews?.map(card => (
-              <LearningCardPreview key={card.id} card={card} />
+              <LearningCardPreview key={card.id} card={card} inlineViewer={mode === "end-user"} language={profileLanguage} />
             ))}
             {msg.image && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -358,7 +412,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
                 />
               </div>
             )}
-            {msg.text}
+            {mode === "end-user" && msg.sender === "assistant" ? <LearningReply text={msg.text} /> : msg.text}
           </div>
         ))}
 
@@ -380,18 +434,21 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
       </section>}
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
 
-      {mode === "end-user" && <div data-latest-control>
+      {mode === "end-user" && <div data-latest-control hidden={learnerView !== "chat"}>
         <button ref={latestButton} type="button" hidden aria-label="Go to latest messages" onClick={() => {
           const viewport = conversation.current;
           if (!viewport) return;
           viewport.scrollTo({ top: viewport.scrollHeight, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
         }}>↓ Latest messages</button>
       </div>}
-      <div data-composer className="mt-8 rounded-2xl border p-3">
-        {image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={URL.createObjectURL(image)} alt="Selected" className="max-w-xs rounded-2xl" />
-        )}
+      <div data-composer hidden={mode === "end-user" && learnerView !== "chat"} className="mt-8 rounded-2xl border p-3">
+        {mode === "end-user" && <label htmlFor="learner-question" className="learning-composer-label">{labels.question}</label>}
+        {mode === "end-user" && draftNotice && <p role="status" className="learning-draft-notice">{draftNotice}</p>}
+        {image && <div className={mode === "end-user" ? "learning-selected-photo" : undefined}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={URL.createObjectURL(image)} alt={mode === "end-user" ? labels.selectedPhoto : "Selected"} className="max-w-xs rounded-2xl" />
+          {mode === "end-user" && <button type="button" onClick={() => { setImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>{labels.removePhoto}</button>}
+        </div>}
         <div className="mt-8 flex items-center gap-3 rounded-2xl">
           <input
             ref={fileInputRef}
@@ -400,6 +457,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
             className="hidden"
             onChange={(event) => setImage(event.target.files?.[0] || null)}
           />
+          {mode === "end-user" ? <textarea id="learner-question" ref={learnerInput} rows={2} placeholder={labels.placeholder} value={message} onChange={event => setMessage(event.target.value)} /> : (
           <input
             type="text"
             placeholder="Ask me anything..."
@@ -411,19 +469,20 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
             }}
             className="flex-1 text-lg outline-none placeholder:text-gray-600"
           />
-          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className="text-2xl" aria-label="Attach image" title="Choose or take a photo" onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg> : "📷"}</button>
-          {mode === "end-user" ? <VoiceInput disabled={isLoading || isLoadingHistory} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
+          )}
+          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className="text-2xl" data-learner-photo aria-label={mode === "end-user" ? labels.photo : "Attach image"} title={mode === "end-user" ? labels.photo : "Choose or take a photo"} onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg><span>{labels.photo}</span></> : "📷"}</button>
+          {mode === "end-user" ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
           <button
             type="button"
             disabled={isLoading || isLoadingHistory || (mode === "end-user" && Boolean(pendingSend))}
             onClick={() => void sendMessage()}
             className="rounded-xl bg-black px-5 py-2 text-white disabled:opacity-60"
           >
-            Send
+            {mode === "end-user" ? labels.send : "Send"}
           </button>
         </div>
       </div>
-      {mode === "end-user" && <p data-dictation-help className="text-sm text-gray-600">Tap the microphone to speak. Review your words, then tap Send.</p>}
+      {mode === "end-user" && learnerView === "chat" && <p data-dictation-help className="text-sm text-gray-600">{labels.voiceHelp}</p>}
     </main>
   );
 }

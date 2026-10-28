@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import CardImageViewer from "./card-image-viewer";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
 
-export default function LearningCardPreview({ card }: { card: CardPreview }) {
+export default function LearningCardPreview({ card, inlineViewer = false, language }: { card: CardPreview; inlineViewer?: boolean; language?: string | null }) {
   const [imageFailed, setImageFailed] = useState(false);
+  if (inlineViewer) return <figure data-learning-card={card.id} className="mb-3 whitespace-normal"><figcaption className="mb-2 font-medium">{card.name}</figcaption><CardImageViewer card={card} language={language} /></figure>;
   return (
     <figure data-learning-card={card.id} className="mb-3 whitespace-normal">
       <figcaption className="mb-2 font-medium">{card.name}</figcaption>

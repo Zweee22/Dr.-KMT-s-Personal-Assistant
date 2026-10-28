@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +11,7 @@ function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, ...extra });
+  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, document: { addEventListener() {}, removeEventListener() {}, hidden: false, getElementById: () => null }, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
 const imageDeps = { '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
@@ -25,6 +26,11 @@ const imageServer = load('lib/companion-image-server.ts', { 'server-only': {}, s
 imageDeps['@/lib/companion-image-server'] = imageDeps['./companion-image-server'] = imageServer;
 imageDeps['@/lib/companion-image-client'] = { prepareCompanionChatImage: async image => image };
 imageDeps['@/lib/learning-cards'] = load('lib/learning-cards.ts', { '../data/care_companion_card_library.json': { default: JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8')) }, '../data/card-image-manifest.json': { default: JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8')) } });
+imageDeps['@/lib/learner-copy'] = load('lib/learner-copy.ts', {});
+imageDeps['./learner-home'] = { default: 'learner-home' };
+imageDeps['./card-learning-game'] = { default: 'learning-explorer' };
+imageDeps['./reference-information'] = { default: 'reference-information' };
+imageDeps['./learning-reply'] = { default: 'learning-reply' };
 imageDeps['./learning-card-preview'] = { default: 'learning-card-preview' };
 const photoId = '11111111-1111-4111-8111-111111111111';
 const messageId = '33333333-3333-4333-8333-333333333333';
@@ -34,11 +40,11 @@ const png = await sharp({ create: { width: 8, height: 8, channels: 3, background
 function fixture(options = {}) {
   const user = options.user === undefined ? { id: 'anonymous-a', is_anonymous: true } : options.user;
   const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', language: options.language, timezone: options.timezone, notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
-  const events = [], modelInputs = [];
+  const events = [], modelInputs = [], selections = [];
   let responseCount = 0;
   function query(table, privileged = false) {
     const filters = [], q = {
-      select() { return this; }, eq(k,v) { filters.push([k,v]); return this; }, order() { return this; }, limit() { return this; },
+      select(columns) { selections.push({ table, columns }); return this; }, eq(k,v) { filters.push([k,v]); return this; }, order() { return this; }, limit() { return this; },
       update(value) { events.push({ table, action: 'update', value, filters }); return this; },
       async insert(value) { events.push({ table, action: 'insert', value }); return { error: null }; },
       async maybeSingle() { return execute(true); },
@@ -55,7 +61,7 @@ function fixture(options = {}) {
       else if (table === 'reference_photos' && options.photos) rows = [{ id: photoId, user_id: 'profile-a', name: 'A object', storage_path: options.photoPath || 'profile-a/photo.png' }, { id: foreignPhotoId, user_id: 'profile-b', name: 'B object', storage_path: 'profile-b/photo.png' }];
       else if (table === 'memories') rows = [{ user_id: 'profile-a', content: 'A memory' }];
       else if (table === 'health_info') rows = [{ user_id: 'profile-a', conditions: 'A condition' }];
-      else if (table === 'home_services') rows = [{ user_id: 'profile-a', home_address: 'A address' }];
+      else if (table === 'home_services') rows = [{ user_id: 'profile-a', home_address: 'A address', ...(options.household || {}) }];
       rows = rows.filter(row => filters.every(([k,v]) => row[k] === v));
       if (table !== 'profiles' && table !== 'companion_access_codes' && id) assert.equal(id, 'profile-a');
       return { data: single ? rows[0] || null : rows, error: null };
@@ -85,7 +91,7 @@ function fixture(options = {}) {
     if (image !== undefined) body.append('image', image);
     return route.POST(new Request('http://localhost/api/chat', { method: 'POST', body }));
   }
-  return { auth, route, historicalRoute, post, events, modelInputs, session };
+  return { auth, route, historicalRoute, post, events, modelInputs, selections, session };
 }
 
 test('verified identity controls resolution; anonymous supplied IDs never select a profile', async () => {
@@ -106,11 +112,13 @@ test('parent rendering requires the exact active pairing row and exposes no inte
   const f = fixture();
   assert.equal((await f.auth.resolveCompanionAccess(null, 'pair-b')).ok, false);
   const Chat = () => null, Pin = () => null;
-  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
+  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
   const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
   assert.equal(result.type, Chat);
-  assert.deepEqual(Object.keys(result.props).sort(), ['mode','profileName']);
+  assert.deepEqual(Object.keys(result.props).sort(), ['learnerProgressId','mode','profileLanguage','profileName']);
   assert.equal(result.props.mode, 'end-user');
+  assert.match(result.props.learnerProgressId, /^[a-f0-9]{64}$/);
+  assert.notEqual(result.props.learnerProgressId, 'profile-a');
   assert.notEqual((await page.default({ params: Promise.resolve({ pairingId: 'pair-b' }) })).type, Chat);
 });
 
@@ -213,7 +221,8 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
     assert.equal(nodes.some(n => n.type === 'logout-control'), mode === 'end-user');
     assert.equal(nodes.find(n => n.type === 'main').props['data-parent-chat'], mode === 'end-user' ? 'true' : undefined);
-    assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
+    if (mode === 'caregiver') assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
+    else assert.equal(nodes.find(n => n.type === 'textarea').props.id, 'learner-question');
     assert.equal(nodes.some(n => n.type === 'voice-control'), mode === 'end-user');
     assert.equal(nodes.some(n => n.type === 'companion-logo'), mode === 'end-user');
     assert.ok(nodes.some(n => n.props?.['data-conversation'] !== undefined));
@@ -305,8 +314,9 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       const nodes = elements(tree); nodes.find(n => n.props?.['data-conversation'] !== undefined).props.ref.current = viewport; pending.forEach(fn => fn()); return nodes;
     };
     render(); await new Promise(resolve => setTimeout(resolve, 0));
+    const home = render(); home.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
     const nodes = render(); assert.equal(viewport.scrollTop, 900); assert.equal(scrolls, 0);
-    assert.ok(nodes.find(n => n.type === 'header').props.className.includes('sticky'));
+    assert.ok(nodes.find(n => n.type === 'header').props.className.includes('learning-header'));
     if (!empty) {
       const photo = nodes.find(n => n.type === 'img' && n.props.onLoad);
       viewport.scrollTop = 20; photo.props.onLoad(); assert.equal(viewport.scrollTop, 20);
@@ -407,7 +417,7 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
   function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;pending.forEach(fn=>fn());return tree;}
   let tree=render();assert.equal(tree.find(n=>n.props?.['data-conversation']!==undefined).props['data-history-ready'],'false');
-  await new Promise(resolve=>setTimeout(resolve,0));tree=render();assert.equal(viewport.scrollTop,400);
+  await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node=>node.type==='button'&&node.props.children?.includes?.('Ask a Question')).props.onClick();tree=render();assert.equal(viewport.scrollTop,400);
   viewport.scrollTop=30;
   const button=tree.find(n=>n.type==='button'&&n.props.children==='View earlier messages');button.props.onClick();button.props.onClick();
   await new Promise(resolve=>setTimeout(resolve,0));viewport.scrollHeight=650;render();
@@ -419,7 +429,7 @@ test('parent Latest messages reacts to scroll, photos and keyboard geometry with
   for (const reduced of [false,true]) {
     const effects=[], listeners={}, windowEvents={}, keyboardEvents={}, resizeCallbacks=[], scrolls=[];
     let state=0;
-    const initial=['',[],false,false,null,'',null,false];
+    const initial=['',[],false,false,null,'',null,false,null,'chat'];
     const react={useState:()=>[initial[state++],()=>{}],useRef:value=>({current:value}),useEffect:fn=>effects.push(fn),useLayoutEffect:fn=>effects.push(fn)};
     const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,
       ResizeObserver:class {constructor(fn){resizeCallbacks.push(fn);}observe(){}disconnect(){}},
@@ -560,4 +570,15 @@ test('live card preview survives the existing end-user message delivery flow', a
   await new Promise(done => setTimeout(done, 0));
   assert.equal(f.states[1].at(-1).cardPreviews[0].id, 'clubs-10');
   assert.ok(f.render().some(node => node.type === 'learning-card-preview' && node.props.card.id === 'clubs-10'));
+});
+
+
+test('household free-text notes and legacy credentials never enter automatic AI context or message persistence', async () => {
+  const secret = 'SYNTHETIC_HOUSEHOLD_SECRET_87';
+  const f = fixture({ household: { home_notes: secret, electricity_notes: secret, gas_notes: secret, water_notes: secret, notes: secret, wifi_password: secret } });
+  assert.equal((await f.post({ message: 'Explain Clubs 10' })).status, 200);
+  assert.ok(!JSON.stringify(f.modelInputs).includes(secret));
+  assert.ok(!JSON.stringify(f.events.filter(event => event.action === 'rpc')).includes(secret));
+  const projection = f.selections.find(item => item.table === 'home_services').columns;
+  for (const field of ['home_notes', 'electricity_notes', 'gas_notes', 'water_notes', 'notes', 'wifi_password']) assert.ok(!projection.split(', ').includes(field));
 });

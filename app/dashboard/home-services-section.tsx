@@ -84,7 +84,7 @@ const LABELS: Record<keyof HomeServicesForm, string> = {
   home_type: "Home type",
   floor: "Floor",
   has_elevator: "Elevator",
-  home_notes: "Home notes",
+  home_notes: "Household instructions and router location",
   internet_provider: "Internet provider",
   internet_service_phone: "Service phone",
   wifi_network_name: "Wi-Fi network name",
@@ -97,7 +97,7 @@ const LABELS: Record<keyof HomeServicesForm, string> = {
   water_provider: "Provider",
   water_service_phone: "Service phone",
   water_notes: "Notes",
-  notes: "Other notes",
+  notes: "Other household instructions and useful service contacts",
 };
 
 function toForm(row: HomeServices | null): HomeServicesForm {
@@ -265,7 +265,9 @@ export default function HomeServicesSection({
       {loadingFailed ? null : (
         <>
           <form onSubmit={(event) => void saveSection("home", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Home</h3>
+            <h3 className="text-base font-semibold">Home Information</h3>
+            <p className="mt-2 text-sm text-gray-600">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
+            <p className="mt-2 text-sm text-gray-600">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {input("home_address")}
               {input("home_type")}

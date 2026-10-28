@@ -260,7 +260,7 @@ async function loadProfileContext(
       .limit(20),
     supabase
       .from("home_services")
-      .select("home_address, home_type, floor, has_elevator, home_notes, internet_provider, internet_service_phone, wifi_network_name, electricity_provider, electricity_service_phone, electricity_notes, gas_provider, gas_service_phone, gas_notes, water_provider, water_service_phone, water_notes, notes")
+      .select("home_address, home_type, floor, has_elevator, internet_provider, internet_service_phone, wifi_network_name, electricity_provider, electricity_service_phone, gas_provider, gas_service_phone, water_provider, water_service_phone")
       .eq("user_id", profileId)
       .maybeSingle(),
   ]);

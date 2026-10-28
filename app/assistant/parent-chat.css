@@ -111,3 +111,151 @@
 [data-parent-chat="true"] [data-latest-control] { position: relative; height: 0; flex-shrink: 0; z-index: 20; }
 [data-parent-chat="true"] [data-latest-control] button { position: absolute; bottom: 0.75rem; left: 50%; transform: translateX(-50%); min-height: 3rem; padding: 0.625rem 1rem; border: 1px solid #a6c1b6; border-radius: 1.5rem; background: #fff; color: #115e59; font-size: 1.125rem; font-weight: 600; white-space: nowrap; }
 [data-parent-chat="true"] [data-latest-control] button[hidden] { display: none; }
+
+/* Learning Home is the default. These overrides apply only to the learner. */
+[data-parent-chat="true"] [hidden] { display: none !important; }
+[data-parent-chat="true"] { font-size: 1.125rem; line-height: 1.55; font-family: Arial, "Myanmar Text", sans-serif; }
+[data-parent-chat="true"] > .learning-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; padding-block: max(0.75rem, env(safe-area-inset-top)) 0.75rem; }
+[data-parent-chat="true"] .learning-brand { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
+[data-parent-chat="true"] .learning-brand h1 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
+[data-parent-chat="true"] .learning-brand p { font-size: 0.9375rem; color: #476158; }
+[data-parent-chat="true"] .learning-options-label { font-size: 0.875rem; margin-left: 0.25rem; }
+[data-parent-chat="true"] summary:has(.learning-options-label) { font-size: 1.5rem; padding-inline: 0.5rem; }
+[data-parent-chat="true"] .learning-home-link { grid-column: 1 / -1; justify-self: start; min-height: 3rem; padding: 0.4rem 0.75rem; border: 1px solid #becdc6; border-radius: 0.75rem; color: #115e59; font-weight: 600; }
+[data-parent-chat="true"] .learning-surface { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 1.25rem 1rem 2rem; scroll-padding-top: 1rem; }
+[data-parent-chat="true"] :is(.learning-home, .learning-explorer) { width: 100%; max-width: 40rem; margin-inline: auto; }
+[data-parent-chat="true"] :is(.learning-home, .learning-explorer) h2 { font-size: 1.75rem; line-height: 1.3; font-weight: 700; margin-bottom: 1rem; letter-spacing: -0.025em; }
+[data-parent-chat="true"] .learning-eyebrow { color: #366052; margin-bottom: 0.5rem; font-weight: 600; overflow-wrap: anywhere; }
+[data-parent-chat="true"] .learning-actions { display: grid; gap: 0.875rem; margin-top: 1.5rem; }
+[data-parent-chat="true"] :is(.learning-actions, .learning-topic-list) > button { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 1rem; align-items: center; gap: 0.75rem; width: 100%; padding: 1rem; text-align: left; border: 1px solid #c6d7ce; border-radius: 1.25rem; background: #fff; min-height: 6rem; }
+[data-parent-chat="true"] :is(.learning-actions, .learning-topic-list) > button:not(:disabled):hover { border-color: #115e59; background: #eef5f1; }
+[data-parent-chat="true"] :is(.learning-actions, .learning-topic-list) strong { display: block; font-size: 1.25rem; line-height: 1.4; color: #153f34; }
+[data-parent-chat="true"] :is(.learning-actions, .learning-topic-list) strong + span { display: block; margin-top: 0.25rem; color: #425b52; font-size: 1rem; }
+[data-parent-chat="true"] .learning-actions button:disabled { background: #edf0ee; border-style: dashed; color: #53625b; }
+[data-parent-chat="true"] .learning-action-icon { display: flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; background: #e6f0ea; font-size: 1.5rem; color: #115e59; }
+[data-parent-chat="true"] .learning-hint { font-size: 1rem; line-height: 1.55; color: #46594f; margin-block: 0.75rem; }
+[data-parent-chat="true"] .learning-topic-list { display: grid; gap: 0.75rem; margin-block: 1.25rem 2rem; }
+[data-parent-chat="true"] .learning-topic-list > button > span:first-child { font-size: 2rem; text-align: center; }
+[data-parent-chat="true"] .learning-topic-list > button > span:nth-child(2) > span:last-child { display: block; font-size: 1rem; color: #46594f; margin-top: 0.25rem; }
+[data-parent-chat="true"] .learning-red { color: #b4232d; }
+[data-parent-chat="true"] .learning-back { min-height: 3rem; margin-bottom: 1rem; padding: 0.5rem 0.75rem; border: 1px solid #becdc6; border-radius: 0.75rem; background: #fff; color: #115e59; font-weight: 600; }
+[data-parent-chat="true"] .learning-physical { padding: 1.25rem; border: 1px solid #c6d7ce; border-radius: 1.25rem; background: #fff; }
+[data-parent-chat="true"] .learning-physical h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem; }
+[data-parent-chat="true"] .learning-physical label { display: block; margin-top: 1rem; font-weight: 600; }
+[data-parent-chat="true"] .learning-physical select { display: block; width: 100%; min-height: 3rem; border: 1px solid #8fa79b; border-radius: 0.75rem; padding: 0.65rem; background: #fff; font-size: 1.125rem; margin-top: 0.35rem; }
+[data-parent-chat="true"] .learning-primary { min-height: 3rem; width: 100%; padding: 0.875rem 1rem; border-radius: 0.875rem; background: #115e59; color: #fff; font-weight: 700; margin-top: 1rem; }
+[data-parent-chat="true"] .learning-primary:disabled { background: #e1e8e4; color: #52635b; }
+[data-parent-chat="true"] .learning-card-list { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
+[data-parent-chat="true"] .learning-card-list button { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 1rem; gap: 0.75rem; align-items: center; width: 100%; background: #fff; border: 1px solid #c6d7ce; border-radius: 1rem; padding: 0.875rem; text-align: left; }
+[data-parent-chat="true"] .learning-card-list img { width: 3.5rem; height: 4.9rem; object-fit: contain; border: 1px solid #d5ddd8; border-radius: 0.35rem; }
+[data-parent-chat="true"] .learning-card-list strong { display: block; margin-top: 0.25rem; line-height: 1.4; }
+[data-parent-chat="true"] .learning-card-identity { display: block; color: #476158; font-size: 1rem; }
+[data-parent-chat="true"] .learning-card-text { margin-top: 1.25rem; padding: 1.25rem; background: #fff; border: 1px solid #c6d7ce; border-radius: 1rem; }
+[data-parent-chat="true"] .learning-card-text h3 { font-weight: 700; margin-bottom: 0.75rem; }
+[data-parent-chat="true"] .learning-card-text p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+[data-parent-chat="true"] .learning-enlarge { display: block; width: 100%; max-width: 20rem; margin-inline: auto; text-align: center; }
+[data-parent-chat="true"] .learning-enlarge img { display: block; width: 100%; height: auto; border: 1px solid #c6d7ce; border-radius: 0.875rem; background: #fff; }
+[data-parent-chat="true"] .learning-enlarge > span { display: block; min-height: 3rem; padding: 0.75rem; text-decoration: underline; color: #115e59; }
+[data-parent-chat="true"] .learning-card-dialog { margin: auto; width: min(48rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: 0.75rem; background: #f4f7f5; border-radius: 1rem; color: #111827; }
+[data-parent-chat="true"] .learning-card-dialog::backdrop { background: rgb(12 30 24 / 65%); }
+[data-parent-chat="true"] .learning-dialog-bar { position: sticky; top: -0.75rem; z-index: 1; display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding-block: 0.5rem; background: #f4f7f5; }
+[data-parent-chat="true"] .learning-dialog-bar p { flex: 1; font-weight: 600; }
+[data-parent-chat="true"] .learning-dialog-bar button { min-height: 3rem; padding: 0.5rem 1rem; border-radius: 0.75rem; background: #115e59; color: #fff; }
+[data-parent-chat="true"] .learning-card-dialog > img { width: 100%; height: auto; background: #fff; }
+[data-parent-chat="true"] :is(button, a, textarea, select, summary):focus-visible { outline: 3px solid #0f766e; outline-offset: 3px; }
+[data-parent-chat="true"] [data-composer] { padding-top: 0.625rem; }
+[data-parent-chat="true"] .learning-composer-label { display: block; font-size: 1rem; font-weight: 600; color: #2d5144; margin-bottom: 0.35rem; }
+[data-parent-chat="true"] [data-composer] > div:not(.learning-selected-photo) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+[data-parent-chat="true"] [data-composer] textarea { grid-column: 1 / -1; grid-row: 1; width: 100%; min-width: 0; min-height: 4.5rem; max-height: 10rem; resize: vertical; padding: 0.625rem 0.75rem; background: #f1f5f3; border: 1px solid #a8bdb2; border-radius: 0.875rem; font-size: 1.125rem; line-height: 1.5; }
+[data-parent-chat="true"] [data-composer] button { gap: 0.35rem; border-radius: 0.75rem; font-size: 1rem; line-height: 1.4; background: #edf3ef; color: #115e59; flex-wrap: wrap; }
+[data-parent-chat="true"] [data-composer] button[data-learner-photo] { grid-column: 1; grid-row: 2; }
+[data-parent-chat="true"] [data-composer] button[data-voice-record] { grid-column: 2; grid-row: 2; }
+[data-parent-chat="true"] [data-composer] > div > button:last-child { grid-column: 3; grid-row: 2; background: #115e59; color: #fff; font-weight: 700; }
+[data-parent-chat="true"] [data-composer] button svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
+[data-parent-chat="true"] [data-composer] .learning-selected-photo { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+[data-parent-chat="true"] .learning-selected-photo img { height: 3rem; max-width: 5rem; object-fit: contain; }
+[data-parent-chat="true"] .learning-selected-photo button { min-height: 3rem; padding: 0.5rem; }
+[data-parent-chat="true"] .learning-draft-notice { color: #245545; font-size: 1rem; margin-bottom: 0.5rem; }
+[data-parent-chat="true"] [data-dictation-help] { font-size: 0.9375rem; padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+[data-parent-chat="true"] .learning-reply { white-space: normal; overflow-wrap: anywhere; }
+[data-parent-chat="true"] .learning-reply :is(p, ul, ol, h3) + :is(p, ul, ol, h3) { margin-top: 0.875rem; }
+[data-parent-chat="true"] .learning-reply ul { list-style: disc; padding-left: 1.35rem; }
+[data-parent-chat="true"] .learning-reply ol { list-style: decimal; padding-left: 1.5rem; }
+[data-parent-chat="true"] .learning-reply li + li { margin-top: 0.5rem; }
+[data-parent-chat="true"] .learning-reply h3 { font-size: 1.125rem; font-weight: 700; }
+[data-parent-chat="true"] .learning-reply a { color: #115e59; text-decoration: underline; }
+[data-parent-chat="true"] .learning-reply code { font-family: inherit; background: #e6ece8; padding-inline: 0.2rem; border-radius: 0.2rem; }
+@media (max-height: 550px) {
+  [data-parent-chat="true"] .learning-brand p, [data-parent-chat="true"] [data-dictation-help] { display: none; }
+  [data-parent-chat="true"] .learning-brand img { width: 2rem; height: 2rem; }
+  [data-parent-chat="true"] [data-composer] textarea { min-height: 3rem; }
+}
+
+[data-parent-chat="true"] .learning-physical summary { min-height: 3rem; display: flex; align-items: center; cursor: pointer; font-size: 1.125rem; font-weight: 700; color: #115e59; }
+/* Allow enlarged text to reflow instead of trapping Home in a tiny scroll slot. */
+[data-parent-chat="true"][data-learner-view="home"] { overflow-y: auto; }
+[data-parent-chat="true"][data-learner-view="home"] .learning-surface { flex: 1 0 auto; overflow: visible; }
+[data-parent-chat="true"] > .learning-header { display: flex; flex-wrap: wrap; }
+[data-parent-chat="true"] .learning-brand { flex: 1 1 12rem; }
+[data-parent-chat="true"] .learning-brand > div { min-width: 0; overflow-wrap: anywhere; }
+[data-parent-chat="true"] .learning-home-link { flex-basis: 100%; text-align: left; }
+[data-parent-chat="true"] .learning-options-label { margin-left: 0; }
+[data-parent-chat="true"] [data-composer] { flex-shrink: 0; max-height: 45%; overflow-y: auto; }
+[data-parent-chat="true"][data-learner-view="home"] [data-composer] { max-height: none; }
+[data-parent-chat="true"] [data-composer] button > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Revised Home: the chat action has its own safe-area space, never overlays data. */
+[data-parent-chat="true"][data-learner-view="home"] { overflow: hidden; }
+[data-parent-chat="true"][data-learner-view="home"] .learning-surface { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+[data-parent-chat="true"] .learning-chat-dock { flex-shrink: 0; display: flex; justify-content: flex-end; padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+[data-parent-chat="true"] .learning-chat-dock button { display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3.5rem; max-width: 100%; padding: 0.875rem 1.25rem; border: 1px solid #0f514c; border-radius: 2rem; background: #115e59; color: #fff; font-size: 1.125rem; line-height: 1.5; font-weight: 700; box-shadow: 0 4px 12px rgb(17 94 89 / 18%); }
+[data-parent-chat="true"] .learning-chat-dock button > span { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border: 1px solid currentColor; border-radius: 50%; }
+[data-parent-chat="true"] .learning-reference { max-width: 40rem; margin-inline: auto; }
+[data-parent-chat="true"] .learning-reference > h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.3; margin-bottom: 1rem; }
+[data-parent-chat="true"] .learning-reference-group { margin-top: 1rem; padding: 1.25rem; border: 1px solid #c6d7ce; border-radius: 1.25rem; background: #fff; }
+[data-parent-chat="true"] .learning-reference-group h3 { font-weight: 700; font-size: 1.25rem; line-height: 1.4; margin-bottom: 1rem; }
+[data-parent-chat="true"] .learning-reference-group dl + dl { padding-top: 1rem; border-top: 1px solid #dce5e0; margin-top: 1rem; }
+[data-parent-chat="true"] .learning-reference-group dl > div + div { margin-top: 0.875rem; }
+[data-parent-chat="true"] .learning-reference-group dt { color: #476158; font-size: 1rem; }
+[data-parent-chat="true"] .learning-reference-group dd { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 0.25rem; }
+
+/* Card games share the learner shell; the chat dock keeps its own reserved space. */
+[data-parent-chat="true"] .learning-surface[hidden] { display: none; }
+[data-parent-chat="true"] .card-game { max-width: 42rem; margin-inline: auto; }
+[data-parent-chat="true"] .card-game button { touch-action: manipulation; }
+[data-parent-chat="true"] .game-secondary, [data-parent-chat="true"] .game-navigation button { min-height: 3rem; padding: .65rem .9rem; border: 1px solid #9eb9ab; border-radius: .8rem; background: #fff; font-size: 1rem; margin-block: .5rem; }
+[data-parent-chat="true"] .game-navigation { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+[data-parent-chat="true"] .game-navigation p { font-size: 1rem; text-align: center; }
+[data-parent-chat="true"] .game-navigation button:disabled { opacity: .45; }
+[data-parent-chat="true"] .game-playing-card { padding: .75rem; border: 1px solid #a8bdb1; border-radius: 1rem; background: white; box-shadow: 0 3px 9px #153f3412; touch-action: pan-y; }
+[data-parent-chat="true"] .game-playing-card h3 { font-size: 1.15rem; font-weight: 700; }
+[data-parent-chat="true"] .game-playing-card .learning-card-image { max-width: 15rem; margin: .5rem auto; }
+[data-parent-chat="true"] .game-playing-card .learning-enlarge img { max-height: 13rem; width: auto; max-width: 100%; object-fit: contain; }
+[data-parent-chat="true"] .game-printed { white-space: pre-wrap; font-size: 1.125rem; line-height: 1.65; }
+[data-parent-chat="true"] .game-arrangement { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem .5rem; margin-block: .75rem; padding: .65rem; border-radius: 1rem; background: #e1ece5; border: 1px solid #c0d3c5; }
+[data-parent-chat="true"] .game-arrangement > :is(button, div) { position: relative; aspect-ratio: 5 / 7; min-height: 0; border: 2px solid #9bb2a2; border-radius: .5rem; background: white; padding: .2rem; box-shadow: 0 3px 3px #163e3026; }
+[data-parent-chat="true"] .game-card-face { display: flex; flex-direction: column; width: 100%; height: 100%; align-items: center; }
+[data-parent-chat="true"] .game-card-face strong { align-self: flex-start; font-size: 1.3rem; line-height: 1.15; letter-spacing: -.06em; padding-inline: .1rem; }
+[data-parent-chat="true"] .game-card-face img { width: 100%; min-height: 0; height: 100%; object-fit: contain; flex: 1; }
+[data-parent-chat="true"] .game-arrangement button[aria-pressed="true"] { border-color: #114f42; background: #fff7d6; outline: 3px solid #114f42; outline-offset: 2px; box-shadow: 0 5px 7px #163e3040; transform: translateY(-3px); }
+[data-parent-chat="true"] .game-arrangement button:focus-visible { outline: 3px dashed #114f42; outline-offset: 3px; }
+@keyframes game-card-swap { 0% { transform: translateY(-6px) rotate(-3deg); } 100% { transform: translateY(0) rotate(0); } }
+[data-parent-chat="true"] .game-card-swapped { animation: game-card-swap 220ms ease-out; }
+[data-parent-chat="true"] .game-order-instruction { font-size: 1.2rem; font-weight: 700; margin-top: .75rem; }
+[data-parent-chat="true"] .game-stage-label { font-size: 1rem; color: #476158; }
+[data-parent-chat="true"] .game-final-challenge { border-top: 1px solid #c0d3c5; margin-top: 1rem; padding-top: .75rem; }
+[data-parent-chat="true"] .game-final-challenge p { font-weight: 600; }
+[data-parent-chat="true"] .game-final-challenge .learning-primary { margin-top: .5rem; }
+[data-parent-chat="true"] .game-celebration { display: block; text-align: center; font-size: 1.6rem; color: #115e59; margin-bottom: .5rem; }
+[data-parent-chat="true"] .game-next-level { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid #b4cebf; }
+[data-parent-chat="true"] .game-next-level h4 { font-weight: 700; }
+[data-parent-chat="true"] .game-completion-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+[data-parent-chat="true"] .game-completion-actions .learning-primary { width: auto; flex: 1; margin-top: 0; }
+[data-parent-chat="true"] .game-complete { padding: 1rem; border-radius: 1rem; background: #e2f0e7; margin-block: 1rem; }
+[data-parent-chat="true"] .game-complete h3 { font-size: 1.35rem; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { [data-parent-chat="true"] .card-game * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+[data-parent-chat="true"] .card-game .learning-back { margin-bottom: .5rem; }
+[data-parent-chat="true"] .card-game h2 { margin-bottom: .5rem; font-size: 1.5rem; }
+[data-parent-chat="true"] .card-game .learning-topic-list { margin-block: .75rem; }
+[data-parent-chat="true"] .card-game .learning-topic-list > button { min-height: 4.5rem; }
+[data-parent-chat="true"] .game-arrangement ~ .learning-primary { margin-top: 0; }
