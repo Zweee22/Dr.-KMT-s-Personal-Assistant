@@ -1,0 +1,421 @@
+{
+  "source_sha256": "441e664b25932bfa381af8b8d0ba7037f1694507d8c28eeacf35ab6d43fdbb31",
+  "images": [
+    {
+      "id": "spades-a",
+      "pdf_page": 1,
+      "url": "/learning-cards/441e664b2593/spades-a.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "ca7f453857afb752e6a91ae7ce92e615b4de227734ba5ff0318a8fc5f74336ce"
+    },
+    {
+      "id": "spades-2",
+      "pdf_page": 2,
+      "url": "/learning-cards/441e664b2593/spades-2.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "f87b5cbe3f0997b102083c356168b1928d657f646039765f3f54e21fa387cd97"
+    },
+    {
+      "id": "spades-3",
+      "pdf_page": 3,
+      "url": "/learning-cards/441e664b2593/spades-3.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "520a742bae5ef9064e3e69315a2290cc272074bb535ad64ca36136c4fa87f53e"
+    },
+    {
+      "id": "spades-4",
+      "pdf_page": 4,
+      "url": "/learning-cards/441e664b2593/spades-4.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "cc3267f6d2a80eb04666fd2dcaf0abea65c669fecc46227629f4a00dc9625a58"
+    },
+    {
+      "id": "spades-5",
+      "pdf_page": 5,
+      "url": "/learning-cards/441e664b2593/spades-5.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "04e8d22b94aa5ea96200d59e3e5d95456fda44928bcd0f4ae011b40051b6828e"
+    },
+    {
+      "id": "spades-6",
+      "pdf_page": 6,
+      "url": "/learning-cards/441e664b2593/spades-6.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "1ac95b6966818033dd7365d7c701f07f9d7ac8aa1670876e25add0aafb75c4fa"
+    },
+    {
+      "id": "spades-7",
+      "pdf_page": 7,
+      "url": "/learning-cards/441e664b2593/spades-7.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "18ebe4669c82e5f6f8a98e26b7786c3516c9824e2e23d63428ed0ceedb8ed114"
+    },
+    {
+      "id": "spades-8",
+      "pdf_page": 8,
+      "url": "/learning-cards/441e664b2593/spades-8.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "775f539441a9a3a4ce98733198ee4c5696abe0514cdc6c00044281da2eeea403"
+    },
+    {
+      "id": "spades-9",
+      "pdf_page": 9,
+      "url": "/learning-cards/441e664b2593/spades-9.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "8e68e025c88aec534567b5613fb7520d564afc23884263a2d4fc5bc0d5351b17"
+    },
+    {
+      "id": "spades-10",
+      "pdf_page": 10,
+      "url": "/learning-cards/441e664b2593/spades-10.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "c699030ad356a336652db0a31f65c810d907c1e6306d8673885e7d21bb06fe11"
+    },
+    {
+      "id": "spades-j",
+      "pdf_page": 11,
+      "url": "/learning-cards/441e664b2593/spades-j.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "34a8b323877e6c4195920654bbc1d574d4ebcd318b0d6fc22632a4e73c3dc65c"
+    },
+    {
+      "id": "spades-q",
+      "pdf_page": 12,
+      "url": "/learning-cards/441e664b2593/spades-q.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "22af0576ad369ddf6e6082f20491de0c6ea584dbeac49bc2a10dc7c39945c100"
+    },
+    {
+      "id": "spades-k",
+      "pdf_page": 13,
+      "url": "/learning-cards/441e664b2593/spades-k.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "b481c0bf055bd37f25c64bbddf142c6e568ef74b5e833f00dbcb3ffba303b25b"
+    },
+    {
+      "id": "hearts-a",
+      "pdf_page": 14,
+      "url": "/learning-cards/441e664b2593/hearts-a.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "1e2a34897f6a63ff6515577e1a34df60ad54ce03e7ba1b8a19c8a81b2fc7f406"
+    },
+    {
+      "id": "hearts-2",
+      "pdf_page": 15,
+      "url": "/learning-cards/441e664b2593/hearts-2.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "389cee16e5bbb0837d0bea48b84b6616ac4c33a0f3dbd6329d70b15144121990"
+    },
+    {
+      "id": "hearts-3",
+      "pdf_page": 16,
+      "url": "/learning-cards/441e664b2593/hearts-3.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "4c5fb35ef2aa665c2f41eca47d8eb7214cd295cc6c24a8e324c2de315ad2205a"
+    },
+    {
+      "id": "hearts-4",
+      "pdf_page": 17,
+      "url": "/learning-cards/441e664b2593/hearts-4.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "f0282af107d422e4172cb12939e923eeb973699199c0dd5676ac215676169d67"
+    },
+    {
+      "id": "hearts-5",
+      "pdf_page": 18,
+      "url": "/learning-cards/441e664b2593/hearts-5.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "81f1312c6868b5cdf804a250fc21262b916a2ea147be6ff1d9fb914bf923fd24"
+    },
+    {
+      "id": "hearts-6",
+      "pdf_page": 19,
+      "url": "/learning-cards/441e664b2593/hearts-6.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "e791e038265eba0250671babfb838f6a89584eaaa9e21354a8dfba5429243885"
+    },
+    {
+      "id": "hearts-7",
+      "pdf_page": 20,
+      "url": "/learning-cards/441e664b2593/hearts-7.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "4c839d2b18ec88d2c8441462852587da451564d222de48be06f5d9180a89886a"
+    },
+    {
+      "id": "hearts-8",
+      "pdf_page": 21,
+      "url": "/learning-cards/441e664b2593/hearts-8.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "91434ff4c5686a13eb9adfa2f0ed31a4eb967a715dbaa9fed93d42701342ab25"
+    },
+    {
+      "id": "hearts-9",
+      "pdf_page": 22,
+      "url": "/learning-cards/441e664b2593/hearts-9.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "2aca8bb92157cede06386adf1760870d3afcba3ab766525086b225d7ad786858"
+    },
+    {
+      "id": "hearts-10",
+      "pdf_page": 23,
+      "url": "/learning-cards/441e664b2593/hearts-10.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "0344ede34d1f4c3d10170a18811e3ca1e08405a5285fe63f34476b6eeb94f2ab"
+    },
+    {
+      "id": "hearts-j",
+      "pdf_page": 24,
+      "url": "/learning-cards/441e664b2593/hearts-j.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "3b06257a999ebf8661b1851113d0235c669a8750af78a5e1647dcfd5af72f13d"
+    },
+    {
+      "id": "hearts-q",
+      "pdf_page": 25,
+      "url": "/learning-cards/441e664b2593/hearts-q.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "ee88e75dbf74d15ef852369d72048eecb4e45584a4fa57c8b0c1e301c6fabb00"
+    },
+    {
+      "id": "hearts-k",
+      "pdf_page": 26,
+      "url": "/learning-cards/441e664b2593/hearts-k.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "8c576b378a5a2d4d4d988646af52fef3d85ada9184d08fa209582d21abca1347"
+    },
+    {
+      "id": "clubs-a",
+      "pdf_page": 27,
+      "url": "/learning-cards/441e664b2593/clubs-a.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "bebdc2318c0e3d2bcdd58918b35bb420b4577d05183e569241e0ccb603ef4e42"
+    },
+    {
+      "id": "clubs-2",
+      "pdf_page": 28,
+      "url": "/learning-cards/441e664b2593/clubs-2.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "5712b39c61bfdc9c25b0d5c88fe657eee3afb6859a6076bc7ab686ffe34d4a32"
+    },
+    {
+      "id": "clubs-3",
+      "pdf_page": 29,
+      "url": "/learning-cards/441e664b2593/clubs-3.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "f47608fab86dcf939a6dbc52a5ff2f5f6f28bef74e132c0ea0393c4258d5620f"
+    },
+    {
+      "id": "clubs-4",
+      "pdf_page": 30,
+      "url": "/learning-cards/441e664b2593/clubs-4.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "235960e8675602edf267cbdabda4994bec85cc142cfe2758dfa2bc3ca373d269"
+    },
+    {
+      "id": "clubs-5",
+      "pdf_page": 31,
+      "url": "/learning-cards/441e664b2593/clubs-5.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "65cbb5d5c40b4de763e1c9ef9615a57f94251d95ef288eb99351f9caadde3687"
+    },
+    {
+      "id": "clubs-6",
+      "pdf_page": 32,
+      "url": "/learning-cards/441e664b2593/clubs-6.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "5f676946d6f6d38afe698587cb49e61b0683bd828cb3685dfaf43357086ef9ef"
+    },
+    {
+      "id": "clubs-7",
+      "pdf_page": 33,
+      "url": "/learning-cards/441e664b2593/clubs-7.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "fe8179bffd570202b32c019c3f0440a8ba8ff2ed83b5ec188608a67615abbfd4"
+    },
+    {
+      "id": "clubs-8",
+      "pdf_page": 34,
+      "url": "/learning-cards/441e664b2593/clubs-8.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "c54a5aea23743e33010d887903da9fadb7b9eb0f2f23c179ea2d5582315d7ed8"
+    },
+    {
+      "id": "clubs-9",
+      "pdf_page": 35,
+      "url": "/learning-cards/441e664b2593/clubs-9.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "7c7ccaf46a6a96f6ebda51cc8bbd0491b8ad71079597e00ae63ed199dabfe9ad"
+    },
+    {
+      "id": "clubs-10",
+      "pdf_page": 36,
+      "url": "/learning-cards/441e664b2593/clubs-10.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "3eddadde8cd47b14e0bb86d574cea39748abbc690acf65db78e266d4755fe7c4"
+    },
+    {
+      "id": "clubs-j",
+      "pdf_page": 37,
+      "url": "/learning-cards/441e664b2593/clubs-j.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "b75935991e0425cea3ad5a5fc775afe60ec71e741b00af5567b7e84d7a85916c"
+    },
+    {
+      "id": "clubs-q",
+      "pdf_page": 38,
+      "url": "/learning-cards/441e664b2593/clubs-q.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "21b67ba0e3b76d47ccae818633fee4026fbacca2ca49fd1c90d52b8a89292c0f"
+    },
+    {
+      "id": "clubs-k",
+      "pdf_page": 39,
+      "url": "/learning-cards/441e664b2593/clubs-k.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "e47b434ac0cd30108b3a498976ddf05a6820e75bc5121552de3ec18a3593d828"
+    },
+    {
+      "id": "diamonds-a",
+      "pdf_page": 40,
+      "url": "/learning-cards/441e664b2593/diamonds-a.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "756b95f0cabd85bdf6435975ec95c8fb9e7775f48641bdf8cc8afa305ece1b31"
+    },
+    {
+      "id": "diamonds-2",
+      "pdf_page": 41,
+      "url": "/learning-cards/441e664b2593/diamonds-2.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "2a3ce9b0646b570dd8f38c03439a9adf707b1c7cdba816b4cc091bfbedd60f02"
+    },
+    {
+      "id": "diamonds-3",
+      "pdf_page": 42,
+      "url": "/learning-cards/441e664b2593/diamonds-3.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "2af228c24dddb27d677ff760ffe62a9bdbac25c55f13d4e33e73d3acdb5c2046"
+    },
+    {
+      "id": "diamonds-4",
+      "pdf_page": 43,
+      "url": "/learning-cards/441e664b2593/diamonds-4.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "05666973ca8a511fa9095d7e57fd6490619a3c97cb1e45c37ac4909e7ea4460d"
+    },
+    {
+      "id": "diamonds-5",
+      "pdf_page": 44,
+      "url": "/learning-cards/441e664b2593/diamonds-5.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "1d71d8608f8e2c49ca45d62971a973b1c066b5dbf60077d70402ac601e1a6caf"
+    },
+    {
+      "id": "diamonds-6",
+      "pdf_page": 45,
+      "url": "/learning-cards/441e664b2593/diamonds-6.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "6359af0be8e24d015a5c2b51bb38ed7f6accc8902a9df4197bb2a0b5e71fdda4"
+    },
+    {
+      "id": "diamonds-7",
+      "pdf_page": 46,
+      "url": "/learning-cards/441e664b2593/diamonds-7.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "b7108b5891c6e6c7aca0ebc27632feee514be986a5aa103496616c39dfde9f6d"
+    },
+    {
+      "id": "diamonds-8",
+      "pdf_page": 47,
+      "url": "/learning-cards/441e664b2593/diamonds-8.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "b8e441ceb775bab60fc1a3ba7cd6a87f15aadf693b9da675b9e9b93b2e07ae32"
+    },
+    {
+      "id": "diamonds-9",
+      "pdf_page": 48,
+      "url": "/learning-cards/441e664b2593/diamonds-9.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "75a0bad85d3973512cd862e23d7e170bee0dfc00185e465efbac4c9fe209d03b"
+    },
+    {
+      "id": "diamonds-10",
+      "pdf_page": 49,
+      "url": "/learning-cards/441e664b2593/diamonds-10.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "769293a349c7cf4eb62406044481dcd55876b341b77664838a595df8f30d674c"
+    },
+    {
+      "id": "diamonds-j",
+      "pdf_page": 50,
+      "url": "/learning-cards/441e664b2593/diamonds-j.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "58c4d469613297f0d20a716139aa0e00288e6ce415440b09cf660fac39276955"
+    },
+    {
+      "id": "diamonds-q",
+      "pdf_page": 51,
+      "url": "/learning-cards/441e664b2593/diamonds-q.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "8e446fc5d509d23516e282a2f0c80d7f190dfbac6e3506ff9e5e14dc72ee199c"
+    },
+    {
+      "id": "diamonds-k",
+      "pdf_page": 52,
+      "url": "/learning-cards/441e664b2593/diamonds-k.webp",
+      "width": 1000,
+      "height": 1400,
+      "sha256": "1aa169e681d123c8b9263c763a78ef7778e340c7242bda59e85247617a0e2d82"
+    }
+  ]
+}

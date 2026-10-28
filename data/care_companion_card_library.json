@@ -1,0 +1,560 @@
+{
+  "source": "Card Front.pdf",
+  "version": "PDF visually checked transcription v1",
+  "cards": [
+    {
+      "id": "spades-a",
+      "suit": "spades",
+      "rank": "A",
+      "topic": "Digital Maps",
+      "pdf_page": 1,
+      "printed_content": "Digital Maps\nFind places and navigate easily.",
+      "review_status": "visually_verified",
+      "visual_description": "A location pin is inside a spade over a compass motif."
+    },
+    {
+      "id": "spades-2",
+      "suit": "spades",
+      "rank": "2",
+      "topic": "Digital Maps",
+      "pdf_page": 2,
+      "printed_content": "Apple Maps\nGoogle Maps\nDifferent map apps work in\nsimilar ways.",
+      "review_status": "visually_verified",
+      "visual_description": "Two location-pin symbols accompany Apple Maps and Google Maps labels."
+    },
+    {
+      "id": "spades-3",
+      "suit": "spades",
+      "rank": "3",
+      "topic": "Digital Maps",
+      "pdf_page": 3,
+      "printed_content": "Go to Settings\nGo to Location\n(Privacy & Security)\nTurn it on\nAllow your Maps app to use your location\nwhile you're using it.",
+      "review_status": "visually_verified",
+      "visual_description": "A gear, a location pin, and an on/off switch accompany the three labels."
+    },
+    {
+      "id": "spades-4",
+      "suit": "spades",
+      "rank": "4",
+      "topic": "Digital Maps",
+      "pdf_page": 4,
+      "printed_content": "Location (You)\nSearch bar\nDirection\nDestination\nLook for these icons.\nVisual may vary slightly.",
+      "review_status": "visually_verified",
+      "visual_description": "A blue dot accompanies Location (You), a magnifying glass Search bar, a turn arrow Direction, and a pin Destination."
+    },
+    {
+      "id": "spades-5",
+      "suit": "spades",
+      "rank": "5",
+      "topic": "Digital Maps",
+      "pdf_page": 5,
+      "printed_content": "Point A\nFind Point B\nPoint B\nRoute\nFollow this process to find\ndirection to your destination.",
+      "review_status": "visually_verified",
+      "reading_order_note": "Read the arrows from Point A at top left to Find Point B at top right, then down to Point B at bottom right, then left to Route. These are diagram labels, not a row-by-row instruction list."
+    },
+    {
+      "id": "spades-6",
+      "suit": "spades",
+      "rank": "6",
+      "topic": "Digital Maps",
+      "pdf_page": 6,
+      "printed_content": "Private Car\nPublic Transport\nWalking\nBicycle\nTaxi\nFlight\nPossible available routes to\nchoose from.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "spades-7",
+      "suit": "spades",
+      "rank": "7",
+      "topic": "Digital Maps",
+      "pdf_page": 7,
+      "printed_content": "The blue dot shows approximately\nwhere you are on the map.",
+      "review_status": "visually_verified",
+      "visual_description": "A blue dot is centered among several location-pin symbols."
+    },
+    {
+      "id": "spades-8",
+      "suit": "spades",
+      "rank": "8",
+      "topic": "Digital Maps",
+      "pdf_page": 8,
+      "printed_content": "As you move,the blue dot moves too.\nFollow the route shown on the map.",
+      "review_status": "visually_verified",
+      "visual_description": "Arrows point out from the blue dot; destination pins surround it."
+    },
+    {
+      "id": "spades-9",
+      "suit": "spades",
+      "rank": "9",
+      "topic": "Digital Maps",
+      "pdf_page": 9,
+      "printed_content": "Restaurant\nGrocery\nCafe\nPolice\nCommon Places\nHospital\nPharmacy\nGas Station\nATM\nCommon places to find on Maps.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "spades-10",
+      "suit": "spades",
+      "rank": "10",
+      "topic": "Digital Maps",
+      "pdf_page": 10,
+      "printed_content": "Go to Settings\nSelect Apps\nChoose Maps\nTurn on Microphone\n\nOpen Maps\nPress Microphone\nSpeak\nChoose place\nIt’s possible to find places by\nusing microphone.",
+      "review_status": "visually_verified",
+      "reading_order_note": "The left column is a four-step microphone-permission sequence. The right column is a separate four-step Maps voice-search sequence. Read each column top to bottom; do not alternate left and right rows."
+    },
+    {
+      "id": "spades-j",
+      "suit": "spades",
+      "rank": "J",
+      "topic": "Digital Maps",
+      "pdf_page": 11,
+      "printed_content": "Double-check before you leave:\nIs your location correct?\nIs the address correct?\nIs this the route you want?",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "spades-q",
+      "suit": "spades",
+      "rank": "Q",
+      "topic": "Digital Maps",
+      "pdf_page": 12,
+      "printed_content": "Don’t forget to bring your phone.\nCharge the phone beforehand\nKeep a powerbank\nKeep mobile data on",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "spades-k",
+      "suit": "spades",
+      "rank": "K",
+      "topic": "Digital Maps",
+      "pdf_page": 13,
+      "printed_content": "If you get lost, don’t panic:\nStop and check the area\nVerify if map shows the same\nAsk for help",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-a",
+      "suit": "hearts",
+      "rank": "A",
+      "topic": "Staying Healthy",
+      "pdf_page": 14,
+      "printed_content": "Staying Healthy\nRemember Essentials",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-2",
+      "suit": "hearts",
+      "rank": "2",
+      "topic": "Staying Healthy",
+      "pdf_page": 15,
+      "printed_content": "Diseases\nSymptoms\nKnow Your Health Conditions",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-3",
+      "suit": "hearts",
+      "rank": "3",
+      "topic": "Staying Healthy",
+      "pdf_page": 16,
+      "printed_content": "Medicine\nFood\nReaction\nKnow Your Allergies",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-4",
+      "suit": "hearts",
+      "rank": "4",
+      "topic": "Staying Healthy",
+      "pdf_page": 17,
+      "printed_content": "Name\nDose\nTiming\nInstructions\nKnow Your Medicines",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-5",
+      "suit": "hearts",
+      "rank": "5",
+      "topic": "Staying Healthy",
+      "pdf_page": 18,
+      "printed_content": "Follow the Label\nCheck the Dose\nUse a Reminder\nStore Safely\nAsk a Pharmacist\nTake Medicines Safely",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-6",
+      "suit": "hearts",
+      "rank": "6",
+      "topic": "Staying Healthy",
+      "pdf_page": 19,
+      "printed_content": "Diagnoses\nOperations\nHospital Stays\nTests\nTreatments\nDates\nKnow Your Medical History",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-7",
+      "suit": "hearts",
+      "rank": "7",
+      "topic": "Staying Healthy",
+      "pdf_page": 20,
+      "printed_content": "Blood Pressure\nPulse\nWeight\nBreathing Rate\nTemperature\nBlood Oxygen\nBlood Sugar\nKnow What to Check",
+      "review_status": "visually_verified",
+      "reading_order_note": "Each measurement label belongs to its own icon. Blood Pressure, Breathing Rate, Blood Oxygen, and Blood Sugar are complete phrases; Weight is a separate central label."
+    },
+    {
+      "id": "hearts-8",
+      "suit": "hearts",
+      "rank": "8",
+      "topic": "Staying Healthy",
+      "pdf_page": 21,
+      "printed_content": "Move Your Body\nEat Well\nDrink Water\nSleep Enough\nKeep Clean\nCare for Your Teeth\nConnect with Others\nMake Time to Relax\nCare for Yourself Every Day",
+      "review_status": "visually_verified",
+      "reading_order_note": "These are separate daily-care activities around two central labels, not a required ordered routine."
+    },
+    {
+      "id": "hearts-9",
+      "suit": "hearts",
+      "rank": "9",
+      "topic": "Staying Healthy",
+      "pdf_page": 22,
+      "printed_content": "Doctor\nNurse\nPharmacy\nHospital\nEmergency Services\nDentist\nEye Care\nMental Health Support\nTransport\nKnow Where to Get Help",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-10",
+      "suit": "hearts",
+      "rank": "10",
+      "topic": "Staying Healthy",
+      "pdf_page": 23,
+      "printed_content": "Name\nName\nContact 1\nRelationship\nRelationship\nPhone / Email\nPhone / Email\nContact 2\nAddress\nAddress\nKeep Two Emergency Contacts Ready",
+      "review_status": "visually_verified",
+      "reading_order_note": "Two contact symbols are labeled Contact 1 and Contact 2. Repeated Name, Relationship, Phone / Email, and Address labels describe fields to keep for the two contacts. The card contains no actual contact details."
+    },
+    {
+      "id": "hearts-j",
+      "suit": "hearts",
+      "rank": "J",
+      "topic": "Staying Healthy",
+      "pdf_page": 24,
+      "printed_content": "Keep your health information\nup to date. When something\nchanges, update:\nYour medicine list\nYour allergy information\nYour contact details",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-q",
+      "suit": "hearts",
+      "rank": "Q",
+      "topic": "Staying Healthy",
+      "pdf_page": 25,
+      "printed_content": "Notice changes in how you feel.\nIf something feels unusual:\nStop and assess\nLook for danger signs\nAsk for help",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "hearts-k",
+      "suit": "hearts",
+      "rank": "K",
+      "topic": "Staying Healthy",
+      "pdf_page": 26,
+      "printed_content": "Emergencies can happen\nunexpectedly. Be prepared.\nCall for help\nExplain what happened as\nmuch as you can\nFollow instructions",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "clubs-a",
+      "suit": "clubs",
+      "rank": "A",
+      "topic": "Staying Connected",
+      "pdf_page": 27,
+      "printed_content": "Staying Home\nStaying Connected",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "clubs-2",
+      "suit": "clubs",
+      "rank": "2",
+      "topic": "Staying Connected",
+      "pdf_page": 28,
+      "printed_content": "Wifi\nMobile Internet\nTwo options to access internet at home;\nwifi and mobile internet",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "clubs-3",
+      "suit": "clubs",
+      "rank": "3",
+      "topic": "Staying Connected",
+      "pdf_page": 29,
+      "printed_content": "Router\nGreen\nRed\nIf the internet isn't working,\nfirst check the router lights.",
+      "review_status": "visually_verified",
+      "visual_description": "Router imagery is followed by a green light and a red light."
+    },
+    {
+      "id": "clubs-4",
+      "suit": "clubs",
+      "rank": "4",
+      "topic": "Staying Connected",
+      "pdf_page": 30,
+      "printed_content": "One Device\nRestart Device\nAll Devices\nRestart Router\nCheck whether only one device\nor all devices are affected.",
+      "review_status": "visually_verified",
+      "reading_order_note": "Two separate arrow pairs: One Device points to Restart Device; All Devices points to Restart Router."
+    },
+    {
+      "id": "clubs-5",
+      "suit": "clubs",
+      "rank": "5",
+      "topic": "Staying Connected",
+      "pdf_page": 31,
+      "printed_content": "Still not working?\nContact the internet provider for help.",
+      "review_status": "visually_verified",
+      "visual_description": "A router points to a red light; an internet/globe symbol branches to phone and location-pin symbols."
+    },
+    {
+      "id": "clubs-6",
+      "suit": "clubs",
+      "rank": "6",
+      "topic": "Staying Connected",
+      "pdf_page": 32,
+      "printed_content": "Wifi\nPrepaid\nMobile Data\nPhone Bill\nMobile Data\nData Package\nMobile data can cost extra.\nCheck for mobile data packages.",
+      "review_status": "visually_verified",
+      "reading_order_note": "The top labels Wifi and Prepaid occupy separate columns. Arrows pair Mobile Data with Phone Bill on the middle row, and Mobile Data with Data Package on the bottom row. The card does not explicitly label Wifi as prepaid."
+    },
+    {
+      "id": "clubs-7",
+      "suit": "clubs",
+      "rank": "7",
+      "topic": "Staying Connected",
+      "pdf_page": 33,
+      "printed_content": "TV\nShelf\nDesk\nHallway\nInternet socket\nCupboard\nKnow where your router is.\nPassword is usually on the back of it.",
+      "review_status": "visually_verified",
+      "visual_description": "A central router is surrounded by the six labeled possible locations."
+    },
+    {
+      "id": "clubs-8",
+      "suit": "clubs",
+      "rank": "8",
+      "topic": "Staying Connected",
+      "pdf_page": 34,
+      "printed_content": "Facebook\nYouTube\nViber\nGmail\nTiktok\nPay Apps\nSome apps may need a VPN to work.\nCheck other apps if one doesn't work.",
+      "review_status": "visually_verified",
+      "visual_description": "App symbols surround a central VPN symbol and a switch. The caption says some apps may need a VPN; it does not say every app always requires one."
+    },
+    {
+      "id": "clubs-9",
+      "suit": "clubs",
+      "rank": "9",
+      "topic": "Staying Connected",
+      "pdf_page": 35,
+      "printed_content": "Phone\nTablet\nTV\nLaptop\n\nGo to Settings\nSelect Wifi\nChoose Wi-fi name\nEnter password\n\nWi-fi name:\n*****\nYou need to enter Wi-Fi PW again\nwhen connecting a new device.",
+      "review_status": "visually_verified",
+      "reading_order_note": "The left column lists device types: Phone, Tablet, TV, Laptop. The right column gives the connection sequence: Go to Settings, Select Wifi, Choose Wi-fi name, Enter password. The central Wi-fi name and ***** are placeholders, not saved credentials."
+    },
+    {
+      "id": "clubs-10",
+      "suit": "clubs",
+      "rank": "10",
+      "topic": "Staying Connected",
+      "pdf_page": 36,
+      "printed_content": "Mobile data on\nGo to Settings\nPersonal hotspot\nAllow others\n\nNote device name\nNote password\nOpen new device\nConnect Wifi\nYou can share your mobile\ninternet as Wi-Fi.",
+      "review_status": "visually_verified",
+      "reading_order_note": "Read down the left column: Mobile data on, Go to Settings, Personal hotspot, Allow others. Then down the right column: Note device name, Note password, Open new device, Connect Wifi. Do not interleave rows from the two columns."
+    },
+    {
+      "id": "clubs-j",
+      "suit": "clubs",
+      "rank": "J",
+      "topic": "Staying Connected",
+      "pdf_page": 37,
+      "printed_content": "If you suddenly lose internet\nconnection, check:\nIs Wi-Fi still connected?\nDo other apps work?\nDo other devices work?",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "clubs-q",
+      "suit": "clubs",
+      "rank": "Q",
+      "topic": "Staying Connected",
+      "pdf_page": 38,
+      "printed_content": "If your Wi-Fi isn't working:\nCheck the router\nContact your internet\nprovider\nUse mobile data as\na backup",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "clubs-k",
+      "suit": "clubs",
+      "rank": "K",
+      "topic": "Staying Connected",
+      "pdf_page": 39,
+      "printed_content": "If no internet at all, do not\npanic.\nCall for somebody to fix\nTake a break for the day",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-a",
+      "suit": "diamonds",
+      "rank": "A",
+      "topic": "Scam Awareness",
+      "pdf_page": 40,
+      "printed_content": "SCAM\nScam Alerts\nBeware of Phishing",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-2",
+      "suit": "diamonds",
+      "rank": "2",
+      "topic": "Scam Awareness",
+      "pdf_page": 41,
+      "printed_content": "Social Media\nMessages\nCold Calls\nBeware of unknown calls\nand messages",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-3",
+      "suit": "diamonds",
+      "rank": "3",
+      "topic": "Scam Awareness",
+      "pdf_page": 42,
+      "printed_content": "Immediate cash\nContacts\nBank cards\nScammers may try to steal your money,\ninformation, or access to your accounts.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-4",
+      "suit": "diamonds",
+      "rank": "4",
+      "topic": "Scam Awareness",
+      "pdf_page": 43,
+      "printed_content": "You won a lottery.\nYou won a gift.\nYou received money transfer.\nSomebody need donation.\nA scam starts with a bait.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-5",
+      "suit": "diamonds",
+      "rank": "5",
+      "topic": "Scam Awareness",
+      "pdf_page": 44,
+      "printed_content": "Somebody is sick\nThey lost their phone\nThey had an accident\nThere is an Emergency\nScammers may pretend to be\nsomeone you know.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-6",
+      "suit": "diamonds",
+      "rank": "6",
+      "topic": "Scam Awareness",
+      "pdf_page": 45,
+      "printed_content": "ID Number\nPIN\nBank Account\nOTP\nPassword\nAddress\nDo not share any personal information.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-7",
+      "suit": "diamonds",
+      "rank": "7",
+      "topic": "Scam Awareness",
+      "pdf_page": 46,
+      "printed_content": "Email\nFacebook\nTelegram\nSMS Message\nMessenger\nWebsite\nViber\nDo not click links with unusual texts\neven from people you know.",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-8",
+      "suit": "diamonds",
+      "rank": "8",
+      "topic": "Scam Awareness",
+      "pdf_page": 47,
+      "printed_content": "Accounts hacked\nData stolen\nBank cards exposed\nMoney lost\nIdentity misused\nContacts targeted\nDevice infected\nMore scams follow\nSCAM\nUnknown links can lead to multiple\nconsequences.",
+      "review_status": "visually_verified",
+      "reading_order_note": "Separate consequences surround the central labels Bank cards exposed and Contacts targeted. Each wrapped phrase belongs to one consequence; the labels do not establish a guaranteed sequence."
+    },
+    {
+      "id": "diamonds-9",
+      "suit": "diamonds",
+      "rank": "9",
+      "topic": "Scam Awareness",
+      "pdf_page": 48,
+      "printed_content": "Who called\nTake time & think\nWhat do they want\nCall saved contacts\nStop and verify\nMoney?\nAsk someone you trust\nData?\nIf unsure, do nothing\nIf something feels suspicious,\nstop before you act.",
+      "review_status": "visually_verified",
+      "reading_order_note": "The left column asks Who called, What do they want, Money?, Data?. The right column gives checks: Take time & think, Call saved contacts, Ask someone you trust, If unsure, do nothing. Stop and verify is central."
+    },
+    {
+      "id": "diamonds-10",
+      "suit": "diamonds",
+      "rank": "10",
+      "topic": "Scam Awareness",
+      "pdf_page": 49,
+      "printed_content": "Stop contact\nChange passwords\nDon’t panic\nDon’t send more money\nInform your bank\nKeep evidence\nReport the scam\nKeep calm\nBlock the number\nAsk for help\nIf you think you have been scammed,\nact quickly.",
+      "review_status": "visually_verified",
+      "reading_order_note": "Two columns list actions, with central reminders Don’t panic and Keep calm. Do not combine adjacent left/right labels into a single instruction."
+    },
+    {
+      "id": "diamonds-j",
+      "suit": "diamonds",
+      "rank": "J",
+      "topic": "Scam Awareness",
+      "pdf_page": 50,
+      "printed_content": "Scammers often create urgency.\nDon’t let the rush deceive you:\n“Act now”\n“Your account will be closed”\n“This offer ends today”",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-q",
+      "suit": "diamonds",
+      "rank": "Q",
+      "topic": "Scam Awareness",
+      "pdf_page": 51,
+      "printed_content": "If someone you know might be\nin trouble, verify directly:\nDon't use the numbers or\nlinks they provide\nCall them using a number\nyou already know",
+      "review_status": "visually_verified"
+    },
+    {
+      "id": "diamonds-k",
+      "suit": "diamonds",
+      "rank": "K",
+      "topic": "Scam Awareness",
+      "pdf_page": 52,
+      "printed_content": "Stay alert for scams:\nIf something seems\nsuspicious, talk to someone\nyou trust\nYou don't have to handle\nit alone",
+      "review_status": "visually_verified"
+    }
+  ],
+  "verification": {
+    "source_sha256": "441e664b25932bfa381af8b8d0ba7037f1694507d8c28eeacf35ab6d43fdbb31",
+    "source_page_count": 55,
+    "verified_card_pages": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52
+    ],
+    "excluded_pages": [
+      53,
+      54,
+      55
+    ],
+    "scope": "All 52 suit/rank identities, educational printed labels and captions visually checked against supplied PDF. Line wraps and reading order normalized; original spelling and grammar retained. Decorative rank repeats, compass lettering and artwork are not a verbatim text transcript. Visual descriptions and reading-order notes are reviewer annotations, not printed text. Verification is against this supplied file, not any later print revision."
+  }
+}

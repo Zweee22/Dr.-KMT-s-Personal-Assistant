@@ -1,3 +1,4 @@
+import { buildCardLearningInstructions, getLearningCardPreviews, getHistoryCardPreviews } from "@/lib/learning-cards";
 import { validateCompanionImage, createCompanionDisplayImage } from "@/lib/companion-image-server";
 import { IMAGE_PAYLOAD_BYTES, TRANSPORT_IMAGE_BYTES } from "@/lib/companion-image-limits";
 import { loadParentHistoryPage } from "@/lib/companion-history";
@@ -304,11 +305,13 @@ export async function GET(request: Request) {
       ? await loadParentHistoryPage(access.supabase, access.profile.id, new URL(request.url).searchParams.get("before"))
       : null;
     const history = page ? page.history : await loadConversationHistory(access.supabase, access.profile.id);
-    const messages = history.map(item => ({
+    const historyPreviews = getHistoryCardPreviews(history);
+    const messages = history.map((item, index) => ({
       id: item.id,
       hasReferencePhoto: item.role === "assistant" && Boolean(item.reference_photo_id),
       sender: item.role === "user" ? "user" : "assistant",
       text: item.content.slice(0, 100_000),
+      ...(historyPreviews[index].length ? { cardPreviews: historyPreviews[index] } : {}),
     }));
     // Budget the actual wire representation, including old oversized rows.
     while (messages.length && Buffer.byteLength(JSON.stringify({ messages })) > IMAGE_PAYLOAD_BYTES) messages.shift();
@@ -386,7 +389,7 @@ export async function POST(request: Request) {
       emergencyContacts,
       homeServices,
     );
-    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}`;
+    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${buildCardLearningInstructions(textValue, history)}`;
     const useWeb = needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),
@@ -484,8 +487,10 @@ export async function POST(request: Request) {
         };
       } catch { /* A display failure must not fail or duplicate an exchange. */ }
     }
-    let payload = JSON.stringify({ reply, ...(referencePhoto ? { referencePhoto } : {}) });
-    if (Buffer.byteLength(payload) > IMAGE_PAYLOAD_BYTES) payload = JSON.stringify({ reply });
+    const cardPreviews = getLearningCardPreviews(textValue, history);
+    const cardPayload = cardPreviews.length ? { cardPreviews } : {};
+    let payload = JSON.stringify({ reply, ...cardPayload, ...(referencePhoto ? { referencePhoto } : {}) });
+    if (Buffer.byteLength(payload) > IMAGE_PAYLOAD_BYTES) payload = JSON.stringify({ reply, ...cardPayload });
     // Prepare bounded delivery BEFORE the final authorized write. No fallible
     // transformation runs after persistence; retain the photo association on failure.
     await saveExchange(owned, textValue, reply, referencePhotoUsedForReply?.id || null);

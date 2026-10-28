@@ -9,6 +9,8 @@ import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import "./parent-chat.css";
 import VoiceInput from "./voice-input";
 import CompanionLogout from "./companion-logout";
+import LearningCardPreview from "./learning-card-preview";
+import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
 
 type ChatMessage = {
   id?: string;
@@ -18,6 +20,7 @@ type ChatMessage = {
   text: string;
   image?: File | null;
   referencePhoto?: { dataUrl: string; name: string };
+  cardPreviews?: CardPreview[];
 };
 
 type PendingSend = { id: string; text: string; image: File | null; status: "sending" | "retry" | "uncertain" | "checked" };
@@ -253,6 +256,7 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
         {
           sender: "assistant",
           text: data.reply,
+          ...(Array.isArray(data.cardPreviews) ? { cardPreviews: data.cardPreviews } : {}),
           ...(data.referencePhoto ? { referencePhoto: data.referencePhoto } : {}),
         },
       ]);
@@ -330,6 +334,9 @@ export default function AssistantClient({ profileId, profileName, mode }: Assist
               ? "ml-auto max-w-xl rounded-2xl bg-blue-600 p-4 text-white"
               : "mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900"}
           >
+            {msg.sender === "assistant" && msg.cardPreviews?.map(card => (
+              <LearningCardPreview key={card.id} card={card} />
+            ))}
             {msg.image && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={URL.createObjectURL(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />

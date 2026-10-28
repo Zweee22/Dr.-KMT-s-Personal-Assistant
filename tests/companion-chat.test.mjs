@@ -9,7 +9,7 @@ import * as jsxRuntime from 'react/jsx-runtime';
 function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
   const exports = {};
-  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, ...extra });
   return exports;
 }
@@ -24,6 +24,8 @@ imageDeps['@/lib/companion-image-limits'] = imageDeps['./companion-image-limits'
 const imageServer = load('lib/companion-image-server.ts', { 'server-only': {}, sharp: { default: sharp } });
 imageDeps['@/lib/companion-image-server'] = imageDeps['./companion-image-server'] = imageServer;
 imageDeps['@/lib/companion-image-client'] = { prepareCompanionChatImage: async image => image };
+imageDeps['@/lib/learning-cards'] = load('lib/learning-cards.ts', { '../data/care_companion_card_library.json': { default: JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8')) }, '../data/card-image-manifest.json': { default: JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8')) } });
+imageDeps['./learning-card-preview'] = { default: 'learning-card-preview' };
 const photoId = '11111111-1111-4111-8111-111111111111';
 const messageId = '33333333-3333-4333-8333-333333333333';
 const foreignMessageId = '44444444-4444-4444-8444-444444444444';
@@ -31,7 +33,7 @@ const foreignPhotoId = '22222222-2222-4222-8222-222222222222';
 const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } }).png().toBuffer();
 function fixture(options = {}) {
   const user = options.user === undefined ? { id: 'anonymous-a', is_anonymous: true } : options.user;
-  const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', timezone: options.timezone, notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
+  const profiles = [{ id: 'profile-a', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-a', name: 'A', language: options.language, timezone: options.timezone, notes: 'Only A context' }, { id: 'profile-b', caregiver_id: 'caregiver', end_user_auth_id: 'anonymous-b', name: 'B', notes: 'Only B context' }];
   const events = [], modelInputs = [];
   let responseCount = 0;
   function query(table, privileged = false) {
@@ -49,7 +51,7 @@ function fixture(options = {}) {
       let rows = [];
       if (table === 'profiles') rows = profiles;
       else if (table === 'companion_access_codes') rows = [{ profile_id: 'profile-a', pairing_id: 'pair-a' }, { profile_id: 'profile-b', pairing_id: 'pair-b' }];
-      else if (table === 'messages') rows = [{ id: messageId, user_id: 'profile-a', role: options.historicalPhoto ? 'assistant' : 'user', content: options.historyText || 'A history', reference_photo_id: options.historicalPhoto ? photoId : null }, { id: foreignMessageId, user_id: 'profile-b', role: 'assistant', content: 'B history', reference_photo_id: foreignPhotoId }];
+      else if (table === 'messages') rows = options.historyRows || [{ id: messageId, user_id: 'profile-a', role: options.historicalPhoto ? 'assistant' : 'user', content: options.historyText || 'A history', reference_photo_id: options.historicalPhoto ? photoId : null }, { id: foreignMessageId, user_id: 'profile-b', role: 'assistant', content: 'B history', reference_photo_id: foreignPhotoId }];
       else if (table === 'reference_photos' && options.photos) rows = [{ id: photoId, user_id: 'profile-a', name: 'A object', storage_path: options.photoPath || 'profile-a/photo.png' }, { id: foreignPhotoId, user_id: 'profile-b', name: 'B object', storage_path: 'profile-b/photo.png' }];
       else if (table === 'memories') rows = [{ user_id: 'profile-a', content: 'A memory' }];
       else if (table === 'health_info') rows = [{ user_id: 'profile-a', conditions: 'A condition' }];
@@ -499,4 +501,63 @@ test('request timeout is uncertain and a failed history check keeps the original
  assert.equal(posts, 1); assert.equal(f.states[1][0].text, 'Hello');
  assert.match(f.states[5], /message is still here/);
  assert.equal(f.button('Retry message'), undefined);
+});
+
+
+test('card extraction, deterministic selection and preferred language reach every model round', async () => {
+  const f = fixture({ language: 'Burmese', historyText: 'Explain Spades 7', photos: true, photoCalls: [photoId] });
+  assert.equal((await f.post({ message: 'What does that mean?' })).status, 200);
+  assert.equal(f.modelInputs.length, 2);
+  for (const request of f.modelInputs) {
+    assert.equal(request.model, 'gpt-4.1');
+    assert.ok(request.instructions.includes('Language: Burmese'));
+    assert.ok(request.instructions.includes('"card_ids":["spades-7"]'));
+    assert.ok(request.instructions.includes('"source":"conversation_history"'));
+    assert.ok(request.instructions.includes('The blue dot shows approximately'));
+    assert.ok(request.instructions.includes('"id":"diamonds-k"'));
+    assert.ok(request.instructions.includes('visually_verified'));
+    assert.ok(!request.instructions.includes('B history'));
+  }
+  const save = f.events.find(event => event.action === 'rpc');
+  assert.equal(save.args.p_user_message, 'What does that mean?');
+});
+
+test('current card overrides scoped history, and invalid references do not reuse it', async () => {
+  for (const [message, expected] of [['Explain ♥3', '"card_ids":["hearts-3"]'], ['Explain Spades 70', '"card_ids":[]']]) {
+    const f = fixture({ historyText: 'Explain Spades 7' });
+    assert.equal((await f.post({ message })).status, 200);
+    assert.ok(f.modelInputs[0].instructions.includes(expected));
+    assert.ok(f.modelInputs[0].instructions.includes('"source":"current_message"'));
+  }
+});
+
+
+test('chat returns card previews for both modes and restores them from profile-scoped history', async () => {
+  for (const user of [undefined, { id: 'caregiver', is_anonymous: false }]) {
+    const f = fixture({ user });
+    const response = await f.post({ message: 'Show Clubs 10', ...(user ? { profileId: 'profile-a' } : {}) });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.cardPreviews[0].id, 'clubs-10');
+    assert.match(body.cardPreviews[0].url, /^\/learning-cards\/[a-f0-9]{12}\/clubs-10\.webp$/);
+    assert.ok(f.modelInputs[0].instructions.includes('CARD PREVIEWS ATTACHED BY THE APP:\n[{"id":"clubs-10"'));
+    assert.ok(!body.referencePhoto);
+  }
+  const f = fixture({ historyRows: [
+    { id: messageId, user_id: 'profile-a', role: 'assistant', content: 'Here is the card', reference_photo_id: null },
+    { id: 'user-message', user_id: 'profile-a', role: 'user', content: 'Show Clubs 10' },
+    { id: foreignMessageId, user_id: 'profile-b', role: 'user', content: 'Hearts 7' },
+  ] });
+  const history = await (await f.route.GET(new Request('http://localhost/api/chat'))).json();
+  assert.equal(history.messages[1].cardPreviews[0].id, 'clubs-10');
+  assert.ok(!JSON.stringify(history).includes('hearts-7'));
+});
+
+test('live card preview survives the existing end-user message delivery flow', async () => {
+  const card = imageDeps['@/lib/learning-cards'].getLearningCardPreviews('Clubs 10', [])[0];
+  const f = optimisticFixture(async () => Response.json({ reply: 'Hotspot explanation', cardPreviews: [card] }));
+  f.button('Send').props.onClick();
+  await new Promise(done => setTimeout(done, 0));
+  assert.equal(f.states[1].at(-1).cardPreviews[0].id, 'clubs-10');
+  assert.ok(f.render().some(node => node.type === 'learning-card-preview' && node.props.card.id === 'clubs-10'));
 });
