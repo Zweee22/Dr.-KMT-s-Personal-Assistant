@@ -18,6 +18,8 @@ const library = JSON.parse(fs.readFileSync('data/care_companion_card_library.jso
 const images = JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8'));
 const catalog = load('lib/learning-catalog.ts', { '../data/care_companion_card_library.json': { default: library }, '../data/card-image-manifest.json': { default: images } });
 const copy = load('lib/learner-copy.ts');
+const explore = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts') });
+const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
 const activities = load('lib/learning-activities.ts');
 function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
 function hooks(initial = []) {
@@ -30,20 +32,21 @@ function hooks(initial = []) {
 function experience({ history = [], draft = '', language } = {}) {
   const h = hooks([draft, history, false, false, null, '']);
   const requests = [], windowEvents = {}, documentEvents = {};
+  const browserHistory = { state: null, pushState(value) { this.state = value; }, replaceState(value) { this.state = value; }, back() { this.state = null; windowEvents.popstate?.({ state: null }); } };
   const component = load('app/assistant/assistant-client.tsx', {
-    react: h.react, 'next/link': { default: 'a' }, '@/lib/companion-history-scroll': { restorePrependedScroll() {} },
+    react: h.react, './explore': { default: 'explore' }, '@/lib/explore': explore, '@/lib/explore-copy': exploreCopy, 'next/link': { default: 'a' }, '@/lib/companion-history-scroll': { restorePrependedScroll() {} },
     '@/app/companion-logo': { default: 'logo' }, '@/lib/companion-image-client': { prepareCompanionChatImage: async value => value },
     '@/lib/companion-image-limits': { IMAGE_PAYLOAD_BYTES: 2 * 1024 * 1024 }, './voice-input': { default: 'voice-input' }, './companion-logout': { default: 'options' },
     './learning-card-preview': { default: 'card-preview' }, './learner-home': { default: 'learner-home' }, './card-learning-game': { default: 'learning-explorer' }, './learning-reply': { default: 'learning-reply' }, './reference-information': { default: 'reference-information' }, '@/lib/learner-copy': copy,
   }, {
     Response, FormData, AbortController, URL, setTimeout, clearTimeout,
     fetch: async (url, options) => { requests.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'A reply' } : { messages: history }); },
-    window: { addEventListener(name, fn) { windowEvents[name] = fn; }, removeEventListener() {} },
+    window: { history: browserHistory, addEventListener(name, fn) { windowEvents[name] = fn; }, removeEventListener() {} },
     document: { hidden: false, addEventListener(name, fn) { documentEvents[name] = fn; }, removeEventListener() {}, getElementById() { return null; } },
     requestAnimationFrame: fn => fn(),
   });
   const render = () => { h.reset(); return nodes(component.default({ mode: 'end-user', profileName: 'Daw Mya', profileLanguage: language })); };
-  return { ...h, requests, windowEvents, documentEvents, render };
+  return { ...h, requests, windowEvents, documentEvents, browserHistory, render };
 }
 
 test('Learning Home opens for new and returning learners without automatically sending anything', async () => {
@@ -66,7 +69,7 @@ test('Learning Home opens for new and returning learners without automatically s
 
 test('navigation preserves drafts; Ask About This Card prepares an editable question without an AI request', async () => {
   const f = experience({ draft: 'Keep my question' });
-  f.render().find(node => node.type === 'learner-home').props.onExplore();
+  f.render().find(node => node.type === 'learner-home').props.onGames();
   const explorer = f.render().find(node => node.type === 'learning-explorer');
   explorer.props.onPrepareQuestion(catalog.catalogCards.find(card => card.id === 'clubs-10'));
   let tree = f.render();
@@ -87,10 +90,10 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
   assert.equal(f.requests[0].options.body.has('profileId'), false);
 });
 
-test('revised Home has three reference/activity tiles and a separate floating Ask action', () => {
+test('revised Home has four distinct destinations and a separate floating Ask action', () => {
   const Home = load('app/assistant/learner-home.tsx').default;
   const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels }));
-  for (const text of ['Explore Games', 'My Health', 'My Home', 'Hello', 'Mya!', 'What would you like to do?']) assert.ok(html.includes(text));
+  for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));
   for (const text of ['Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(!html.includes(text));
   assert.ok(!html.includes('Continue Learning'));
   const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
@@ -167,4 +170,65 @@ test('learner card enlargement closes on Escape and returns focus without leavin
   dialog.props.onCancel({ preventDefault() { prevented++; } });
   assert.equal(closed, 1); assert.equal(focused, 1); assert.equal(prevented, 1);
   assert.ok(!tree.some(node => node.type === 'a' && node.props.target === '_blank'));
+});
+
+test('Floating Ask a Question opens the existing conversation and returns to the mounted guide', () => {
+  const f = experience({ draft: 'Keep this draft', history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
+  let tree = f.render(); tree.find(node => node.type === 'learner-home').props.onExplore();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  const view = tree.find(node => node.type === 'explore'); assert.equal(view.props.active, true);
+  tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'chat');
+  assert.equal(tree.find(node => node.type === 'textarea').props.value, 'Keep this draft');
+  assert.equal(f.requests.length, 0); assert.equal(f.states[1][0].id, 'saved');
+  tree.find(node => node.props.className === 'learning-home-link').props.onClick();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'explore').props.active, true);
+  assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+});
+
+test('Home header owns the greeting and logout icon; Explore has no duplicate text Home control', () => {
+  const f = experience(); let tree = f.render(); [...f.effects].forEach(effect => effect());
+  const header = tree.find(node => node.type === 'header'); const contents = nodes(header);
+  assert.ok(contents.some(node => node.props.className === 'learner-header-greeting'));
+  assert.ok(!contents.some(node => node.type === 'logo'));
+  assert.equal(contents.find(node => node.type === 'options').props.iconOnly, true);
+  tree.find(node => node.type === 'learner-home').props.onExplore();
+  tree = f.render(); assert.ok(!nodes(tree.find(node => node.type === 'header')).some(node => node.props.className === 'learning-home-link'));
+  const explorer = tree.find(node => node.type === 'explore'); assert.equal(typeof explorer.props.onHome, 'function');
+  explorer.props.onHome(); assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+  f.windowEvents.popstate({ state: { careCompanionView: 'explore' } });
+  assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'explore');
+});
+
+test('reloaded Explore history entry is normalized so Home does not bounce back into Explore', () => {
+  const f = experience(); f.browserHistory.state = { careCompanionView: 'explore', existing: 'preserved' };
+  f.render(); [...f.effects].forEach(effect => effect());
+  assert.equal(f.browserHistory.state.careCompanionView, 'home'); assert.equal(f.browserHistory.state.existing, 'preserved');
+  f.render().find(node => node.type === 'learner-home').props.onExplore();
+  assert.equal(f.browserHistory.state.careCompanionView, 'explore');
+  f.render().find(node => node.type === 'explore').props.onHome();
+  assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+});
+
+test('all learner destinations omit branded headers and subpage Options; Home keeps confirmed logout', () => {
+ for (const language of ['English','Burmese']) {
+  for (const destination of ['onExplore','onGames','onHealth','onHousehold']) {
+   const f = experience({ language }); let tree=f.render();
+   assert.equal(tree.filter(n=>n.type==='options').length,1);
+   tree.find(n=>n.type==='learner-home').props[destination](); tree=f.render();
+   assert.ok(!tree.some(n=>n.type==='logo')); assert.ok(!tree.some(n=>n.type==='options'));
+   assert.ok(tree.some(n=>n.props['data-floating-chat']!==undefined));
+  }
+ }
+});
+
+test('Home to Explore starts a fresh task, while chat return preserves the guide instance', () => {
+ const f=experience(); let tree=f.render();tree.find(n=>n.type==='learner-home').props.onExplore();
+ tree=f.render();const first=tree.find(n=>n.type==='explore').key;
+ tree.find(n=>n.type==='button'&&n.props.children?.includes?.('Ask a Question')).props.onClick();
+ tree=f.render();tree.find(n=>n.props.className==='learning-home-link').props.onClick();
+ tree=f.render();assert.equal(tree.find(n=>n.type==='explore').key,first);
+ tree.find(n=>n.type==='explore').props.onHome();tree=f.render();
+ tree.find(n=>n.type==='learner-home').props.onExplore();tree=f.render();
+ assert.notEqual(tree.find(n=>n.type==='explore').key,first);
 });

@@ -259,3 +259,56 @@
 [data-parent-chat="true"] .card-game .learning-topic-list { margin-block: .75rem; }
 [data-parent-chat="true"] .card-game .learning-topic-list > button { min-height: 4.5rem; }
 [data-parent-chat="true"] .game-arrangement ~ .learning-primary { margin-top: 0; }
+
+/* Explore: plain actions, large type, and no motion or time pressure. */
+[data-parent-chat="true"] .explore-guide { width: 100%; max-width: 40rem; margin-inline: auto; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.65; }
+[data-parent-chat="true"] .explore-guide h2 { font-size: 1.85rem; font-weight: 700; line-height: 1.4; margin-bottom: 1rem; }
+[data-parent-chat="true"] .explore-guide h3 { font-size: 1.5rem; font-weight: 700; line-height: 1.45; margin-block: 1rem .75rem; }
+[data-parent-chat="true"] .explore-guide label { display: block; font-weight: 600; margin-block: 1rem .5rem; }
+[data-parent-chat="true"] .explore-guide :is(textarea, input, select) { display: block; width: 100%; max-width: 100%; min-height: 3.5rem; padding: .75rem; border: 2px solid #758b80; border-radius: .8rem; font: inherit; background: white; color: #153f34; }
+[data-parent-chat="true"] .explore-guide textarea { resize: vertical; }
+[data-parent-chat="true"] .explore-guide textarea::placeholder { color: #53645d; opacity: 1; }
+[data-parent-chat="true"] .explore-guide button, [data-parent-chat="true"] .explore-guide summary { min-height: 3.5rem; padding: .75rem 1rem; border: 1px solid #758b80; border-radius: .8rem; font-size: 1.125rem; font-weight: 600; line-height: 1.5; cursor: pointer; background: white; color: #153f34; touch-action: manipulation; }
+[data-parent-chat="true"] .explore-guide .explore-primary { background: #115e59; color: white; border-color: #115e59; }
+[data-parent-chat="true"] .explore-guide form > button { width: 100%; margin-block: 1rem; }
+[data-parent-chat="true"] .explore-guide button:disabled { opacity: .55; cursor: default; }
+[data-parent-chat="true"] .explore-guide :is(button, textarea, input, select, summary, a):focus-visible { outline: 3px solid #134e4a; outline-offset: 3px; }
+[data-parent-chat="true"] .explore-guide [data-voice-input] { margin-block: .75rem; }
+[data-parent-chat="true"] .explore-guide [data-voice-record] { display: inline-flex; gap: .5rem; align-items: center; }
+[data-parent-chat="true"] .explore-guide details { margin-block: 1rem; }
+[data-parent-chat="true"] .explore-guide .explore-note { font-size: 1rem; line-height: 1.65; color: #425b52; margin-block: .75rem; }
+[data-parent-chat="true"] .explore-notice { padding: 1rem; background: #f5f1e6; border-left: 4px solid #7c642c; margin-block: 1rem; }
+[data-parent-chat="true"] .explore-step { padding: 1rem; border: 1px solid #b7cbbf; border-radius: 1rem; background: white; margin-block: 1rem; }
+[data-parent-chat="true"] .explore-instruction { font-size: 1.375rem; line-height: 1.7; white-space: pre-wrap; margin-block: 1rem 1.5rem; }
+[data-parent-chat="true"] .explore-counter { font-size: 1.125rem; color: #425b52; }
+[data-parent-chat="true"] .explore-pagination { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+[data-parent-chat="true"] .explore-pagination button { flex: 1 1 7rem; }
+[data-parent-chat="true"] .explore-suggestions { display: grid; gap: .75rem; }
+[data-parent-chat="true"] .explore-suggestions button { text-align: left; }
+[data-parent-chat="true"] .explore-all li, [data-parent-chat="true"] .explore-sources li { margin-block: 1rem; }
+[data-parent-chat="true"] .explore-sources a { display: inline-block; min-height: 3.5rem; padding-block: .75rem; color: #115e59; text-decoration: underline; }
+[data-parent-chat="true"][lang="my"] .explore-guide { font-family: "Myanmar Text", "Noto Sans Myanmar", "Pyidaungsu", sans-serif; line-height: 1.9; }
+[data-parent-chat="true"][lang="my"] .explore-guide :is(h2, h3, p, button, textarea) { line-height: 1.9; }
+@media (prefers-reduced-motion: reduce) { [data-parent-chat="true"] .explore-guide * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* Explore 1.1: scoped refinements; the existing reserved dock never overlays steps. */
+[data-parent-chat="true"][data-learner-view="explore"] .learning-chat-dock { padding-top: .4rem; }
+[data-parent-chat="true"][data-learner-view="explore"] .learning-chat-dock button { background: white; color: #115e59; box-shadow: none; }
+[data-parent-chat="true"] .explore-guide form > label { margin-top: .5rem; }
+[data-parent-chat="true"] .explore-guide form > .explore-note { margin-block: .5rem; }
+[data-parent-chat="true"] .explore-guide form > details { margin-block: .5rem; }
+[data-parent-chat="true"] .explore-visual { margin-block: .75rem; }
+[data-parent-chat="true"] .explore-visual > img { width: 100%; max-width: 20rem; height: auto; margin-inline: auto; }
+[data-parent-chat="true"] .explore-visual figcaption { margin-block: .4rem; }
+[data-parent-chat="true"] .explore-guide .explore-guide-help { margin-bottom: .75rem; border: 2px solid #115e59; background: #eef5f1; }
+[data-parent-chat="true"] .explore-safety { border-left: 4px solid #7c642c; padding: .75rem; background: #fff7dd; font-size: 1.25rem; line-height: 1.7; }
+[data-parent-chat="true"] .explore-about { border-top: 1px solid #b7cbbf; padding-top: .5rem; }
+/* Focused learner simplification: generic gestures are compact; real screens stay readable. */
+[data-parent-chat="true"] .learner-header-greeting { flex: 1; min-width: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
+[data-parent-chat="true"] .learner-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 3.5rem; min-height: 3.5rem; padding: .75rem; border: 1px solid #758b80; border-radius: .8rem; color: #153f34; background: white; flex-shrink: 0; }
+[data-parent-chat="true"] .learner-icon-button:focus-visible { outline: 3px solid #115e59; outline-offset: 3px; }
+[data-parent-chat="true"] .explore-home { margin-bottom: .75rem; }
+[data-parent-chat="true"] .explore-visual-illustration > img, [data-parent-chat="true"] .explore-visual-app-icon > img { width: 100px; max-width: 100%; height: auto; margin-inline: 0; }
+[data-parent-chat="true"] .explore-visual-screenshot > img { width: 100%; max-width: 30rem; height: auto; }
+[data-parent-chat="true"] .learning-header dialog button { min-height: 3.5rem; }
+[data-parent-chat="true"] .explore-listen button { display: inline-flex; align-items: center; gap: .65rem; min-height: 3.5rem; margin-block: .5rem; }

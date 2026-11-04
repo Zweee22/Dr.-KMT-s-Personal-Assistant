@@ -1,0 +1,73 @@
+import { visualActions, type VisualAction, type VisualApplication } from "./explore-visuals";
+export type ExploreDevice = "unknown" | "iphone" | "android";
+export type ExploreRequest = { task: string; device: ExploreDevice; country: string; clarification: string };
+export type GuideStep = { heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; application?: VisualApplication; visualId?: string | null };
+export type GuideContent = { kind: "guide" | "clarification" | "unavailable"; title: string; notice: string; legacyNotice?: boolean; question: string; steps: GuideStep[] };
+export type ExploreSource = { id: string; label: string; url: string; checkedAt: string };
+export type ExploreResult = GuideContent & { sources: ExploreSource[] };
+
+export const guideSchema = {
+  type: "object", additionalProperties: false,
+  properties: {
+    kind: { type: "string", enum: ["guide", "clarification", "unavailable"] },
+    title: { type: "string" }, notice: { type: "string" }, question: { type: "string" },
+    steps: { type: "array", items: { type: "object", additionalProperties: false,
+      properties: { safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: ["google-maps", "grab", "other"] } },
+      required: ["heading", "instruction", "sourceIds", "action", "application", "safetyNote"] } },
+  }, required: ["kind", "title", "notice", "question", "steps"],
+} as const;
+
+function plain(value: unknown, max: number, empty = false): value is string {
+  return typeof value === "string" && (empty || value.trim().length > 0) && value.length <= max
+    && !/(?:https?:\/\/|www\.|<\/?[a-z])/i.test(value);
+}
+export function parseExploreRequest(value: unknown): ExploreRequest | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (typeof v.task !== "string" || !v.task.trim() || v.task.length > 1000
+    || !["unknown", "iphone", "android"].includes(String(v.device))
+    || typeof v.country !== "string" || v.country.length > 80
+    || typeof v.clarification !== "string" || v.clarification.length > 1000) return null;
+  return { task: v.task.trim(), device: v.device as ExploreDevice, country: v.country.trim(), clarification: v.clarification.trim() };
+}
+export function parseGuide(value: unknown, allowedSourceIds: readonly string[] = []): GuideContent | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (!["guide", "clarification", "unavailable"].includes(String(v.kind)) || !plain(v.title, 180)
+    || !plain(v.notice, 900, true) || !plain(v.question, 500, true) || !Array.isArray(v.steps) || v.steps.length > 10) return null;
+  if (v.kind === "guide" ? v.steps.length < 1 || v.question !== "" : v.steps.length !== 0 || !v.question.trim()) return null;
+  const steps: GuideStep[] = [];
+  for (const step of v.steps) {
+    if (!step || !plain(step.heading, 180) || !plain(step.instruction, 700) || !Array.isArray(step.sourceIds)
+      || step.sourceIds.length > 4 || !step.sourceIds.every((id: unknown) => typeof id === "string" && allowedSourceIds.includes(id))) return null;
+    const validAction = visualActions.includes(step.action);
+    const validApplication = ["google-maps", "grab", "other"].includes(step.application);
+    const action = validAction && validApplication ? step.action : "none";
+    const application = validApplication ? step.application : "other";
+    if (step.safetyNote !== undefined && !plain(step.safetyNote, 500, true)) return null;
+    steps.push({ action, application, safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)] });
+  }
+  return { legacyNotice: v.legacyNotice === true || v.steps.some(step => typeof step.safetyNote !== "string"), kind: v.kind as GuideContent["kind"], title: v.title.trim(), notice: v.notice.trim(), question: v.question.trim(), steps };
+}
+
+// Context is placed in the existing editable chat draft, not a new system instruction.
+export function guideHelpQuestion(title: string, steps: GuideStep[], index: number, lang: string) {
+  const context = steps.map((step, i) => `${i + 1}. ${step.heading}: ${step.instruction}${step.safetyNote ? ` (${step.safetyNote})` : ""}`).join("\n");
+  return lang === "my"
+    ? `လမ်းညွှန် “${title}”\n${context}\n\nလက်ရှိအဆင့်: ${index + 1}\nဒီလမ်းညွှန်အကြောင်း ကူညီရှင်းပြပေးပါ။`
+    : `I am following the guide “${title}”.\n${context}\n\nCurrent step: ${index + 1}.\nPlease help me with this guide.`;
+}
+
+// Development diagnostics contain only field names, step numbers and reasons, never learner text.
+export function visualMetadataIssues(value: unknown) {
+  const issues: { step: number; field: string; reason: "missing" | "invalid" }[] = [];
+  if (!value || typeof value !== "object" || !Array.isArray((value as GuideContent).steps)) return issues;
+  (value as GuideContent).steps.forEach((step, index) => {
+    for (const field of ["action", "application"] as const) {
+      const entry = step?.[field];
+      const valid = field === "action" ? visualActions.includes(entry as VisualAction) : ["google-maps", "grab", "other"].includes(entry as string);
+      if (!valid) issues.push({ step: index + 1, field, reason: entry === undefined || entry === null ? "missing" : "invalid" });
+    }
+  });
+  return issues;
+}

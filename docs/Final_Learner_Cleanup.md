@@ -1,0 +1,13 @@
+# Final learner cleanup — 4 November 2026
+
+Implemented locally on `pilot/caregiver-usability`. No commit, push, merge, deployment, dependencies or database changes. Unrelated local changes remain intact; no caregiver dashboard files were changed.
+
+- Removed the shared learner logo/brand header from Explore, Games, Health, Home and conversation screens. Home keeps its personalized greeting and one accessible, localized logout icon with the existing confirmation/session handling. No repeated Options menu/text remains on learner subpages.
+- Inspected Options: it provides medication access and logout, with no additional settings. Medications remains available through My Health; logout remains on Home. The medication page now uses its functional title and a localized Learning Home link without a logo/Options menu.
+- Also removed decorative logos/brand headings from learner connection/PIN panels. Authentication, pairing/PIN behavior, app installation instructions, PWA identity/metadata and functional product-name references are unchanged.
+- Removed Ask About Another Task controls from Explore steps and completion. The starting screen retains its task input, suggestions, voice and generation flow. Home → Explore creates a fresh Explore instance/input. Browser Forward into Explore also starts fresh. Returning through Back to Guide from the floating chatbot preserves the mounted instance and current step. This deliberately distinguishes a new task entry from resuming chat.
+- Previous/Next, completion review, Listen/Stop, safety notes, visual matching, source safeguards and floating chatbot remain. Games/card navigation and physical-card enlargement are unchanged.
+
+Validation: 188/188 automated tests passed, TypeScript passed, lint passed, `git diff --check` passed, and production build plus Sharp runtime/route-trace verification passed. Tests cover all four destinations without learner branding/Options, Home logout, existing medication/reference access, fresh Explore entry versus chat return, guide/completion without redundant task controls, and existing full-suite regressions. English/Burmese component checks and existing mobile/large-control styles remain in use.
+
+The connected browser again failed navigation, so actual mobile visual layout, interactive browser history and device accessibility remain unverified. No real-device audio results are claimed. Local review should check Home → Explore → generate → completion → Home → Explore (fresh input), and floating Ask a Question → Back to Guide (same guide/step), plus My Health → Medications → Learning Home and logout confirmation. Repeat with Burmese, large text and a small phone.

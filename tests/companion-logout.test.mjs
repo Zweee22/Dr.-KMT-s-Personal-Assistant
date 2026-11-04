@@ -52,7 +52,7 @@ test('failed release preserves session and mapping; confirmed ambiguous release 
 test('provider signout failures cannot leave cookies published after release', async () => {
   for (const options of [{ signoutError: true }, { signoutThrows: true }]) { const f = fixture(options); const r = await f.route.POST(f.request()); assert.equal(r.status, 200); assert.equal(f.mapped(), false); assert.ok(r.cookies.getAll().every(c => c.maxAge === 0)); }
 });
-function uiFixture(response) {
+function uiFixture(response, props) {
   const listeners = new Map(), cleanups = [];
   let focused = 0;
   const inside = {}, outside = {};
@@ -64,7 +64,7 @@ function uiFixture(response) {
     fetch: async (...args) => { calls.push(args); return response; }, window: { location: { pathname: '/companion/' + 'A'.repeat(43), replace: path => redirects.push(path) } },
   });
   function elements(n) { return n && typeof n === 'object' ? [n, ...[n.props?.children].flat(Infinity).flatMap(elements)] : []; }
-  const nodes = elements(component.default()), buttons = nodes.filter(n => n.type === 'button');
+  const nodes = elements(component.default(props)), buttons = nodes.filter(n => n.type === 'button');
   return { buttons, nodes, errors, calls, redirects, listeners, cleanups, inside, outside, menu: refs[3].current, focused: () => focused, shown: () => shown, closed: () => closed };
 }
 test('confirmation cancel sends no request; confirmed success returns to the same safe pairing route', async () => {
@@ -118,4 +118,18 @@ test('internal mobile pointerdown and null-target blur preserve the logout click
   assert.equal(f.focused(), 2);
   f.cleanups.forEach(cleanup => cleanup());
   assert.equal(f.listeners.size, 0);
+});
+
+
+test('Home logout icon opens confirmation, supports Escape focus return, and keeps session until confirmed', async () => {
+  for (const [language, label] of [['English', 'Log out'], ['Burmese', 'ထွက်မယ်']]) {
+    const f = uiFixture(Response.json({ ok: true }), { iconOnly: true, language, showMedications: true });
+    assert.ok(!f.nodes.some(node => node.type === 'details'));
+    const icon = f.buttons.find(node => node.props['aria-label'] === label);
+    assert.ok(icon); icon.props.onClick(); assert.equal(f.shown(), 1); assert.equal(f.calls.length, 0);
+    let prevented = false; f.nodes.find(node => node.type === 'dialog').props.onCancel({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true); assert.equal(f.closed(), 1); assert.equal(f.focused(), 1); assert.equal(f.calls.length, 0);
+    f.buttons.at(-1).props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(f.calls.length, 1); assert.ok(f.redirects.length);
+  }
 });

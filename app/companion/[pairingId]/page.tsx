@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import type { Metadata, Viewport } from "next";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import AssistantClient from "@/app/assistant/assistant-client";
-import CompanionLogo from "@/app/companion-logo";
 import InstallInstructions from "../install-instructions";
 import CompanionPinForm from "./pin-form";
 
@@ -25,10 +24,6 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
   return (
     <main className="flex flex-1 items-center justify-center bg-[#f4f7f5] px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] text-stone-900">
       <section className="w-full max-w-md rounded-3xl border border-stone-200 bg-white px-6 py-8 shadow-sm" aria-labelledby="companion-heading">
-        <div className="mb-7 text-center">
-          <CompanionLogo className="mx-auto mb-4 h-24 w-24" />
-          <p className="text-2xl font-semibold tracking-tight">Care Companion</p>
-        </div>
         <CompanionPinForm pairingId={pairingId} />
         <InstallInstructions />
       </section>

@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { restorePrependedScroll } from "@/lib/companion-history-scroll";
 import Link from "next/link";
-import CompanionLogo from "@/app/companion-logo";
 import { prepareCompanionChatImage } from "@/lib/companion-image-client";
 import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import "./parent-chat.css";
@@ -11,6 +10,8 @@ import VoiceInput from "./voice-input";
 import CompanionLogout from "./companion-logout";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
+import Explore from "./explore";
+import { getExploreCopy } from "@/lib/explore-copy";
 import LearnerHome from "./learner-home";
 import CardLearningGame from "./card-learning-game";
 import LearningReply from "./learning-reply";
@@ -62,7 +63,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
   // Never restore a navigation preference: every opening begins at Learning Home.
-  const [learnerView, setLearnerView] = useState<"home" | "cards" | "chat" | "health" | "household">("home");
+  const [learnerView, setLearnerView] = useState<"home" | "explore" | "cards" | "chat" | "health" | "household">("home");
   const [draftNotice, setDraftNotice] = useState("");
   const { labels, lang } = getLearnerCopy(profileLanguage);
   const scrollSent = useRef(false);
@@ -80,8 +81,13 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const focusQuestion = useRef(false);
   const homeOpener = useRef<HTMLButtonElement>(null);
   const [returnToGame, setReturnToGame] = useState(false);
+  const [returnToGuide, setReturnToGuide] = useState(false);
+  const [exploreSession, setExploreSession] = useState(0);
+  const exploreCopy = getExploreCopy(profileLanguage);
 
   function openConversation(focusInput = false) {
+    if (learnerView === "explore") setReturnToGuide(true);
+    else if (learnerView !== "chat") setReturnToGuide(false);
     if (learnerView === "cards") setReturnToGame(true);
     else if (learnerView !== "chat") setReturnToGame(false);
     focusQuestion.current = focusInput;
@@ -96,6 +102,18 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     setLearnerView(kind);
     requestAnimationFrame(() => document.getElementById("reference-title")?.focus());
   }
+  useEffect(() => {
+    if (mode !== "end-user") return;
+    if (window.history?.state?.careCompanionView === "explore") window.history.replaceState({ ...window.history.state, careCompanionView: "home" }, "");
+    const pop = (event: PopStateEvent) => {
+      const view = event.state?.careCompanionView === "explore" ? "explore" : "home";
+      if (view === "explore") setExploreSession(current => current + 1);
+      setLearnerView(view);
+      requestAnimationFrame(() => document.getElementById(view === "home" ? "learning-home-title" : "howto-title")?.focus());
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [mode]);
   function prepareCardQuestion(card: CatalogCard) {
     const question = lang === "my" ? `${card.suit} ${card.rank} အကြောင်း ရှင်းပြပေးပါ။` : `Please explain ${card.suit} ${card.rank}.`;
     setDraftNotice(message.trim() ? labels.draftKept : labels.draftReady);
@@ -359,14 +377,14 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   return (
     <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
-      {mode === "end-user" && (
+      {mode === "end-user" && learnerView !== "explore" && learnerView !== "cards" && (
         <header className="learning-header">
-          <div className="learning-brand"><CompanionLogo className="h-10 w-10 shrink-0" /><div><h1>Care Companion</h1></div></div>
-          <CompanionLogout showMedications optionsLabel={labels.options} medicationsLabel={labels.medications} />
-          {learnerView !== "home" && learnerView !== "cards" && <button ref={homeOpener} type="button" className="learning-home-link" onClick={() => { if (learnerView === "chat" && returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); } else goHome(); }}>← {learnerView === "chat" && returnToGame ? labels.exploreGames : labels.home}</button>}
+          {learnerView === "home" && <><h1 className="learner-header-greeting">{labels.hello}, {profileName}!</h1><CompanionLogout iconOnly language={profileLanguage} /></>}
+          {learnerView !== "home" && <button ref={homeOpener} type="button" className="learning-home-link" onClick={() => { if (learnerView === "chat" && returnToGuide) { setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); } else if (learnerView === "chat" && returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); } else goHome(); }}>← {learnerView === "chat" && returnToGuide ? exploreCopy.backGuide : learnerView === "chat" && returnToGame ? labels.games : labels.home}</button>}
         </header>
       )}
-      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} onExplore={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
+      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} onExplore={() => { setExploreSession(current => current + 1); window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, ""); setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }} onGames={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
+      {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface" data-learning-surface><Explore key={exploreSession} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} onHome={goHome} onPrepareQuestion={prepareCardQuestion} /></div>}
       {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} /></div>}
       {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true">?</span>{labels.ask}</button></div>}

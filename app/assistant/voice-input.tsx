@@ -1,8 +1,11 @@
 "use client";
+import { getLearnerCopy } from "@/lib/learner-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 const MAX_BYTES = 2 * 1024 * 1024;
 
-export default function VoiceInput({ onTranscript, disabled, label }: { onTranscript: (text: string) => void; disabled: boolean; label?: string }) {
+export default function VoiceInput({ onTranscript, disabled, label, language }: { language?: string | null; onTranscript: (text: string) => void; disabled: boolean; label?: string }) {
+  const isBurmese = language ? getLearnerCopy(language).lang === "my" : false;
+  const t = (text: string) => isBurmese ? (voiceBurmese[text] || "အသံကို မရယူနိုင်ပါ။ မေးခွန်းကို ရိုက်ထည့်ပါ။") : text;
   const [status, setStatus] = useState<"idle" | "starting" | "recording" | "transcribing">("idle");
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
@@ -106,10 +109,19 @@ export default function VoiceInput({ onTranscript, disabled, label }: { onTransc
   return <div data-voice-input>
     <button type="button" data-voice-record aria-label={label || "Record a voice message"} disabled={disabled || status !== 'idle'} onClick={() => void start()}><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" /></svg>{label && <span>{label}</span>}</button>
     {status !== 'idle' && <div data-voice-status>
-      <p role="status">{status === 'recording' ? `Recording · ${seconds}s / 60s` : status === 'starting' ? 'Opening microphone…' : 'Transcribing…'}</p>
-      {status === 'recording' && <button type="button" onClick={() => { if (recorder.current?.state === "recording") recorder.current.stop(); }}>Stop</button>}
-      <button type="button" onClick={cancel}>Cancel</button>
+      <p role="status">{status === 'recording' ? isBurmese ? `အသံဖမ်းနေသည် · ${seconds}s / 60s` : `Recording · ${seconds}s / 60s` : status === 'starting' ? t('Opening microphone…') : t('Transcribing…')}</p>
+      {status === 'recording' && <button type="button" onClick={() => { if (recorder.current?.state === "recording") recorder.current.stop(); }}>{t("Stop")}</button>}
+      <button type="button" onClick={cancel}>{t("Cancel")}</button>
     </div>}
-    {error && <p role="alert" data-voice-error>{error}</p>}
+    {error && <p role="alert" data-voice-error>{t(error)}</p>}
   </div>;
 }
+
+const voiceBurmese: Record<string, string> = {
+  "Opening microphone…": "မိုက်ခရိုဖုန်းကို ဖွင့်နေပါသည်…", "Transcribing…": "အသံကို စာသားပြောင်းနေပါသည်…", "Stop": "ရပ်မယ်", "Cancel": "မလုပ်တော့ပါ",
+  "Microphone permission was denied. Allow microphone access in Safari settings, or type your message.": "မိုက်ခရိုဖုန်းခွင့်ပြုချက် မရပါ။ Safari ဆက်တင်တွင် ခွင့်ပြုပါ သို့မဟုတ် မေးခွန်းကို ရိုက်ထည့်ပါ။",
+  "Voice recording is unavailable here. Please use Safari over HTTPS or type your message.": "ဤနေရာတွင် အသံဖမ်း၍ မရပါ။ HTTPS ဖြင့် Safari ကို သုံးပါ သို့မဟုတ် မေးခွန်းကို ရိုက်ထည့်ပါ။",
+  "Recording is too large. Please try a shorter message.": "အသံဖိုင် ကြီးလွန်းပါသည်။ တိုတိုပြော၍ ပြန်ကြိုးစားပါ။",
+  "No speech was found. Please try again.": "ပြောသံ မတွေ့ပါ။ ပြန်ကြိုးစားပါ။",
+  "You’ve reached today’s voice input limit. You can still type a message.": "ယနေ့အတွက် အသံအသုံးပြုခွင့် ကုန်ပါပြီ။ မေးခွန်းကို ရိုက်ထည့်နိုင်ပါသည်။",
+};

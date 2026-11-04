@@ -1,0 +1,369 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import * as React from 'react';
+import * as jsx from 'react/jsx-runtime';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+function load(file, deps = {}, extra = {}) {
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
+    { exports, require: name => deps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), Buffer, Response, Request, URL, AbortSignal, AbortController, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
+  return exports;
+}
+const visuals = load('lib/explore-visuals.ts');
+const matching = load('lib/explore-visual-matching.ts', { 'server-only': {}, './explore-visuals': visuals });
+const guide = load('lib/explore.ts', { './explore-visuals': visuals });
+const copy = load('lib/learner-copy.ts');
+const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
+const sourceModule = load('lib/explore-sources.ts', { 'server-only': {} });
+const input = { task: 'How do I use Google Maps?', device: 'iphone', country: '', clarification: '' };
+const content = { kind: 'guide', title: 'Find a route', notice: 'Labels may vary.', question: '', steps: [
+  { heading: 'Open Maps', instruction: 'Open Google Maps on your phone.', sourceIds: ['maps-iphone'] },
+  { heading: 'Find a place', instruction: 'Search for the place you want to visit.', sourceIds: ['maps-iphone'] },
+] };
+const evidence = { id: 'maps-iphone', label: 'Google Maps Help — Directions on iPhone', url: sourceModule.exploreResources[0].url, checkedAt: '2026-11-04T10:00:00Z', text: 'Directions: open Google Maps and search for your destination.' };
+const result = { ...content, sources: [evidence] };
+
+test('guide boundary rejects invalid structure, invented source IDs, executable markup and model URLs', () => {
+  assert.ok(guide.parseGuide(content, ['maps-iphone']));
+  for (const bad of [null, { ...content, steps: [] }, { ...content, kind: 'clarification' }, { ...content, title: '<img src=x>' }, { ...content, notice: 'Visit https://fake.test' }, { ...content, steps: [{ ...content.steps[0], sourceIds: ['made-up'] }] }, { ...content, steps: Array(11).fill(content.steps[0]) }]) assert.equal(guide.parseGuide(bad, ['maps-iphone']), null);
+  assert.ok(guide.parseGuide({ kind: 'clarification', title: 'Your phone', notice: '', question: 'Which phone are you using?', steps: [] }));
+  assert.equal(guide.parseExploreRequest({ ...input, task: ' ' }), null);
+  assert.equal(guide.parseExploreRequest({ ...input, task: 'a'.repeat(1001) }), null);
+});
+
+test('source retrieval uses fixed device-specific URLs and withholds failures or irrelevant content', async () => {
+  const seen = [];
+  const good = async (url, options) => { seen.push({ url, options }); return new Response('<main><h1>Get directions</h1><script>private()</script><p>iPhone destination Directions</p></main>', { headers: { 'content-type': 'text/html' } }); };
+  const sources = await sourceModule.retrieveExploreSources(input, new AbortController().signal, good);
+  assert.equal(sources.length, 1); assert.equal(seen[0].url, evidence.url); assert.equal(seen[0].options.redirect, 'error');
+  assert.ok(!sources[0].text.includes('private()'));
+  for (const fetcher of [async () => { throw new Error('redirect'); }, async () => new Response('Get directions iPhone', { status: 503 }), async () => new Response('<h1>Consent required</h1>', { headers: { 'content-type': 'text/html' } }), async () => new Response('x'.repeat(2_500_001), { headers: { 'content-type': 'text/html' } })]) {
+    assert.equal((await sourceModule.retrieveExploreSources(input, new AbortController().signal, fetcher)).length, 0);
+  }
+  assert.equal(sourceModule.sourceCandidates({ ...input, task: 'https://127.0.0.1/secrets' }).length, 0);
+  assert.equal(sourceModule.sourceCandidates({ ...input, device: 'unknown' }).length, 0);
+  assert.equal(sourceModule.sourceCandidates({ ...input, task: 'ဝိုင်ဖိုင် ချိတ်မယ်', device: 'android' })[0].id, 'wifi-android');
+});
+
+function endpoint(options = {}) {
+  const calls = [], events = [];
+  const route = load('app/api/companion/explore/route.ts', {
+    openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.content ?? content) }; } }; } },
+    '@/lib/companion-authorization': { resolveCompanionAccess: async () => { events.push('auth'); return options.access ?? { ok: true, mode: 'end-user', profile: { id: 'owned', language: options.language, notes: 'PRIVATE' }, user: { id: 'learner' } }; } },
+    '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
+    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
+    '@/lib/learner-copy': copy, '@/lib/explore': guide, '@/lib/explore-visual-matching': matching,
+    '@/lib/explore-sources': { retrieveExploreSources: async (args) => { events.push('sources'); options.inspectInput?.(args); return options.sources ?? [evidence]; } },
+  }, { process: { env: { OPENAI_API_KEY: 'test' } } });
+  return { calls, events, post: (body = input) => route.POST(new Request('http://localhost/api/companion/explore', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: typeof body === 'string' ? body : JSON.stringify(body) })) };
+}
+
+test('endpoint fails closed before AI work for origin, access, input and budget failures', async () => {
+  for (const [options, status] of [[{ origin: false }, 403], [{ access: { ok: false } }, 403], [{ access: { ok: true, mode: 'caregiver' } }, 403], [{ admit: false }, 429], [{ admissionError: {} }, 503]]) {
+    const f = endpoint(options), response = await f.post(); assert.equal(response.status, status); assert.equal(f.calls.length, 0);
+  }
+  for (const body of ['{', { ...input, task: '' }, 'x'.repeat(16001)]) {
+    const f = endpoint(); assert.ok([400, 413].includes((await f.post(body)).status)); assert.equal(f.events.includes('admit'), false);
+  }
+});
+
+test('endpoint uses strict structured output, preferred language, private-data exclusion and server-owned links', async () => {
+  const f = endpoint({ language: 'Burmese' }); const response = await f.post(); const body = await response.json();
+  assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
+  assert.equal(f.calls[0].text.format.strict, true); assert.equal(f.calls[0].store, false); assert.ok(f.calls[0].instructions.includes('Burmese'));
+  assert.ok(!JSON.stringify(f.calls).includes('PRIVATE')); assert.equal(body.sources[0].url, evidence.url); assert.equal(body.sources[0].text, undefined);
+  let selected;
+  await endpoint({ inspectInput: value => { selected = value.device; } }).post({ ...input, device: 'unknown', clarification: 'I use an iPhone' });
+  assert.equal(selected, 'iphone');
+  for (const options of [{ modelError: true }, { response: { status: 'incomplete', output_text: '{}' } }, { response: { status: 'completed', output_text: 'not-json' } }, { content: { ...content, notice: 'https://made-up.test' } }]) assert.ok((await endpoint(options).post()).status >= 500);
+});
+
+test('text-only guides and essential clarification work without fabricated sources', async () => {
+  const f = endpoint({ sources: [], content: { ...content, steps: content.steps.map(step => ({ ...step, sourceIds: [] })) } });
+  const response = await f.post({ ...input, task: 'How do I prepare a shopping list?' });
+  assert.equal(response.status, 200); assert.deepEqual((await response.json()).sources, []);
+  const clarification = { kind: 'clarification', title: 'Book a Grab', notice: '', question: 'Which country or city?', steps: [] };
+  assert.equal((await (await endpoint({ content: clarification }).post()).json()).kind, 'clarification');
+  assert.equal((await endpoint({ sources: [] }).post()).status, 502); // Cannot cite missing evidence.
+});
+
+function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
+function ui({ language, replies = [result] } = {}) {
+  const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
+  const react = { useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
+  const Component = load('app/assistant/explore.tsx', { react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+    fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
+  }).default;
+  const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, onHelp: (...args) => help.push(args) })); };
+  return { render, requests, help, states, effects };
+}
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+const button = (tree, label) => tree.find(node => node.type === 'button' && node.props.children === label);
+function submitSuggested(f, label) { button(f.render(), label).props.onClick(); f.render().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); }
+
+test('typed and suggested tasks generate the same step reader, navigation, help and completion', async () => {
+  const f = ui(); let tree = f.render();
+  assert.equal(f.requests.length, 0);
+  tree.find(node => node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I find a hospital on Maps?' } });
+  tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  assert.equal(JSON.parse(f.requests[0].options.body).task, 'How do I find a hospital on Maps?');
+  tree = f.render(); assert.ok(tree.some(node => node.props.children === 'Open Maps'));
+  assert.equal(button(tree, 'Previous').props.disabled, true);
+  button(tree, 'Next Step').props.onClick(); tree = f.render();
+  button(tree, 'End of Guide').props.onClick(); tree = f.render(); assert.ok(tree.some(node => node.props.children === exploreCopy.getExploreCopy().end));
+  button(tree, 'Review the Last Step').props.onClick(); assert.ok(f.render().some(node => node.props.children === 'Find a place'));
+  for (const [label, task] of [['Use Google Maps', 'How do I use Google Maps?'], ['Book a Grab Taxi', 'How do I book a Grab taxi?'], ['Connect to Wi-Fi', 'How do I connect to Wi-Fi?']]) {
+    const example = ui(); submitSuggested(example, label); await tick(); assert.equal(JSON.parse(example.requests[0].options.body).task, task);
+  }
+});
+
+test('clarification retains original task and previous answers; failures retain input and can retry', async () => {
+  const clarification = { kind: 'clarification', title: 'Your phone', notice: '', question: 'Are you using an iPhone or Android?', steps: [], sources: [] };
+  const second = { ...clarification, question: 'Which city?' };
+  const f = ui({ replies: [clarification, second, result] }); submitSuggested(f, 'Book a Grab Taxi'); await tick();
+  let tree = f.render(); tree.find(node => node.props.id === 'explore-answer').props.onChange({ target: { value: 'iPhone' } });
+  tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  tree = f.render(); tree.find(node => node.props.id === 'explore-answer').props.onChange({ target: { value: 'Bangkok' } });
+  tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  const sent = JSON.parse(f.requests[2].options.body); assert.equal(sent.task, 'How do I book a Grab taxi?'); assert.ok(sent.clarification.includes('iPhone')); assert.ok(sent.clarification.includes('Bangkok')); assert.ok(!sent.clarification.includes('Android')); // Prompt alternatives must not masquerade as learner device answers.
+  const error = ui({ replies: [new Error('Offline'), result] }); submitSuggested(error, 'Use Google Maps'); await tick();
+  tree = error.render(); assert.ok(tree.some(node => node.props.role === 'alert')); assert.equal(tree.find(node => node.props.id === 'explore-task').props.value, 'How do I use Google Maps?');
+  button(tree, 'Try again').props.onClick(); await tick(); assert.ok(error.render().some(node => node.props.children === 'Open Maps'));
+});
+
+test('English/Burmese render accessible controls, text-only fallback and review-before-send voice', async () => {
+  for (const language of ['English', 'Burmese']) {
+    const c = exploreCopy.getExploreCopy(language), f = ui({ language, replies: [{ ...content, steps: content.steps.map(step => ({ ...step, sourceIds: [] })), sources: [] }] });
+    const tree = f.render(); const voice = tree.find(node => node.type === 'voice'); voice.props.onTranscript('A spoken task');
+    assert.equal(f.requests.length, 0); assert.equal(f.render().find(node => node.props.id === 'explore-task').props.value, 'A spoken task');
+    f.render().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+    const html = renderToStaticMarkup(React.createElement('div', null, f.render()[0]));
+    assert.ok(html.includes(c.briefUnchecked)); assert.ok(!html.includes('<img'));  assert.ok(html.includes('aria-labelledby="current-step-heading"'));
+  }
+});
+
+
+test('cancellation and leaving Explore discard late responses and allow a fresh request', async () => {
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const f = ui({ replies: [() => pending, result] });
+  submitSuggested(f, 'Use Google Maps');
+  submitSuggested(f, 'Use Google Maps');
+  assert.equal(f.requests.length, 1);
+  button(f.render(), 'Cancel').props.onClick();
+  assert.equal(f.requests[0].options.signal.aborted, true);
+  submitSuggested(f, 'Connect to Wi-Fi'); await tick();
+  assert.ok(f.render().some(node => node.props.children === 'Open Maps'));
+  release({ ...result, title: 'Stale result' }); await tick();
+  assert.ok(!f.render().some(node => node.props.children === 'Stale result'));
+
+  let finish;
+  const second = ui({ replies: [() => new Promise(resolve => { finish = resolve; })] });
+  submitSuggested(second, 'Use Google Maps');
+  second.render(false); second.effects[0]();
+  assert.equal(second.requests[0].options.signal.aborted, true);
+  finish(result); await tick();
+  assert.ok(second.render().some(node => node.props.id === 'explore-task'));
+  assert.equal(button(second.render(), 'Use Google Maps').props.disabled, false);
+});
+
+test('original local illustration library has five described, static SVGs without remote content', () => {
+  assert.equal(visuals.exploreVisuals.length, 5);
+  assert.deepEqual([...visuals.exploreVisuals.map(asset => asset.action)].sort(), ['go-back', 'search', 'swipe', 'tap', 'type']);
+  for (const asset of visuals.exploreVisuals) {
+    const svg = fs.readFileSync(`public${asset.path}`, 'utf8');
+    assert.ok(svg.includes('viewBox="0 0 320 180"')); assert.ok(svg.includes('<title>'));
+    assert.ok(!/<script|<image|<foreignObject|<animate|href=|onload=/i.test(svg));
+    assert.ok(asset.description.en.length > 20); assert.ok(/[က-အ]/u.test(asset.description.my));
+    assert.equal(asset.kind, 'illustration'); assert.equal(asset.permission, 'established');
+    assert.equal(visuals.getExploreVisual('https://fake.test/image'), null);
+  }
+});
+
+test('semantic actions match independently of step order or language, with text-only unknown actions', () => {
+  const context = { application: 'google-maps', device: 'iphone' }, now = new Date('2026-11-04');
+  for (const action of ['tap', 'swipe', 'type', 'search', 'go-back']) {
+    assert.equal(matching.matchExploreVisual(action, context, undefined, now), `action-${action}-v1`);
+    assert.equal(matching.matchExploreVisual(action, { ...context, device: 'android' }, undefined, now), `action-${action}-v1`);
+  }
+  assert.equal(matching.matchExploreVisual('none', context, undefined, now), null);
+  const reordered = ['search', 'none', 'tap'].map(action => matching.matchExploreVisual(action, context, undefined, now));
+  assert.deepEqual([...reordered], ['action-search-v1', null, 'action-tap-v1']);
+  assert.equal(guide.parseGuide({ ...content, steps: [{ ...content.steps[0], action: 'invented-image', application: 'google-maps' }] }, ['maps-iphone']).steps[0].action, 'none');
+});
+
+test('matcher withholds withdrawn, pending, stale, wrong-device and unqualified screenshots', () => {
+  const original = { ...visuals.exploreVisuals.find(asset => asset.action === 'tap'), id: 'test-screenshot', kind: 'screenshot', application: 'google-maps', device: 'iphone', interfaceLanguage: 'en', appVersion: 'test-version', osVersion: 'test-os' };
+  const context = { application: 'google-maps', device: 'iphone', interfaceLanguage: 'en', appVersion: 'test-version', osVersion: 'test-os' }, now = new Date('2026-11-04');
+  assert.equal(matching.matchExploreVisual('tap', context, [original], now), original.id);
+  for (const patch of [{ status: 'withdrawn' }, { permission: 'pending' }, { reviewDue: '2026-11-03' }, { device: 'android' }, { application: 'grab' }, { interfaceLanguage: 'my' }, { appVersion: null }, { osVersion: null }, { country: 'SG' }, { path: 'https://fake.test/screenshot' }, { path: '/explore-visuals/../private.svg' }, { reuseBasis: '' }]) {
+    assert.equal(matching.matchExploreVisual('tap', context, [{ ...original, ...patch }], now), null);
+  }
+  assert.equal(matching.matchExploreVisual('tap', { application: 'google-maps', device: 'unknown' }, [original], now), null);
+  assert.equal(matching.matchExploreVisual('tap', { application: 'google-maps', device: 'iphone' }, [original], now), null);
+});
+
+test('Google Maps iPhone endpoint attaches only server-selected IDs, while unmatched actions remain text-only', async () => {
+  const response = await endpoint({ content: { ...content, steps: [
+    { ...content.steps[0], action: 'none', application: 'google-maps', visualId: 'https://fake.test/icon.svg' },
+    { ...content.steps[1], action: 'search', application: 'google-maps', visualId: 'fake-screenshot' },
+  ] } }).post();
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.steps[0].visualId, null); assert.equal(body.steps[1].visualId, 'action-search-v1');
+  assert.ok(!JSON.stringify(body).includes('fake.test'));
+});
+
+function visualFixture(id = 'action-search-v1', language = 'English') {
+  const effects = [];
+  const states = [], refs = []; let s = 0, r = 0;
+  const react = {
+    useEffect(fn) { effects.push(fn); },
+    useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = next; }]; },
+    useRef(value) { return refs[r++] ??= { current: value }; },
+  };
+  const Component = load('app/assistant/explore-visual.tsx', { react, '@/lib/explore-visuals': visuals, '@/lib/learner-copy': copy, '@/lib/explore-copy': exploreCopy }).default;
+  return { render(active = true) { s = r = 0; effects.length = 0; return nodes(Component({ id, language, active })); }, refs, effects };
+}
+
+test('compact visuals retain localized descriptions without captions, buttons or dialogs', () => {
+  for (const language of ['English', 'Burmese']) {
+    const tree = visualFixture('action-search-v1', language).render();
+    assert.equal(tree.find(node => node.type === 'img').props.alt, visuals.exploreVisuals.find(asset => asset.action === 'search').description[language === 'English' ? 'en' : 'my']);
+    assert.ok(!tree.some(node => ['button', 'dialog', 'figcaption'].includes(node.type)));
+    assert.ok(tree.some(node => node.props.className === 'explore-visual explore-visual-illustration'));
+  }
+});
+
+test('missing or unknown images preserve written-step fallback without broken-image loops', () => {
+  const f = visualFixture(); f.render().find(node => node.type === 'img').props.onError();
+  const tree = f.render(); assert.ok(tree.some(node => node.props.role === 'status')); assert.ok(!tree.some(node => node.type === 'img'));
+  assert.equal(visualFixture('untrusted').render().length, 0);
+});
+
+test('Explore mobile rules retain touch targets, large instructions and non-overlapping secondary chat', () => {
+  const css = fs.readFileSync('app/assistant/parent-chat.css', 'utf8');
+  assert.ok(css.includes('.explore-instruction { font-size: 1.375rem'));
+  assert.ok(css.includes('min-height: 3.5rem'));
+  assert.ok(css.includes('.learning-chat-dock { flex-shrink: 0;'));
+  assert.ok(css.includes('[data-learner-view="explore"] .learning-chat-dock button { background: white;'));
+  assert.ok(css.includes('width: 100px; max-width: 100%; height: auto'));
+  assert.ok(css.includes('prefers-reduced-motion: reduce'));
+  const f = ui(), tree = f.render();
+  assert.equal(tree.find(node => node.props.id === 'explore-task').props.rows, 2);
+  assert.equal(tree.find(node => node.props.id === 'explore-task').props.maxLength, 1000);
+});
+
+
+test('step reader preserves trusted action visuals and Help context, ignoring unknown visual IDs', async () => {
+  const f = ui({ replies: [{ ...result, steps: [
+    { ...content.steps[0], action: 'tap', application: 'google-maps', visualId: 'untrusted-id' },
+    { ...content.steps[1], action: 'search', application: 'google-maps', visualId: 'action-search-v1' },
+  ] }] });
+  submitSuggested(f, 'Use Google Maps'); await tick();
+  let tree = f.render(); assert.equal(tree.find(node => node.type === 'explore-visual').props.id, null);
+  button(tree, 'Next Step').props.onClick(); tree = f.render();
+  assert.equal(tree.find(node => node.type === 'explore-visual').props.id, 'action-search-v1');
+  assert.equal(f.render().find(node => node.type === 'explore-visual').props.id, 'action-search-v1');
+});
+
+test('missing and invalid visual metadata is diagnosed without text leakage and degrades gracefully', () => {
+  for (const metadata of [{}, { action: 'invented', application: 'google-maps' }, { action: 'tap', application: 'PRIVATE invalid app' }]) {
+    const raw = { ...content, steps: [{ ...content.steps[0], ...metadata }] };
+    const issues = guide.visualMetadataIssues(raw);
+    assert.ok(issues.length); assert.ok(!JSON.stringify(issues).includes('PRIVATE'));
+    const parsed = guide.parseGuide(raw, ['maps-iphone']);
+    assert.equal(parsed.steps[0].action, 'none'); assert.equal(parsed.steps[0].instruction, content.steps[0].instruction);
+  }
+  assert.deepEqual([...guide.visualMetadataIssues({ ...content, steps: [{ ...content.steps[0], action: 'search', application: 'google-maps' }] })], []);
+  assert.ok(guide.guideSchema.properties.steps.items.required.includes('action'));
+  assert.ok(guide.guideSchema.properties.steps.items.required.includes('application'));
+});
+
+test('guide keeps safety visible without About or guide Help', async () => {
+  const raw = { ...result, notice: 'Version differences and detailed limitations.', steps: [
+    { ...content.steps[0], action: 'tap', application: 'google-maps', safetyNote: 'Stop walking before looking at your phone.', visualId: 'action-tap-v1' },
+    { ...content.steps[1], action: 'search', application: 'google-maps', safetyNote: '', visualId: 'action-search-v1' },
+  ] };
+  const f = ui({ replies: [raw] }); submitSuggested(f, 'Use Google Maps'); await tick();
+  const tree = f.render();
+  assert.ok(!tree.some(node => node.props.className === 'explore-about'));
+  assert.ok(!tree.some(node => node.props.children === raw.notice));
+  const article = tree.find(node => node.type === 'article'), articleNodes = nodes(article);
+  assert.ok(articleNodes.some(node => node.props.children === raw.steps[0].safetyNote));
+  assert.ok(!articleNodes.some(node => node.props.children === 'Help with this guide'));
+  assert.equal(tree.filter(node => node.type === 'button' && node.props.children === 'Help with this guide').length, 0);
+  assert.ok(tree.indexOf(tree.find(node => node.type === 'explore-visual')) < tree.indexOf(tree.find(node => node.props.className === 'explore-instruction')));
+  const draft = guide.guideHelpQuestion(raw.title, raw.steps, 1, 'en');
+  assert.ok(draft.includes(raw.steps[0].safetyNote)); assert.ok(draft.includes(raw.steps[1].instruction)); assert.ok(draft.includes('Current step: 2'));
+});
+
+test('multi-action guidance requests a primary action rather than suppressing visuals', async () => {
+  const f = endpoint({ content: { ...content, steps: [{ ...content.steps[1], instruction: 'Tap the search field, type a destination, and select a result.', action: 'search', application: 'google-maps', safetyNote: '' }] } });
+  const body = await (await f.post()).json();
+  assert.equal(body.steps[0].visualId, 'action-search-v1');
+  assert.ok(f.calls[0].instructions.includes('Never use none merely because the step contains multiple actions'));
+  assert.ok(!f.calls[0].instructions.includes('uncertain/multiple actions'));
+  const parsed = guide.parseGuide({ ...content, steps: [{ ...content.steps[0], action: 'none', application: 'other', safetyNote: '' }] }, ['maps-iphone']);
+  assert.equal(parsed.steps[0].action, 'none');
+});
+
+test('Explore has a labelled Home icon, retains Previous/Next and no Back to Explore text button', async () => {
+  const f = ui(); submitSuggested(f, 'Use Google Maps'); await tick(); const tree = f.render();
+  assert.ok(tree.some(node => node.type === 'button' && node.props['aria-label'] === 'Go to Learning Home'));
+  assert.ok(button(tree, 'Previous')); assert.ok(button(tree, 'Next Step')); assert.ok(!button(tree, 'Help with this guide'));
+  assert.ok(!tree.some(node => node.type === 'button' && String(node.props.children).includes('Back to Explore')));
+});
+
+test('Listen is mounted only for the active current step and removed for chat/hidden Explore or completion', async () => {
+  const f = ui(); submitSuggested(f, 'Use Google Maps'); await tick();
+  let tree = f.render(); let audio = tree.find(node => node.type === 'step-listen');
+  assert.equal(audio.props.title, content.steps[0].heading); assert.equal(audio.props.instruction, content.steps[0].instruction);
+  assert.ok(!f.render(false).some(node => node.type === 'step-listen'));
+  button(f.render(), 'Next Step').props.onClick(); tree = f.render(); audio = tree.find(node => node.type === 'step-listen');
+  assert.equal(audio.props.title, content.steps[1].heading);
+  button(tree, 'End of Guide').props.onClick(); assert.ok(!f.render().some(node => node.type === 'step-listen'));
+});
+
+test('guide and completion contain no redundant new-task controls, but starting input and voice remain', async () => {
+ const f=ui();let tree=f.render();assert.ok(tree.some(n=>n.props.id==='explore-task'));assert.ok(tree.some(n=>n.type==='voice'));
+ submitSuggested(f, 'Use Google Maps');await tick();tree=f.render();
+ assert.ok(!button(tree,'Ask About Another Task'));assert.ok(!tree.some(n=>n.props.id==='explore-task'));
+ button(tree,'Next Step').props.onClick();tree=f.render();button(tree,'End of Guide').props.onClick();tree=f.render();
+ assert.ok(!button(tree,'Ask About Another Task'));assert.ok(button(tree,'Review the Last Step'));
+ assert.ok(tree.some(n=>n.props['aria-label']==='Go to Learning Home'));
+});
+
+test('starting page has one question, no configuration form, and suggestions before explicit submit', async () => {
+ for (const language of ['English','Burmese']) {
+  const f=ui({language}), c=exploreCopy.getExploreCopy(language);let tree=f.render();
+  const html=renderToStaticMarkup(React.createElement('div',null,tree[0]));
+  assert.equal(tree.filter(n=>n.type==='h2').length,1);assert.ok(html.includes(c.heading));
+  assert.ok(!html.includes(c.question));assert.ok(!html.includes(c.context));
+  assert.ok(!tree.some(n=>['select','details'].includes(n.type)));assert.ok(!tree.some(n=>['explore-device','explore-country'].includes(n.props.id)));
+  const input=tree.find(n=>n.props.id==='explore-task');assert.equal(input.props['aria-labelledby'],'howto-title');
+  for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,label))<tree.indexOf(button(tree,c.show)));
+  button(tree,c.maps).props.onClick();tree=f.render();assert.equal(f.requests.length,0);
+  assert.equal(tree.find(n=>n.props.id==='explore-task').props.value,'How do I use Google Maps?');assert.equal(button(tree,c.maps).props['aria-pressed'],true);
+  tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
+  const body=JSON.parse(f.requests[0].options.body);assert.equal(body.device,'unknown');assert.equal(body.country,'');assert.equal(body.task,'How do I use Google Maps?');
+ }
+});
+
+test('actual guide component renders no task fields or new-task controls on every step and completion', async () => {
+ const f=ui({replies:[{...result,steps:[...content.steps,{heading:'Check your route',instruction:'Review the route.',sourceIds:[]}]}]});
+ submitSuggested(f,'Use Google Maps');await tick();
+ for(let index=0;index<3;index++) {
+  const tree=f.render(),html=renderToStaticMarkup(React.createElement('div',null,tree[0]));
+  assert.ok(!tree.some(n=>['input','textarea','form'].includes(n.type)));
+  assert.ok(!/Ask About Another Task|explore-task|explore-answer|<textarea|<input/.test(html));
+  button(tree,index===2?'End of Guide':'Next Step').props.onClick();
+ }
+ const tree=f.render(),html=renderToStaticMarkup(React.createElement('div',null,tree[0]));
+ assert.ok(html.includes('You have reached the end'));assert.ok(!/Ask About Another Task|<textarea|<input|<form/.test(html));
+});

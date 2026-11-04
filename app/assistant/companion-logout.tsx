@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications" }: { showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
+export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, language }: { iconOnly?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
+  const my = /^(my|burmese|myanmar|မြန်မာ)/i.test(language || "");
+  const copy = my ? { out: "ထွက်မယ်", title: "Care Companion မှ ထွက်မလား။", detail: "ပြန်ချိတ်ဆက်ရန် သင့် PIN လိုအပ်ပါမည်။", cancel: "မထွက်တော့ပါ", busy: "ထွက်နေပါသည်…", error: "မထွက်နိုင်ပါ။ ပြန်ကြိုးစားပါ။" } : { out: "Log out", title: "Log out of Care Companion?", detail: "You'll need your PIN to connect this or another device again.", cancel: "Cancel", busy: "Logging out…", error: "Could not log out. Please try again." };
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement>(null);
   const pending = useRef(false);
@@ -46,7 +48,7 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
 
   return (
     <>
-      <details ref={menu} className="relative" onKeyDown={event => {
+      {iconOnly ? <button type="button" ref={element => { opener.current = element; }} aria-label={copy.out} title={copy.out} className="learner-icon-button" onClick={() => { setError(""); dialog.current?.showModal(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10 4H4v16h6M13 7l5 5-5 5M8 12h10" /></svg></button> : <details ref={menu} className="relative" onKeyDown={event => {
         if (event.key === "Escape" && menu.current) {
           menu.current.open = false;
           opener.current?.focus();
@@ -67,14 +69,14 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
             dialog.current?.showModal();
           }}>Log out</button>
         </div>
-      </details>
-      <dialog ref={dialog} aria-labelledby="logout-title" aria-describedby="logout-detail" className="m-auto max-w-sm rounded-2xl bg-white p-6 text-gray-900 backdrop:bg-black/40" onCancel={event => { if (busy) event.preventDefault(); }}>
-        <h2 id="logout-title" className="text-xl font-semibold">Log out of Care Companion?</h2>
-        <p id="logout-detail" className="mt-3">You&apos;ll need your PIN to connect this or another device again.</p>
-        {error && <p role="alert" className="mt-3 text-red-700">{error}</p>}
+      </details>}
+      <dialog ref={dialog} aria-labelledby="logout-title" aria-describedby="logout-detail" className="m-auto max-w-sm rounded-2xl bg-white p-6 text-gray-900 backdrop:bg-black/40" onCancel={event => { event.preventDefault(); if (!busy) cancel(); }}>
+        <h2 id="logout-title" className="text-xl font-semibold">{copy.title}</h2>
+        <p id="logout-detail" className="mt-3">{copy.detail}</p>
+        {error && <p role="alert" className="mt-3 text-red-700">{my ? copy.error : error}</p>}
         <div className="mt-5 flex justify-end gap-3">
-          <button type="button" disabled={busy} className="rounded-lg border px-4 py-2" onClick={cancel}>Cancel</button>
-          <button type="button" disabled={busy} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60" onClick={() => void logout()}>{busy ? "Logging out…" : "Log out"}</button>
+          <button type="button" disabled={busy} className="rounded-lg border px-4 py-2" onClick={cancel}>{copy.cancel}</button>
+          <button type="button" disabled={busy} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60" onClick={() => void logout()}>{busy ? copy.busy : copy.out}</button>
         </div>
       </dialog>
     </>

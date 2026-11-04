@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
-import CompanionLogo from "@/app/companion-logo";
 import InstallInstructions from "./install-instructions";
 import OpenPairingLink from "./open-pairing-link";
 
@@ -24,8 +23,7 @@ export default async function CompanionLaunch() {
   if (destination) redirect(destination);
   return <main className="flex flex-1 items-center justify-center bg-[#f7f1e6] px-5 py-8 text-stone-900">
     <section className="w-full max-w-md rounded-3xl bg-white p-6" aria-labelledby="launch-heading">
-      <CompanionLogo className="mx-auto h-24 w-24" />
-      <h1 id="launch-heading" className="mt-3 text-center text-2xl font-semibold">Care Companion</h1>
+      <h1 id="launch-heading" className="mt-3 text-center text-2xl font-semibold">Connect</h1>
       <p className="mt-5 text-lg leading-relaxed">Paste the pairing link your family member gave you, then enter your PIN.</p>
       <OpenPairingLink />
       <p className="mt-4 text-lg leading-relaxed">If you cannot connect, ask your family member to help you.</p>

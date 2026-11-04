@@ -27,6 +27,9 @@ imageDeps['@/lib/companion-image-server'] = imageDeps['./companion-image-server'
 imageDeps['@/lib/companion-image-client'] = { prepareCompanionChatImage: async image => image };
 imageDeps['@/lib/learning-cards'] = load('lib/learning-cards.ts', { '../data/care_companion_card_library.json': { default: JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8')) }, '../data/card-image-manifest.json': { default: JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8')) } });
 imageDeps['@/lib/learner-copy'] = load('lib/learner-copy.ts', {});
+imageDeps['@/lib/explore'] = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts', {}) });
+imageDeps['@/lib/explore-copy'] = load('lib/explore-copy.ts', { './learner-copy': imageDeps['@/lib/learner-copy'] });
+imageDeps['./explore'] = { default: 'explore' };
 imageDeps['./learner-home'] = { default: 'learner-home' };
 imageDeps['./card-learning-game'] = { default: 'learning-explorer' };
 imageDeps['./reference-information'] = { default: 'reference-information' };
@@ -210,7 +213,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     let state = 0;
     const states = ['Question', [], false, false, null, ''];
     let draft = states[0];
-    const react = { useState: () => { const i = state++; return [states[i], value => { if (i === 0) draft = typeof value === 'function' ? value(draft) : value; }]; }, useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
+    const react = { useState: initial => { const i = state++; return [i in states ? states[i] : initial, value => { if (i === 0) draft = typeof value === 'function' ? value(draft) : value; }]; }, useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
     const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
       window: { addEventListener() {}, removeEventListener() {} }, AbortController,
       fetch: async (url, options) => { calls.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'Reply' } : { messages: [] }); },
@@ -224,7 +227,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     if (mode === 'caregiver') assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
     else assert.equal(nodes.find(n => n.type === 'textarea').props.id, 'learner-question');
     assert.equal(nodes.some(n => n.type === 'voice-control'), mode === 'end-user');
-    assert.equal(nodes.some(n => n.type === 'companion-logo'), mode === 'end-user');
+    assert.equal(nodes.some(n => n.type === 'companion-logo'), false);
     assert.ok(nodes.some(n => n.props?.['data-conversation'] !== undefined));
 
     effects.forEach(effect => effect());
