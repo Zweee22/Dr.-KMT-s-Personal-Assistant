@@ -312,3 +312,9 @@
 [data-parent-chat="true"] .explore-visual-screenshot > img { width: 100%; max-width: 30rem; height: auto; }
 [data-parent-chat="true"] .learning-header dialog button { min-height: 3.5rem; }
 [data-parent-chat="true"] .explore-listen button { display: inline-flex; align-items: center; gap: .65rem; min-height: 3.5rem; margin-block: .5rem; }
+
+/* Saved Guides remains part of the existing Explore flow. */
+.explore-saved ul { list-style: none; padding: 0; }
+.explore-saved li, .explore-saved-controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .75rem; }
+.explore-saved li button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: start; }
+.explore-saved button, .explore-saved-controls button { min-height: 48px; }

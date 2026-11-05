@@ -52,6 +52,7 @@ test('source retrieval uses fixed device-specific URLs and withholds failures or
 function endpoint(options = {}) {
   const calls = [], events = [];
   const route = load('app/api/companion/explore/route.ts', {
+    '@/lib/explore-saved-server': { issueSavedGuide: () => ({ snapshot: { language: 'en' }, signature: 'test' }) },
     openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.content ?? content) }; } }; } },
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => { events.push('auth'); return options.access ?? { ok: true, mode: 'end-user', profile: { id: 'owned', language: options.language, notes: 'PRIVATE' }, user: { id: 'learner' } }; } },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
@@ -313,11 +314,11 @@ test('multi-action guidance requests a primary action rather than suppressing vi
   assert.equal(parsed.steps[0].action, 'none');
 });
 
-test('Explore has a labelled Home icon, retains Previous/Next and no Back to Explore text button', async () => {
+test('Explore has a labelled Home icon, retains Previous/Next and offers return to Explore for saved guides', async () => {
   const f = ui(); submitSuggested(f, 'Use Google Maps'); await tick(); const tree = f.render();
   assert.ok(tree.some(node => node.type === 'button' && node.props['aria-label'] === 'Go to Learning Home'));
   assert.ok(button(tree, 'Previous')); assert.ok(button(tree, 'Next Step')); assert.ok(!button(tree, 'Help with this guide'));
-  assert.ok(!tree.some(node => node.type === 'button' && String(node.props.children).includes('Back to Explore')));
+  assert.ok(tree.some(node => node.type === 'button' && String(node.props.children).includes('Back to Explore')));
 });
 
 test('Listen is mounted only for the active current step and removed for chat/hidden Explore or completion', async () => {
@@ -366,4 +367,28 @@ test('actual guide component renders no task fields or new-task controls on ever
  }
  const tree=f.render(),html=renderToStaticMarkup(React.createElement('div',null,tree[0]));
  assert.ok(html.includes('You have reached the end'));assert.ok(!/Ask About Another Task|<textarea|<input|<form/.test(html));
+});
+
+
+test('manual save is explicit, remains on completion, and reopening starts at step one in saved language', async () => {
+  const snapshot = { version: 1, id: '11111111-1111-4111-8111-111111111111', language: 'my', generatedAt: '2026-11-05T00:00:00Z', device: 'iphone', guide: result };
+  const saveEnvelope = { snapshot, signature: 'signed' };
+  const f = ui({ replies: [{ ...result, saveEnvelope }, { id: snapshot.id }, { ok: true }, { guides: [{ id: snapshot.id, title: "Saved route", language: "my", saved_at: snapshot.generatedAt }] }, { snapshot, saveEnvelope }] });
+  submitSuggested(f, 'Use Google Maps'); await tick();
+  assert.equal(f.requests.length, 1); // Generation never automatically saves.
+  button(f.render(), 'Save guide').props.onClick(); await tick();
+  assert.equal(f.requests[1].url, '/api/companion/explore/saved');
+  assert.equal(f.requests[1].options.method, 'POST'); assert.ok(button(f.render(), 'Saved — remove'));
+  button(f.render(), 'Next Step').props.onClick();
+  button(f.render(), 'End of Guide').props.onClick(); assert.ok(button(f.render(), 'Saved — remove'));
+  button(f.render(), 'Saved — remove').props.onClick(); await tick(); assert.ok(button(f.render(), 'Save guide'));
+  button(f.render(), 'Back to Explore').props.onClick();
+  f.render(); f.effects[2](); await tick();
+  button(f.render(), 'Saved route').props.onClick(); await tick();
+  const tree = f.render();
+  assert.equal(button(tree, 'Previous').props.disabled, true);
+  assert.ok(tree.some(node => node.type === 'step-listen' && node.props.language === 'my'));
+  assert.ok(tree.some(node => node.props.children === 'Open Maps'));
+  assert.equal(f.requests.at(-1).options.method, 'GET');
+  assert.equal(f.requests.filter(request => request.url === '/api/companion/explore').length, 1);
 });

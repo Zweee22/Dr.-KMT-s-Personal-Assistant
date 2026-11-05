@@ -1,3 +1,4 @@
+import { issueSavedGuide } from "@/lib/explore-saved-server";
 import OpenAI from "openai";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
@@ -73,6 +74,7 @@ End with a practical next action, not a claim that the learner has mastered or p
     const sources = evidence.filter(source => used.has(source.id)).map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt }));
     const steps = guide.steps.map(step => ({ ...step, visualId: matchExploreVisual(step.action ?? "none", { application: step.application ?? "other", device: input.device }) }));
     if (process.env.NODE_ENV === "development") console.info("[Explore] visual pipeline", steps.map((step, i) => ({ step: i + 1, action: step.action, application: step.application, visualId: step.visualId })));
-    return json({ ...guide, steps, sources });
+    const result = { ...guide, steps, sources };
+    return json({ ...result, ...(guide.kind === "guide" ? { saveEnvelope: issueSavedGuide(result, access.profile.id, lang === "my" ? "my" : "en", input.device) } : {}) });
   } catch { return json({ code: "unavailable" }, 503); }
 }
