@@ -318,3 +318,5 @@
 .explore-saved li, .explore-saved-controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .75rem; }
 .explore-saved li button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .explore-saved button, .explore-saved-controls button { min-height: 48px; }
+
+[data-parent-chat="true"] .explore-visual-example-screen > img { width: 100%; max-width: 30rem; height: auto; margin-inline: auto; }

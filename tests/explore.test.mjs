@@ -174,9 +174,9 @@ test('cancellation and leaving Explore discard late responses and allow a fresh 
 });
 
 test('original local illustration library has five described, static SVGs without remote content', () => {
-  assert.equal(visuals.exploreVisuals.length, 5);
-  assert.deepEqual([...visuals.exploreVisuals.map(asset => asset.action)].sort(), ['go-back', 'search', 'swipe', 'tap', 'type']);
-  for (const asset of visuals.exploreVisuals) {
+  assert.equal(visuals.exploreVisuals.filter(asset => asset.category === "action").length, 5);
+  assert.deepEqual([...visuals.exploreVisuals.filter(asset => asset.category === "action").map(asset => asset.action)].sort(), ['go-back', 'search', 'swipe', 'tap', 'type']);
+  for (const asset of visuals.exploreVisuals.filter(asset => asset.category === "action")) {
     const svg = fs.readFileSync(`public${asset.path}`, 'utf8');
     assert.ok(svg.includes('viewBox="0 0 320 180"')); assert.ok(svg.includes('<title>'));
     assert.ok(!/<script|<image|<foreignObject|<animate|href=|onload=/i.test(svg));
@@ -424,4 +424,72 @@ test('essential OS clarification remains available and explicit answers retain d
     assert.equal((await next.post({ ...input, device: 'unknown', clarification: answer })).status, 200);
     assert.equal(device, expected); assert.equal(JSON.parse(next.calls[0].input).device, expected);
   }
+});
+
+test('Translate semantic visuals match intent independently of step order with unknown device', () => {
+  const now = new Date('2026-11-05');
+  const context = { application: 'google-translate', device: 'unknown' };
+  for (const [intent, action, expected] of [['view-text-translation', 'none', 'translate-result-v1'], ['open-app', 'none', 'translate-recognition-v1'], ['select-languages', 'tap', 'translate-languages-v1']]) {
+    assert.equal(matching.matchExploreVisual(action, { ...context, visualIntent: intent }, undefined, now), expected);
+    assert.equal(matching.matchExploreVisual(action, { ...context, device: 'android', visualIntent: intent }, undefined, now), expected);
+    assert.equal(matching.matchExploreVisual(action, { ...context, device: 'iphone', visualIntent: intent }, undefined, now), expected);
+  }
+  assert.equal(matching.matchExploreVisual('tap', { ...context, visualIntent: 'none' }, undefined, now), 'action-tap-v1');
+  assert.equal(matching.matchExploreVisual('none', { ...context, visualIntent: 'camera-translation' }, undefined, now), null);
+  assert.equal(matching.matchExploreVisual('tap', { ...context, application: 'google-maps', visualIntent: 'select-languages' }, undefined, now), 'action-tap-v1');
+  assert.equal(matching.matchExploreVisual('swipe', { ...context, visualIntent: 'select-languages' }, undefined, now), 'action-swipe-v1');
+});
+
+test('semantic eligibility fails closed for incompatible or withdrawn examples and ranking is deterministic', () => {
+  const now = new Date('2026-11-05'), asset = visuals.exploreVisuals.find(asset => asset.id === 'translate-languages-v1');
+  const context = { application: 'google-translate', device: 'unknown', visualIntent: 'select-languages' };
+  for (const patch of [{ status: 'withdrawn' }, { permission: 'pending' }, { reviewDue: '2026-11-04' }, { device: 'iphone' }, { interfaceLanguage: 'en' }, { appVersion: '1' }, { country: 'DE' }, { path: 'https://fake.test/image.svg' }]) {
+    assert.equal(matching.matchExploreVisual('tap', context, [{ ...asset, ...patch }], now), null);
+  }
+  const twin = { ...asset, id: 'aaa-example' };
+  for (const assets of [[asset, twin], [twin, asset]]) assert.equal(matching.matchExploreVisual('tap', context, assets, now), twin.id);
+  const generic = visuals.exploreVisuals.find(asset => asset.id === 'action-tap-v1');
+  assert.equal(matching.matchExploreVisual('tap', context, [generic, asset], now), asset.id);
+  assert.equal(matching.validExploreVisualId(generic.id, 'tap', context, [generic, asset], now), generic.id);
+  assert.equal(matching.validExploreVisualId(asset.id, 'tap', { ...context, visualIntent: 'open-app' }, [asset], now), null);
+});
+
+test('Translate metadata is validated; backend selects local IDs without changing AI allowance or evidence rules', async () => {
+  const steps = [
+    { heading: 'Find Translate', instruction: 'Open Google Translate.', sourceIds: [], action: 'none', application: 'google-translate', visualIntent: 'open-app', safetyNote: '' },
+    { heading: 'Choose languages', instruction: 'Choose the language to translate from and into.', sourceIds: [], action: 'tap', application: 'google-translate', visualIntent: 'select-languages', safetyNote: '' },
+    { heading: 'Read the result', instruction: 'Read the translated text.', sourceIds: [], action: 'none', application: 'google-translate', visualIntent: 'view-text-translation', safetyNote: '' },
+  ];
+  const f = endpoint({ sources: [], content: { ...content, steps } });
+  const response = await f.post({ ...input, task: 'How do I use Google Translate?', device: 'unknown' });
+  const body = await response.json();
+  assert.deepEqual(body.steps.map(step => step.visualId), ['translate-recognition-v1', 'translate-languages-v1', 'translate-result-v1']);
+  assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']); assert.deepEqual(body.sources, []);
+  assert.ok(f.calls[0].instructions.includes('camera/photo/document/conversation modes'));
+  assert.ok(guide.guideSchema.properties.steps.items.required.includes('visualIntent'));
+  assert.equal(guide.parseGuide({ ...content, steps: [{ ...steps[0], visualIntent: 'made-up' }] }).steps[0].visualIntent, 'none');
+  assert.equal(guide.parseGuide({ ...content, steps: [{ ...steps[0], application: 'made-up' }] }).steps[0].visualIntent, 'none');
+  assert.equal(guide.parseGuide({ ...content, steps: [{ ...steps[0], action: 'made-up' }] }).steps[0].visualIntent, 'none');
+});
+
+test('three original Stage A SVGs are static examples with localized descriptions and explicit notices', () => {
+  const examples = visuals.exploreVisuals.filter(asset => asset.application === 'google-translate');
+  assert.equal(examples.length, 3);
+  assert.deepEqual([...examples.map(asset => asset.category)], ['recognition', 'interface', 'outcome']);
+  for (const asset of examples) {
+    const svg = fs.readFileSync(`public${asset.path}`, 'utf8');
+    assert.ok(svg.includes('<title')); assert.ok(svg.includes('<desc'));
+    assert.ok(!/<script|<image|<foreignObject|<animate|href=|onload=/i.test(svg));
+    assert.equal(asset.device, 'any'); assert.equal(asset.interfaceLanguage, 'any'); assert.notEqual(asset.kind, 'screenshot');
+    for (const language of ['English', 'Burmese']) {
+      const tree = visualFixture(asset.id, language).render(), c = exploreCopy.getExploreCopy(language);
+      assert.equal(tree.find(node => node.type === 'img').props.alt, asset.description[language === 'English' ? 'en' : 'my']);
+      assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === (asset.category === 'recognition' ? c.illustrativeIcon : c.exampleScreen)));
+    }
+  }
+  const fixture = visualFixture('translate-languages-v1');
+  fixture.render().find(node => node.type === 'img').props.onError();
+  assert.ok(fixture.render().some(node => node.props.role === 'status'));
+  const css = fs.readFileSync('app/assistant/parent-chat.css', 'utf8');
+  assert.ok(css.includes('.explore-visual-example-screen > img { width: 100%'));
 });

@@ -2,7 +2,7 @@ import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { parseGuide, type ExploreResult, type ExploreDevice } from "./explore";
 import { exploreResources } from "./explore-sources";
-import { matchExploreVisual } from "./explore-visual-matching";
+import { validExploreVisualId } from "./explore-visual-matching";
 import { MAX_SNAPSHOT_BYTES, type SavedSnapshot } from "./explore-saved";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const validSavedId = (id: unknown): id is string => typeof id === "string" && uuid.test(id);
@@ -31,7 +31,7 @@ export function parseSavedSnapshot(value: unknown): SavedSnapshot | null {
   if (!guide || guide.kind !== "guide") return null;
   return { version: 1, id: s.id, language: s.language, generatedAt: s.generatedAt, device: s.device,
     guide: { ...guide, sources: s.guide.sources.map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt })),
-      steps: guide.steps.map((step, index) => ({ ...step, visualId: s.guide.steps[index].visualId === matchExploreVisual(step.action ?? "none", { application: step.application ?? "other", device: s.device }) ? s.guide.steps[index].visualId : null })) } };
+      steps: guide.steps.map((step, index) => ({ ...step, visualId: validExploreVisualId(s.guide.steps[index].visualId, step.action ?? "none", { application: step.application ?? "other", device: s.device, visualIntent: step.visualIntent }) })) } };
 }
 export function verifySavedGuide(value: unknown, profile: string): SavedSnapshot | null {
   if (!value || typeof value !== "object") return null;

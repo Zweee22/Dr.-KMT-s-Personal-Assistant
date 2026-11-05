@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="220" viewBox="0 0 320 220" role="img" aria-labelledby="title desc">
+<title id="title">Illustrative translation icon</title><desc id="desc">Two original speech bubbles represent translation, not the official Google Translate logo.</desc>
+<rect x="6" y="6" width="308" height="208" rx="30" fill="#edf5ff"/>
+<path d="M142 69h115a17 17 0 0 1 17 17v79a17 17 0 0 1-17 17h-14v22l-34-22h-67a17 17 0 0 1-17-17V86a17 17 0 0 1 17-17Z" fill="#fff" stroke="#174a87" stroke-width="5"/>
+<path d="M57 23h115a17 17 0 0 1 17 17v79a17 17 0 0 1-17 17h-67l-34 22v-22H57a17 17 0 0 1-17-17V40a17 17 0 0 1 17-17Z" fill="#174a87"/>
+<text x="113" y="105" text-anchor="middle" fill="white" font-family="Arial,sans-serif" font-size="72" font-weight="bold">A</text>
+<text x="229" y="151" text-anchor="middle" fill="#174a87" font-family="sans-serif" font-size="54">文</text>
+</svg>

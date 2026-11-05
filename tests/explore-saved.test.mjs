@@ -94,3 +94,21 @@ test('streamed request rejects excessive payload and migration keeps browser wri
   const api = fs.readFileSync('app/api/companion/explore/saved/route.ts', 'utf8');
   assert.ok(!/openai|admit_companion_ai_message/i.test(api));
 });
+
+test('legacy signed envelopes verify unchanged and saved IDs survive newly preferred visuals', () => {
+  const e = envelope();
+  assert.equal(e.snapshot.guide.steps[0].visualIntent, undefined);
+  const rawBefore = JSON.stringify(e);
+  assert.ok(saved.verifySavedGuide(e, 'owned')); assert.equal(JSON.stringify(e), rawBefore);
+  const generic = visuals.exploreVisuals.find(asset => asset.id === 'action-tap-v1');
+  const semantic = visuals.exploreVisuals.find(asset => asset.id === 'translate-languages-v1');
+  const context = { application: 'google-translate', device: 'unknown', visualIntent: 'select-languages' };
+  assert.equal(matching.matchExploreVisual('tap', context), semantic.id);
+  assert.equal(matching.validExploreVisualId(generic.id, 'tap', context), generic.id);
+  const snapshot = { ...e.snapshot, device: 'unknown', guide: { ...content, steps: [{ ...content.steps[0], action: 'tap', application: 'google-translate', visualIntent: 'select-languages', visualId: generic.id }] } };
+  assert.equal(saved.parseSavedSnapshot(snapshot).guide.steps[0].visualId, generic.id);
+  assert.equal(saved.parseSavedSnapshot({ ...snapshot, guide: { ...snapshot.guide, steps: [{ ...snapshot.guide.steps[0], visualId: semantic.id }] } }).guide.steps[0].visualId, semantic.id);
+  assert.equal(saved.parseSavedSnapshot({ ...snapshot, guide: { ...snapshot.guide, steps: [{ ...snapshot.guide.steps[0], visualIntent: 'none', visualId: semantic.id }] } }).guide.steps[0].visualId, null);
+  // No new semantic match is attached to a legacy guide without intent metadata.
+  assert.equal(saved.parseSavedSnapshot(e.snapshot).guide.steps[0].visualId, 'action-search-v1');
+});

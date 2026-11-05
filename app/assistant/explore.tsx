@@ -55,7 +55,7 @@ export default function Explore({ language, active, onHome }: {
       if (request.current !== controller || controller.signal.aborted) return;
       const steps = content.steps.map((step, i) => {
         const candidate = getExploreVisual(data.steps[i].visualId);
-        return { ...step, visualId: candidate && candidate.action === step.action ? candidate.id : null };
+        return { ...step, visualId: candidate && (candidate.visualIntent ? candidate.visualIntent === step.visualIntent && candidate.application === step.application && candidate.compatibleActions?.includes(step.action ?? "none") : candidate.action === step.action) ? candidate.id : null };
       });
       setSaveEnvelope(data.saveEnvelope ?? null); setSavedId(null); setContentLanguage(data.saveEnvelope?.snapshot.language ?? language ?? "en"); setHistorical(false); setSavedMessage("");
       setClarifications(combined); setResult({ ...content, steps, sources: data.sources }); setIndex(0); setFinished(false); setAnswer(""); focus();

@@ -1,7 +1,7 @@
-import { visualActions, type VisualAction, type VisualApplication } from "./explore-visuals";
+import { visualActions, visualApplications, visualIntents, type VisualIntent, type VisualAction, type VisualApplication } from "./explore-visuals";
 export type ExploreDevice = "unknown" | "iphone" | "android";
 export type ExploreRequest = { task: string; device: ExploreDevice; country: string; clarification: string };
-export type GuideStep = { heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; application?: VisualApplication; visualId?: string | null };
+export type GuideStep = { heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null };
 export type GuideContent = { kind: "guide" | "clarification" | "unavailable"; title: string; notice: string; legacyNotice?: boolean; question: string; steps: GuideStep[] };
 export type ExploreSource = { id: string; label: string; url: string; checkedAt: string };
 export type ExploreResult = GuideContent & { sources: ExploreSource[] };
@@ -12,8 +12,8 @@ export const guideSchema = {
     kind: { type: "string", enum: ["guide", "clarification", "unavailable"] },
     title: { type: "string" }, notice: { type: "string" }, question: { type: "string" },
     steps: { type: "array", items: { type: "object", additionalProperties: false,
-      properties: { safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: ["google-maps", "grab", "other"] } },
-      required: ["heading", "instruction", "sourceIds", "action", "application", "safetyNote"] } },
+      properties: { safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: visualApplications }, visualIntent: { type: "string", enum: visualIntents } },
+      required: ["heading", "instruction", "sourceIds", "action", "application", "safetyNote", "visualIntent"] } },
   }, required: ["kind", "title", "notice", "question", "steps"],
 } as const;
 
@@ -41,11 +41,11 @@ export function parseGuide(value: unknown, allowedSourceIds: readonly string[] =
     if (!step || !plain(step.heading, 180) || !plain(step.instruction, 700) || !Array.isArray(step.sourceIds)
       || step.sourceIds.length > 4 || !step.sourceIds.every((id: unknown) => typeof id === "string" && allowedSourceIds.includes(id))) return null;
     const validAction = visualActions.includes(step.action);
-    const validApplication = ["google-maps", "grab", "other"].includes(step.application);
+    const validApplication = visualApplications.includes(step.application);
     const action = validAction && validApplication ? step.action : "none";
     const application = validApplication ? step.application : "other";
     if (step.safetyNote !== undefined && !plain(step.safetyNote, 500, true)) return null;
-    steps.push({ action, application, safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)] });
+    steps.push({ action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)] });
   }
   return { legacyNotice: v.legacyNotice === true || v.steps.some(step => typeof step.safetyNote !== "string"), kind: v.kind as GuideContent["kind"], title: v.title.trim(), notice: v.notice.trim(), question: v.question.trim(), steps };
 }
@@ -65,7 +65,7 @@ export function visualMetadataIssues(value: unknown) {
   (value as GuideContent).steps.forEach((step, index) => {
     for (const field of ["action", "application"] as const) {
       const entry = step?.[field];
-      const valid = field === "action" ? visualActions.includes(entry as VisualAction) : ["google-maps", "grab", "other"].includes(entry as string);
+      const valid = field === "action" ? visualActions.includes(entry as VisualAction) : visualApplications.includes(entry as VisualApplication);
       if (!valid) issues.push({ step: index + 1, field, reason: entry === undefined || entry === null ? "missing" : "invalid" });
     }
   });
