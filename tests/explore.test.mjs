@@ -345,7 +345,7 @@ test('starting page has one question, no configuration form, and suggestions bef
   const f=ui({language}), c=exploreCopy.getExploreCopy(language);let tree=f.render();
   const html=renderToStaticMarkup(React.createElement('div',null,tree[0]));
   assert.equal(tree.filter(n=>n.type==='h2').length,1);assert.ok(html.includes(c.heading));
-  assert.ok(!html.includes(c.question));assert.ok(!html.includes(c.context));
+  assert.ok(!html.includes(c.question));assert.ok(!/Phone and location details|ဖုန်းနှင့် နေရာအချက်အလက်/.test(html));
   assert.ok(!tree.some(n=>['select','details'].includes(n.type)));assert.ok(!tree.some(n=>['explore-device','explore-country'].includes(n.props.id)));
   const input=tree.find(n=>n.props.id==='explore-task');assert.equal(input.props['aria-labelledby'],'howto-title');
   for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,label))<tree.indexOf(button(tree,c.show)));
@@ -391,4 +391,37 @@ test('manual save is explicit, remains on completion, and reopening starts at st
   assert.ok(tree.some(node => node.props.children === 'Open Maps'));
   assert.equal(f.requests.at(-1).options.method, 'GET');
   assert.equal(f.requests.filter(request => request.url === '/api/companion/explore').length, 1);
+});
+
+
+test('unknown device goes directly to generation with device-neutral policy and no invented device context', async () => {
+  for (const language of ['English', 'Burmese']) {
+    const neutral = { ...content, steps: [{ heading: 'Find a place', instruction: 'Open your maps app and search for the place.', sourceIds: [], action: 'search', application: 'google-maps', safetyNote: '' }] };
+    const f = endpoint({ language, sources: [], content: neutral });
+    const response = await f.post({ ...input, device: 'unknown' });
+    const body = await response.json();
+    assert.equal(response.status, 200); assert.equal(body.kind, 'guide');
+    assert.equal(body.steps[0].visualId, 'action-search-v1'); assert.deepEqual(body.sources, []);
+    assert.equal(JSON.parse(f.calls[0].input).device, 'unknown');
+    assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
+    const policy = f.calls[0].instructions;
+    assert.ok(policy.includes('Proceed directly to a guide whenever safe, useful device-neutral instructions are possible'));
+    assert.ok(policy.includes('An unknown device is not by itself a reason to ask a question'));
+    assert.ok(policy.includes('Do not assume iPhone, Android'));
+    assert.ok(!policy.includes('For phone app tasks, ask which device when unknown'));
+  }
+});
+
+test('essential OS clarification remains available and explicit answers retain device-specific retrieval context', async () => {
+  const question = { kind: 'clarification', title: 'Phone settings', notice: '', question: 'Are you using an iPhone or Android?', steps: [] };
+  const first = endpoint({ sources: [], content: question });
+  const response = await first.post({ ...input, task: 'How do I find my exact OS version in Settings?', device: 'unknown' });
+  assert.equal((await response.json()).kind, 'clarification');
+  assert.ok(first.calls[0].instructions.includes('only if it materially changes the instructions and a safe actionable device-neutral guide is not possible'));
+  for (const [answer, expected] of [['I use an iPhone', 'iphone'], ['I use Android', 'android']]) {
+    let device;
+    const next = endpoint({ inspectInput: value => { device = value.device; } });
+    assert.equal((await next.post({ ...input, device: 'unknown', clarification: answer })).status, 200);
+    assert.equal(device, expected); assert.equal(JSON.parse(next.calls[0].input).device, expected);
+  }
 });
