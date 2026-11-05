@@ -34,6 +34,7 @@ function experience({ history = [], draft = '', language } = {}) {
   const requests = [], windowEvents = {}, documentEvents = {};
   const browserHistory = { state: null, pushState(value) { this.state = value; }, replaceState(value) { this.state = value; }, back() { this.state = null; windowEvents.popstate?.({ state: null }); } };
   const component = load('app/assistant/assistant-client.tsx', {
+    '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } },
     react: h.react, './explore': { default: 'explore' }, '@/lib/explore': explore, '@/lib/explore-copy': exploreCopy, 'next/link': { default: 'a' }, '@/lib/companion-history-scroll': { restorePrependedScroll() {} },
     '@/app/companion-logo': { default: 'logo' }, '@/lib/companion-image-client': { prepareCompanionChatImage: async value => value },
     '@/lib/companion-image-limits': { IMAGE_PAYLOAD_BYTES: 2 * 1024 * 1024 }, './voice-input': { default: 'voice-input' }, './companion-logout': { default: 'options' },
@@ -231,4 +232,22 @@ test('Home to Explore starts a fresh task, while chat return preserves the guide
  tree.find(n=>n.type==='explore').props.onHome();tree=f.render();
  tree.find(n=>n.type==='learner-home').props.onExplore();tree=f.render();
  assert.notEqual(tree.find(n=>n.type==='explore').key,first);
+});
+
+test('Explore and guide chatbot handoff survive tab visibility and pageshow without changing the mounted guide key', () => {
+  const f = experience();
+  f.render().find(node => node.type === 'learner-home').props.onExplore();
+  let tree = f.render(); [...f.effects].forEach(effect => effect());
+  const key = tree.find(node => node.type === 'explore').key;
+  f.documentEvents.visibilitychange(); f.windowEvents.pageshow();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  assert.equal(tree.find(node => node.type === 'explore').key, key);
+  tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  tree = f.render(); [...f.effects].forEach(effect => effect());
+  f.documentEvents.visibilitychange(); f.windowEvents.pageshow();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'chat');
+  tree.find(node => node.props.className === 'learning-home-link').props.onClick();
+  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  assert.equal(tree.find(node => node.type === 'explore').key, key);
+  assert.equal(f.requests.filter(request => request.url === '/api/companion/explore').length, 0);
 });

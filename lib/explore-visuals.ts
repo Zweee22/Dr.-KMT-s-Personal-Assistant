@@ -42,7 +42,17 @@ const translateExamples: readonly VisualAsset[] = [
   status: "active", permission: "established", origin: "Original Care Companion SVGs informed by three user-provided tutorial references; no reference pixels or Google logo reproduced.",
   reuseBasis: "Project-original illustrative artwork; not authentic Google product icons or screenshots.", attribution: "Care Companion illustrative example",
   reviewedBy: "Implementation review; learner comprehension review pending", reviewedOn: "2026-11-05", reviewDue: "2027-02-05" } as VisualAsset));
-export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples];
+const officialTranslateIcon: VisualAsset = {
+  id: "google-translate-official-v1", category: "recognition", visualIntent: "open-app", compatibleActions: ["none", "tap"], kind: "app-icon",
+  path: "/explore-visuals/google-translate-official-v1.webp", width: 256, height: 256, action: "none", application: "google-translate",
+  device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null, status: "active", permission: "established",
+  origin: "https://www.gstatic.com/marketing-cms/df/f8/bb8f34744545a14b8a800ad7845a/translate-logo.webp (linked as Translate logo by https://translate.google.com/about/)",
+  reuseBasis: "Google Brand Resource Center guidance: school projects and educational teaching materials; thesis-prototype instructional recognition only. Unchanged original bytes and proportions; no endorsement, promotional branding or broader reuse authorization. See docs/Explore_Visual_Refinements.md.",
+  attribution: "Google Translate icon © Google. Used for educational identification.",
+  reviewedBy: "Official source and Google educational/school-project guidance review; not individual written approval", reviewedOn: "2026-11-05", reviewDue: "2027-02-05",
+  description: { en: "Google Translate app icon: a blue G overlapping a translation character. Look for the app named Google Translate.", my: "Google Translate အက်ပ်အိုင်ကွန်ဖြစ်သည်။ အပြာရောင် G နှင့် ဘာသာပြန်အက္ခရာပုံ ပါရှိသည်။ Google Translate ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။" },
+};
+export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon];
 export function getExploreVisual(id: unknown): VisualAsset | null {
   if (typeof id !== "string") return null;
   return exploreVisuals.find(asset => asset.id === id && asset.status === "active" && asset.permission === "established" && asset.reviewedOn <= new Date().toISOString().slice(0, 10) && asset.reviewDue >= new Date().toISOString().slice(0, 10)) ?? null;

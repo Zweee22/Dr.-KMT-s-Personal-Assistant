@@ -1,3 +1,4 @@
+import { exploreSessionScope } from "@/lib/explore-session-server";
 import { createHash } from "node:crypto";
 import type { Metadata, Viewport } from "next";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
@@ -18,7 +19,7 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
   const { pairingId } = await params;
   const access = await resolveCompanionAccess(null, pairingId);
   if (access.ok && access.mode === "end-user") {
-    return <AssistantClient learnerProgressId={createHash("sha256").update(`card-game-v1:${access.profile.id}`).digest("hex")} mode="end-user" profileLanguage={access.profile.language} profileName={access.profile.preferred_name || access.profile.name || "there"} />;
+    return <AssistantClient key={exploreSessionScope(access.profile.id, access.user.id)} exploreScope={exploreSessionScope(access.profile.id, access.user.id)} learnerProgressId={createHash("sha256").update(`card-game-v1:${access.profile.id}`).digest("hex")} mode="end-user" profileLanguage={access.profile.language} profileName={access.profile.preferred_name || access.profile.name || "there"} />;
   }
 
   return (

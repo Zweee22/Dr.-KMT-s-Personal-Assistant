@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
+import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
 import ExploreVisual from "./explore-visual";
 import { getExploreVisual } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 
-export default function Explore({ language, active, onHome }: {
-  onHome: () => void; language?: string | null; active: boolean;
+export default function Explore({ language, active, onHome, scope }: {
+  scope?: string; onHome: () => void; language?: string | null; active: boolean;
 }) {
   const c = getExploreCopy(language);
   const [task, setTask] = useState("");
@@ -38,6 +39,7 @@ export default function Explore({ language, active, onHome }: {
     const combined = clarification ? `${clarifications}\n${clarification}`.trim() : "";
     if (combined.length > 1000) { setError(c.input); return; }
     const controller = new AbortController(); request.current = controller;
+    clearActiveGuide();
     setTask(nextTask); setBusy(true); setError("");
     try {
       const response = await fetch("/api/companion/explore", { method: "POST", credentials: "same-origin", cache: "no-store",
@@ -119,11 +121,46 @@ export default function Explore({ language, active, onHome }: {
     finally { if (savedRequest.current === controller) { savedRequest.current = null; setSavedBusy(false); } }
   }
   function backToExplore() {
+    clearActiveGuide();
     setResult(null); setIndex(0); setFinished(false); setSavedId(null); setSaveEnvelope(null); setHistorical(false); setSavedMessage(""); setError(""); focus();
   }
+  const [resumeChecked, setResumeChecked] = useState(false);
+  const [resumeError, setResumeError] = useState(false);
+  const [resumeAttempt, setResumeAttempt] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const stored = scope ? readActiveGuide(scope) : null;
+    if (!stored) { Promise.resolve().then(() => { if (!controller.signal.aborted) setResumeChecked(true); }); return () => controller.abort(); }
+    void (async () => {
+      try {
+        const response = await fetch("/api/companion/explore/active", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, envelope: stored.envelope }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) });
+        if (controller.signal.aborted) return;
+        if (!response.ok) { if ([400, 401, 403].includes(response.status)) { clearActiveGuide(); return; } throw new Error("Resume unavailable"); }
+        const data = await response.json();
+        const snapshot = data.snapshot as SavedSnapshot;
+        const parsed = parseGuide(snapshot.guide, snapshot.guide.sources.map(source => source.id));
+        if (!parsed || parsed.kind !== "guide" || stored.index >= parsed.steps.length) { clearActiveGuide(); return; }
+        if (controller.signal.aborted) return;
+        setResult({ ...parsed, sources: snapshot.guide.sources, steps: parsed.steps.map((step, i) => ({ ...step, visualId: snapshot.guide.steps[i].visualId })) });
+        setSaveEnvelope(data.saveEnvelope); setSavedId(stored.savedId); setContentLanguage(snapshot.language); setHistorical(stored.historical);
+        setIndex(stored.index); setFinished(stored.finished); focus();
+      } catch { if (!controller.signal.aborted) setResumeError(true); /* Keep the entry for validation retry, never regeneration. */ }
+      finally { if (!controller.signal.aborted) setResumeChecked(true); }
+    })();
+    return () => controller.abort();
+  }, [scope, resumeAttempt]);
+  useEffect(() => {
+    if (!resumeChecked || !scope || result?.kind !== "guide" || !saveEnvelope) return;
+    writeActiveGuide({ scope, envelope: saveEnvelope, index, finished, savedId, historical, updatedAt: Date.now() });
+  }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
   const step = result?.steps[index];
+  if (scope && (!resumeChecked || resumeError)) return <section className="explore-guide" aria-busy={!resumeChecked}>
+    <p role={resumeError ? "alert" : "status"}>{resumeError ? c.resumeUnavailable : c.restoringGuide}</p>
+    {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
+    <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
+  </section>;
   return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
-    <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={onHome}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
+    <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
     <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>
     {!result && <>
       <form onSubmit={event => { event.preventDefault(); void generate(); }}>

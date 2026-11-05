@@ -3,10 +3,10 @@
 <rect x="4" y="4" width="632" height="492" rx="26" fill="#14181f" stroke="#7d8da4" stroke-width="4"/>
 <text x="32" y="54" fill="#fff" font-family="Arial,sans-serif" font-size="30">Translation · Example</text>
 <rect x="28" y="86" width="584" height="164" rx="20" fill="#242930"/>
-<text x="54" y="128" fill="#fff" font-family="sans-serif" font-size="26">Your words / မူရင်းစာ</text>
+<text x="54" y="128" fill="#fff" font-family="sans-serif" font-size="26">Your words</text>
 <path d="M54 170h365M54 211h240" stroke="#e2e8f0" stroke-width="14" stroke-linecap="round"/>
 <path d="M264 270h112m-12-10 12 10-12 10" fill="none" stroke="#b8d5ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="28" y="290" width="584" height="174" rx="20" fill="#203550"/>
-<text x="54" y="336" fill="#cde3ff" font-family="sans-serif" font-size="26">Translation / ဘာသာပြန်စာ</text>
+<text x="54" y="336" fill="#cde3ff" font-family="sans-serif" font-size="26">Translation</text>
 <path d="M54 380h430M54 424h280" stroke="#cde3ff" stroke-width="14" stroke-linecap="round"/>
 </svg>

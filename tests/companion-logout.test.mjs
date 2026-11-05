@@ -54,18 +54,18 @@ test('provider signout failures cannot leave cookies published after release', a
 });
 function uiFixture(response, props) {
   const listeners = new Map(), cleanups = [];
-  let focused = 0;
+  let focused = 0, cleared = 0;
   const inside = {}, outside = {};
   const refs = [{ current: { showModal() { shown++; }, close() { closed++; } } }, { current: { focus() { focused++; } } }, { current: false }, { current: { open: true, contains: target => target === inside } }];
   let index = 0, state = 0, shown = 0, closed = 0; const errors = [], calls = [], redirects = [];
   const jsx = (type, props) => ({ type, props });
-  const component = load('app/assistant/companion-logout.tsx', { react: { useEffect: effect => cleanups.push(effect()), useRef: () => refs[index++], useState: () => { const n = state++; return [n === 0 ? false : '', v => { if (n === 1) errors.push(v); }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' } }, {
+  const component = load('app/assistant/companion-logout.tsx', { '@/lib/explore-session': { clearActiveGuide() { cleared++; } }, react: { useEffect: effect => cleanups.push(effect()), useRef: () => refs[index++], useState: () => { const n = state++; return [n === 0 ? false : '', v => { if (n === 1) errors.push(v); }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' } }, {
     document: { addEventListener: (type, listener) => listeners.set(type, listener), removeEventListener: (type, listener) => { assert.equal(listeners.get(type), listener); listeners.delete(type); } },
     fetch: async (...args) => { calls.push(args); return response; }, window: { location: { pathname: '/companion/' + 'A'.repeat(43), replace: path => redirects.push(path) } },
   });
   function elements(n) { return n && typeof n === 'object' ? [n, ...[n.props?.children].flat(Infinity).flatMap(elements)] : []; }
   const nodes = elements(component.default(props)), buttons = nodes.filter(n => n.type === 'button');
-  return { buttons, nodes, errors, calls, redirects, listeners, cleanups, inside, outside, menu: refs[3].current, focused: () => focused, shown: () => shown, closed: () => closed };
+  return { cleared: () => cleared, buttons, nodes, errors, calls, redirects, listeners, cleanups, inside, outside, menu: refs[3].current, focused: () => focused, shown: () => shown, closed: () => closed };
 }
 test('confirmation cancel sends no request; confirmed success returns to the same safe pairing route', async () => {
   const f = uiFixture(Response.json({ ok: true }));
@@ -76,7 +76,7 @@ test('confirmation cancel sends no request; confirmed success returns to the sam
   f.buttons[0].props.onClick(); assert.equal(f.shown(), 1); f.buttons[1].props.onClick(); assert.equal(f.closed(), 1); assert.equal(f.calls.length, 0);
   f.buttons[2].props.onClick(); f.buttons[2].props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(f.calls.length, 1); assert.equal(f.calls[0][0], '/api/companion/logout'); assert.equal(f.calls[0][1].body, undefined); assert.equal(f.calls[0][1].credentials, 'same-origin');
-  assert.deepEqual(f.redirects, ['/companion/' + 'A'.repeat(43)]);
+  assert.deepEqual(f.redirects, ['/companion/' + 'A'.repeat(43)]); assert.equal(f.cleared(), 1);
 });
 test('non-JSON or unsuccessful logout retains Companion and gives only a generic error', async () => {
   for (const response of [new Response('<html>failure</html>', { status: 503 }), Response.json({ error: 'internal detail' }, { status: 400 }), Response.json({ ok: false })]) {

@@ -4,9 +4,9 @@
 <text x="32" y="54" fill="#fff" font-family="Arial,sans-serif" font-size="30">Translation · Example</text>
 <rect x="28" y="90" width="246" height="104" rx="20" fill="#253246" stroke="#b8d5ff" stroke-width="3"/>
 <rect x="366" y="90" width="246" height="104" rx="20" fill="#253246" stroke="#b8d5ff" stroke-width="3"/>
-<g fill="#fff" font-family="sans-serif" text-anchor="middle"><text x="151" y="130" font-size="27">From / မူရင်း</text><text x="151" y="169" font-size="22">Choose / ရွေးရန်</text><text x="489" y="130" font-size="27">To / ပြန်ဆိုရန်</text><text x="489" y="169" font-size="22">Choose / ရွေးရန်</text></g>
+<g fill="#fff" font-family="sans-serif" text-anchor="middle"><text x="151" y="130" font-size="27">From</text><text x="151" y="169" font-size="22">Choose language</text><text x="489" y="130" font-size="27">To</text><text x="489" y="169" font-size="22">Choose language</text></g>
 <path d="M292 125h53m-10-10 10 10-10 10m10 25h-53m10-10-10 10 10 10" fill="none" stroke="#b8d5ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="28" y="226" width="584" height="172" rx="20" fill="#242930"/>
-<text x="54" y="272" fill="#fff" font-family="Arial,sans-serif" font-size="26">Your words / မူရင်းစာ</text>
+<text x="54" y="272" fill="#fff" font-family="Arial,sans-serif" font-size="26">Your words</text>
 <path d="M54 313h385M54 347h265" stroke="#8b98a8" stroke-width="12" stroke-linecap="round"/>
 </svg>

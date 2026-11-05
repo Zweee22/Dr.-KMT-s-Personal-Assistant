@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -97,7 +98,7 @@ function nodes(node) { return node && typeof node === 'object' ? [node, ...[node
 function ui({ language, replies = [result] } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
   const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, onHelp: (...args) => help.push(args) })); };
@@ -253,7 +254,9 @@ test('Explore mobile rules retain touch targets, large instructions and non-over
   assert.ok(css.includes('min-height: 3.5rem'));
   assert.ok(css.includes('.learning-chat-dock { flex-shrink: 0;'));
   assert.ok(css.includes('[data-learner-view="explore"] .learning-chat-dock button { background: white;'));
-  assert.ok(css.includes('width: 100px; max-width: 100%; height: auto'));
+  assert.ok(css.includes('.explore-visual-frame { box-sizing: border-box; width: 100%'));
+  assert.ok(css.includes('object-fit: contain'));
+  assert.ok(css.includes('max-width: 24rem; aspect-ratio: 4 / 3'));
   assert.ok(css.includes('prefers-reduced-motion: reduce'));
   const f = ui(), tree = f.render();
   assert.equal(tree.find(node => node.props.id === 'explore-task').props.rows, 2);
@@ -429,7 +432,7 @@ test('essential OS clarification remains available and explicit answers retain d
 test('Translate semantic visuals match intent independently of step order with unknown device', () => {
   const now = new Date('2026-11-05');
   const context = { application: 'google-translate', device: 'unknown' };
-  for (const [intent, action, expected] of [['view-text-translation', 'none', 'translate-result-v1'], ['open-app', 'none', 'translate-recognition-v1'], ['select-languages', 'tap', 'translate-languages-v1']]) {
+  for (const [intent, action, expected] of [['view-text-translation', 'none', 'translate-result-v1'], ['open-app', 'none', 'google-translate-official-v1'], ['select-languages', 'tap', 'translate-languages-v1']]) {
     assert.equal(matching.matchExploreVisual(action, { ...context, visualIntent: intent }, undefined, now), expected);
     assert.equal(matching.matchExploreVisual(action, { ...context, device: 'android', visualIntent: intent }, undefined, now), expected);
     assert.equal(matching.matchExploreVisual(action, { ...context, device: 'iphone', visualIntent: intent }, undefined, now), expected);
@@ -463,7 +466,7 @@ test('Translate metadata is validated; backend selects local IDs without changin
   const f = endpoint({ sources: [], content: { ...content, steps } });
   const response = await f.post({ ...input, task: 'How do I use Google Translate?', device: 'unknown' });
   const body = await response.json();
-  assert.deepEqual(body.steps.map(step => step.visualId), ['translate-recognition-v1', 'translate-languages-v1', 'translate-result-v1']);
+  assert.deepEqual(body.steps.map(step => step.visualId), ['google-translate-official-v1', 'translate-languages-v1', 'translate-result-v1']);
   assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']); assert.deepEqual(body.sources, []);
   assert.ok(f.calls[0].instructions.includes('camera/photo/document/conversation modes'));
   assert.ok(guide.guideSchema.properties.steps.items.required.includes('visualIntent'));
@@ -473,7 +476,7 @@ test('Translate metadata is validated; backend selects local IDs without changin
 });
 
 test('three original Stage A SVGs are static examples with localized descriptions and explicit notices', () => {
-  const examples = visuals.exploreVisuals.filter(asset => asset.application === 'google-translate');
+  const examples = visuals.exploreVisuals.filter(asset => asset.application === 'google-translate' && asset.kind !== 'app-icon');
   assert.equal(examples.length, 3);
   assert.deepEqual([...examples.map(asset => asset.category)], ['recognition', 'interface', 'outcome']);
   for (const asset of examples) {
@@ -491,5 +494,34 @@ test('three original Stage A SVGs are static examples with localized description
   fixture.render().find(node => node.type === 'img').props.onError();
   assert.ok(fixture.render().some(node => node.props.role === 'status'));
   const css = fs.readFileSync('app/assistant/parent-chat.css', 'utf8');
-  assert.ok(css.includes('.explore-visual-example-screen > img { width: 100%'));
+  assert.ok(css.includes('.explore-visual-example-screen .explore-visual-frame > img'));
+  assert.ok(css.includes('object-fit: contain')); assert.ok(css.includes('aspect-ratio: 4 / 3'));
+});
+
+test('official Translate recognition has recorded provenance, untouched proportions and illustrative fallback', () => {
+  const asset = visuals.exploreVisuals.find(asset => asset.id === 'google-translate-official-v1');
+  assert.equal(createHash('sha256').update(fs.readFileSync(`public${asset.path}`)).digest('hex'), 'b55fbb70535283c647b2df4682a2777d09ccf779b4c5260f464b796fe7ebc4bf');
+  assert.equal(asset.kind, 'app-icon'); assert.equal(asset.width, 256); assert.equal(asset.height, 256);
+  assert.ok(asset.origin.includes('https://www.gstatic.com/')); assert.ok(asset.reuseBasis.includes('thesis-prototype'));
+  assert.equal(asset.visualIntent, 'open-app'); assert.equal(asset.application, 'google-translate');
+  const context = { application: 'google-translate', device: 'unknown', visualIntent: 'open-app' };
+  assert.equal(matching.matchExploreVisual('none', context), asset.id);
+  assert.equal(matching.matchExploreVisual('none', context, visuals.exploreVisuals.map(item => item.id === asset.id ? { ...item, permission: 'pending' } : item)), 'translate-recognition-v1');
+  const tree = visualFixture(asset.id, 'Burmese').render();
+  assert.ok(tree.some(node => node.props.className === 'explore-visual-frame'));
+  assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === asset.attribution));
+  assert.ok(/[က-အ]/u.test(tree.find(node => node.type === 'img').props.alt));
+});
+
+test('example artwork is English-only while Burmese interface descriptions and notices remain available', () => {
+  for (const id of ['translate-languages-v1', 'translate-result-v1']) {
+    const asset = visuals.getExploreVisual(id);
+    const svg = fs.readFileSync(`public${asset.path}`, 'utf8');
+    assert.ok(!/[\u1000-\u109f\uaa60-\uaa7f\ua9e0-\ua9ff]/u.test(svg));
+    const tree = visualFixture(id, 'Burmese').render();
+    assert.ok(/[က-အ]/u.test(tree.find(node => node.type === 'img').props.alt));
+    assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === exploreCopy.getExploreCopy('Burmese').exampleScreen));
+    assert.ok(tree.some(node => node.props.className === 'explore-visual-frame'));
+  }
+  assert.equal(visualFixture('missing-asset').render().length, 0);
 });

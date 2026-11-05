@@ -14,7 +14,7 @@ function load(file, deps, extra = {}) {
   vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, document: { addEventListener() {}, removeEventListener() {}, hidden: false, getElementById: () => null }, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
-const imageDeps = { '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
+const imageDeps = { '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } }, '@/lib/explore-session-server': { exploreSessionScope: (profile, user) => createHash('sha256').update(JSON.stringify(['explore-session-v1', profile, user])).digest('hex') }, '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
 imageDeps['@/lib/companion-time'] = load('lib/companion-time.ts', { 'server-only': {} });
 imageDeps['@/lib/companion-history'] = load('lib/companion-history.ts', { 'server-only': {} });
 imageDeps['@/lib/companion-history-scroll'] = load('lib/companion-history-scroll.ts', {});
@@ -118,7 +118,7 @@ test('parent rendering requires the exact active pairing row and exposes no inte
   const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
   const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
   assert.equal(result.type, Chat);
-  assert.deepEqual(Object.keys(result.props).sort(), ['learnerProgressId','mode','profileLanguage','profileName']);
+  assert.deepEqual(Object.keys(result.props).sort(), ['exploreScope','learnerProgressId','mode','profileLanguage','profileName']);
   assert.equal(result.props.mode, 'end-user');
   assert.match(result.props.learnerProgressId, /^[a-f0-9]{64}$/);
   assert.notEqual(result.props.learnerProgressId, 'profile-a');

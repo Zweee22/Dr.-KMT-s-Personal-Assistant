@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clearActiveGuide } from "@/lib/explore-session";
 import Link from "next/link";
 
 export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, language }: { iconOnly?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
@@ -38,6 +39,7 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
       const response = await fetch("/api/companion/logout", { method: "POST", cache: "no-store", credentials: "same-origin" });
       if (!response.ok || !response.headers.get("content-type")?.includes("application/json")
           || (await response.json()).ok !== true) throw new Error("Logout unavailable.");
+      clearActiveGuide();
       const path = window.location.pathname;
       window.location.replace(/^\/companion\/[A-Za-z0-9_-]{43}$/.test(path) ? path : "/");
       return;
