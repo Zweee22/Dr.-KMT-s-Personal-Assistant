@@ -2,7 +2,7 @@ export const visualActions = ["tap", "swipe", "type", "search", "go-back", "none
 export type VisualAction = typeof visualActions[number];
 export const visualApplications = ["google-maps", "grab", "google-translate", "other"] as const;
 export type VisualApplication = typeof visualApplications[number];
-export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation"] as const;
+export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation", "enter-destination", "review-route"] as const;
 export type VisualIntent = typeof visualIntents[number];
 export type VisualAsset = {
   id: string; category: "action" | "recognition" | "interface" | "outcome"; visualIntent?: Exclude<VisualIntent, "none">; compatibleActions?: readonly VisualAction[]; kind: "illustration" | "app-icon" | "screenshot" | "example-screen"; path: string;
@@ -52,7 +52,21 @@ const officialTranslateIcon: VisualAsset = {
   reviewedBy: "Official source and Google educational/school-project guidance review; not individual written approval", reviewedOn: "2026-11-05", reviewDue: "2027-02-05",
   description: { en: "Google Translate app icon: a blue G overlapping a translation character. Look for the app named Google Translate.", my: "Google Translate အက်ပ်အိုင်ကွန်ဖြစ်သည်။ အပြာရောင် G နှင့် ဘာသာပြန်အက္ခရာပုံ ပါရှိသည်။ Google Translate ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။" },
 };
-export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon];
+// Approved candidate bytes are preserved; these are generated examples, not screenshots.
+const mapsExamples: readonly VisualAsset[] = [
+  { id: "maps-destination-entry-v1", category: "interface", visualIntent: "enter-destination", compatibleActions: ["search", "type", "tap"],
+    kind: "example-screen", path: "/explore-visuals/maps-destination-entry-v1.png", width: 1448, height: 1086, action: "search",
+    origin: "Built-in image generation from owner-provided iPhone Search bar.jpg reference; approved maps-destination-search-candidate-v2.png copied unchanged. See docs/Explore_Google_Maps_Visuals.md.",
+    description: { en: "Illustrative Google Maps destination search. A large Search here field with search and microphone symbols appears above a fictional map. It does not show your location or exact app layout.", my: "Google Maps နေရာရှာဖွေခြင်း နမူနာပုံဖြစ်သည်။ နမူနာမြေပုံအပေါ်တွင် Search here အကွက်ကြီးနှင့် ရှာဖွေရန်၊ အသံဖြင့်ပြောရန် ပုံများကို ပြထားသည်။ သင့်တည်နေရာ သို့မဟုတ် အက်ပ်ပုံစံအတိအကျ မဟုတ်ပါ။" } },
+  { id: "maps-route-overview-v1", category: "outcome", visualIntent: "review-route", compatibleActions: ["none", "tap"],
+    kind: "example-screen", path: "/explore-visuals/maps-route-overview-v1.png", width: 1448, height: 1086, action: "none",
+    origin: "Built-in image generation from owner-provided iPhone Direction.jpg and Mode of travel.jpg references; approved maps-route-overview-candidate-v3.png copied unchanged. Two separate before/after states. See docs/Explore_Google_Maps_Visuals.md.",
+    description: { en: "Two separate example states: first a fictional destination with Directions; after tapping Directions, travel-mode choices and a fictional route appear. These are not one simultaneous app screen, a real route, or proof that navigation has started.", my: "နမူနာအခြေအနေနှစ်ခုကို ပြထားသည်။ ပထမတွင် နမူနာနေရာနှင့် Directions ခလုတ်ကို ပြသည်။ Directions ကို နှိပ်ပြီးမှ သွားလာမှုပုံစံရွေးချယ်မှုများနှင့် နမူနာလမ်းကြောင်းကို ပြသည်။ တစ်ချိန်တည်းပေါ်သော မျက်နှာပြင်တစ်ခု မဟုတ်ပါ။ လမ်းကြောင်းအမှန် သို့မဟုတ် လမ်းညွှန်မှုစတင်ပြီးကြောင်း အတည်ပြုချက် မဟုတ်ပါ။" } },
+].map(asset => ({ ...asset, application: "google-maps", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
+  status: "active", permission: "established", reuseBasis: "Owner approved these generated, fictional example illustrations for the thesis MVP on 2026-11-06. No real map tiles or personal locations deliberately composited. Not authentic Google screenshots, official artwork or a blanket trademark license; provenance and limitations in docs/Explore_Google_Maps_Visuals.md.",
+  attribution: "Care Companion AI-generated Google Maps learning example; not an official screenshot.", reviewedBy: "Owner approved Destination Search v2 and Route Overview v3 for MVP integration on 2026-11-06; implementation provenance review",
+  reviewedOn: "2026-11-06", reviewDue: "2027-02-06" } as VisualAsset));
+export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon, ...mapsExamples];
 export function getExploreVisual(id: unknown): VisualAsset | null {
   if (typeof id !== "string") return null;
   return exploreVisuals.find(asset => asset.id === id && asset.status === "active" && asset.permission === "established" && asset.reviewedOn <= new Date().toISOString().slice(0, 10) && asset.reviewDue >= new Date().toISOString().slice(0, 10)) ?? null;

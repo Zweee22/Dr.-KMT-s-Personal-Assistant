@@ -112,3 +112,21 @@ test('legacy signed envelopes verify unchanged and saved IDs survive newly prefe
   // No new semantic match is attached to a legacy guide without intent metadata.
   assert.equal(saved.parseSavedSnapshot(e.snapshot).guide.steps[0].visualId, 'action-search-v1');
 });
+
+test('Maps saved IDs survive normalization while legacy signatures and generic visuals remain unchanged', () => {
+ const legacy = envelope(), unchanged = JSON.stringify(legacy);
+ assert.ok(saved.verifySavedGuide(legacy, 'owned')); assert.equal(JSON.stringify(legacy), unchanged);
+ assert.equal(saved.parseSavedSnapshot(legacy.snapshot).guide.steps[0].visualId, 'action-search-v1');
+ const step = { ...content.steps[0], application: 'google-maps', visualIntent: 'enter-destination', visualId: 'maps-destination-entry-v1' };
+ const signed = saved.issueSavedGuide({ ...content, steps: [step] }, 'owned', 'my', 'unknown');
+ assert.ok(saved.verifySavedGuide(signed, 'owned'));
+ assert.equal(saved.parseSavedSnapshot(signed.snapshot).guide.steps[0].visualId, step.visualId);
+ const generic = { ...signed.snapshot, guide: { ...content, steps: [{ ...step, visualId: 'action-search-v1' }] } };
+ assert.equal(saved.parseSavedSnapshot(generic).guide.steps[0].visualId, 'action-search-v1');
+ const missingIntent = { ...signed.snapshot, guide: { ...content, steps: [{ ...step, visualIntent: undefined }] } };
+ assert.equal(saved.parseSavedSnapshot(missingIntent).guide.steps[0].visualId, null);
+ const asset = visuals.exploreVisuals.find(item => item.id === step.visualId), originalStatus = asset.status;
+ try { asset.status = 'withdrawn'; assert.equal(saved.parseSavedSnapshot(signed.snapshot).guide.steps[0].visualId, null); }
+ finally { asset.status = originalStatus; }
+ assert.equal(saved.parseSavedSnapshot({ ...signed.snapshot, guide: { ...content, steps: [{ ...step, visualId: 'missing-image-id' }] } }).guide.steps[0].visualId, null);
+});

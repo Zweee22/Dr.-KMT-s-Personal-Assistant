@@ -525,3 +525,63 @@ test('example artwork is English-only while Burmese interface descriptions and n
   }
   assert.equal(visualFixture('missing-asset').render().length, 0);
 });
+
+test('approved Maps PNGs preserve candidate bytes, proportions, approval and localized example notices', () => {
+  const expected = {
+    'maps-destination-entry-v1': '092e98c86eec847693a0099b568a2204f0098d9e338845f4b5ff374c4523f310',
+    'maps-route-overview-v1': '32b9123e62cf6b59f0924fc53bd47ff787fe6dc0a01907be86487d57483f8e5c',
+  };
+  for (const [id, hash] of Object.entries(expected)) {
+    const asset = visuals.exploreVisuals.find(item => item.id === id), bytes = fs.readFileSync(`public${asset.path}`);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), hash);
+    assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
+    assert.equal(bytes.readUInt32BE(16), asset.width); assert.equal(bytes.readUInt32BE(20), asset.height);
+    assert.equal(asset.width * 3, asset.height * 4); assert.equal(asset.kind, 'example-screen');
+    assert.equal(asset.application, 'google-maps'); assert.equal(asset.device, 'any');
+    assert.ok(asset.reviewedBy.includes('Owner approved')); assert.ok(asset.origin.includes('candidate-v'));
+    for (const language of ['English', 'Burmese']) {
+      const tree = visualFixture(id, language).render();
+      assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === exploreCopy.getExploreCopy(language).exampleScreen));
+      assert.equal(tree.find(node => node.type === 'img').props.alt, asset.description[language === 'English' ? 'en' : 'my']);
+    }
+  }
+  assert.ok(visuals.exploreVisuals.find(asset => asset.id === 'maps-route-overview-v1').description.en.includes('Two separate example states'));
+});
+
+test('Maps intent/action matching is exact, device-neutral, reordered and isolated from other applications', () => {
+  const now = new Date('2026-11-06');
+  for (const device of ['unknown', 'iphone', 'android']) {
+    for (const action of ['search', 'type', 'tap']) assert.equal(matching.matchExploreVisual(action, { application: 'google-maps', device, visualIntent: 'enter-destination' }, undefined, now), 'maps-destination-entry-v1');
+    for (const action of ['none', 'tap']) assert.equal(matching.matchExploreVisual(action, { application: 'google-maps', device, visualIntent: 'review-route' }, undefined, now), 'maps-route-overview-v1');
+  }
+  for (const application of ['grab', 'google-translate', 'other']) {
+    assert.equal(matching.matchExploreVisual('search', { application, device: 'unknown', visualIntent: 'enter-destination' }, undefined, now), 'action-search-v1');
+    assert.equal(matching.matchExploreVisual('none', { application, device: 'unknown', visualIntent: 'review-route' }, undefined, now), null);
+  }
+  for (const visualIntent of ['none', 'open-app', 'location-settings', undefined]) assert.equal(matching.matchExploreVisual('none', { application: 'google-maps', device: 'unknown', visualIntent }, undefined, now), null);
+  assert.equal(matching.matchExploreVisual('none', { application: 'google-maps', device: 'unknown', visualIntent: 'enter-destination' }, undefined, now), null);
+  assert.equal(matching.matchExploreVisual('type', { application: 'google-maps', device: 'unknown', visualIntent: 'review-route' }, undefined, now), 'action-type-v1');
+  for (const id of ['maps-route-overview-v1', 'maps-destination-entry-v1']) {
+    const asset = visuals.exploreVisuals.find(item => item.id === id), action = asset.compatibleActions[0];
+    const context = { application: 'google-maps', device: 'unknown', visualIntent: asset.visualIntent };
+    for (const patch of [{status:'withdrawn'}, {permission:'pending'}, {reviewDue:'2026-11-05'}, {device:'iphone'}, {appVersion:'specific'}, {interfaceLanguage:'en'}]) assert.equal(matching.validExploreVisualId(id, action, context, [{ ...asset, ...patch }], now), null);
+  }
+});
+
+test('dynamic Maps steps receive only appropriate local visuals without new AI admission or hardcoded sequence', async () => {
+  const steps = [
+    { heading: 'Review a route', instruction: 'Review your route and travel choices after choosing Directions.', action: 'none', application: 'google-maps', visualIntent: 'review-route', sourceIds: [], safetyNote: '' },
+    { heading: 'Open Maps', instruction: 'Open Google Maps.', action: 'none', application: 'google-maps', visualIntent: 'open-app', sourceIds: [], safetyNote: '' },
+    { heading: 'Find a place', instruction: 'Enter your destination in the search field.', action: 'search', application: 'google-maps', visualIntent: 'enter-destination', sourceIds: [], safetyNote: '' },
+    { heading: 'Stay safe', instruction: 'Stop before looking at your phone.', action: 'none', application: 'google-maps', visualIntent: 'none', sourceIds: [], safetyNote: 'Stay aware of your surroundings.' },
+  ];
+  const f = endpoint({ sources: [], content: { ...content, steps } });
+  const response = await f.post({ ...input, device: 'unknown' }); const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(body.steps.map(step => step.visualId), ['maps-route-overview-v1', null, 'maps-destination-entry-v1', null]);
+  assert.deepEqual(f.events, ['auth','admit','sources','model']);
+  assert.ok(f.calls[0].instructions.includes('TWO SEPARATE before/after states'));
+  assert.ok(f.calls[0].instructions.includes('never simultaneously'));
+  assert.ok(f.calls[0].instructions.includes('location-permission/OS settings'));
+  assert.ok(guide.guideSchema.properties.steps.items.properties.visualIntent.enum.includes('enter-destination'));
+});
