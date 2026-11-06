@@ -1,11 +1,8 @@
 import "server-only";
-import { exploreVisuals, type VisualAsset, type VisualAction, type VisualApplication, type VisualIntent } from "./explore-visuals";
+import { exploreVisuals, isExploreVisualCompatible, type VisualAsset, type VisualAction, type VisualApplication, type VisualIntent } from "./explore-visuals";
 export type VisualContext = { application: VisualApplication; device: "iphone" | "android" | "unknown"; visualIntent?: VisualIntent; interfaceLanguage?: string; appVersion?: string; osVersion?: string; country?: string };
 export function eligibleExploreVisual(asset: VisualAsset, action: VisualAction, context: VisualContext, now = new Date()): boolean {
-  const semantics = asset.visualIntent
-    ? asset.application !== "any" && asset.application === context.application && asset.visualIntent === context.visualIntent && !!asset.compatibleActions?.includes(action)
-    : action !== "none" && asset.action === action;
-  return semantics && asset.status === "active" && asset.permission === "established"
+  return isExploreVisualCompatible(asset, action, context.application, context.visualIntent) && asset.status === "active" && asset.permission === "established"
     && asset.path.startsWith("/explore-visuals/") && !asset.path.includes("..")
     && !!asset.reviewedBy && !!asset.origin && !!asset.reuseBasis && !!asset.attribution
     && asset.reviewedOn <= now.toISOString().slice(0, 10) && asset.reviewDue >= now.toISOString().slice(0, 10)
@@ -31,10 +28,6 @@ export function matchExploreVisual(action: VisualAction, context: VisualContext,
 // New generation is deliberately conservative. Saved IDs still use the original
 // eligibility check above, so this selection policy never rewrites legacy guides.
 export function matchGeneratedExploreVisual(action: VisualAction, context: VisualContext, assets: readonly VisualAsset[] = exploreVisuals, now = new Date()): string | null {
-  if (context.application === "google-maps" && (
-    (context.visualIntent === "enter-destination" && action !== "search" && action !== "type")
-    || (context.visualIntent === "review-route" && action !== "none")
-  )) return null;
   const id = matchExploreVisual(action, context, assets, now);
   const asset = assets.find(item => item.id === id);
   // A generic finger does not identify a real app control. Keep generic search,

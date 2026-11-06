@@ -5,7 +5,7 @@ import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explor
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
 import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
 import ExploreVisual from "./explore-visual";
-import { getExploreVisual } from "@/lib/explore-visuals";
+import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 
@@ -51,13 +51,13 @@ export default function Explore({ language, active, onHome, scope }: {
       // Validate the response before rendering; sources always originate from the server registry.
       if (!Array.isArray(data.sources) || data.sources.length > 4 || !data.sources.every((source: Record<string, unknown>) =>
         typeof source.id === "string" && typeof source.label === "string" && typeof source.checkedAt === "string"
-        && typeof source.url === "string" && /^https:\/\/(support\.google\.com|support\.apple\.com)\//.test(source.url))) throw new Error(c.error);
+        && typeof source.url === "string" && (/^https:\/\/(support\.google\.com|support\.apple\.com)\//.test(source.url) || (source.id === "payment-safety-ftc" && source.url === "https://consumer.ftc.gov/articles/online-shopping")))) throw new Error(c.error);
       const content = parseGuide(data, data.sources.map((source: { id: string }) => source.id));
       if (!content) throw new Error(c.error);
       if (request.current !== controller || controller.signal.aborted) return;
       const steps = content.steps.map((step, i) => {
         const candidate = getExploreVisual(data.steps[i].visualId);
-        return { ...step, visualId: candidate && (candidate.visualIntent ? candidate.visualIntent === step.visualIntent && candidate.application === step.application && candidate.compatibleActions?.includes(step.action ?? "none") : candidate.action === step.action) ? candidate.id : null };
+        return { ...step, visualId: candidate && isExploreVisualCompatible(candidate, step.action ?? "none", step.application ?? "other", step.visualIntent) ? candidate.id : null };
       });
       setSaveEnvelope(data.saveEnvelope ?? null); setSavedId(null); setContentLanguage(data.saveEnvelope?.snapshot.language ?? language ?? "en"); setHistorical(false); setSavedMessage("");
       setClarifications(combined); setResult({ ...content, steps, sources: data.sources }); setIndex(0); setFinished(false); setAnswer(""); focus();
@@ -154,6 +154,7 @@ export default function Explore({ language, active, onHome, scope }: {
     writeActiveGuide({ scope, envelope: saveEnvelope, index, finished, savedId, historical, updatedAt: Date.now() });
   }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
   const step = result?.steps[index];
+  const guideUnchecked = result?.kind === "guide" && result.sources.length === 0;
   if (scope && (!resumeChecked || resumeError)) return <section className="explore-guide" aria-busy={!resumeChecked}>
     <p role={resumeError ? "alert" : "status"}>{resumeError ? c.resumeUnavailable : c.restoringGuide}</p>
     {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
@@ -197,6 +198,7 @@ export default function Explore({ language, active, onHome, scope }: {
         {(savedId || saveEnvelope) && <button type="button" className="explore-secondary" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button>}
       </div>
       {historical && <p className="explore-note">{c.historical}</p>}
+      {guideUnchecked && <p className="explore-note">{c.briefUnchecked}</p>}
       {finished ? <div role="status" className="explore-step"><h3>{c.end}</h3><p>{c.endNote}</p><button type="button" className="explore-secondary" onClick={() => move(result.steps.length - 1)}>{c.review}</button></div>
         : <article lang={contentLanguage ?? undefined} className="explore-step" aria-labelledby="current-step-heading">
           <p className="explore-counter" aria-live="polite">{c.step} {index + 1} {c.of} {result.steps.length}</p>
@@ -204,7 +206,7 @@ export default function Explore({ language, active, onHome, scope }: {
           <ExploreVisual key={`${index}:${step.visualId || "none"}`} id={step.visualId} language={contentLanguage ?? language} />
           <p className="explore-instruction">{step.instruction}</p>
           {step.safetyNote && <p className="explore-safety">{step.safetyNote}</p>}
-          {!step.sourceIds.length && <p className="explore-note">{c.briefUnchecked}</p>}
+          {!guideUnchecked && !step.sourceIds.length && <p className="explore-note">{step.visualIntent === "open-app" && step.application !== "other" ? c.briefLimit : c.briefUnchecked}</p>}
           {active && <StepListen key={`${index}:${step.heading}`} title={step.heading} instruction={step.instruction} safetyNote={step.safetyNote} language={contentLanguage ?? language} active={active} />}
           <div className="explore-pagination"><button type="button" disabled={index === 0} onClick={() => move(index - 1)}>{c.previous}</button><button type="button" className="explore-primary" onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }}>{index === result.steps.length - 1 ? c.finish : c.next}</button></div>
         </article>}

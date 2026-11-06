@@ -148,3 +148,20 @@ test('new reliability notes and curated source metadata survive existing signed 
   assert.equal(reopened.guide.steps[1].safetyNote, guarded.steps[1].safetyNote);
   assert.equal(reopened.guide.sources[0].checkedAt, '2026-11-06T12:00:00Z');
 });
+
+test('shared route illustration intents reopen through the existing signed snapshot format', () => {
+  for (const visualIntent of ['get-directions', 'select-travel-mode', 'review-route']) {
+    const generated = { ...content, steps: [{ ...content.steps[0], action: 'tap', application: 'google-maps', visualIntent, visualId: 'maps-route-overview-v1' }] };
+    const signed = saved.issueSavedGuide(generated, 'owned', 'en', 'unknown');
+    const original = JSON.stringify(signed);
+    assert.ok(saved.verifySavedGuide(signed, 'owned'));
+    assert.equal(saved.parseSavedSnapshot(signed.snapshot).guide.steps[0].visualId, 'maps-route-overview-v1');
+    assert.equal(JSON.stringify(signed), original);
+    const asset = visuals.exploreVisuals.find(asset => asset.id === 'maps-route-overview-v1'), status = asset.status;
+    try {
+      asset.status = 'withdrawn';
+      assert.equal(saved.parseSavedSnapshot(signed.snapshot).guide.steps[0].visualId, null);
+      assert.ok(saved.verifySavedGuide(signed, 'owned')); // no snapshot rewrite/resign
+    } finally { asset.status = status; }
+  }
+});

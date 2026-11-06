@@ -641,11 +641,12 @@ test('payment security wording survives unchanged URL validation; protocol strin
   for (const rule of ['without URL-like strings', 'does not prove a seller is trustworthy', 'before retrying to avoid duplicates', 'Do not repeat advice between instruction and safetyNote', 'not required for every map search', 'multiple applications, use application=other and visualIntent=none', 'selecting a result alone does not mean reviewing route options', 'closing step that merely restates completion']) assert.ok(prompt.includes(rule), rule);
 });
 
-test('new generation rejects premature Maps selection and unhelpful gestures without changing saved eligibility', () => {
+test('new generation reuses compatible Maps controls without changing saved eligibility', () => {
   const maps = { application: 'google-maps', device: 'unknown' };
   const now = new Date('2026-11-06');
-  for (const action of ['tap', 'none']) assert.equal(matching.matchGeneratedExploreVisual(action, { ...maps, visualIntent: 'enter-destination' }, undefined, now), null);
-  assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'review-route' }, undefined, now), null);
+  assert.equal(matching.matchGeneratedExploreVisual('none', { ...maps, visualIntent: 'enter-destination' }, undefined, now), null);
+  assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'enter-destination' }, undefined, now), 'maps-destination-entry-v1');
+  assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'review-route' }, undefined, now), 'maps-route-overview-v1');
   assert.equal(matching.matchGeneratedExploreVisual('none', { ...maps, visualIntent: 'review-route' }, undefined, now), 'maps-route-overview-v1');
   assert.equal(matching.matchGeneratedExploreVisual('search', { ...maps, visualIntent: 'enter-destination' }, undefined, now), 'maps-destination-entry-v1');
   assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'none' }, undefined, now), null);
@@ -785,4 +786,97 @@ test('Explore scope supports unfamiliar digital learning and reuses unavailable 
   assert.ok(constitution.includes('Answer factual questions directly'));
   assert.ok(constitution.includes('natural social and supportive conversation'));
   assert.ok(!constitution.includes('outside Explore’s'));
+});
+
+
+test('Directions, mode selection and review share the approved route visual with unchanged eligibility controls', async () => {
+  const now = new Date('2026-11-06');
+  for (const device of ['iphone', 'android', 'unknown']) for (const intent of ['get-directions', 'select-travel-mode', 'review-route']) for (const action of ['tap', 'none']) {
+    const context = { application: 'google-maps', device, visualIntent: intent };
+    assert.equal(matching.matchGeneratedExploreVisual(action, context, undefined, now), 'maps-route-overview-v1');
+    assert.equal(matching.validExploreVisualId('maps-route-overview-v1', action, context, undefined, now), 'maps-route-overview-v1');
+    const original = visuals.exploreVisuals.find(asset => asset.id === 'maps-route-overview-v1');
+    for (const patch of [{ status: 'withdrawn' }, { permission: 'pending' }, { reviewDue: '2026-11-05' }, { device: 'ipad' }]) assert.equal(matching.matchGeneratedExploreVisual(action, context, [{ ...original, ...patch }], now), null);
+  }
+  for (const intent of ['none', 'start-navigation', 'select-languages']) assert.equal(matching.matchGeneratedExploreVisual('tap', { application: 'google-maps', device: 'unknown', visualIntent: intent }, undefined, now), null);
+  for (const application of ['grab', 'google-translate', 'other']) assert.equal(matching.matchGeneratedExploreVisual('tap', { application, device: 'unknown', visualIntent: 'get-directions' }, undefined, now), null);
+  const steps = [
+    { heading: 'Choose mode', instruction: 'Choose the travel mode you want.', action: 'tap', application: 'google-maps', visualIntent: 'select-travel-mode', sourceIds: [], safetyNote: '' },
+    { heading: 'Choose a result', instruction: 'Choose a destination from the results.', action: 'tap', application: 'google-maps', visualIntent: 'none', sourceIds: [], safetyNote: '' },
+    { heading: 'Directions', instruction: 'Open Directions for the chosen destination.', action: 'tap', application: 'google-maps', visualIntent: 'get-directions', sourceIds: [], safetyNote: '' },
+    { heading: 'Review and start', instruction: 'Review the route, then start navigation if appropriate.', action: 'tap', application: 'google-maps', visualIntent: 'review-route', sourceIds: [], safetyNote: '' },
+    { heading: 'Start', instruction: 'Start following navigation.', action: 'tap', application: 'google-maps', visualIntent: 'start-navigation', sourceIds: [], safetyNote: '' },
+  ];
+  const f = endpoint({ sources: [], content: { ...content, steps } });
+  const response = await (await f.post({ ...input, device: 'unknown' })).json();
+  assert.deepEqual(response.steps.map(s => s.visualId), ['maps-route-overview-v1', null, 'maps-route-overview-v1', 'maps-route-overview-v1', null]);
+  assert.equal(f.calls.length, 1);
+  for (const rule of ['get-directions', 'select-travel-mode', 'start-navigation', 'does not show the Start button', 'never simultaneously']) assert.ok(f.calls[0].instructions.includes(rule));
+});
+
+test('navigation-only warnings move intact to navigation, preserving distinct safety and financial notes', () => {
+  for (const warning of ['Watch traffic and stay aware of your surroundings while walking.', 'လမ်းလျှောက်စဉ် ပတ်ဝန်းကျင်နှင့် ယာဉ်ကို သတိပြုပါ။']) {
+    const generated = { ...content, steps: [
+      { heading: 'Open Maps', instruction: 'Open Maps.', application: 'google-maps', visualIntent: 'open-app', sourceIds: [], safetyNote: warning },
+      { heading: 'Directions', instruction: 'Start planning a route with Directions.', application: 'google-maps', visualIntent: 'get-directions', sourceIds: [], safetyNote: warning },
+      { heading: 'Navigate', instruction: 'Follow navigation.', application: 'google-maps', visualIntent: 'start-navigation', sourceIds: [], safetyNote: warning },
+    ] };
+    const moved = reliability.placeNavigationWarnings(generated);
+    assert.equal(moved.steps[0].safetyNote, ''); assert.equal(moved.steps[1].safetyNote, '');
+    assert.equal(moved.steps[2].safetyNote, warning); assert.equal(generated.steps[0].safetyNote, warning);
+    const noTarget = reliability.placeNavigationWarnings({ ...generated, steps: generated.steps.slice(0, 2) });
+    assert.equal(noTarget.steps[0].safetyNote, warning);
+    const mixed = { ...generated, steps: [{ ...generated.steps[0], safetyNote: 'Watch traffic. Never share payment codes.' }, generated.steps[2]] };
+    assert.equal(reliability.placeNavigationWarnings(mixed).steps[0].safetyNote, mixed.steps[0].safetyNote);
+    const full = { ...generated, steps: [generated.steps[0], { ...generated.steps[2], safetyNote: 's'.repeat(500) }] };
+    assert.equal(reliability.placeNavigationWarnings(full).steps[0].safetyNote, warning);
+  }
+});
+
+test('verification notices distinguish routine uncited steps from wholly unchecked guides and unsupported instructions', async () => {
+  for (const language of ['English', 'Burmese']) {
+    const c = exploreCopy.getExploreCopy(language);
+    const steps = [
+      { ...content.steps[0], action: 'none', application: 'google-maps', visualIntent: 'open-app', sourceIds: [], safetyNote: '' },
+      { ...content.steps[1], action: 'none', application: 'other', visualIntent: 'none', sourceIds: [], safetyNote: 'Keep this important warning.' },
+      { ...content.steps[1], sourceIds: ['maps-iphone'], safetyNote: '' },
+    ];
+    const f = ui({ language, replies: [{ ...result, steps }] }); submitSuggested(f, c.maps); await tick();
+    let tree = f.render(); assert.ok(tree.some(n => n.type === 'p' && n.props.children === c.briefLimit));
+    assert.ok(!tree.some(n => n.type === 'p' && n.props.children === c.briefUnchecked));
+    button(tree, c.next).props.onClick(); tree = f.render();
+    assert.ok(tree.some(n => n.type === 'p' && n.props.children === c.briefUnchecked));
+    assert.ok(tree.some(n => n.props.children === 'Keep this important warning.'));
+    const unchecked = ui({ language, replies: [{ ...result, sources: [], steps: steps.slice(0, 2) }] });
+    submitSuggested(unchecked, c.maps); await tick(); tree = unchecked.render();
+    const count = () => tree.filter(n => n.type === 'p' && n.props.children === c.briefUnchecked).length;
+    assert.equal(count(), 1);
+    assert.ok(!nodes(tree.find(n => n.type === 'article')).some(n => n.props.children === c.briefUnchecked));
+    button(tree, c.next).props.onClick(); tree = unchecked.render(); assert.equal(count(), 1);
+    assert.ok(tree.some(n => n.props.children === 'Keep this important warning.'));
+  }
+});
+
+
+test('compatible Maps intents survive the actual client guide-rendering path', async () => {
+  const steps = ['get-directions', 'select-travel-mode', 'review-route'].map(visualIntent => ({ heading: visualIntent, instruction: 'Use the control described in this step.', sourceIds: [], safetyNote: '', action: 'tap', application: 'google-maps', visualIntent, visualId: 'maps-route-overview-v1' }));
+  const f = ui({ replies: [{ ...result, steps }] }); submitSuggested(f, 'Use Google Maps'); await tick();
+  for (let i = 0; i < steps.length; i++) {
+    const tree = f.render();
+    assert.equal(tree.find(n => n.type === 'explore-visual').props.id, 'maps-route-overview-v1');
+    if (i < steps.length - 1) button(tree, 'Next Step').props.onClick();
+  }
+  const asset = visuals.exploreVisuals.find(a => a.id === 'maps-route-overview-v1');
+  assert.equal(visuals.isExploreVisualCompatible({ ...asset, application: 'any' }, 'tap', 'google-maps', 'get-directions'), false);
+});
+
+test('existing financial source renders without accepting arbitrary new hosts or URLs', async () => {
+  const ftc = { id: 'payment-safety-ftc', label: 'FTC — Online shopping safety (US guidance)', url: 'https://consumer.ftc.gov/articles/online-shopping', checkedAt: '2026-11-06T10:00:00Z' };
+  const reply = { ...result, sources: [ftc], steps: [{ heading: 'Check before paying', instruction: 'Review the total and seller before paying.', sourceIds: [ftc.id], safetyNote: 'Keep this financial safeguard.', action: 'none', application: 'other', visualIntent: 'none' }] };
+  const f = ui({ replies: [reply] }); submitSuggested(f, 'Use Google Maps'); await tick();
+  assert.ok(f.render().some(n => n.props.children === 'Keep this financial safeguard.'));
+  for (const url of ['https://consumer.ftc.gov/other-page', 'https://attacker.test/articles/online-shopping']) {
+    const bad = ui({ replies: [{ ...reply, sources: [{ ...ftc, url }] }] }); submitSuggested(bad, 'Use Google Maps'); await tick();
+    assert.ok(!bad.render().some(n => n.type === 'article'));
+  }
 });

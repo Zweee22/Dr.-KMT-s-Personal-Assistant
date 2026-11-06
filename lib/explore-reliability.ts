@@ -39,8 +39,32 @@ export function unsupportedCompletionClaim(text: string): boolean {
 export function unsupportedRetryClaim(text: string): boolean {
   return /(?:^|[.!?]\s+|\n)(?:only\s+)?(?:try\s+to\s+)?(?:pay|retry|try)\b[^.!?\n]{0,90}\b(?:if|when)\s+(?:you\s+)?(?:do not|don't|cannot|can't)\s+(?:see|find|receive)\b/i.test(text);
 }
+// Move only clearly navigation-related notes from app/setup controls to an
+// actual navigation step. Preserve the complete warning; do not summarize it.
+export function placeNavigationWarnings(guide: GuideContent): GuideContent {
+  const isMaps = (step: GuideContent['steps'][number]) => step.application === 'google-maps';
+  const explicitTarget = guide.steps.findIndex(step => isMaps(step) && step.visualIntent === 'start-navigation');
+  const target = explicitTarget >= 0 ? explicitTarget : guide.steps.findIndex(step => isMaps(step) && !['open-app', 'enter-destination', 'get-directions', 'select-travel-mode'].includes(step.visualIntent ?? '') && ( /\b(?:start|begin|follow)\b.{0,45}\b(?:navigation|directions|route|walk)\b/i.test(`${step.heading} ${step.instruction}`)
+    || /လမ်းညွှန်.*စတင်|လမ်းလျှောက်.*စတင်|လမ်းညွှန်ချက်.*လိုက်/u.test(`${step.heading} ${step.instruction}`)));
+  if (target < 0) return guide;
+  const steps = guide.steps.map(step => ({ ...step }));
+  for (let i = 0; i < steps.length; i++) {
+    const step = steps[i], note = step.safetyNote?.trim();
+    if (i === target || !isMaps(step) || !['open-app', 'enter-destination', 'get-directions', 'select-travel-mode'].includes(step.visualIntent ?? '') || !note) continue;
+    const navigation = /\b(?:walking|traffic|crossing|crossings|roads?|sidewalks?|surroundings)\b|လမ်းလျှောက်|ယာဉ်|လမ်းကူး|ပတ်ဝန်းကျင်/iu.test(note);
+    const mixed = /\b(?:password|code|payment|pin|privacy|permission|location|gps|battery|charging|internet|wi-fi|settings)\b|စကားဝှက်|ငွေပေး|ခွင့်ပြု|ကိုယ်ရေး|တည်နေရာ|ဘက်ထရီ|အင်တာနက်|ဆက်တင်/u.test(note.toLowerCase());
+    if (!navigation || mixed) continue;
+    const existing = steps[target].safetyNote ?? '';
+    const combined = existing.includes(note) ? existing : [existing, note].filter(Boolean).join(' ');
+    if (combined.length > 500) continue; // leave the original visible rather than lose safety
+    steps[target].safetyNote = combined;
+    step.safetyNote = '';
+  }
+  return { ...guide, steps };
+}
 export function applyExploreReliability(guide: GuideContent, input: ExploreRequest, language: Language): GuideContent {
   if (guide.kind !== 'guide') return guide;
+  guide = placeNavigationWarnings(guide);
   if (consequentialKind(`${input.task} ${input.clarification}`) && guide.steps.some(step => unsupportedCompletionClaim(`${step.heading}\n${step.instruction}\n${step.safetyNote ?? ''}`) || unsupportedRetryClaim(`${step.instruction}\n${step.safetyNote ?? ''}`))) return { kind: 'unavailable', title: language === 'my' ? 'အခြေအနေကို ပြန်စစ်ပါ' : 'Please check the service status', notice: '', question: language === 'my' ? 'ဤနေရာမှ အောင်မြင်ပြီးကြောင်း အတည်မပြုနိုင်ပါ။ ဝန်ဆောင်မှု၏ တရားဝင်နည်းလမ်းဖြင့် အခြေအနေကို စစ်ပါ။' : 'We cannot confirm that this action succeeded. Check its status through the service’s official channel.', steps: [] };
   const guards = consequentialSafeguards(`${input.task} ${input.clarification}`, language);
   if (!guards) return guide;

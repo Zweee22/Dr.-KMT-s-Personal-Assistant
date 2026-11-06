@@ -2,10 +2,10 @@ export const visualActions = ["tap", "swipe", "type", "search", "go-back", "none
 export type VisualAction = typeof visualActions[number];
 export const visualApplications = ["google-maps", "grab", "google-translate", "other"] as const;
 export type VisualApplication = typeof visualApplications[number];
-export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation", "enter-destination", "review-route"] as const;
+export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation", "enter-destination", "get-directions", "select-travel-mode", "review-route", "start-navigation"] as const;
 export type VisualIntent = typeof visualIntents[number];
 export type VisualAsset = {
-  id: string; category: "action" | "recognition" | "interface" | "outcome"; visualIntent?: Exclude<VisualIntent, "none">; compatibleActions?: readonly VisualAction[]; kind: "illustration" | "app-icon" | "screenshot" | "example-screen"; path: string;
+  id: string; category: "action" | "recognition" | "interface" | "outcome"; visualIntent?: Exclude<VisualIntent, "none">; compatibleActions?: readonly VisualAction[]; compatibleIntents?: readonly Exclude<VisualIntent, "none">[]; kind: "illustration" | "app-icon" | "screenshot" | "example-screen"; path: string;
   width: number; height: number; action: VisualAction;
   application: VisualApplication | "any"; device: "iphone" | "android" | "any";
   interfaceLanguage: string | "any"; appVersion: string | null; osVersion: string | null; country: string | null;
@@ -14,6 +14,14 @@ export type VisualAsset = {
   reviewedBy: string; reviewedOn: string; reviewDue: string;
   description: { en: string; my: string };
 };
+// Shared by server selection, saved-reference checks and the client reader so
+// an approved secondary intent cannot be silently discarded during rendering.
+export function isExploreVisualCompatible(asset: VisualAsset, action: VisualAction, application: VisualApplication, intent?: VisualIntent): boolean {
+  const semantics = asset.visualIntent
+    ? asset.application !== 'any' && (asset.visualIntent === intent || (intent !== undefined && intent !== 'none' && !!asset.compatibleIntents?.includes(intent))) && !!asset.compatibleActions?.includes(action)
+    : action !== 'none' && asset.action === action;
+  return semantics && (asset.application === 'any' || asset.application === application);
+}
 const descriptions: Record<Exclude<VisualAction, "none">, VisualAsset["description"]> = {
   tap: { en: "Touch the screen once with one finger, then lift your finger.", my: "မျက်နှာပြင်ကို လက်တစ်ချောင်းဖြင့် တစ်ချက်ထိပြီး ပြန်လွှတ်ပါ။" },
   swipe: { en: "Keep one finger on the screen and slide it in the direction described in the step.", my: "လက်တစ်ချောင်းကို မျက်နှာပြင်ပေါ်တင်ပြီး အဆင့်တွင် ပြထားသောဘက်သို့ ရွှေ့ပါ။" },
@@ -58,7 +66,7 @@ const mapsExamples: readonly VisualAsset[] = [
     kind: "example-screen", path: "/explore-visuals/maps-destination-entry-v1.png", width: 1448, height: 1086, action: "search",
     origin: "Built-in image generation from owner-provided iPhone Search bar.jpg reference; approved maps-destination-search-candidate-v2.png copied unchanged. See docs/Explore_Google_Maps_Visuals.md.",
     description: { en: "Illustrative Google Maps destination search. A large Search here field with search and microphone symbols appears above a fictional map. It does not show your location or exact app layout.", my: "Google Maps နေရာရှာဖွေခြင်း နမူနာပုံဖြစ်သည်။ နမူနာမြေပုံအပေါ်တွင် Search here အကွက်ကြီးနှင့် ရှာဖွေရန်၊ အသံဖြင့်ပြောရန် ပုံများကို ပြထားသည်။ သင့်တည်နေရာ သို့မဟုတ် အက်ပ်ပုံစံအတိအကျ မဟုတ်ပါ။" } },
-  { id: "maps-route-overview-v1", category: "outcome", visualIntent: "review-route", compatibleActions: ["none", "tap"],
+  { id: "maps-route-overview-v1", category: "outcome", visualIntent: "review-route", compatibleIntents: ["get-directions", "select-travel-mode"], compatibleActions: ["none", "tap"],
     kind: "example-screen", path: "/explore-visuals/maps-route-overview-v1.png", width: 1448, height: 1086, action: "none",
     origin: "Built-in image generation from owner-provided iPhone Direction.jpg and Mode of travel.jpg references; approved maps-route-overview-candidate-v3.png copied unchanged. Two separate before/after states. See docs/Explore_Google_Maps_Visuals.md.",
     description: { en: "Two separate example states: first a fictional destination with Directions; after tapping Directions, travel-mode choices and a fictional route appear. These are not one simultaneous app screen, a real route, or proof that navigation has started.", my: "နမူနာအခြေအနေနှစ်ခုကို ပြထားသည်။ ပထမတွင် နမူနာနေရာနှင့် Directions ခလုတ်ကို ပြသည်။ Directions ကို နှိပ်ပြီးမှ သွားလာမှုပုံစံရွေးချယ်မှုများနှင့် နမူနာလမ်းကြောင်းကို ပြသည်။ တစ်ချိန်တည်းပေါ်သော မျက်နှာပြင်တစ်ခု မဟုတ်ပါ။ လမ်းကြောင်းအမှန် သို့မဟုတ် လမ်းညွှန်မှုစတင်ပြီးကြောင်း အတည်ပြုချက် မဟုတ်ပါ။" } },
