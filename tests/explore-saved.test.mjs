@@ -130,3 +130,21 @@ test('Maps saved IDs survive normalization while legacy signatures and generic v
  finally { asset.status = originalStatus; }
  assert.equal(saved.parseSavedSnapshot({ ...signed.snapshot, guide: { ...content, steps: [{ ...step, visualId: 'missing-image-id' }] } }).guide.steps[0].visualId, null);
 });
+
+
+test('new reliability notes and curated source metadata survive existing signed snapshots without regeneration', () => {
+  const reliability = load('lib/explore-reliability.ts');
+  const resource = sources.exploreResources.find(item => item.id === 'payment-safety-ftc');
+  const generated = { ...content, title: 'Pay online', steps: [
+    { heading: 'Review', instruction: 'Review the amount and recipient.', sourceIds: [resource.id], safetyNote: '', action: 'none', application: 'other', visualIntent: 'none', visualId: null },
+    { heading: 'Check', instruction: 'Check the service status.', sourceIds: [], safetyNote: '', action: 'none', application: 'other', visualIntent: 'none', visualId: null },
+  ], sources: [{ id: resource.id, label: resource.label, url: resource.url, checkedAt: '2026-11-06T12:00:00Z' }] };
+  const guarded = { ...reliability.applyExploreReliability(generated, { task: 'Pay online', device: 'unknown', country: '', clarification: '' }, 'my'), sources: generated.sources };
+  const envelope = saved.issueSavedGuide(guarded, 'owned', 'my', 'unknown');
+  assert.ok(saved.verifySavedGuide(envelope, 'owned'));
+  const reopened = saved.parseSavedSnapshot(envelope.snapshot);
+  assert.equal(reopened.version, 1); assert.equal(reopened.language, 'my');
+  assert.equal(reopened.guide.steps[0].safetyNote, guarded.steps[0].safetyNote);
+  assert.equal(reopened.guide.steps[1].safetyNote, guarded.steps[1].safetyNote);
+  assert.equal(reopened.guide.sources[0].checkedAt, '2026-11-06T12:00:00Z');
+});

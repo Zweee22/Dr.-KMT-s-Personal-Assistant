@@ -27,3 +27,17 @@ export function matchExploreVisual(action: VisualAction, context: VisualContext,
   const eligible = assets.filter(asset => eligibleExploreVisual(asset, action, context, now));
   return eligible.sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id))[0]?.id ?? null;
 }
+
+// New generation is deliberately conservative. Saved IDs still use the original
+// eligibility check above, so this selection policy never rewrites legacy guides.
+export function matchGeneratedExploreVisual(action: VisualAction, context: VisualContext, assets: readonly VisualAsset[] = exploreVisuals, now = new Date()): string | null {
+  if (context.application === "google-maps" && (
+    (context.visualIntent === "enter-destination" && action !== "search" && action !== "type")
+    || (context.visualIntent === "review-route" && action !== "none")
+  )) return null;
+  const id = matchExploreVisual(action, context, assets, now);
+  const asset = assets.find(item => item.id === id);
+  // A generic finger does not identify a real app control. Keep generic search,
+  // typing/swiping/back illustrations for unbranded tasks, but omit generic taps.
+  return asset?.category === "action" && (context.application !== "other" || action === "tap") ? null : id;
+}

@@ -19,7 +19,8 @@ const matching = load('lib/explore-visual-matching.ts', { 'server-only': {}, './
 const guide = load('lib/explore.ts', { './explore-visuals': visuals });
 const copy = load('lib/learner-copy.ts');
 const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
-const sourceModule = load('lib/explore-sources.ts', { 'server-only': {} });
+const reliability = load('lib/explore-reliability.ts');
+const sourceModule = load('lib/explore-sources.ts', { 'server-only': {}, './explore-reliability': reliability });
 const input = { task: 'How do I use Google Maps?', device: 'iphone', country: '', clarification: '' };
 const content = { kind: 'guide', title: 'Find a route', notice: 'Labels may vary.', question: '', steps: [
   { heading: 'Open Maps', instruction: 'Open Google Maps on your phone.', sourceIds: ['maps-iphone'] },
@@ -46,20 +47,21 @@ test('source retrieval uses fixed device-specific URLs and withholds failures or
     assert.equal((await sourceModule.retrieveExploreSources(input, new AbortController().signal, fetcher)).length, 0);
   }
   assert.equal(sourceModule.sourceCandidates({ ...input, task: 'https://127.0.0.1/secrets' }).length, 0);
-  assert.equal(sourceModule.sourceCandidates({ ...input, device: 'unknown' }).length, 0);
+  assert.equal(sourceModule.sourceCandidates({ ...input, device: 'unknown' }).length, 2);
   assert.equal(sourceModule.sourceCandidates({ ...input, task: 'ဝိုင်ဖိုင် ချိတ်မယ်', device: 'android' })[0].id, 'wifi-android');
 });
 
 function endpoint(options = {}) {
   const calls = [], events = [];
   const route = load('app/api/companion/explore/route.ts', {
+    '@/lib/explore-reliability': reliability,
     '@/lib/explore-saved-server': { issueSavedGuide: () => ({ snapshot: { language: 'en' }, signature: 'test' }) },
     openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.content ?? content) }; } }; } },
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => { events.push('auth'); return options.access ?? { ok: true, mode: 'end-user', profile: { id: 'owned', language: options.language, notes: 'PRIVATE' }, user: { id: 'learner' } }; } },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
     '@/lib/learner-copy': copy, '@/lib/explore': guide, '@/lib/explore-visual-matching': matching,
-    '@/lib/explore-sources': { retrieveExploreSources: async (args) => { events.push('sources'); options.inspectInput?.(args); return options.sources ?? [evidence]; } },
+    '@/lib/explore-sources': { applicableSourceIds: sourceModule.applicableSourceIds, evidenceForPrompt: sourceModule.evidenceForPrompt, retrieveExploreSources: async (args) => { events.push('sources'); options.inspectInput?.(args); return options.sources ?? [evidence]; } },
   }, { process: { env: { OPENAI_API_KEY: 'test' } } });
   return { calls, events, post: (body = input) => route.POST(new Request('http://localhost/api/companion/explore', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: typeof body === 'string' ? body : JSON.stringify(body) })) };
 }
@@ -87,7 +89,7 @@ test('endpoint uses strict structured output, preferred language, private-data e
 
 test('text-only guides and essential clarification work without fabricated sources', async () => {
   const f = endpoint({ sources: [], content: { ...content, steps: content.steps.map(step => ({ ...step, sourceIds: [] })) } });
-  const response = await f.post({ ...input, task: 'How do I prepare a shopping list?' });
+  const response = await f.post({ ...input, task: 'How do I create a shopping list on my phone?' });
   assert.equal(response.status, 200); assert.deepEqual((await response.json()).sources, []);
   const clarification = { kind: 'clarification', title: 'Book a Grab', notice: '', question: 'Which country or city?', steps: [] };
   assert.equal((await (await endpoint({ content: clarification }).post()).json()).kind, 'clarification');
@@ -217,7 +219,7 @@ test('Google Maps iPhone endpoint attaches only server-selected IDs, while unmat
   ] } }).post();
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.steps[0].visualId, null); assert.equal(body.steps[1].visualId, 'action-search-v1');
+  assert.equal(body.steps[0].visualId, null); assert.equal(body.steps[1].visualId, null);
   assert.ok(!JSON.stringify(body).includes('fake.test'));
 });
 
@@ -307,10 +309,10 @@ test('guide keeps safety visible without About or guide Help', async () => {
   assert.ok(draft.includes(raw.steps[0].safetyNote)); assert.ok(draft.includes(raw.steps[1].instruction)); assert.ok(draft.includes('Current step: 2'));
 });
 
-test('multi-action guidance requests a primary action rather than suppressing visuals', async () => {
+test('multi-action guidance retains a primary action but uncertain named-app visuals fall back to text', async () => {
   const f = endpoint({ content: { ...content, steps: [{ ...content.steps[1], instruction: 'Tap the search field, type a destination, and select a result.', action: 'search', application: 'google-maps', safetyNote: '' }] } });
   const body = await (await f.post()).json();
-  assert.equal(body.steps[0].visualId, 'action-search-v1');
+  assert.equal(body.steps[0].visualId, null);
   assert.ok(f.calls[0].instructions.includes('Never use none merely because the step contains multiple actions'));
   assert.ok(!f.calls[0].instructions.includes('uncertain/multiple actions'));
   const parsed = guide.parseGuide({ ...content, steps: [{ ...content.steps[0], action: 'none', application: 'other', safetyNote: '' }] }, ['maps-iphone']);
@@ -404,11 +406,11 @@ test('unknown device goes directly to generation with device-neutral policy and 
     const response = await f.post({ ...input, device: 'unknown' });
     const body = await response.json();
     assert.equal(response.status, 200); assert.equal(body.kind, 'guide');
-    assert.equal(body.steps[0].visualId, 'action-search-v1'); assert.deepEqual(body.sources, []);
+    assert.equal(body.steps[0].visualId, null); assert.deepEqual(body.sources, []);
     assert.equal(JSON.parse(f.calls[0].input).device, 'unknown');
     assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
     const policy = f.calls[0].instructions;
-    assert.ok(policy.includes('Proceed directly to a guide whenever safe, useful device-neutral instructions are possible'));
+    assert.ok(policy.includes('Proceed directly to a guide for in-domain tasks whenever safe, useful device-neutral instructions are possible'));
     assert.ok(policy.includes('An unknown device is not by itself a reason to ask a question'));
     assert.ok(policy.includes('Do not assume iPhone, Android'));
     assert.ok(!policy.includes('For phone app tasks, ask which device when unknown'));
@@ -558,7 +560,7 @@ test('Maps intent/action matching is exact, device-neutral, reordered and isolat
     assert.equal(matching.matchExploreVisual('search', { application, device: 'unknown', visualIntent: 'enter-destination' }, undefined, now), 'action-search-v1');
     assert.equal(matching.matchExploreVisual('none', { application, device: 'unknown', visualIntent: 'review-route' }, undefined, now), null);
   }
-  for (const visualIntent of ['none', 'open-app', 'location-settings', undefined]) assert.equal(matching.matchExploreVisual('none', { application: 'google-maps', device: 'unknown', visualIntent }, undefined, now), null);
+  for (const visualIntent of ['none', 'location-settings', undefined]) assert.equal(matching.matchExploreVisual('none', { application: 'google-maps', device: 'unknown', visualIntent }, undefined, now), null);
   assert.equal(matching.matchExploreVisual('none', { application: 'google-maps', device: 'unknown', visualIntent: 'enter-destination' }, undefined, now), null);
   assert.equal(matching.matchExploreVisual('type', { application: 'google-maps', device: 'unknown', visualIntent: 'review-route' }, undefined, now), 'action-type-v1');
   for (const id of ['maps-route-overview-v1', 'maps-destination-entry-v1']) {
@@ -578,10 +580,209 @@ test('dynamic Maps steps receive only appropriate local visuals without new AI a
   const f = endpoint({ sources: [], content: { ...content, steps } });
   const response = await f.post({ ...input, device: 'unknown' }); const body = await response.json();
   assert.equal(response.status, 200);
-  assert.deepEqual(body.steps.map(step => step.visualId), ['maps-route-overview-v1', null, 'maps-destination-entry-v1', null]);
+  assert.deepEqual(body.steps.map(step => step.visualId), ['maps-route-overview-v1', 'google-maps-official-v1', 'maps-destination-entry-v1', null]);
   assert.deepEqual(f.events, ['auth','admit','sources','model']);
   assert.ok(f.calls[0].instructions.includes('TWO SEPARATE before/after states'));
   assert.ok(f.calls[0].instructions.includes('never simultaneously'));
-  assert.ok(f.calls[0].instructions.includes('location-permission/OS settings'));
+  assert.ok(f.calls[0].instructions.includes('permissions, OS settings'));
   assert.ok(guide.guideSchema.properties.steps.items.properties.visualIntent.enum.includes('enter-destination'));
+});
+
+test('universal framework reaches the model before visual tagging in both languages', async () => {
+  for (const language of ['English', 'Burmese']) {
+    const f = endpoint({ language });
+    assert.equal((await f.post()).status, 200);
+    const prompt = f.calls[0].instructions;
+    assert.ok(prompt.indexOf('Prepare:') < prompt.indexOf('Tag each step'));
+    for (const rule of ['NOT four mandatory', 'never exclusively in notice', 'Omit unnecessary setup', 'required preparation from optional', 'without skipping important intermediate actions', 'observable progress cues', 'alongside the relevant action', 'how to check its status before retrying', 'Omit filler', 'There is no preferred step count', 'complete useful instructions even when no illustration', 'safe actionable device-neutral guide', 'Never invent exact button labels']) assert.ok(prompt.includes(rule), rule);
+    assert.ok(!prompt.includes('usually 4–7'));
+    assert.equal(f.calls.length, 1);
+    assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
+  }
+});
+
+// Mocked responses test transport/compatibility, not the model's instructional quality.
+test('in-domain tasks retain dynamic text-only generation and optional essential clarification', async () => {
+  const tasks = ['Plan a Google Maps walking route', 'Translate text with Google Translate', 'Book an Uber ride', 'Order food online', 'Make an online payment', 'Book an appointment online', 'Increase my phone text size', 'Troubleshoot home Wi-Fi', 'Review app microphone permissions', 'Recognize a suspicious payment request'];
+  for (const task of tasks) {
+    const generated = { kind: 'guide', title: task, notice: '', question: '', steps: [{ heading: 'Begin', instruction: 'Check the relevant details before continuing.', safetyNote: '', sourceIds: [], action: 'none', application: 'other', visualIntent: 'none' }] };
+    const f = endpoint({ sources: [], content: generated });
+    const response = await f.post({ ...input, task, device: 'unknown' });
+    const body = await response.json();
+    assert.equal(response.status, 200); assert.equal(body.steps[0].visualId, null);
+    assert.equal(JSON.parse(f.calls[0].input).task, task);
+    assert.equal(JSON.parse(f.calls[0].input).device, 'unknown');
+    assert.equal(f.calls.length, 1);
+  }
+  const clarification = { kind: 'clarification', title: 'Text size', notice: '', question: 'Which phone or operating system do you use?', steps: [] };
+  const f = endpoint({ sources: [], content: clarification });
+  const body = await (await f.post({ ...input, task: 'Find my text size setting', device: 'unknown' })).json();
+  assert.equal(body.kind, 'clarification'); assert.equal(body.steps.length, 0);
+});
+
+test('conversational policy applies responsibilities without forcing guides onto facts or social chat', () => {
+  const { constitution } = load('lib/constitution.ts');
+  for (const rule of ['on any topic', 'NOT four mandatory', 'do not automatically turn chat into an Explore guide', 'omit unnecessary setup', 'reliable sequence', 'observable progress cues', 'payment, booking, order', 'without evidence', 'only when useful', 'Answer factual questions directly', 'natural social and supportive conversation', 'English and Burmese', 'do not recommend treatment changes, solicit credentials']) assert.ok(constitution.includes(rule), rule);
+  const chat = fs.readFileSync('app/api/chat/route.ts', 'utf8');
+  assert.ok(chat.includes('max_output_tokens: 800'));
+});
+
+test('payment security wording survives unchanged URL validation; protocol strings still fail closed', async () => {
+  const safe = { ...content, notice: '', steps: [{ heading: 'Check before paying', instruction: 'Use an encrypted connection, but also check the seller’s identity. Encryption or a padlock does not prove trustworthiness. Verify the total and fees before confirming. If unclear, check reliable order status before retrying.', safetyNote: '', sourceIds: [], action: 'none', application: 'other', visualIntent: 'none' }] };
+  assert.ok(guide.parseGuide(safe));
+  for (const field of ['instruction', 'safetyNote']) {
+    const rejected = { ...safe, steps: [{ ...safe.steps[0], [field]: 'Look for https://' }] };
+    assert.equal(guide.parseGuide(rejected), null);
+    assert.equal((await endpoint({ sources: [], content: rejected }).post()).status, 502);
+  }
+  const f = endpoint({ sources: [], content: safe });
+  assert.equal((await f.post({ ...input, task: 'How do I safely pay for something online?', device: 'unknown' })).status, 200);
+  const prompt = f.calls[0].instructions;
+  for (const rule of ['without URL-like strings', 'does not prove a seller is trustworthy', 'before retrying to avoid duplicates', 'Do not repeat advice between instruction and safetyNote', 'not required for every map search', 'multiple applications, use application=other and visualIntent=none', 'selecting a result alone does not mean reviewing route options', 'closing step that merely restates completion']) assert.ok(prompt.includes(rule), rule);
+});
+
+test('new generation rejects premature Maps selection and unhelpful gestures without changing saved eligibility', () => {
+  const maps = { application: 'google-maps', device: 'unknown' };
+  const now = new Date('2026-11-06');
+  for (const action of ['tap', 'none']) assert.equal(matching.matchGeneratedExploreVisual(action, { ...maps, visualIntent: 'enter-destination' }, undefined, now), null);
+  assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'review-route' }, undefined, now), null);
+  assert.equal(matching.matchGeneratedExploreVisual('none', { ...maps, visualIntent: 'review-route' }, undefined, now), 'maps-route-overview-v1');
+  assert.equal(matching.matchGeneratedExploreVisual('search', { ...maps, visualIntent: 'enter-destination' }, undefined, now), 'maps-destination-entry-v1');
+  assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'none' }, undefined, now), null);
+  assert.equal(matching.matchGeneratedExploreVisual('tap', { application: 'other', device: 'unknown' }, undefined, now), null);
+  assert.equal(matching.matchGeneratedExploreVisual('search', { application: 'other', device: 'unknown' }, undefined, now), 'action-search-v1');
+  assert.equal(matching.validExploreVisualId('action-tap-v1', 'tap', maps, undefined, now), 'action-tap-v1');
+  const assets = visuals.exploreVisuals.map(asset => asset.id === 'google-maps-official-v1' ? { ...asset, status: 'withdrawn' } : asset);
+  assert.equal(matching.matchGeneratedExploreVisual('tap', { ...maps, visualIntent: 'open-app' }, assets, now), null);
+});
+
+test('official Maps recognition is local unmodified artwork with bounded educational provenance', () => {
+  const asset = visuals.exploreVisuals.find(asset => asset.id === 'google-maps-official-v1');
+  const bytes = fs.readFileSync(`public${asset.path}`);
+  assert.equal(bytes.subarray(8, 12).toString(), 'WEBP');
+  assert.equal(asset.width, 729); assert.equal(asset.height, 841);
+  assert.ok(asset.origin.includes('www.gstatic.com')); assert.ok(asset.origin.includes('www.google.com/maps/about/'));
+  assert.ok(asset.reuseBasis.includes('educational')); assert.ok(asset.description.my);
+  assert.equal(matching.matchGeneratedExploreVisual('none', { application: 'google-maps', device: 'unknown', visualIntent: 'open-app' }), asset.id);
+});
+
+test('consequential guidance distinguishes legitimate forms from disclosure and omits speculative bank authentication', async () => {
+  const f = endpoint(); await f.post();
+  const prompt = f.calls[0].instructions;
+  for (const rule of ['card details, including the security code, may be entered into a legitimate', 'Do not send them to people through messages', 'do not teach code entry or authentication procedures', 'check reliable payment status before retrying', 'does not prove the seller is trustworthy', 'Do not tell the learner both to never enter a code and later to enter it']) assert.ok(prompt.includes(rule), rule);
+  assert.ok(!prompt.includes('review-route for reviewing route options, comparing travel modes'));
+});
+
+test('evidence carries platform scope without inferring a learner device or regional legal rights', () => {
+  const unknown = sourceModule.sourceCandidates({ ...input, device: 'unknown' });
+  assert.deepEqual(Array.from(unknown, s => s.id), ['maps-iphone', 'maps-android']);
+  const payload = sourceModule.evidenceForPrompt([evidence])[0];
+  assert.equal(payload.device, 'iphone'); assert.equal(payload.label, evidence.label);
+  assert.equal(payload.url, undefined); assert.ok(payload.scope.includes('not evidence'));
+  assert.equal(sourceModule.sourceCandidates({ ...input, task: 'How do I safely pay online?', device: 'unknown' })[0].id, 'payment-safety-ftc');
+  assert.deepEqual(Array.from(sourceModule.applicableSourceIds(['maps-iphone'], 'unknown', 'google-maps')), []);
+  assert.deepEqual(Array.from(sourceModule.applicableSourceIds(['maps-iphone', 'maps-android'], 'unknown', 'google-maps')), ['maps-iphone', 'maps-android']);
+  assert.deepEqual(Array.from(sourceModule.applicableSourceIds(['maps-iphone'], 'android', 'google-maps')), []);
+  assert.deepEqual(Array.from(sourceModule.applicableSourceIds(['maps-iphone'], 'iphone', 'grab')), []);
+  assert.deepEqual(Array.from(sourceModule.applicableSourceIds(['payment-safety-ftc'], 'unknown', 'other')), ['payment-safety-ftc']);
+});
+
+test('server safeguards are visible, localized and bounded without changing steps or claiming external success', () => {
+  const plainGuide = { ...content, notice: '', steps: content.steps.map(s => ({ ...s, sourceIds: [], safetyNote: 'Existing safety.' })) };
+  for (const [task, word] of [['How do I pay online?', 'Encryption'], ['Book a hotel room', 'Before confirming'], ['Order food online', 'Before confirming'], ['ငွေပေးချေမယ်', 'Encryption'], ['ဘွတ်ကင်လုပ်မယ်', 'Before confirming']]) {
+    for (const lang of ['en', 'my']) {
+      const guards = reliability.consequentialSafeguards(task, lang);
+      const guarded = reliability.applyExploreReliability(plainGuide, { ...input, task }, lang);
+      assert.equal(guarded.kind, 'guide'); assert.equal(guarded.steps.length, 2);
+      assert.ok(guarded.steps[0].safetyNote.includes(guards.first));
+      assert.ok(guarded.steps[1].safetyNote.includes(guards.last));
+      assert.ok(guarded.steps[0].safetyNote.includes('Existing safety.'));
+      assert.equal(guarded.steps[0].instruction, plainGuide.steps[0].instruction);
+      assert.ok(guide.parseGuide(guarded));
+      if (lang === 'en') assert.ok(guarded.steps[0].safetyNote.includes(word));
+    }
+  }
+  for (const task of ['Order my files alphabetically', 'Read a book', 'Wash clothes', 'How do I use Google Maps?']) assert.equal(reliability.applyExploreReliability(plainGuide, { ...input, task }, 'en'), plainGuide);
+  const overflow = { ...plainGuide, steps: [{ ...plainGuide.steps[0], safetyNote: 's'.repeat(500) }] };
+  assert.equal(reliability.applyExploreReliability(overflow, { ...input, task: 'Pay online' }, 'my').kind, 'unavailable');
+  assert.equal(overflow.steps[0].safetyNote.length, 500);
+});
+
+test('commerce safeguards consume no extra AI admission and numerical rejection is absent', async () => {
+  const purchase = endpoint({ sources: [], content: { ...content, notice: '', steps: [{ heading: 'Review', instruction: 'Review the total before confirming.', sourceIds: [], safetyNote: '' }] } });
+  const result = await (await purchase.post({ ...input, task: 'Make an online payment', device: 'unknown' })).json();
+  assert.equal(result.kind, 'guide'); assert.ok(result.saveEnvelope);
+  assert.ok(result.steps[0].safetyNote.includes('Encryption does not prove'));
+  assert.ok(result.steps[0].safetyNote.includes('status before retrying'));
+  assert.ok(JSON.parse(purchase.calls[0].input).serverSafety);
+  assert.deepEqual(purchase.events, ['auth', 'admit', 'sources', 'model']);
+  assert.equal(reliability.inconsistentLengthConversion, undefined);
+});
+
+test('unverified direct completion claims are withheld without blocking expected or quoted outcomes', () => {
+  for (const text of ['Your payment is complete.', 'Your booking has been confirmed.', 'Your order is successfully placed.']) assert.equal(reliability.unsupportedCompletionClaim(text), true);
+  for (const text of ['You should see a confirmation.', 'If your payment is complete, keep the receipt.', 'Look for the message “Your payment is complete.”', 'Your order is not confirmed.', 'Your payment is complete when the service confirms it.']) assert.equal(reliability.unsupportedCompletionClaim(text), false);
+  const claimed = { ...content, steps: [{ heading: 'Done', instruction: 'Your booking is confirmed.', sourceIds: [], safetyNote: '' }] };
+  const result = reliability.applyExploreReliability(claimed, { ...input, task: 'Book a hotel room' }, 'en');
+  assert.equal(result.kind, 'unavailable'); assert.ok(guide.parseGuide(result));
+  const booking = reliability.consequentialSafeguards('Book an appointment by phone', 'en');
+  assert.ok(booking.first.includes('official channel')); assert.ok(!booking.first.includes('not messages, calls')); assert.ok(!booking.last.includes('pending payment'));
+});
+
+
+test('payment evidence excludes jurisdiction-specific rights and recommendations, and changed passages fail closed', () => {
+  const page = 'Learn About Sellers and Products Check independent seller reviews. Comparison Shopping Learn the total cost of the product, including fees. Pay by Credit Card When Possible US dispute deadline rules. Make sure the websites where you enter payment information use encryption to protect your information. Look for https. Scammers know how to encrypt sites, too. More local legal rights. Keep Records Save the receipt and seller details. Know What Personal Information the Site Collects';
+  const excerpt = sourceModule.paymentSecurityExcerpt(page);
+  assert.ok(excerpt.includes('Check independent seller reviews'));
+  assert.ok(excerpt.includes('Learn the total cost')); assert.ok(excerpt.includes('use encryption'));
+  assert.ok(excerpt.includes('Save the receipt')); assert.ok(!excerpt.includes('Pay by Credit Card'));
+  assert.ok(!excerpt.includes('deadline')); assert.ok(!excerpt.includes('More local legal rights'));
+  assert.equal(sourceModule.paymentSecurityExcerpt('Unexpected redesigned page'), null);
+});
+
+test('trusted safeguards are placed once without removing generated safety and remain idempotent', () => {
+  const task = 'Pay online', guards = reliability.consequentialSafeguards(task, 'en');
+  const generated = { ...content, steps: [
+    { ...content.steps[0], safetyNote: 'Keep this distinct warning.' },
+    { ...content.steps[1], safetyNote: guards.first + ' ' + guards.last },
+  ] };
+  const guarded = reliability.applyExploreReliability(generated, { ...input, task }, 'en');
+  assert.equal(guarded.steps.map(s => s.safetyNote).join(' ').split(guards.first).length - 1, 1);
+  assert.equal(guarded.steps.map(s => s.safetyNote).join(' ').split(guards.last).length - 1, 1);
+  assert.ok(guarded.steps[0].safetyNote.includes('Keep this distinct warning.'));
+  assert.equal(JSON.stringify(reliability.applyExploreReliability(guarded, { ...input, task }, 'en')), JSON.stringify(guarded));
+});
+
+
+test('missing confirmation cannot be used as proof that it is safe to retry payment', () => {
+  const unsafe = 'If unsure, check your account. Only try to pay again if you do not see a pending or completed payment.';
+  assert.equal(reliability.unsupportedRetryClaim(unsafe), true);
+  for (const text of ['Do not pay again if you do not see confirmation.', 'Check reliable status before retrying.', 'Only retry if the service confirms the first payment failed.']) assert.equal(reliability.unsupportedRetryClaim(text), false);
+  const generated = { ...content, steps: [{ heading: 'Check status', instruction: unsafe, sourceIds: [], safetyNote: '' }] };
+  assert.equal(reliability.applyExploreReliability(generated, { ...input, task: 'Pay online' }, 'en').kind, 'unavailable');
+});
+
+
+test('shopping evidence is not reused for bills or money transfers and common booking wording retains safeguards', () => {
+  for (const task of ['Pay a utility bill online', 'Transfer money internationally', 'Pay my rent']) assert.equal(sourceModule.sourceCandidates({ ...input, task, device: 'unknown' }).length, 0);
+  for (const task of ['Ordering food online', 'Book an online appointment', 'Buy something online']) assert.ok(reliability.consequentialSafeguards(task, 'en'));
+});
+
+
+test('Explore scope supports unfamiliar digital learning and reuses unavailable responses for physical tutorials', async () => {
+  for (const language of ['English', 'Burmese']) {
+    const redirect = { kind: 'unavailable', title: language === 'English' ? 'Explore learning' : 'လေ့လာရန်', notice: '', question: language === 'English' ? 'Explore focuses on digital skills. You can ask the general companion about other topics.' : 'ဤနေရာတွင် ဒစ်ဂျစ်တယ်ကျွမ်းကျင်မှုကို လေ့လာနိုင်ပါသည်။ အခြားအကြောင်းအရာကို အဖော်ထံ မေးနိုင်ပါသည်။', steps: [] };
+    const f = endpoint({ language, sources: [], content: redirect });
+    const result = await (await f.post({ ...input, task: 'How do I wash clothes?', device: 'unknown' })).json();
+    assert.equal(result.kind, 'unavailable'); assert.equal(result.steps.length, 0);
+    assert.equal(result.saveEnvelope, undefined); assert.equal(f.calls.length, 1);
+    const prompt = f.calls[0].instructions;
+    for (const rule of ['digital inclusion', 'smartphone and internet use', 'online transactions', 'scam awareness', 'financial literacy', 'unfamiliar future topics', 'not a topic allowlist', 'brief, respectful response', 'only to Explore, not ordinary companion conversation']) assert.ok(prompt.includes(rule), rule);
+    assert.ok(!prompt.includes('equipment model')); assert.ok(!prompt.includes('plant type'));
+  }
+  const { constitution } = load('lib/constitution.ts');
+  assert.ok(constitution.includes('practical how-to requests on any topic'));
+  assert.ok(constitution.includes('Answer factual questions directly'));
+  assert.ok(constitution.includes('natural social and supportive conversation'));
+  assert.ok(!constitution.includes('outside Explore’s'));
 });

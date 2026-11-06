@@ -66,7 +66,17 @@ const mapsExamples: readonly VisualAsset[] = [
   status: "active", permission: "established", reuseBasis: "Owner approved these generated, fictional example illustrations for the thesis MVP on 2026-11-06. No real map tiles or personal locations deliberately composited. Not authentic Google screenshots, official artwork or a blanket trademark license; provenance and limitations in docs/Explore_Google_Maps_Visuals.md.",
   attribution: "Care Companion AI-generated Google Maps learning example; not an official screenshot.", reviewedBy: "Owner approved Destination Search v2 and Route Overview v3 for MVP integration on 2026-11-06; implementation provenance review",
   reviewedOn: "2026-11-06", reviewDue: "2027-02-06" } as VisualAsset));
-export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon, ...mapsExamples];
+const officialMapsIcon: VisualAsset = {
+  id: "google-maps-official-v1", category: "recognition", visualIntent: "open-app", compatibleActions: ["none", "tap"], kind: "app-icon",
+  path: "/explore-visuals/google-maps-official-v1.webp", width: 729, height: 841, action: "none", application: "google-maps",
+  device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null, status: "active", permission: "established",
+  origin: "https://www.gstatic.com/marketing-cms/assets/images/1b/21/a9543d8e4eb694200ddba538d536/googlemaps-pin.webp — Google Maps Pin Logo on https://www.google.com/maps/about/",
+  reuseBasis: "Unmodified official artwork for educational identification in the owner’s thesis teaching prototype under Google Brand Resource Center teaching-materials/school-project guidance. Not endorsement or a blanket commercial license. See docs/Universal_Learning_Framework_v2_Release_Evaluation.md.",
+  attribution: "Google Maps icon © Google. Educational identification only.",
+  reviewedBy: "Official product-page provenance and educational-use guidance review; not individual written permission", reviewedOn: "2026-11-06", reviewDue: "2027-02-06",
+  description: { en: "Official Google Maps multicolored pin artwork. Look for the app named Google Maps; installed icon designs may differ by version.", my: "Google Maps ၏ တရားဝင် ရောင်စုံနေရာပြအမှတ်အသား ဖြစ်သည်။ Google Maps ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။ ဗားရှင်းအလိုက် အိုင်ကွန်ပုံစံ ကွာခြားနိုင်သည်။" },
+};
+export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon, ...mapsExamples, officialMapsIcon];
 export function getExploreVisual(id: unknown): VisualAsset | null {
   if (typeof id !== "string") return null;
   return exploreVisuals.find(asset => asset.id === id && asset.status === "active" && asset.permission === "established" && asset.reviewedOn <= new Date().toISOString().slice(0, 10) && asset.reviewDue >= new Date().toISOString().slice(0, 10)) ?? null;
