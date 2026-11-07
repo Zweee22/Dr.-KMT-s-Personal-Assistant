@@ -97,13 +97,13 @@ test('text-only guides and essential clarification work without fabricated sourc
 });
 
 function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
-function ui({ language, replies = [result] } = {}) {
+function ui({ language, replies = [result], scope } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
-  const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, onHelp: (...args) => help.push(args) })); };
+  const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onHelp: (...args) => help.push(args) })); };
   return { render, requests, help, states, effects };
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -879,4 +879,20 @@ test('existing financial source renders without accepting arbitrary new hosts or
     const bad = ui({ replies: [{ ...reply, sources: [{ ...ftc, url }] }] }); submitSuggested(bad, 'Use Google Maps'); await tick();
     assert.ok(!bad.render().some(n => n.type === 'article'));
   }
+});
+test('unified Explore opens Maps checkpoints from suggestion and equivalent typed or voice task without generation',async()=>{
+ const scope='a'.repeat(64);
+ async function ready(f) { f.render(); f.effects.find(fn=>String(fn).includes('readActiveGuide'))(); await tick(); }
+ for(const language of ['English','Burmese']) {
+  const f=ui({scope,language});await ready(f);const c=exploreCopy.getExploreCopy(language);let tree=f.render();
+  assert.ok(!tree.some(n=>n.type==='button'&&String(n.props.children).includes('learn with questions')));
+  assert.equal(tree.filter(n=>n.type==='h2').length,1);
+  button(tree,c.maps).props.onClick();tree=f.render();assert.ok(tree.some(n=>n.type==='adaptive-explore'));assert.equal(f.requests.length,0);
+ }
+ for(const voice of [false,true]) {
+  const f=ui({scope});await ready(f);let tree=f.render();const task='How do I get walking directions to a nearby library using Google Maps?';
+  if(voice) tree.find(n=>n.type==='voice').props.onTranscript(task);else tree.find(n=>n.props.id==='explore-task').props.onChange({target:{value:task}});
+  tree=f.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});assert.ok(f.render().some(n=>n.type==='adaptive-explore'));assert.equal(f.requests.length,0);
+ }
+ const other=ui({scope});await ready(other);submitSuggested(other,'Connect to Wi-Fi');await tick();assert.equal(other.requests.length,1);assert.ok(other.render().some(n=>n.type==='article'));
 });

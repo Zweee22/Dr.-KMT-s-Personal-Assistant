@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { getExploreCopy } from "@/lib/explore-copy";
-import { getLearnerCopy } from "@/lib/learner-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
 import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
@@ -10,7 +9,7 @@ import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visua
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
-import { readAdaptiveState } from "@/lib/explore-adaptive";
+import { readAdaptiveState, isAdaptiveMapsTask } from "@/lib/explore-adaptive";
 
 export default function Explore({ language, active, onHome, scope }: {
   scope?: string; onHome: () => void; language?: string | null; active: boolean;
@@ -39,6 +38,7 @@ export default function Explore({ language, active, onHome, scope }: {
   function cancel() { request.current?.abort(); request.current = null; setBusy(false); }
   async function generate(nextTask = task, clarification = "") {
     if (request.current || savedRequest.current || !nextTask.trim()) return;
+    if (scope && !clarification && isAdaptiveMapsTask(nextTask)) { setTask(nextTask); setError(""); setAdaptive(true); return; }
     const combined = clarification ? `${clarifications}\n${clarification}`.trim() : "";
     if (combined.length > 1000) { setError(c.input); return; }
     const controller = new AbortController(); request.current = controller;
@@ -171,13 +171,12 @@ export default function Explore({ language, active, onHome, scope }: {
     <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
     <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>
     {!result && <>
-      {scope && <button type="button" className="explore-secondary" onClick={() => setAdaptive(true)}>{getLearnerCopy(language).lang === "my" ? "Google Maps — တစ်ဆင့်ချင်း မေးခွန်းဖြင့် လေ့လာရန်" : "Google Maps — learn with questions"}</button>}
       <form onSubmit={event => { event.preventDefault(); void generate(); }}>
         <textarea id="explore-task" aria-labelledby="howto-title" rows={2} maxLength={1000} placeholder={c.placeholder} value={task} disabled={busy} onChange={event => setTask(event.target.value)} required />
         {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}
         <p className="explore-note">{c.voice}</p>
         <h3>{c.suggestions}</h3>
-        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} aria-pressed={task === query} onClick={() => setTask(query)}>{label}</button>)}</div>
+        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} aria-pressed={task === query} onClick={() => { setTask(query); if (scope && isAdaptiveMapsTask(query)) { setError(""); setAdaptive(true); } }}>{label}</button>)}</div>
         <p className="explore-note">{c.privacy}</p>
         <button className="explore-primary" type="submit" disabled={busy || !task.trim()}>{c.show}</button>
       </form>

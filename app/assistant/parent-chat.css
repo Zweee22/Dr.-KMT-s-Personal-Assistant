@@ -322,3 +322,48 @@
 [data-parent-chat="true"] .explore-visual-frame > img { display: block; width: 88%; height: 88%; object-fit: contain; }
 [data-parent-chat="true"] .explore-visual-example-screen .explore-visual-frame > img, [data-parent-chat="true"] .explore-visual-screenshot .explore-visual-frame > img { width: 100%; height: 100%; }
 [data-parent-chat="true"] .explore-visual-app-icon .explore-visual-frame > img { width: 45%; height: 70%; max-width: 9rem; }
+
+/* Stage 1: one Explore entry, with a question-first Maps lesson and isolated help. */
+[data-parent-chat="true"] .adaptive-explore { max-width: 36rem; }
+[data-parent-chat="true"] .adaptive-explore .adaptive-lesson-title { font-size: 1rem; color: #425b52; font-weight: 600; margin: 0 0 .75rem; }
+[data-parent-chat="true"] .adaptive-progress { margin-bottom: 1rem; }
+[data-parent-chat="true"] .adaptive-progress p { font-size: 1rem; color: #425b52; margin-bottom: .4rem; }
+[data-parent-chat="true"] .adaptive-progress progress { display: block; width: 100%; height: .4rem; accent-color: #115e59; border: 0; border-radius: 1rem; overflow: hidden; background: #dce7e1; }
+[data-parent-chat="true"] .adaptive-progress progress::-webkit-progress-bar { background: #dce7e1; }
+[data-parent-chat="true"] .adaptive-progress progress::-webkit-progress-value { background: #115e59; }
+[data-parent-chat="true"] .adaptive-explore .adaptive-question { font-size: clamp(1.5rem, 5.5vw, 1.85rem); line-height: 1.5; margin: 0 0 1rem; }
+[data-parent-chat="true"] .adaptive-explore .explore-visual-frame { max-width: 20rem; }
+[data-parent-chat="true"] .adaptive-explore .explore-visual-app-icon .explore-visual-frame { max-width: 12rem; }
+[data-parent-chat="true"] .adaptive-explore .explore-visual figcaption { font-size: .95rem; }
+[data-parent-chat="true"] .adaptive-listen .explore-listen button { min-height: 3rem; padding: .5rem .75rem; margin-block: .25rem .75rem; font-size: 1rem; }
+[data-parent-chat="true"] .adaptive-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+[data-parent-chat="true"] .adaptive-answers button { min-height: 4rem; font-size: 1.375rem; border-width: 2px; }
+[data-parent-chat="true"] .adaptive-navigation { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin-top: 1.25rem; padding-top: .5rem; border-top: 1px solid #c6d7ce; }
+[data-parent-chat="true"] .adaptive-explore .adaptive-secondary-action { min-height: 3rem; padding: .5rem .75rem; font-size: 1rem; color: #294f42; background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: .2rem; }
+[data-parent-chat="true"] .adaptive-explanation { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; margin: auto; padding: 1.25rem; border: 1px solid #758b80; border-radius: 1.25rem; background: #fff; color: #153f34; font: inherit; overflow-wrap: anywhere; }
+[data-parent-chat="true"] .adaptive-explanation::backdrop { background: rgb(12 35 28 / 55%); }
+[data-parent-chat="true"] .adaptive-explanation h3 { font-size: 1.125rem; color: #425b52; margin: 0 0 .5rem; }
+[data-parent-chat="true"] .adaptive-explanation > p { font-size: 1.25rem; line-height: 1.75; margin-bottom: .75rem; }
+[data-parent-chat="true"] .adaptive-popup-actions { display: grid; gap: .75rem; }
+[data-parent-chat="true"] .adaptive-popup-actions button { width: 100%; }
+[data-parent-chat="true"] .adaptive-help-header { margin-bottom: .75rem; }
+[data-parent-chat="true"] .adaptive-help-header > button { width: 100%; margin-bottom: 1rem; }
+[data-parent-chat="true"] .adaptive-help-header h2 { font-size: 1.25rem; margin-bottom: .25rem; }
+[data-parent-chat="true"] .adaptive-context { font-size: 1rem; color: #425b52; }
+[data-parent-chat="true"] .adaptive-conversation { display: flex; flex-direction: column; gap: .75rem; min-height: 10rem; max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: .5rem .25rem; }
+[data-parent-chat="true"] .adaptive-conversation:focus-visible { outline: 3px solid #134e4a; outline-offset: 3px; }
+[data-parent-chat="true"] .adaptive-bubble { max-width: 92%; padding: .75rem 1rem; border: 1px solid #c6d7ce; border-radius: 1rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.125rem; line-height: 1.75; }
+[data-parent-chat="true"] .adaptive-bubble-assistant { align-self: flex-start; background: #fff; }
+[data-parent-chat="true"] .adaptive-bubble-user { align-self: flex-end; background: #e3f1e9; border-color: #9ebfae; }
+[data-parent-chat="true"] .adaptive-speaker { display: block; font-size: .95rem; font-weight: 700; color: #425b52; margin-bottom: .2rem; }
+[data-parent-chat="true"] .adaptive-composer label { font-size: 1rem; margin-block: .75rem .25rem; }
+[data-parent-chat="true"] .adaptive-composer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .5rem; }
+[data-parent-chat="true"] .adaptive-composer-row textarea { min-height: 3.5rem; max-height: 10rem; resize: vertical; overflow-y: auto; font-size: 1.125rem; padding: .65rem; }
+[data-parent-chat="true"] .adaptive-composer-row button { min-width: 3.5rem; min-height: 3.5rem; padding-inline: .75rem; }
+[data-parent-chat="true"] .adaptive-privacy { font-size: .95rem; color: #425b52; margin-top: .5rem; }
+[data-parent-chat="true"] .adaptive-explore[lang="my"] :is(h2, h3, p, button, textarea) { line-height: 1.9; word-break: normal; }
+@media (max-width: 360px) {
+ [data-parent-chat="true"] .adaptive-explanation { padding: 1rem; }
+ [data-parent-chat="true"] .adaptive-composer-row { gap: .35rem; }
+ [data-parent-chat="true"] .adaptive-bubble { max-width: 96%; padding: .65rem .75rem; }
+}

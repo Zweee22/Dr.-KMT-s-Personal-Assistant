@@ -55,24 +55,24 @@ test('invalid roles, checkpoint, origin, authorization, caregiver access and exh
 });
 test('checkpoint configuration uses eligibility matcher, no model call or allowance',async()=>{const e=endpoint();assert.equal((await e.route.GET()).status,200);assert.equal(e.calls.length,0);});
 function nodes(n) {return n && typeof n==='object' ? [n,...[n.props?.children].flat(Infinity).flatMap(nodes)] : [];}
-function viewer(store = new Map()) {
+function viewer(store = new Map(), language = 'en') {
  const values=[],effects=[],pending=[];let cursor=0;let exited=0;
  const storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const adaptive=load('lib/explore-adaptive.ts',{}, {sessionStorage:storage});
  const react={useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}];},useRef(initial){const i=cursor++;return values[i]??={current:initial};},useEffect(fn,deps){const i=cursor++;if(!effects[i]||deps.some((v,j)=>!Object.is(v,effects[i][j]))){effects[i]=deps;pending.push(fn);}}};
  const requests=[];
- const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language:'en',checkpoints:adaptive.adaptiveCheckpoints('en').map(c=>({...c,visualId:null}))});}}).default;
+ const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
  function render(){cursor=0;const tree=nodes(Component({scope:state.scope,active:true,onExit:()=>exited++}));pending.splice(0).forEach(fn=>fn());return tree;}
  return {render,store,requests,exited:()=>exited};
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-const button=(tree,label)=>tree.find(n=>n.type==='button'&&n.props.children===label);
+const button=(tree,label)=>tree.find(n=>n.type==='button'&&(n.props.children===label||n.props['aria-label']===label));
 test('rendered adaptive journey keeps unresolved No, returns from isolated help without advancing, advances Yes, and supports Back',async()=>{
  const v=viewer();v.render();await tick();let tree=v.render();assert.ok(button(tree,'Yes'));
  button(tree,'No').props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('App Store')));
  button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
  button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
- const textarea=tree.find(n=>n.type==='textarea');textarea.props.onChange({target:{value:'Help me find the app'}});tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();tree=v.render();
+ const textarea=tree.find(n=>n.type==='textarea');textarea.props.onChange({target:{value:'Help me find the app',style:{},scrollHeight:80}});tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();tree=v.render();
  assert.ok(tree.some(n=>n.type==='p'&&n.props.children?.includes?.('What do you see?')));
  button(tree,'Return to Explore').props.onClick();tree=v.render();const stored=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(stored.index,0);assert.equal(stored.answer,'no');assert.equal(stored.popup,true);assert.equal(stored.complete,false);
  button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,1);
@@ -81,7 +81,7 @@ test('rendered adaptive journey keeps unresolved No, returns from isolated help 
 });
 test('remount restores help/popup and pause retains progress; explicit exit removes the temporary entry',async()=>{
  const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify({...state,index:3,help:true})]]);const v=viewer(store);v.render();await tick();let tree=v.render();assert.ok(button(tree,'Return to Explore'));
- button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Pause and return to Explore').props.onClick();assert.equal(v.exited(),1);assert.ok(store.has(model.ADAPTIVE_KEY));
+ button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Pause').props.onClick();assert.equal(v.exited(),1);assert.ok(store.has(model.ADAPTIVE_KEY));
  button(tree,'Leave lesson').props.onClick();assert.equal(store.has(model.ADAPTIVE_KEY),false);
 });
 test('reviewed visuals match only meaningful checkpoints; mode does not immediately repeat Directions image',()=>{
@@ -92,4 +92,33 @@ test('reviewed visuals match only meaningful checkpoints; mode does not immediat
 test('existing logout and explicit-exit cleanup removes adaptive and linear temporary storage',()=>{
  const store=new Map([['care-companion:active-explore:v1','linear'],[model.ADAPTIVE_KEY,'adaptive']]);
  const session=load('lib/explore-session.ts',{}, {window:{sessionStorage:{removeItem:key=>store.delete(key)}}});session.clearActiveGuide();assert.equal(store.size,0);
+});
+test('Stage 1 routes explicit Maps directions and basics, not other apps or unsupported Maps tasks',()=>{
+ for(const task of ['How do I use Google Maps?','How do I get walking directions to a nearby library using Google Maps?','Google Maps route to the library','How do I review a walking route in Google Maps?','How can I get to the hospital with Google Maps?','Google Maps လမ်းကြောင်း ရှာမယ်']) assert.equal(model.isAdaptiveMapsTask(task),true,task);
+ for(const task of ['How do I pay online?','Google Translate directions','Walking directions to the library','How do I delete my Google Maps history?','How do I download offline Google Maps?','Google Maps Street View','How do I review a business on Google Maps?']) assert.equal(model.isAdaptiveMapsTask(task),false,task);
+});
+test('question-first screen and compact popup retain localized Listen, progress, and a single question',async()=>{
+ for(const lang of ['en','my']) {
+  const v=viewer(new Map(),lang);v.render();await tick();let tree=v.render();const checkpoint=model.adaptiveCheckpoints(lang)[0];
+  assert.ok(tree.some(n=>n.type==='h2'&&n.props.children===checkpoint.question&&n.props.tabIndex===-1));
+  const progress=tree.find(n=>n.type==='progress');assert.equal(progress.props.value,1);assert.equal(progress.props.max,9);assert.ok(progress.props['aria-label']);
+  assert.equal(tree.filter(n=>n.props.children===checkpoint.question).length,1);
+  assert.ok(tree.some(n=>n.type==='listen'&&n.props.title===checkpoint.question));
+  button(tree,lang==='en'?'No':'မဟုတ်ပါ').props.onClick();tree=v.render();
+  const dialog=tree.find(n=>n.type==='dialog');assert.equal(dialog.props['aria-describedby'],'adaptive-explanation-text');
+  assert.notEqual(tree.find(n=>n.props.id==='adaptive-explanation-title').props.children,checkpoint.question);
+  assert.equal(tree.find(n=>n.props.id==='adaptive-explanation-text').props.children,checkpoint.no);
+  assert.equal(button(tree,lang==='en'?'Okay':'ကောင်းပါပြီ').props.autoFocus,true);
+  dialog.props.onCancel({preventDefault(){}});v.render();const s=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(s.popup,false);assert.equal(s.index,0);
+ }
+});
+test('help has separate bubbles, immediate assistant question, expanding composer and fresh-help action',async()=>{
+ const v=viewer();v.render();await tick();let tree=v.render();button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();
+ assert.ok(tree.some(n=>n.props.role==='log'&&n.props['aria-label']==='Help conversation'&&n.props.tabIndex===0));
+ assert.equal(tree.filter(n=>n.props.className==='adaptive-bubble adaptive-bubble-assistant').length,1);
+ const input=tree.find(n=>n.type==='textarea');assert.equal(input.props.rows,1);const target={value:'Where is Maps?',style:{},scrollHeight:120};input.props.onChange({target});assert.equal(target.style.height,'120px');
+ tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});tree=v.render();assert.ok(tree.some(n=>n.props.className==='adaptive-bubble adaptive-bubble-user'));
+ await tick();tree=v.render();assert.equal(tree.filter(n=>n.props.className==='adaptive-bubble adaptive-bubble-assistant').length,2);
+ assert.equal(button(tree,'Send message').props.disabled,true);button(tree,'Start fresh help').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.props.className==='adaptive-bubble adaptive-bubble-user').length,0);
+ assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
 });

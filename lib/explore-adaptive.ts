@@ -55,3 +55,14 @@ export function adaptiveAdvance(state: AdaptiveState): AdaptiveState {
 export function readAdaptiveState(scope: string): AdaptiveState | null {
  try { const raw = sessionStorage.getItem(ADAPTIVE_KEY); if (!raw) return null; const state = parseAdaptiveState(raw, scope); if (!state) sessionStorage.removeItem(ADAPTIVE_KEY); return state; } catch { return null; }
 }
+
+// Stage 1 routing only: explicit Google Maps basics/directions, not every Maps task.
+// Unrecognized wording keeps the existing free-form generator; no model/classifier call.
+export function isAdaptiveMapsTask(task: string): boolean {
+ const text = task.trim().toLowerCase();
+ if (!/\bgoogle\s*maps\b/.test(text)) return false;
+ if (/\b(?:delete|history|offline|street\s*view|share|traffic|settings|permission|install|download|avoid\s+tolls|save\s+(?:a\s+)?place)\b|\b(?:leave|write|post|read)\s+(?:a\s+)?review\b|\breview\s+(?:a\s+)?(?:business|restaurant|place)\b/.test(text)) return false;
+ return /\b(?:directions?|routes?|navigate|navigation)\b|လမ်းကြောင်း|လမ်းညွှန်/.test(text)
+   || /^(?:how\s+(?:do|can)\s+i\s+)?(?:use|start\s+using)\s+google\s*maps[?.!\s]*$/.test(text)
+   || /\b(?:get|walk|drive|travel|find\s+my\s+way)\s+to\b/.test(text);
+}
