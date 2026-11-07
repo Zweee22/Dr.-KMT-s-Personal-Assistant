@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { getExploreCopy } from "@/lib/explore-copy";
+import { getLearnerCopy } from "@/lib/learner-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
 import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
@@ -8,6 +9,8 @@ import ExploreVisual from "./explore-visual";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
+import AdaptiveExplore from "./explore-adaptive";
+import { readAdaptiveState } from "@/lib/explore-adaptive";
 
 export default function Explore({ language, active, onHome, scope }: {
   scope?: string; onHome: () => void; language?: string | null; active: boolean;
@@ -106,6 +109,7 @@ export default function Explore({ language, active, onHome, scope }: {
         const snapshot = data.snapshot as SavedSnapshot;
         const parsed = parseGuide(snapshot.guide, snapshot.guide.sources.map(source => source.id));
         if (!parsed || parsed.kind !== "guide" || !["en", "my"].includes(snapshot.language)) throw new Error(c.savedError);
+        try { sessionStorage.removeItem("care-companion:adaptive-explore:v1"); } catch {}
         setResult({ ...parsed, sources: snapshot.guide.sources, steps: parsed.steps.map((step, i) => ({ ...step, visualId: snapshot.guide.steps[i].visualId })) });
         setContentLanguage(snapshot.language); setSavedId(id); setSaveEnvelope(data.saveEnvelope); setHistorical(true); setIndex(0); setFinished(false); setError(""); focus();
       } else if (operation === "save" && saveEnvelope) {
@@ -153,6 +157,8 @@ export default function Explore({ language, active, onHome, scope }: {
     if (!resumeChecked || !scope || result?.kind !== "guide" || !saveEnvelope) return;
     writeActiveGuide({ scope, envelope: saveEnvelope, index, finished, savedId, historical, updatedAt: Date.now() });
   }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
+  const [adaptive, setAdaptive] = useState(false);
+  useEffect(() => { if (scope && readAdaptiveState(scope)) queueMicrotask(() => setAdaptive(true)); }, [scope]);
   const step = result?.steps[index];
   const guideUnchecked = result?.kind === "guide" && result.sources.length === 0;
   if (scope && (!resumeChecked || resumeError)) return <section className="explore-guide" aria-busy={!resumeChecked}>
@@ -160,10 +166,12 @@ export default function Explore({ language, active, onHome, scope }: {
     {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
     <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
   </section>;
+  if (adaptive && scope) return <AdaptiveExplore scope={scope} active={active} onExit={() => setAdaptive(false)} />;
   return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
     <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
     <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>
     {!result && <>
+      {scope && <button type="button" className="explore-secondary" onClick={() => setAdaptive(true)}>{getLearnerCopy(language).lang === "my" ? "Google Maps — တစ်ဆင့်ချင်း မေးခွန်းဖြင့် လေ့လာရန်" : "Google Maps — learn with questions"}</button>}
       <form onSubmit={event => { event.preventDefault(); void generate(); }}>
         <textarea id="explore-task" aria-labelledby="howto-title" rows={2} maxLength={1000} placeholder={c.placeholder} value={task} disabled={busy} onChange={event => setTask(event.target.value)} required />
         {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}

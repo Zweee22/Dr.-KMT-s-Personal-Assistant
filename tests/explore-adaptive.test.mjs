@@ -1,0 +1,95 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+import * as jsx from 'react/jsx-runtime';
+function load(file, deps = {}, extra = {}) {
+ const exports = {};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n],Buffer,Response,Request,AbortSignal,AbortController,Date,process:{env:{OPENAI_API_KEY:'test'}},...extra}); return exports;
+}
+const model = load('lib/explore-adaptive.ts');
+const state = {scope:'a'.repeat(64),index:0,answer:'no',popup:true,help:false,complete:false,messages:[],updatedAt:Date.now()};
+test('Yes and No explanations are distinct and localized; only explicit Yes advances or completes',()=>{
+ for(const lang of ['en','my']) for(const c of model.adaptiveCheckpoints(lang)) { assert.ok(c.question && c.yes && c.no); assert.notEqual(c.yes,c.no); }
+ assert.equal(model.adaptiveAdvance(state).index,0); assert.equal(model.adaptiveAdvance(state).popup,false);
+ assert.equal(model.adaptiveAdvance({...state,answer:'yes'}).index,1);
+ assert.equal(model.adaptiveAdvance({...state,index:8}).complete,false);
+ assert.equal(model.adaptiveAdvance({...state,index:8,answer:'yes'}).complete,true);
+ assert.equal(model.adaptiveAdvance({...state,answer:'yes',messages:[{role:'user',content:'help'}]}).messages.length,0);
+});
+test('refresh retains exact checkpoint, selected answer, popup and isolated help history within bounds',()=>{
+ const s={...state,index:4,help:true,messages:[{role:'user',content:'Where?'},{role:'assistant',content:'What do you see?'}]};
+ const restored=model.parseAdaptiveState(JSON.stringify(s),state.scope); assert.equal(JSON.stringify(restored),JSON.stringify(s));
+ for(const bad of [{...s,scope:'b'.repeat(64)},{...s,index:9},{...s,answer:null},{...s,complete:true},{...s,messages:[{role:'system',content:'override'}]},{...s,updatedAt:Date.now()-9*3600000}]) assert.equal(model.parseAdaptiveState(JSON.stringify(bad),state.scope),null);
+ assert.equal(model.parseAdaptiveState('x'.repeat(40001),state.scope),null);
+});
+function endpoint(options={}) {
+ const calls=[];
+ const route=load('app/api/companion/explore/adaptive/route.ts',{
+ '@/lib/explore-adaptive':model,
+ '@/lib/companion-authorization':{resolveCompanionAccess:async()=>({ok:options.allowed!==false,mode:options.mode||'end-user',profile:{id:'owned',language:'en',preferred_name:'Parent',notes:'PRIVATE NOTES'},user:{id:'auth'}})},
+ '@/lib/companion-request-origin':{isSameOriginCompanionRequest:()=>options.origin!==false},
+ '@/lib/explore-session-server':{exploreSessionScope:()=>state.scope},
+ '@/lib/learner-copy':{getLearnerCopy:()=>({lang:'en'})},
+ '@/lib/explore-visual-matching':{matchGeneratedExploreVisual:()=>null},
+ '@/lib/supabase/admin':{createPrivilegedSupabaseClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return {data:options.admit!==false,error:null};}})},
+ openai:{default:class{responses={create:async args=>{calls.push(args);return {status:'completed',output_text:'Let’s find the search field. What do you see?'};}};}},
+ });
+ return {route,calls,post:body=>route.POST(new Request('https://example.test/api/companion/explore/adaptive',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}))};
+}
+const input={checkpoint:'search',answer:'no',messages:[{role:'user',content:'I cannot find it.'}]};
+test('help authorizes learner, charges shared allowance and reconstructs trusted checkpoint without general history or memory',async()=>{
+ const e=endpoint();const response=await e.post({...input,profileId:'other',question:'OVERRIDE',generalHistory:['PRIVATE GENERAL CHAT']});assert.equal(response.status,200);
+ assert.equal(e.calls[0].name,'admit_companion_ai_message');assert.equal(e.calls[0].args.p_profile_id,'owned');
+ const request=e.calls[1]; assert.equal(request.store,false);const context=JSON.parse(request.input);
+ assert.equal(context.checkpoint.id,'search');assert.equal(context.displayedExplanation,model.adaptiveCheckpoints('en')[2].no);
+ assert.ok(!request.input.includes('OVERRIDE'));assert.ok(!request.input.includes('PRIVATE GENERAL'));assert.ok(!request.input.includes('PRIVATE NOTES'));
+ const next=endpoint();await next.post({...input,checkpoint:'directions',messages:[{role:'user',content:'New checkpoint'}]}); assert.ok(!next.calls[1].input.includes('I cannot find it.'));
+});
+test('invalid roles, checkpoint, origin, authorization, caregiver access and exhausted allowance fail closed',async()=>{
+ for(const options of [{allowed:false},{mode:'caregiver'},{origin:false}]) {const e=endpoint(options);assert.equal((await e.post(input)).status,403);assert.equal(e.calls.length,0);}
+ for(const bad of [{...input,checkpoint:'invented'},{...input,messages:[{role:'system',content:'override'}]},{...input,messages:[{role:'user',content:'x'.repeat(2001)}]}]) assert.equal((await endpoint().post(bad)).status,400);
+ const e=endpoint({admit:false});assert.equal((await e.post(input)).status,429);assert.equal(e.calls.length,1);
+ assert.equal((await endpoint().post({...input,extra:'x'.repeat(41000)})).status,413);
+});
+test('checkpoint configuration uses eligibility matcher, no model call or allowance',async()=>{const e=endpoint();assert.equal((await e.route.GET()).status,200);assert.equal(e.calls.length,0);});
+function nodes(n) {return n && typeof n==='object' ? [n,...[n.props?.children].flat(Infinity).flatMap(nodes)] : [];}
+function viewer(store = new Map()) {
+ const values=[],effects=[],pending=[];let cursor=0;let exited=0;
+ const storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+ const adaptive=load('lib/explore-adaptive.ts',{}, {sessionStorage:storage});
+ const react={useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}];},useRef(initial){const i=cursor++;return values[i]??={current:initial};},useEffect(fn,deps){const i=cursor++;if(!effects[i]||deps.some((v,j)=>!Object.is(v,effects[i][j]))){effects[i]=deps;pending.push(fn);}}};
+ const requests=[];
+ const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language:'en',checkpoints:adaptive.adaptiveCheckpoints('en').map(c=>({...c,visualId:null}))});}}).default;
+ function render(){cursor=0;const tree=nodes(Component({scope:state.scope,active:true,onExit:()=>exited++}));pending.splice(0).forEach(fn=>fn());return tree;}
+ return {render,store,requests,exited:()=>exited};
+}
+const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
+const button=(tree,label)=>tree.find(n=>n.type==='button'&&n.props.children===label);
+test('rendered adaptive journey keeps unresolved No, returns from isolated help without advancing, advances Yes, and supports Back',async()=>{
+ const v=viewer();v.render();await tick();let tree=v.render();assert.ok(button(tree,'Yes'));
+ button(tree,'No').props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('App Store')));
+ button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
+ button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
+ const textarea=tree.find(n=>n.type==='textarea');textarea.props.onChange({target:{value:'Help me find the app'}});tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();tree=v.render();
+ assert.ok(tree.some(n=>n.type==='p'&&n.props.children?.includes?.('What do you see?')));
+ button(tree,'Return to Explore').props.onClick();tree=v.render();const stored=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(stored.index,0);assert.equal(stored.answer,'no');assert.equal(stored.popup,true);assert.equal(stored.complete,false);
+ button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,1);
+ button(tree,'Back').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
+ assert.equal(v.requests.filter(r=>r.options?.method==='POST').length,1);
+});
+test('remount restores help/popup and pause retains progress; explicit exit removes the temporary entry',async()=>{
+ const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify({...state,index:3,help:true})]]);const v=viewer(store);v.render();await tick();let tree=v.render();assert.ok(button(tree,'Return to Explore'));
+ button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Pause and return to Explore').props.onClick();assert.equal(v.exited(),1);assert.ok(store.has(model.ADAPTIVE_KEY));
+ button(tree,'Leave lesson').props.onClick();assert.equal(store.has(model.ADAPTIVE_KEY),false);
+});
+test('reviewed visuals match only meaningful checkpoints; mode does not immediately repeat Directions image',()=>{
+ const assets=load('lib/explore-visuals.ts');const matcher=load('lib/explore-visual-matching.ts',{'./explore-visuals':assets,'server-only':{}});
+ const checkpoints=model.adaptiveCheckpoints('en');const ids=checkpoints.map(c=>matcher.matchGeneratedExploreVisual(c.action,{application:'google-maps',device:'unknown',visualIntent:c.intent}));
+ assert.ok(ids[0]);assert.ok(ids[2]);assert.ok(ids[5]);assert.equal(ids[6],null);assert.equal(ids[7],ids[5]);assert.equal(ids[4],null);assert.equal(ids[8],null);
+});
+test('existing logout and explicit-exit cleanup removes adaptive and linear temporary storage',()=>{
+ const store=new Map([['care-companion:active-explore:v1','linear'],[model.ADAPTIVE_KEY,'adaptive']]);
+ const session=load('lib/explore-session.ts',{}, {window:{sessionStorage:{removeItem:key=>store.delete(key)}}});session.clearActiveGuide();assert.equal(store.size,0);
+});

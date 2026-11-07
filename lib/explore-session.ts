@@ -4,7 +4,7 @@ export const ACTIVE_GUIDE_BYTES = 256 * 1024 + 4096;
 const MAX_AGE = 8 * 60 * 60 * 1000;
 export type ActiveGuide = { scope: string; envelope: SaveEnvelope; index: number; finished: boolean; savedId: string | null; historical: boolean; updatedAt: number };
 export function clearActiveGuide() {
-  try { window.sessionStorage.removeItem(ACTIVE_GUIDE_KEY); } catch { /* React state still works without storage. */ }
+  try { window.sessionStorage.removeItem(ACTIVE_GUIDE_KEY); window.sessionStorage.removeItem("care-companion:adaptive-explore:v1"); } catch { /* React state still works without storage. */ }
 }
 export function readActiveGuide(scope?: string, now = Date.now()): ActiveGuide | null {
   try {
