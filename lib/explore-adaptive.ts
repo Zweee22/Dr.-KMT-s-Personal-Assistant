@@ -1,5 +1,6 @@
+import type { ExploreResult } from "./explore";
 import type { VisualAction, VisualIntent } from './explore-visuals';
-export type AdaptiveCheckpoint = { id: string; question: string; yes: string; no: string; action: VisualAction; intent: VisualIntent };
+export type AdaptiveCheckpoint = { id: string; question: string; yes: string; no: string; action: VisualAction; intent: VisualIntent; safetyNote?: string; visualId?: string | null };
 const en = [
  ['recognize','Do you see Google Maps on your phone?','Tap Google Maps to open it.','Look for the multicolored map-pin icon. If it is missing, find Google Maps in your official App Store or Google Play. Return here when it is available.','tap','open-app'],
  ['open','Is Google Maps open?','You are ready to find the search field.','Tap Google Maps. If a permission question appears, read it first. Location access helps when starting from your current location; you can also enter a starting place manually.','none','none'],
@@ -29,26 +30,27 @@ export type HelpMessage = { role: 'user' | 'assistant'; content: string };
 export function parseAdaptiveHelp(value: unknown) {
  if (!value || typeof value !== 'object') return null;
  const v = value as Record<string, unknown>;
- if (typeof v.checkpoint !== 'string' || !adaptiveCheckpoints('en').some(c => c.id === v.checkpoint) || !['yes','no'].includes(String(v.answer)) || !Array.isArray(v.messages) || v.messages.length > 16) return null;
+ if (typeof v.checkpoint !== 'string' || !(adaptiveCheckpoints('en').some(c => c.id === v.checkpoint) || (v.envelope && /^step-[0-9]$/.test(v.checkpoint))) || (v.answer !== 'yes' && v.answer !== 'no') || !Array.isArray(v.messages) || v.messages.length > 16) return null;
  if (!v.messages.every((m, i) => m && m.role === (i % 2 === 0 ? 'user' : 'assistant') && typeof m.content === 'string' && m.content.trim().length > 0 && m.content.length <= 2000)) return null;
  if (!v.messages.length || v.messages.length % 2 !== 1) return null;
- return { checkpoint: v.checkpoint, answer: v.answer as 'yes' | 'no', messages: v.messages as HelpMessage[] };
+ return { checkpoint: v.checkpoint, answer: v.answer as 'yes' | 'no', messages: v.messages as HelpMessage[], envelope: v.envelope };
 }
 export const ADAPTIVE_KEY = 'care-companion:adaptive-explore:v1';
-export type AdaptiveState = { scope: string; index: number; answer: 'yes' | 'no' | null; popup: boolean; help: boolean; complete: boolean; messages: HelpMessage[]; updatedAt: number };
+export type AdaptiveState = { scope: string; lessonId?: string; index: number; answer: 'yes' | 'no' | null; popup: boolean; help: boolean; complete: boolean; messages: HelpMessage[]; updatedAt: number };
 export function parseAdaptiveState(raw: string, scope: string, now = Date.now()): AdaptiveState | null {
  try {
  if (raw.length > 40000) return null;
  const v = JSON.parse(raw) as AdaptiveState;
- if (!/^[a-f0-9]{64}$/.test(scope) || v.scope !== scope || !Number.isInteger(v.index) || v.index < 0 || v.index >= en.length || !['yes','no',null].includes(v.answer) || [v.popup,v.help,v.complete].some(x => typeof x !== 'boolean') || !Number.isFinite(v.updatedAt) || now < v.updatedAt || now-v.updatedAt > 8*3600000 || !Array.isArray(v.messages) || v.messages.length > 16) return null;
- if ((v.popup || v.help) && !v.answer || v.complete && (v.index !== en.length-1 || v.answer !== 'yes')) return null;
+ if (!/^[a-f0-9]{64}$/.test(scope) || v.scope !== scope || !Number.isInteger(v.index) || v.index < 0 || v.index >= (v.lessonId ? 10 : en.length) || !['yes','no',null].includes(v.answer) || [v.popup,v.help,v.complete].some(x => typeof x !== 'boolean') || !Number.isFinite(v.updatedAt) || now < v.updatedAt || now-v.updatedAt > 8*3600000 || !Array.isArray(v.messages) || v.messages.length > 16) return null;
+ if (v.lessonId !== undefined && (typeof v.lessonId !== 'string' || !/^[a-f0-9-]{36}$/i.test(v.lessonId))) return null;
+ if ((v.popup || v.help) && !v.answer || v.complete && ((!v.lessonId && v.index !== en.length-1) || v.answer !== 'yes')) return null;
  if (!v.messages.every((m,i) => m && m.role === (i%2 ? 'assistant':'user') && typeof m.content === 'string' && m.content.length > 0 && m.content.length <= 2000)) return null;
  return v;
  } catch { return null; }
 }
-export function adaptiveAdvance(state: AdaptiveState): AdaptiveState {
+export function adaptiveAdvance(state: AdaptiveState, count: number = en.length): AdaptiveState {
  if (state.answer !== 'yes') return { ...state, popup: false, help: false };
- if (state.index === en.length-1) return { ...state, popup: false, help: false, complete: true };
+ if (state.index === count-1) return { ...state, popup: false, help: false, complete: true };
  return { ...state, index: state.index+1, answer: null, popup: false, help: false, messages: [] };
 }
 
@@ -65,4 +67,10 @@ export function isAdaptiveMapsTask(task: string): boolean {
  return /\b(?:directions?|routes?|navigate|navigation)\b|လမ်းကြောင်း|လမ်းညွှန်/.test(text)
    || /^(?:how\s+(?:do|can)\s+i\s+)?(?:use|start\s+using)\s+google\s*maps[?.!\s]*$/.test(text)
    || /\b(?:get|walk|drive|travel|find\s+my\s+way)\s+to\b/.test(text);
+}
+
+export function guideCheckpoints(guide: ExploreResult): AdaptiveCheckpoint[] | null {
+ if (guide.kind !== 'guide' || !guide.steps.length || !guide.steps.every(s => s.checkpoint?.version === 1)) return null;
+ return guide.steps.map((step, index) => ({ id: `step-${index}`, question: step.heading, yes: step.instruction, no: step.checkpoint!.noInstruction,
+   action: step.action ?? 'none', intent: step.visualIntent ?? 'none', safetyNote: step.safetyNote, visualId: step.visualId }));
 }

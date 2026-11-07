@@ -6,7 +6,7 @@ import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { guideSchema, parseExploreRequest, parseGuide, visualMetadataIssues } from "@/lib/explore";
 import { matchGeneratedExploreVisual } from "@/lib/explore-visual-matching";
-import { applyExploreReliability, consequentialSafeguards } from "@/lib/explore-reliability";
+import { applyExploreReliability, consequentialSafeguards, serviceLocationQuestion } from "@/lib/explore-reliability";
 import { applicableSourceIds, evidenceForPrompt, retrieveExploreSources } from "@/lib/explore-sources";
 
 export const runtime = "nodejs";
@@ -44,15 +44,22 @@ export async function POST(request: Request) {
       const android = /\bandroid\b/i.test(details);
       if (iphone !== android) input.device = iphone ? "iphone" : "android";
     }
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]);
-    const evidence = await retrieveExploreSources(input, signal);
     const { lang } = getLearnerCopy(access.profile.language);
     const guideLanguage = lang === "my" ? "my" : "en";
+    const locationQuestion = serviceLocationQuestion(input, guideLanguage);
+    if (locationQuestion) return json({ kind: "clarification", title: lang === "my" ? "စီးမည့်နေရာ" : "Your ride location", notice: "", question: locationQuestion, steps: [], sources: [] });
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]);
+    const evidence = await retrieveExploreSources(input, signal);
     const safety = consequentialSafeguards(`${input.task} ${input.clarification}`, guideLanguage);
     const response = await openai.responses.create({
-      model: "gpt-4.1", store: false, max_output_tokens: 5000,
+      model: "gpt-4.1", store: false, max_output_tokens: 6500,
       text: { format: { type: "json_schema", name: "practical_guide", strict: true, schema: guideSchema } },
-      instructions: `Explore supports digital inclusion and digital/financial literacy for older adults: practical digital skills, smartphone and internet use, digital services, online transactions, scam awareness and financial literacy. You create accessible how-to guides within this learning domain, in ${lang === "my" ? "Burmese" : "English"}.
+      instructions: `Every new guide is an adaptive question-based lesson, not a linear tutorial. Reuse the steps array with a variable 1–10 checkpoints: heading is a short observable Yes/No question; instruction is the short Yes-specific explanation; checkpoint.noInstruction is useful recovery guidance for No. checkpoint.version is 1. Only the final checkpoint has completion=true; it asks the learner to explicitly confirm the task has been checked or the learning goal reached. Earlier checkpoints have completion=false. No always stays at the same checkpoint after acknowledgment. Yes advances, so ask readiness/recognition questions only when Yes genuinely permits the next action. Do not skip unresolved prerequisites. Questions must be observable by the learner, not quizzes or vague comprehension tests. Explain how to recover when the answer is No. Do not assume another app performed an action. For consequential actions distinguish readiness to confirm from confirmed/uncertain status; never repeat a payment simply because confirmation is absent. Essential prerequisites and checks must be visible in questions or explanations. safetyNote is displayed beside the checkpoint and both answers. Complete instructions must fit these fields without fixed lesson sequences. There is one learning mode and no topic-specific hardcoded course. Visual metadata must describe the current question/action, not a later screen. Never tag an image merely because it is available. Do not reproduce the same image repeatedly without new instructional value.
+Checkpoint quality: acknowledge an action already confirmed by Yes instead of asking the learner to repeat it. Distinguish an already observed state from readiness to perform the next action. Use one meaningful result check; do not rephrase it as another redundant final checkpoint. Final completion asks about an actual checked outcome, not merely ability to check. Do not invent positions, colors or icons: when device/version evidence is insufficient, describe the control's function or visible name without asserting top/bottom placement or a colored arrow. No recovery should help resolve the current difficulty, not presume later success.
+Connectivity: connection to a Wi-Fi network does not establish working internet. A Wi-Fi icon alone is not proof. If internet access matters, include a simple check such as opening a webpage the learner already trusts, without writing any URL. Describe what to do if connected but the page does not load or the network asks for sign-in; do not assume a device-specific path.
+Consequential actions must distinguish searching, reviewing details, explicit learner-controlled authorization/submission, then checking reliable actual status. For a task that performs a payment, include a visible action in a Yes explanation to tap/press the provider's appropriate payment confirmation control only after reviewing recipient and amount, and a later checkpoint that checks transaction status. Reviewing details alone does not submit a payment. Never jump directly from review to a presumed receipt. Save records only after a record is actually available. If status is uncertain or pending, check the provider's trusted transaction record before retrying.
+For ride bookings, do not assume availability, ride types or payment options across markets. Country/city context is required for reliable provider-specific guidance. Cancellation is not a generic fix for delayed confirmation: check booking status, cancellation policy/rules, possible fees and confirmed cancellation before a new request. Never create a duplicate booking. Browser security indicators vary and may not be padlocks; describe checking connection/security information without promising a location, icon or merchant legitimacy. State context honestly when a checkout example does not apply to all kinds of payment. Avoid repeating the same advice in both explanations and safetyNote.
+Explore supports digital inclusion and digital/financial literacy for older adults: practical digital skills, smartphone and internet use, digital services, online transactions, scam awareness and financial literacy. You create accessible how-to guides within this learning domain, in ${lang === "my" ? "Burmese" : "English"}.
 Instructional quality comes first: help a beginner complete the task independently, not merely read a brief action list.
 Apply Prepare → Do → Check → Tips proportionately to relevant digital and financial literacy tasks, including unfamiliar future topics, not only supported visual topics. The six MVP examples are not a topic allowlist. These are instructional responsibilities, NOT four mandatory headings, screens or steps.
 Prepare: explain relevant required prerequisites, permissions or account access in visible step instructions, never exclusively in notice. Distinguish required preparation from optional recommendations. Omit unnecessary setup; do not require installation, accounts or permissions already available or irrelevant to this task. State conditional preparation when appropriate. Explain when a prerequisite is needed rather than assuming it: current-location permission can help directions from here but is not required for every map search. Do not assume an unspecified application, location, account or device.
@@ -90,12 +97,13 @@ For every payment guide, include this explicit distinction once in visible text:
       guide = parseGuide(raw, evidence.map(source => source.id));
     }
     catch { return json({ code: "generation" }, 502); }
-    if (!guide) return json({ code: "generation" }, 502);
+    if (!guide || (guide.kind === "guide" && !guide.steps.every(step => step.checkpoint?.version === 1))) return json({ code: "generation" }, 502);
     guide = applyExploreReliability(guide, input, guideLanguage);
     guide = { ...guide, steps: guide.steps.map(step => ({ ...step, sourceIds: applicableSourceIds(step.sourceIds, input.device, step.application) })) };
     const used = new Set(guide.steps.flatMap(step => step.sourceIds));
     const sources = evidence.filter(source => used.has(source.id)).map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt }));
     const steps = guide.steps.map(step => ({ ...step, visualId: matchGeneratedExploreVisual(step.action ?? "none", { application: step.application ?? "other", device: input.device, visualIntent: step.visualIntent }) }));
+    for (let i = steps.length - 1; i > 0; i--) { if (steps[i].visualId && steps[i].visualId === steps[i - 1].visualId) steps[i].visualId = null; }
     if (process.env.NODE_ENV === "development") console.info("[Explore] visual pipeline", steps.map((step, i) => ({ step: i + 1, action: step.action, application: step.application, visualId: step.visualId })));
     const result = { ...guide, steps, sources };
     return json({ ...result, ...(guide.kind === "guide" ? { saveEnvelope: issueSavedGuide(result, access.profile.id, lang === "my" ? "my" : "en", input.device) } : {}) });

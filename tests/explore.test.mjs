@@ -51,12 +51,24 @@ test('source retrieval uses fixed device-specific URLs and withholds failures or
   assert.equal(sourceModule.sourceCandidates({ ...input, task: 'ဝိုင်ဖိုင် ချိတ်မယ်', device: 'android' })[0].id, 'wifi-android');
 });
 
+function adaptiveFixture(value) {
+ return value?.kind === 'guide' ? { ...value, steps: value.steps.map((s,i) => ({...s, checkpoint: s.checkpoint ?? {version:1,noInstruction:'Look again and check the relevant control before continuing.',completion:i===value.steps.length-1}})) } : value;
+}
+
+function paymentPhasesFixture() {
+ return { ...content, title: 'Make a payment', notice: '', steps: [
+ {heading:'Have you reviewed the recipient and total?',instruction:'Check the recipient and total before continuing.',sourceIds:[],safetyNote:''},
+ {heading:'Are the reviewed details correct and are you ready to authorize?',instruction:'If correct, tap Confirm payment to submit it once.',sourceIds:[],safetyNote:''},
+ {heading:'Have you checked the actual transaction status?',instruction:'Check payment status in the provider’s trusted app. If it is uncertain, check before retrying.',sourceIds:[],safetyNote:''},
+ ] };
+}
+
 function endpoint(options = {}) {
   const calls = [], events = [];
   const route = load('app/api/companion/explore/route.ts', {
     '@/lib/explore-reliability': reliability,
     '@/lib/explore-saved-server': { issueSavedGuide: () => ({ snapshot: { language: 'en' }, signature: 'test' }) },
-    openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.content ?? content) }; } }; } },
+    openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.rawContent ?? adaptiveFixture(options.content ?? content)) }; } }; } },
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => { events.push('auth'); return options.access ?? { ok: true, mode: 'end-user', profile: { id: 'owned', language: options.language, notes: 'PRIVATE' }, user: { id: 'learner' } }; } },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
@@ -99,7 +111,7 @@ test('text-only guides and essential clarification work without fabricated sourc
 function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
 function ui({ language, replies = [result], scope } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
-  const react = { useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
+  const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
   const Component = load('app/assistant/explore.tsx', { '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
@@ -605,9 +617,9 @@ test('universal framework reaches the model before visual tagging in both langua
 test('in-domain tasks retain dynamic text-only generation and optional essential clarification', async () => {
   const tasks = ['Plan a Google Maps walking route', 'Translate text with Google Translate', 'Book an Uber ride', 'Order food online', 'Make an online payment', 'Book an appointment online', 'Increase my phone text size', 'Troubleshoot home Wi-Fi', 'Review app microphone permissions', 'Recognize a suspicious payment request'];
   for (const task of tasks) {
-    const generated = { kind: 'guide', title: task, notice: '', question: '', steps: [{ heading: 'Begin', instruction: 'Check the relevant details before continuing.', safetyNote: '', sourceIds: [], action: 'none', application: 'other', visualIntent: 'none' }] };
+    const generated = reliability.paymentActionRequested(task) && reliability.consequentialKind(task) === 'payment' ? paymentPhasesFixture() : { kind: 'guide', title: task, notice: '', question: '', steps: [{ heading: 'Begin', instruction: 'Check the relevant details before continuing.', safetyNote: '', sourceIds: [], action: 'none', application: 'other', visualIntent: 'none' }] };
     const f = endpoint({ sources: [], content: generated });
-    const response = await f.post({ ...input, task, device: 'unknown' });
+    const response = await f.post({ ...input, task, device: 'unknown', country: reliability.rideBookingTask(task) ? 'Singapore' : '' });
     const body = await response.json();
     assert.equal(response.status, 200); assert.equal(body.steps[0].visualId, null);
     assert.equal(JSON.parse(f.calls[0].input).task, task);
@@ -710,11 +722,11 @@ test('server safeguards are visible, localized and bounded without changing step
 });
 
 test('commerce safeguards consume no extra AI admission and numerical rejection is absent', async () => {
-  const purchase = endpoint({ sources: [], content: { ...content, notice: '', steps: [{ heading: 'Review', instruction: 'Review the total before confirming.', sourceIds: [], safetyNote: '' }] } });
+  const purchase = endpoint({ sources: [], content: paymentPhasesFixture() });
   const result = await (await purchase.post({ ...input, task: 'Make an online payment', device: 'unknown' })).json();
   assert.equal(result.kind, 'guide'); assert.ok(result.saveEnvelope);
   assert.ok(result.steps[0].safetyNote.includes('Encryption does not prove'));
-  assert.ok(result.steps[0].safetyNote.includes('status before retrying'));
+  assert.ok(result.steps.at(-1).safetyNote.includes('status before retrying'));
   assert.ok(JSON.parse(purchase.calls[0].input).serverSafety);
   assert.deepEqual(purchase.events, ['auth', 'admit', 'sources', 'model']);
   assert.equal(reliability.inconsistentLengthConversion, undefined);
@@ -809,7 +821,7 @@ test('Directions, mode selection and review share the approved route visual with
   ];
   const f = endpoint({ sources: [], content: { ...content, steps } });
   const response = await (await f.post({ ...input, device: 'unknown' })).json();
-  assert.deepEqual(response.steps.map(s => s.visualId), ['maps-route-overview-v1', null, 'maps-route-overview-v1', 'maps-route-overview-v1', null]);
+  assert.deepEqual(response.steps.map(s => s.visualId), ['maps-route-overview-v1', null, 'maps-route-overview-v1', null, null]);
   assert.equal(f.calls.length, 1);
   for (const rule of ['get-directions', 'select-travel-mode', 'start-navigation', 'does not show the Start button', 'never simultaneously']) assert.ok(f.calls[0].instructions.includes(rule));
 });
@@ -880,19 +892,127 @@ test('existing financial source renders without accepting arbitrary new hosts or
     assert.ok(!bad.render().some(n => n.type === 'article'));
   }
 });
-test('unified Explore opens Maps checkpoints from suggestion and equivalent typed or voice task without generation',async()=>{
+test('unified Explore submits Maps suggestions and typed/voice tasks to the one existing generator',async()=>{
  const scope='a'.repeat(64);
  async function ready(f) { f.render(); f.effects.find(fn=>String(fn).includes('readActiveGuide'))(); await tick(); }
  for(const language of ['English','Burmese']) {
   const f=ui({scope,language});await ready(f);const c=exploreCopy.getExploreCopy(language);let tree=f.render();
   assert.ok(!tree.some(n=>n.type==='button'&&String(n.props.children).includes('learn with questions')));
-  assert.equal(tree.filter(n=>n.type==='h2').length,1);
-  button(tree,c.maps).props.onClick();tree=f.render();assert.ok(tree.some(n=>n.type==='adaptive-explore'));assert.equal(f.requests.length,0);
+  button(tree,c.maps).props.onClick();tree=f.render();assert.ok(tree.some(n=>n.props.id==='explore-task'));assert.equal(f.requests.length,0);
+  tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();assert.equal(f.requests.length,1);
  }
  for(const voice of [false,true]) {
   const f=ui({scope});await ready(f);let tree=f.render();const task='How do I get walking directions to a nearby library using Google Maps?';
   if(voice) tree.find(n=>n.type==='voice').props.onTranscript(task);else tree.find(n=>n.props.id==='explore-task').props.onChange({target:{value:task}});
-  tree=f.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});assert.ok(f.render().some(n=>n.type==='adaptive-explore'));assert.equal(f.requests.length,0);
+  tree=f.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();assert.equal(f.requests.length,1);
  }
- const other=ui({scope});await ready(other);submitSuggested(other,'Connect to Wi-Fi');await tick();assert.equal(other.requests.length,1);assert.ok(other.render().some(n=>n.type==='article'));
+});
+test('adaptive schema accepts variable counts and rejects malformed, mixed or unsafe recovery fields while preserving legacy',()=>{
+ for(const count of [1,3,10]) {
+  const raw=adaptiveFixture({...content,steps:Array.from({length:count},(_,i)=>({...content.steps[0],heading:`Do you see control ${i+1}?`}))});
+  const parsed=guide.parseGuide(raw,['maps-iphone']);assert.ok(parsed);assert.equal(parsed.steps.length,count);assert.equal(parsed.steps.at(-1).checkpoint.completion,true);
+  for(const patch of [{version:2},{noInstruction:'Visit https://fake.test'},{noInstruction:''},{noInstruction:'x'.repeat(701)},{completion:false}]) {
+   const bad=structuredClone(raw);Object.assign(bad.steps.at(-1).checkpoint,patch);assert.equal(guide.parseGuide(bad,['maps-iphone']),null);
+  }
+ }
+ const mixed=adaptiveFixture(content);delete mixed.steps[0].checkpoint;assert.equal(guide.parseGuide(mixed,['maps-iphone']),null);
+ assert.ok(guide.parseGuide(content,['maps-iphone']));assert.equal(guide.parseGuide(content,['maps-iphone']).steps[0].checkpoint,undefined);
+});
+test('one generation call requests dynamic checkpoints, rejects linear model output and checks No-path financial risk',async()=>{
+ for(const task of ['How do I use Google Translate?','How do I connect to Wi-Fi?','How do I manage app permissions?']) {
+  const f=endpoint({sources:[],content:{...content,steps:content.steps.map(s=>({...s,sourceIds:[]}))}});
+  const response=await f.post({...input,task});assert.equal(response.status,200);assert.equal(f.calls.length,1);
+  const data=await response.json();assert.ok(data.steps.every(s=>s.checkpoint.version===1));assert.ok(f.calls[0].instructions.includes('No always stays at the same checkpoint'));
+ }
+ assert.equal((await endpoint({rawContent:content}).post()).status,502);
+ const unsafe=adaptiveFixture({...content,title:'Pay online',steps:content.steps.map(s=>({...s,sourceIds:[]}))});unsafe.steps[0].checkpoint.noInstruction='Pay again if you do not see a confirmation.';
+ const f=endpoint({sources:[],content:unsafe});const data=await (await f.post({...input,task:'How do I pay online?'})).json();assert.equal(data.kind,'unavailable');
+});
+test('new generated checkpoint content reaches the adaptive viewer with manual Save and progress callbacks',async()=>{
+ const scope='a'.repeat(64), dynamic=adaptiveFixture(result);const snapshot={version:1,id:'11111111-1111-4111-8111-111111111111',language:'en',device:'unknown',generatedAt:'2026-11-07T12:00:00Z',guide:dynamic};const envelope={snapshot,signature:'test-signature'};
+ const f=ui({scope,replies:[{...dynamic,saveEnvelope:envelope},{id:snapshot.id}]});f.render();f.effects.find(fn=>String(fn).includes('readActiveGuide'))();await tick();
+ submitSuggested(f,'Use Google Maps');await tick();let tree=f.render();let adaptive=tree.find(n=>n.type==='adaptive-explore');assert.ok(adaptive);assert.equal(adaptive.props.lesson.steps[0].checkpoint.version,1);assert.equal(f.requests.length,1);assert.ok(!tree.some(n=>n.type==='article'));
+ adaptive.props.onProgress(1,false);tree=f.render();adaptive=tree.find(n=>n.type==='adaptive-explore');assert.equal(adaptive.props.initialIndex,1);
+ button(nodes(adaptive.props.controls),'Save guide').props.onClick();await tick();tree=f.render();adaptive=tree.find(n=>n.type==='adaptive-explore');assert.ok(button(nodes(adaptive.props.controls),'Saved — remove'));assert.equal(f.requests[1].url,'/api/companion/explore/saved');assert.equal(JSON.parse(f.requests[1].options.body).snapshot.id,snapshot.id);
+ adaptive.props.onExit();tree=f.render();assert.ok(tree.some(n=>n.props.id==='explore-task'));assert.equal(f.requests.filter(r=>r.url==='/api/companion/explore').length,1);
+});
+test('representative Translate, payments and app-permission fixtures use the same dynamic pipeline',async()=>{
+ const scenarios=[
+  {task:'How do I use Google Translate?',app:'google-translate',steps:[['Do you see Google Translate?','Open the app.','Look for its name in your app list.'],['Can you see the language choices?','Choose the languages you need.','Look for the current language names.'],['Have you checked the written translation?','Compare the text with what you entered.','Check your input and selected languages before trying again.']]},
+  {task:'How do I safely pay online?',app:'other',steps:[['Have you checked the seller and total?','Review the recipient, item and full amount before confirming.','Stop and verify the seller and fees independently.'],['Are you in the legitimate payment form?','Enter required card details there, never in messages or Care Companion.','Return through the service’s official app or site; do not use an unexpected message link.'],['Are the reviewed details correct and are you ready to authorize?', 'If correct, tap the service’s payment confirmation control to submit the payment once.', 'Do not authorize until the recipient and amount are right.'],['Have you checked a reliable payment status?','Keep the record shown by your service.','Check transaction status before retrying an unclear payment.']]},
+  {task:'How do I manage app permissions?',app:'other',steps:[['Do you know which app needs a permission check?','Find its permissions in the phone’s settings; wording varies by device.','Identify the app first; ask for help if the settings path is unclear.'],['Have you checked that only necessary access is allowed?','Keep permissions needed for the feature you use.','Review the app’s explanation before changing access.']]},
+ ];
+ for(const scenario of scenarios) {
+  const fixture={kind:'guide',title:scenario.task,notice:'Screens may differ.',question:'',steps:scenario.steps.map(([heading,instruction,noInstruction],i)=>({heading,instruction,sourceIds:[],safetyNote:'',action:'none',application:scenario.app,visualIntent:'none',checkpoint:{version:1,noInstruction,completion:i===scenario.steps.length-1}}))};
+  const f=endpoint({sources:[],content:fixture});const data=await (await f.post({...input,task:scenario.task})).json();assert.equal(data.kind,'guide');assert.equal(data.steps.length,scenario.steps.length);assert.ok(data.steps.every(s=>s.heading.endsWith('?')&&s.checkpoint.noInstruction));assert.equal(f.calls.length,1);
+  if(scenario.app==='other'&&scenario.task.includes('pay')) assert.ok(data.steps.at(-1).safetyNote.includes('before retrying'));
+ }
+});
+test('saved adaptive guides open at step one in original language with no generation or allowance call',async()=>{
+ const scope='a'.repeat(64);const snapshot={version:1,id:'11111111-1111-4111-8111-111111111111',language:'my',generatedAt:'2026-11-07T12:00:00Z',device:'unknown',guide:adaptiveFixture(result)};const saveEnvelope={snapshot,signature:'signed'};
+ const f=ui({scope,replies:[{guides:[{id:snapshot.id,title:'Saved lesson',language:'my',saved_at:snapshot.generatedAt}]},{snapshot,saveEnvelope}]});f.render();f.effects.find(fn=>String(fn).includes('readActiveGuide'))();await tick();f.render();f.effects.find(fn=>String(fn).includes('savedFetch'))();await tick();
+ button(f.render(),'Saved lesson').props.onClick();await tick();const child=f.render().find(n=>n.type==='adaptive-explore');assert.ok(child);assert.equal(child.props.initialIndex,0);assert.equal(child.props.initialFinished,false);assert.equal(child.props.language,'my');assert.ok(nodes(child.props.controls).some(n=>n.props.children===exploreCopy.getExploreCopy().historical));assert.ok(f.requests.every(r=>r.url.startsWith('/api/companion/explore/saved')));
+});
+test('ride requests with provider/modifier words receive transaction safeguards without matching unrelated tasks',()=>{
+ for(const task of ['How do I book a Grab taxi?','Book an Uber ride','Request a Bolt airport cab','Reserve a local accessible taxi','Order a taxi','တက္ကစီ ငှားမယ်']) {
+  assert.equal(reliability.consequentialKind(task),'transaction',task);assert.ok(reliability.consequentialSafeguards(task,'en').last.includes('status before retrying'));
+ }
+ for(const task of ['Read a book','Order my files','Book club discussion']) assert.equal(reliability.consequentialKind(task),null,task);
+});
+test('missing Grab location produces localized clarification before source retrieval or model use, with unchanged admission',async()=>{
+ for(const language of ['English','Burmese']) {
+  const f=endpoint({language});const data=await (await f.post({...input,task:'How do I book a Grab taxi?',device:'unknown'})).json();
+  assert.equal(data.kind,'clarification');assert.equal(data.steps.length,0);assert.equal(f.calls.length,0);assert.deepEqual(f.events,['auth','admit']);assert.ok(language==='English'?data.question.includes('country and city'):/နိုင်ငံ/.test(data.question));
+ }
+ for(const details of [{country:'Singapore',clarification:''},{country:'',clarification:'Bangkok'},{country:'',clarification:'iPhone\nBangkok'}]) assert.equal(reliability.serviceLocationQuestion({...input,task:'How do I book a Grab taxi?',...details},'en'),null);
+ assert.equal(reliability.serviceLocationQuestion({...input,task:'How do I book a Grab taxi in Bangkok?'},'en'),null);
+ assert.ok(reliability.serviceLocationQuestion({...input,task:'How do I book a taxi from Google Maps?'},'en'));
+ assert.ok(reliability.serviceLocationQuestion({...input,task:'Book an Uber ride'},'en'));
+ for(const clarification of ['','iPhone','not sure','unknown']) assert.ok(reliability.serviceLocationQuestion({...input,task:'Book a Grab taxi',clarification},'en'));
+ assert.equal(reliability.serviceLocationQuestion({...input,task:'How do I use Google Translate?'},'en'),null);
+});
+test('positive cancellation-and-retry advice is withheld unless status, rules, fees and confirmed cancellation are explicit',()=>{
+ const unsafe='Wait for the app to confirm your booking. If it takes too long, you may cancel and try again.';
+ assert.equal(reliability.unsafeCancellationRetry(unsafe),true);
+ assert.equal(reliability.unsafeCancellationRetry('Do not cancel and try again just because a driver is delayed.'),false);
+ assert.equal(reliability.unsafeCancellationRetry('Check booking status and cancellation rules and fees. After confirmed cancellation, request again only if needed.'),false);
+ const fixture=adaptiveFixture({...content,steps:content.steps.map(s=>({...s,sourceIds:[]}))});fixture.steps[0].checkpoint.noInstruction=unsafe;
+ for(const task of ['Book a Grab taxi','Book an appointment online']) assert.equal(reliability.applyExploreReliability(fixture,{...input,task},'en').kind,'unavailable');
+});
+test('payment checkpoints must include positive authorization after review and an actual status checkpoint afterward',()=>{
+ const valid=adaptiveFixture(paymentPhasesFixture());assert.equal(reliability.hasPaymentPhases(valid),true);
+ assert.equal(reliability.applyExploreReliability(valid,{...input,task:'How do I make an online payment safely?'},'en').kind,'guide');
+ const missing=structuredClone(valid);missing.steps.splice(1,1);missing.steps.at(-1).checkpoint.completion=true;
+ assert.equal(reliability.hasPaymentPhases(missing),false);assert.equal(reliability.applyExploreReliability(missing,{...input,task:'Make an online payment'},'en').kind,'unavailable');
+ for(const instruction of ['Before you tap Pay, review the total.','Do not tap Pay until you know more.','Review the total before confirming.']) {
+  const bad=structuredClone(valid);bad.steps[1].instruction=instruction;bad.steps[1].checkpoint.noInstruction='Tap Confirm payment now.';
+  assert.equal(reliability.hasPaymentPhases(bad),false,instruction);
+ }
+ const reordered=structuredClone(valid);[reordered.steps[1],reordered.steps[2]]=[reordered.steps[2],reordered.steps[1]];assert.equal(reliability.hasPaymentPhases(reordered),false);
+ const receipt=structuredClone(valid);receipt.steps[2].heading='Have you saved your receipt?';receipt.steps[2].instruction='Save your receipt after payment.';assert.equal(reliability.hasPaymentPhases(receipt),false);
+});
+test('payment phase checks accept Burmese evidence and do not impose execution steps on scam-awareness lessons',()=>{
+ const fixture=adaptiveFixture(paymentPhasesFixture());fixture.steps[0].instruction='လက်ခံသူနှင့် စုစုပေါင်းကို စစ်ပါ။';fixture.steps[1].instruction='ငွေပေးချေရန် ခလုတ်ကို နှိပ်ပါ။';fixture.steps[2].heading='အခြေအနေကို စစ်ပြီးပါသလား။';fixture.steps[2].instruction='ငွေပေးချေမှု အခြေအနေကို စစ်ပါ။';
+ assert.equal(reliability.hasPaymentPhases(fixture),true);assert.equal(reliability.applyExploreReliability(fixture,{...input,task:'ငွေပေးချေမယ်'},'my').kind,'guide');
+ for(const task of ['Recognize a suspicious payment request','Understanding online payments','ငွေပေးချေမှုကို နားလည်ချင်']) assert.equal(reliability.paymentActionRequested(task),false,task);
+});
+test('Wi-Fi association is never accepted as proof of internet; safe lessons retain a localized verification note',()=>{
+ const bad=adaptiveFixture({...content,steps:[{...content.steps[0],sourceIds:[],instruction:'Check for the Wi-Fi icon. You are now online if you see it.'}]});
+ assert.equal(reliability.wifiInternetClaim('A Wi-Fi indicator guarantees internet access.'),true);
+ assert.equal(reliability.wifiInternetClaim('A Wi-Fi icon never guarantees internet access.'),false);
+ assert.equal(reliability.wifiInternetClaim(bad.steps[0].instruction),true);assert.equal(reliability.applyExploreReliability(bad,{...input,task:'Connect to Wi-Fi'},'en').kind,'unavailable');
+ for(const language of ['en','my']) {
+  const safe=adaptiveFixture({...content,steps:[{...content.steps[0],sourceIds:[],instruction:'Open a webpage you already trust to check whether internet works.'}]});
+  const result=reliability.applyExploreReliability(safe,{...input,task:'Connect to Wi-Fi'},language);assert.equal(result.kind,'guide');assert.ok(language==='en'?result.steps[0].safetyNote.includes('does not prove internet access'):/အင်တာနက်/.test(result.steps[0].safetyNote));
+  assert.deepEqual(reliability.applyExploreReliability(result,{...input,task:'Connect to Wi-Fi'},language),result);
+ }
+});
+test('new adaptive output with identical questions is withheld; distinct or legacy questions are not rewritten',()=>{
+ const duplicate=adaptiveFixture(content);duplicate.steps[1].heading=duplicate.steps[0].heading.toUpperCase();assert.equal(reliability.applyExploreReliability(duplicate,input,'en').kind,'unavailable');
+ assert.equal(reliability.applyExploreReliability(adaptiveFixture(content),input,'en').kind,'guide');
+ const legacy={...content,steps:content.steps.map(s=>({...s,heading:'Same old heading'}))};assert.equal(reliability.applyExploreReliability(legacy,input,'en').kind,'guide');
+});
+test('prompt corrections require version-neutral controls, non-repetition, real connectivity and explicit authorization',async()=>{
+ const f=endpoint();await f.post();const prompt=f.calls[0].instructions;
+ for(const phrase of ['acknowledge an action already confirmed','not rephrase it as another redundant final checkpoint','Do not invent positions, colors or icons','Wi-Fi network does not establish working internet','Reviewing details alone does not submit a payment','Never jump directly from review to a presumed receipt','Cancellation is not a generic fix','Browser security indicators vary']) assert.ok(prompt.includes(phrase),phrase);
 });

@@ -1,7 +1,8 @@
 import { visualActions, visualApplications, visualIntents, type VisualIntent, type VisualAction, type VisualApplication } from "./explore-visuals";
 export type ExploreDevice = "unknown" | "iphone" | "android";
 export type ExploreRequest = { task: string; device: ExploreDevice; country: string; clarification: string };
-export type GuideStep = { heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null };
+export type AdaptiveStep = { version: 1; noInstruction: string; completion: boolean };
+export type GuideStep = { checkpoint?: AdaptiveStep; heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null };
 export type GuideContent = { kind: "guide" | "clarification" | "unavailable"; title: string; notice: string; legacyNotice?: boolean; question: string; steps: GuideStep[] };
 export type ExploreSource = { id: string; label: string; url: string; checkedAt: string };
 export type ExploreResult = GuideContent & { sources: ExploreSource[] };
@@ -12,8 +13,8 @@ export const guideSchema = {
     kind: { type: "string", enum: ["guide", "clarification", "unavailable"] },
     title: { type: "string" }, notice: { type: "string" }, question: { type: "string" },
     steps: { type: "array", items: { type: "object", additionalProperties: false,
-      properties: { safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: visualApplications }, visualIntent: { type: "string", enum: visualIntents } },
-      required: ["heading", "instruction", "sourceIds", "action", "application", "safetyNote", "visualIntent"] } },
+      properties: { checkpoint: { type: "object", additionalProperties: false, properties: { version: { type: "integer", enum: [1] }, noInstruction: { type: "string" }, completion: { type: "boolean" } }, required: ["version", "noInstruction", "completion"] }, safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: visualApplications }, visualIntent: { type: "string", enum: visualIntents } },
+      required: ["checkpoint", "heading", "instruction", "sourceIds", "action", "application", "safetyNote", "visualIntent"] } },
   }, required: ["kind", "title", "notice", "question", "steps"],
 } as const;
 
@@ -36,6 +37,10 @@ export function parseGuide(value: unknown, allowedSourceIds: readonly string[] =
   if (!["guide", "clarification", "unavailable"].includes(String(v.kind)) || !plain(v.title, 180)
     || !plain(v.notice, 900, true) || !plain(v.question, 500, true) || !Array.isArray(v.steps) || v.steps.length > 10) return null;
   if (v.kind === "guide" ? v.steps.length < 1 || v.question !== "" : v.steps.length !== 0 || !v.question.trim()) return null;
+  const stepCount = v.steps.length;
+  const adaptive = v.steps.some(step => step?.checkpoint !== undefined);
+  if (adaptive && !v.steps.every((step, i) => step?.checkpoint?.version === 1 && plain(step.checkpoint.noInstruction, 700)
+    && typeof step.checkpoint.completion === 'boolean' && step.checkpoint.completion === (i === stepCount - 1))) return null;
   const steps: GuideStep[] = [];
   for (const step of v.steps) {
     if (!step || !plain(step.heading, 180) || !plain(step.instruction, 700) || !Array.isArray(step.sourceIds)
@@ -45,7 +50,7 @@ export function parseGuide(value: unknown, allowedSourceIds: readonly string[] =
     const action = validAction && validApplication ? step.action : "none";
     const application = validApplication ? step.application : "other";
     if (step.safetyNote !== undefined && !plain(step.safetyNote, 500, true)) return null;
-    steps.push({ action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)] });
+    steps.push({ ...(adaptive ? { checkpoint: { version: 1 as const, noInstruction: step.checkpoint.noInstruction.trim(), completion: step.checkpoint.completion } } : {}), action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)] });
   }
   return { legacyNotice: v.legacyNotice === true || v.steps.some(step => typeof step.safetyNote !== "string"), kind: v.kind as GuideContent["kind"], title: v.title.trim(), notice: v.notice.trim(), question: v.question.trim(), steps };
 }

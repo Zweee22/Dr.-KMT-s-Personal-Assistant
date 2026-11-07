@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
@@ -9,7 +9,7 @@ import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visua
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
-import { readAdaptiveState, isAdaptiveMapsTask } from "@/lib/explore-adaptive";
+import { readAdaptiveState, guideCheckpoints } from "@/lib/explore-adaptive";
 
 export default function Explore({ language, active, onHome, scope }: {
   scope?: string; onHome: () => void; language?: string | null; active: boolean;
@@ -38,7 +38,6 @@ export default function Explore({ language, active, onHome, scope }: {
   function cancel() { request.current?.abort(); request.current = null; setBusy(false); }
   async function generate(nextTask = task, clarification = "") {
     if (request.current || savedRequest.current || !nextTask.trim()) return;
-    if (scope && !clarification && isAdaptiveMapsTask(nextTask)) { setTask(nextTask); setError(""); setAdaptive(true); return; }
     const combined = clarification ? `${clarifications}\n${clarification}`.trim() : "";
     if (combined.length > 1000) { setError(c.input); return; }
     const controller = new AbortController(); request.current = controller;
@@ -158,7 +157,8 @@ export default function Explore({ language, active, onHome, scope }: {
     writeActiveGuide({ scope, envelope: saveEnvelope, index, finished, savedId, historical, updatedAt: Date.now() });
   }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
   const [adaptive, setAdaptive] = useState(false);
-  useEffect(() => { if (scope && readAdaptiveState(scope)) queueMicrotask(() => setAdaptive(true)); }, [scope]);
+  useEffect(() => { if (scope) { const stored = readAdaptiveState(scope); if (stored && !stored.lessonId) queueMicrotask(() => setAdaptive(true)); } }, [scope]);
+  const recordProgress = useCallback((next: number, complete: boolean) => { setIndex(next); setFinished(complete); }, [setIndex, setFinished]);
   const step = result?.steps[index];
   const guideUnchecked = result?.kind === "guide" && result.sources.length === 0;
   if (scope && (!resumeChecked || resumeError)) return <section className="explore-guide" aria-busy={!resumeChecked}>
@@ -166,6 +166,11 @@ export default function Explore({ language, active, onHome, scope }: {
     {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
     <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
   </section>;
+  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<>
+    <div className="explore-saved-controls"><button type="button" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button></div>
+    {historical && <p className="explore-note">{c.historical}</p>}
+    {savedMessage && <p role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
+  </>} />;
   if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} onExit={() => setAdaptive(false)} />;
   return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
     <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
@@ -176,7 +181,7 @@ export default function Explore({ language, active, onHome, scope }: {
         {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}
         <p className="explore-note">{c.voice}</p>
         <h3>{c.suggestions}</h3>
-        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} aria-pressed={task === query} onClick={() => { setTask(query); if (scope && isAdaptiveMapsTask(query)) { setError(""); setAdaptive(true); } }}>{label}</button>)}</div>
+        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} aria-pressed={task === query} onClick={() => setTask(query)}>{label}</button>)}</div>
         <p className="explore-note">{c.privacy}</p>
         <button className="explore-primary" type="submit" disabled={busy || !task.trim()}>{c.show}</button>
       </form>

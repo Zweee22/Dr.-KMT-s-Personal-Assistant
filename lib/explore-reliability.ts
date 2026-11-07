@@ -4,9 +4,21 @@ type Language = 'en' | 'my';
 // Conservative lexical routing, not a general intent/safety classifier. It covers
 // common English/Burmese commerce requests and deliberately excludes 'order files'
 // and 'read a book'. Other wordings remain a documented coverage limitation.
+export function rideBookingTask(text: string): boolean {
+ return /\b(?:book|booking|reserve|request|order|hail)\b(?:[\s-]+[\p{L}\p{N}'’]+){0,5}[\s-]+(?:taxi|cab|ride|rides)\b|တက္ကစီ.*(?:မှာ|ငှား)|ကားငှား/u.test(text.toLowerCase());
+}
+
+// Presence gate only, not geocoding or proof of market availability.
+export function serviceLocationQuestion(input: ExploreRequest, language: Language): string | null {
+ const detail = `${input.country} ${input.clarification}`.replace(/\b(?:iphone|ipad|ios|android|phone|yes|no|unknown|not sure|i don't know)\b/gi, '').replace(/[\s,.!?]+/g, '').trim();
+ const locatedTask = /\bin\s+(?!(?:the|an?|my|your|this|here|there|home|airport|hotel|office|station|nearby|anywhere|grab|uber|maps|google|app|phone|website)\b)[\p{L}][\p{L} -]{1,70}/iu.test(input.task);
+ if (!rideBookingTask(input.task) || detail || locatedTask) return null;
+ return language === 'my' ? 'မည်သည့်နိုင်ငံနှင့် မြို့တွင် ကားငှားမည်နည်း။' : 'Which country and city will you book the ride in?';
+}
+
 export function consequentialKind(text: string): 'payment' | 'transaction' | null {
   if (/\b(?:pay|payment|checkout|purchase|transaction|transfer money|buy online|buy something online)\b|ငွေပေး|ငွေချေ|ငွေလွှဲ/u.test(text.toLowerCase())) return 'payment';
-  if (/\bbooking\b|\bbook\s+(?:(?:an?|the|my)\s+)?(?:online\s+)?(?:appointment|flight|ticket|hotel|room|table|taxi|ride)|\border(?:ing)?\s+(?:(?:an?|the|my|some)\s+)?(?:food|meal|groceries|items|products)|ဘွတ်ကင်|ကြိုတင်မှာ|အစားအစာမှာ/u.test(text.toLowerCase())) return 'transaction';
+  if (rideBookingTask(text) || /\bbooking\b|\bbook\s+(?:(?:an?|the|my)\s+)?(?:online\s+)?(?:appointment|flight|ticket|hotel|room|table|taxi|ride)|\border(?:ing)?\s+(?:(?:an?|the|my|some)\s+)?(?:food|meal|groceries|items|products)|ဘွတ်ကင်|ကြိုတင်မှာ|အစားအစာမှာ/u.test(text.toLowerCase())) return 'transaction';
   return null;
 }
 export function consequentialSafeguards(text: string, language: Language) {
@@ -39,6 +51,41 @@ export function unsupportedCompletionClaim(text: string): boolean {
 export function unsupportedRetryClaim(text: string): boolean {
   return /(?:^|[.!?]\s+|\n)(?:only\s+)?(?:try\s+to\s+)?(?:pay|retry|try)\b[^.!?\n]{0,90}\b(?:if|when)\s+(?:you\s+)?(?:do not|don't|cannot|can't)\s+(?:see|find|receive)\b/i.test(text);
 }
+// These targeted lexical checks withhold uncertain new output; they do not
+// establish general procedural correctness or rewrite old signed snapshots.
+export function unsafeCancellationRetry(text: string): boolean {
+ const match = /\bcancel(?:ling|ing)?\b[^.!?\n]{0,140}\b(?:retry|try again|rebook|book again|request again)\b/i.exec(text);
+ if (!match) return /ပယ်ဖျက်.{0,70}(?:ထပ်မှာ|ပြန်မှာ|ထပ်ကြိုးစား)/u.test(text) && !/မပယ်ဖျက်|မလုပ်ပါနှင့်/u.test(text);
+ const prefix = text.slice(Math.max(0, match.index - 25), match.index);
+ if (/(?:do not|don't|never|avoid)\s+(?:automatically\s+)?$/i.test(prefix)) return false;
+ return !(/\b(?:check|verify)\b[^.!?\n]{0,60}\b(?:booking|ride|request)?\s*status\b/i.test(text)
+   && /cancellation\s+(?:rules|policy)|cancel[^.!?\n]{0,30}rules/i.test(text) && /\bfees?\b/i.test(text)
+   && /confirm(?:ed)?[^.!?\n]{0,35}cancel|cancel[^.!?\n]{0,35}confirm(?:ed)?/i.test(text));
+}
+export function wifiInternetClaim(text: string): boolean {
+ const proof = /(?:wi[ -]?fi\s+(?:icon|symbol|indicator|connection)|network connection)[^.!?\n]{0,60}\b(?:proves|guarantees|means)\b[^.!?\n]{0,30}\b(?:internet|online)\b/i.exec(text);
+ return /\b(?:you(?:'re| are)\s+(?:now\s+)?online|internet\s+(?:is working|works))\b[^.!?\n]{0,35}\b(?:if|when)\b[^.!?\n]{0,60}\b(?:icon|symbol|indicator|see it)\b/i.test(text)
+   || !!proof && !/\b(?:not|never|cannot|can't|doesn't)\b/i.test(proof[0])
+   || /ဝိုင်ဖိုင်.*(?:ပုံ|သင်္ကေတ).*တွေ့.*အင်တာနက်.*(?:ရပြီ|ရှိပြီ)/u.test(text) && !/မအတည်ပြု|မဆိုလို|မဟုတ်/u.test(text);
+}
+export function paymentActionRequested(task: string): boolean {
+ if (/\b(?:scam|suspicious|recogniz\w*|understand\w*|what is|should i)\b|လိမ်လည်|သတိပြု|နားလည်|ဘာလဲ|ခွဲခြား/iu.test(task)) return false;
+ return /\b(?:pay|checkout|purchase|transfer money)\b|\b(?:make|send|submit|complete|authorize)\b.{0,50}\b(?:payment|money)\b|ငွေပေးချေ|ငွေလွှဲ/iu.test(task);
+}
+export function hasPaymentPhases(guide: GuideContent): boolean {
+ const review = guide.steps.findIndex(s => /\b(?:check|review|verify|double-check)\b.{0,100}\b(?:recipient|seller|amount|total|details|fees)\b|(?:လက်ခံသူ|စုစုပေါင်း|ပမာဏ).*စစ်/u.test(s.instruction.toLowerCase()));
+ const authorize = guide.steps.findIndex(s => {
+  const text = s.instruction.toLowerCase();
+  const matches = [...text.matchAll(/\b(?:tap|press|click|select)\b[^.!?\n]{0,55}\b(?:pay|confirm|submit|authorize|send)\b|\b(?:authorize|submit|confirm)\s+(?:(?:the|your|this)\s+)?payment\b/g)];
+  return matches.some(m => !/(?:do not|don't|never|avoid|before|without)\b[^.!?\n]*$/i.test(text.slice(Math.max(0, m.index - 70), m.index)))
+    || /(?:ငွေပေးချေ|ပေးချေရန်|အတည်ပြု).*ခလုတ်.*နှိပ်/u.test(text) && !/မနှိပ်/u.test(text);
+ });
+ const status = guide.steps.findIndex((s, i) => i > authorize && /\b(?:check(?:ed|ing)?|verify|verified|confirm(?:ed)?|look|see|seen)\b.{0,100}\b(?:transaction|payment|order)?\s*status\b|(?:ငွေပေးချေမှု|ပေးချေမှု).*အခြေအနေ.*(?:စစ်|ကြည့်)/u.test(`${s.heading} ${s.instruction}`.toLowerCase()));
+ return review >= 0 && authorize >= review && status > authorize;
+}
+function withheld(language: Language): GuideContent {
+ return { kind: 'unavailable', title: language === 'my' ? 'လုပ်နည်းကို ပြန်စစ်ရန် လိုသည်' : 'This guide needs another check', notice: '', question: language === 'my' ? 'ဤလုပ်နည်းကို ယခု လုံခြုံစွာ မပြနိုင်သေးပါ။ ဝန်ဆောင်မှု၏ တရားဝင်လမ်းညွှန်ကို အသုံးပြုပါ။' : 'We could not safely prepare this guide. Please use the service’s own instructions.', steps: [] };
+}
 // Move only clearly navigation-related notes from app/setup controls to an
 // actual navigation step. Preserve the complete warning; do not summarize it.
 export function placeNavigationWarnings(guide: GuideContent): GuideContent {
@@ -65,7 +112,24 @@ export function placeNavigationWarnings(guide: GuideContent): GuideContent {
 export function applyExploreReliability(guide: GuideContent, input: ExploreRequest, language: Language): GuideContent {
   if (guide.kind !== 'guide') return guide;
   guide = placeNavigationWarnings(guide);
-  if (consequentialKind(`${input.task} ${input.clarification}`) && guide.steps.some(step => unsupportedCompletionClaim(`${step.heading}\n${step.instruction}\n${step.safetyNote ?? ''}`) || unsupportedRetryClaim(`${step.instruction}\n${step.safetyNote ?? ''}`))) return { kind: 'unavailable', title: language === 'my' ? 'အခြေအနေကို ပြန်စစ်ပါ' : 'Please check the service status', notice: '', question: language === 'my' ? 'ဤနေရာမှ အောင်မြင်ပြီးကြောင်း အတည်မပြုနိုင်ပါ။ ဝန်ဆောင်မှု၏ တရားဝင်နည်းလမ်းဖြင့် အခြေအနေကို စစ်ပါ။' : 'We cannot confirm that this action succeeded. Check its status through the service’s official channel.', steps: [] };
+  const task = `${input.task} ${input.clarification}`;
+  const adaptive = guide.steps.every(s => s.checkpoint?.version === 1);
+  const texts = guide.steps.map(s => `${s.heading}\n${s.instruction}\n${s.checkpoint?.noInstruction ?? ''}\n${s.safetyNote ?? ''}`);
+  if (consequentialKind(task) && texts.some(unsafeCancellationRetry)) return withheld(language);
+  if (adaptive) {
+    const questions = guide.steps.map(s => s.heading.toLowerCase().replace(/[?။၊\s]+/gu, ' ').trim());
+    if (new Set(questions).size !== questions.length) return withheld(language);
+    if (paymentActionRequested(task) && consequentialKind(task) === 'payment' && !hasPaymentPhases(guide)) return withheld(language);
+  }
+  if (/wi[ -]?fi|ဝိုင်ဖိုင်/i.test(task)) {
+    if (texts.some(wifiInternetClaim)) return withheld(language);
+    const note = language === 'my' ? 'ဝိုင်ဖိုင်ကွန်ရက် ချိတ်ထားခြင်းက အင်တာနက်ရကြောင်း မအတည်ပြုနိုင်ပါ။ အင်တာနက်လိုလျှင် ယုံကြည်ရသော ဝက်ဘ်စာမျက်နှာတစ်ခု ဖွင့်ကြည့်ပါ။' : 'A Wi-Fi connection indicator does not prove internet access. If you need internet, try opening a webpage you already trust.';
+    const steps = guide.steps.map(s => ({ ...s })); const last = steps[steps.length - 1];
+    if (!(last.safetyNote ?? '').includes(note)) last.safetyNote = [last.safetyNote, note].filter(Boolean).join(' ');
+    if ((last.safetyNote?.length ?? 0) > 500) return withheld(language);
+    guide = { ...guide, steps };
+  }
+  if (consequentialKind(`${input.task} ${input.clarification}`) && guide.steps.some(step => unsupportedCompletionClaim(`${step.heading}\n${step.instruction}\n${step.checkpoint?.noInstruction ?? ''}\n${step.safetyNote ?? ''}`) || unsupportedRetryClaim(`${step.instruction}\n${step.checkpoint?.noInstruction ?? ''}\n${step.safetyNote ?? ''}`))) return { kind: 'unavailable', title: language === 'my' ? 'အခြေအနေကို ပြန်စစ်ပါ' : 'Please check the service status', notice: '', question: language === 'my' ? 'ဤနေရာမှ အောင်မြင်ပြီးကြောင်း အတည်မပြုနိုင်ပါ။ ဝန်ဆောင်မှု၏ တရားဝင်နည်းလမ်းဖြင့် အခြေအနေကို စစ်ပါ။' : 'We cannot confirm that this action succeeded. Check its status through the service’s official channel.', steps: [] };
   const guards = consequentialSafeguards(`${input.task} ${input.clarification}`, language);
   if (!guards) return guide;
   const steps = guide.steps.map(step => {

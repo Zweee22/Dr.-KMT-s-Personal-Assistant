@@ -165,3 +165,13 @@ test('shared route illustration intents reopen through the existing signed snaps
     } finally { asset.status = status; }
   }
 });
+test('adaptive metadata survives v1 snapshot signing/storage; legacy signatures remain valid and progress stays separate',async()=>{
+ const legacy=envelope();assert.ok(saved.verifySavedGuide(legacy,'owned'));assert.equal(saved.parseSavedSnapshot(legacy.snapshot).guide.steps[0].checkpoint,undefined);
+ const dynamic={...content,steps:[{...content.steps[0],checkpoint:{version:1,noInstruction:'Look for the search field again.',completion:true}}]};
+ const signed=saved.issueSavedGuide(dynamic,'owned','my','unknown');assert.equal(signed.snapshot.version,1);assert.ok(saved.verifySavedGuide(signed,'owned'));
+ const normalized=saved.parseSavedSnapshot(signed.snapshot);assert.equal(normalized.guide.steps[0].checkpoint.noInstruction,dynamic.steps[0].checkpoint.noInstruction);assert.equal(normalized.language,'my');assert.ok(!('index' in normalized));
+ const api=endpoint();const request=(method,body)=>new Request('https://example.test/api/companion/explore/saved',{method,headers:{'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ assert.equal((await api.route.POST(request('POST',signed))).status,200);
+ const opened=await (await api.route.GET(new Request(`https://example.test/api/companion/explore/saved?id=${signed.snapshot.id}`))).json();assert.equal(opened.snapshot.guide.steps[0].checkpoint.version,1);
+ const tampered=structuredClone(signed);tampered.snapshot.guide.steps[0].checkpoint.noInstruction='Different recovery';assert.equal(saved.verifySavedGuide(tampered,'owned'),null);assert.equal(saved.verifySavedGuide(signed,'other-household'),null);
+});
