@@ -367,3 +367,7 @@
  [data-parent-chat="true"] .adaptive-composer-row { gap: .35rem; }
  [data-parent-chat="true"] .adaptive-bubble { max-width: 96%; padding: .65rem .75rem; }
 }
+
+/* Adaptive lessons keep contextual help; General Chat remains on the landing page. */
+[data-parent-chat="true"][data-learner-view="explore"]:has(.adaptive-explore) .learning-chat-dock { display: none; }
+[data-parent-chat="true"] .adaptive-listen .explore-listen-icon { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: .5rem; justify-content: center; }

@@ -61,8 +61,8 @@ function viewer(store = new Map(), language = 'en') {
  const adaptive=load('lib/explore-adaptive.ts',{}, {sessionStorage:storage});
  const react={useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}];},useRef(initial){const i=cursor++;return values[i]??={current:initial};},useEffect(fn,deps){const i=cursor++;if(!effects[i]||deps.some((v,j)=>!Object.is(v,effects[i][j]))){effects[i]=deps;pending.push(fn);}}};
  const requests=[];
- const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
- function render(){cursor=0;const tree=nodes(Component({scope:state.scope,active:true,onExit:()=>exited++}));pending.splice(0).forEach(fn=>fn());return tree;}
+ const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'@/lib/learner-copy':load('lib/learner-copy.ts'),'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
+ function render(){cursor=0;const tree=nodes(Component({scope:state.scope,language,active:true,onExit:()=>exited++}));pending.splice(0).forEach(fn=>fn());return tree;}
  return {render,store,requests,exited:()=>exited};
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -79,9 +79,9 @@ test('rendered adaptive journey keeps unresolved No, returns from isolated help 
  button(tree,'Back').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
  assert.equal(v.requests.filter(r=>r.options?.method==='POST').length,1);
 });
-test('remount restores help/popup and pause retains progress; explicit exit removes the temporary entry',async()=>{
+test('remount restores help/popup without Pause; explicit exit removes the temporary entry',async()=>{
  const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify({...state,index:3,help:true})]]);const v=viewer(store);v.render();await tick();let tree=v.render();assert.ok(button(tree,'Return to Explore'));
- button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Pause').props.onClick();assert.equal(v.exited(),1);assert.ok(store.has(model.ADAPTIVE_KEY));
+ button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(button(tree,'Pause'),undefined);assert.ok(store.has(model.ADAPTIVE_KEY));const restored=viewer(store);restored.render();await tick();restored.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,3);
  button(tree,'Leave lesson').props.onClick();assert.equal(store.has(model.ADAPTIVE_KEY),false);
 });
 test('reviewed visuals match only meaningful checkpoints; mode does not immediately repeat Directions image',()=>{
@@ -121,4 +121,18 @@ test('help has separate bubbles, immediate assistant question, expanding compose
  await tick();tree=v.render();assert.equal(tree.filter(n=>n.props.className==='adaptive-bubble adaptive-bubble-assistant').length,2);
  assert.equal(button(tree,'Send message').props.disabled,true);button(tree,'Start fresh help').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.props.className==='adaptive-bubble adaptive-bubble-user').length,0);
  assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
+});
+test('loading uses selected language only; both adaptive Listen controls request icon-only rendering',async()=>{
+ for(const lang of ['en','my']) {
+  const v=viewer(new Map(),lang);let tree=v.render();const loading=tree.find(n=>n.props.role==='status').props.children;
+  assert.equal(loading,lang==='my'?'ဖွင့်နေသည်…':'Loading…');
+  await tick();tree=v.render();assert.ok(!button(tree,lang==='my'?'ခဏရပ်ရန်':'Pause'));
+  const audio=tree.filter(n=>n.type==='listen');assert.equal(audio.length,2);assert.ok(audio.every(n=>n.props.iconOnly===true));
+ }
+});
+test('dock visibility is scoped to adaptive Explore; home and General Chat controls are preserved',()=>{
+ const css=fs.readFileSync('app/assistant/parent-chat.css','utf8');
+ assert.ok(css.includes('[data-parent-chat="true"][data-learner-view="explore"]:has(.adaptive-explore) .learning-chat-dock { display: none; }'));
+ assert.ok(css.includes('.adaptive-listen .explore-listen-icon { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem;'));
+ const client=fs.readFileSync('app/assistant/assistant-client.tsx','utf8');assert.ok(client.includes('onClick={() => openConversation(true)}'));assert.ok(client.includes('data-floating-chat'));
 });

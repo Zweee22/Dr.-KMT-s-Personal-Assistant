@@ -166,7 +166,7 @@ export default function Explore({ language, active, onHome, scope }: {
     {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
     <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
   </section>;
-  if (adaptive && scope) return <AdaptiveExplore scope={scope} active={active} onExit={() => setAdaptive(false)} />;
+  if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} onExit={() => setAdaptive(false)} />;
   return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
     <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
     <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>

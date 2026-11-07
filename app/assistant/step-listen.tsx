@@ -11,8 +11,8 @@ export function selectStepVoice(voices: SpeechSynthesisVoice[], lang: string) {
   return matching.find(voice => voice.localService) ?? matching[0] ?? null;
 }
 
-export default function StepListen({ title, instruction, safetyNote = "", language, active }: {
-  title: string; instruction: string; safetyNote?: string; language?: string | null; active: boolean;
+export default function StepListen({ title, instruction, safetyNote = "", language, active, iconOnly = false }: {
+  title: string; instruction: string; safetyNote?: string; language?: string | null; active: boolean; iconOnly?: boolean;
 }) {
   const c = getExploreCopy(language);
   const lang = /[\u1000-\u109f]/.test(title + instruction + safetyNote) ? "my" : getLearnerCopy(language).lang;
@@ -74,9 +74,9 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
     } catch { stop(); setFeedback(c.audioUnavailable); }
   }
   return <div className="explore-listen">
-    <button type="button" className="explore-secondary" onClick={listen} disabled={!active} aria-pressed={playing}>
+    <button type="button" className={`explore-secondary${iconOnly ? " explore-listen-icon" : ""}`} aria-label={iconOnly ? playing ? c.stopAudio : c.listen : undefined} title={iconOnly ? playing ? c.stopAudio : c.listen : undefined} onClick={listen} disabled={!active} aria-pressed={playing}>
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">{playing ? <path d="M6 6h12v12H6z" /> : <><path d="M3 9h4l5-4v14l-5-4H3z" /><path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" /></>}</svg>
-      {playing ? c.stopAudio : c.listen}
+      {!iconOnly && (playing ? c.stopAudio : c.listen)}
     </button>
     {feedback && <p role="status" className="explore-note">{feedback}</p>}
   </div>;

@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
 import StepListen from './step-listen';
+import { getLearnerCopy } from '@/lib/learner-copy';
 
 type Config = { scope: string; language: string; checkpoints: (AdaptiveCheckpoint & { visualId: string | null })[] };
-export default function AdaptiveExplore({ scope, active, onExit }: { scope: string; active: boolean; onExit: () => void }) {
+export default function AdaptiveExplore({ scope, active, onExit, language }: { scope: string; active: boolean; onExit: () => void; language?: string | null }) {
  const [config, setConfig] = useState<Config | null>(null);
  const [state, setState] = useState<AdaptiveState | null>(null);
  const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [text, setText] = useState('');
@@ -13,14 +14,14 @@ export default function AdaptiveExplore({ scope, active, onExit }: { scope: stri
  const noAnswerButton = useRef<HTMLButtonElement>(null);
  const conversation = useRef<HTMLDivElement>(null);
  const followMessages = useRef(true);
- const my = config?.language === 'my'; const t = (en: string, bur: string) => my ? bur : en;
+ const my = getLearnerCopy(config?.language ?? language).lang === 'my'; const t = (en: string, bur: string) => my ? bur : en;
  useEffect(() => {
  const abort = new AbortController();
  fetch('/api/companion/explore/adaptive', { cache: 'no-store', signal: abort.signal }).then(async response => {
  if (!response.ok) throw new Error(); const data: Config = await response.json(); if (data.scope !== scope) throw new Error();
  const stored = readAdaptiveState(scope);
  if (!abort.signal.aborted) { setConfig(data); setState(stored || { scope, index: 0, answer: null, popup: false, help: false, complete: false, messages: [], updatedAt: Date.now() }); }
- }).catch(() => { if (!abort.signal.aborted) setError('Unable to open this lesson. / သင်ခန်းစာကို ဖွင့်မရပါ။'); });
+ }).catch(() => { if (!abort.signal.aborted) setError('load'); });
  return () => { abort.abort(); controller.current?.abort(); };
  }, [scope]);
  useEffect(() => { if (state) { try { sessionStorage.setItem(ADAPTIVE_KEY, JSON.stringify({ ...state, updatedAt: Date.now() })); } catch { /* In-memory navigation still works. */ } } }, [state]);
@@ -53,7 +54,7 @@ export default function AdaptiveExplore({ scope, active, onExit }: { scope: stri
  } catch (e) { if (!abort.signal.aborted) setError(e instanceof Error && e.message === 'limit' ? t('Today’s AI limit has been reached. You can still return to the lesson.', 'ယနေ့ AI အသုံးပြုမှု ပြည့်နေပါပြီ။ သင်ခန်းစာသို့ ပြန်နိုင်ပါသည်။') : t('Help is unavailable. Please try again.', 'အကူအညီ မရသေးပါ။ ပြန်စမ်းပါ။')); }
  finally { if (controller.current === abort) { controller.current = null; setBusy(false); } }
  }
- if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="explore-guide"><p role="status">{error || 'Loading… / ဖွင့်နေသည်…'}</p><button onClick={() => exit(false)}>Explore</button></section>;
+ if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="explore-guide adaptive-explore" lang={my ? 'my' : 'en'}><p role={error ? 'alert' : 'status'}>{error ? t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။') : t('Loading…','ဖွင့်နေသည်…')}</p><button onClick={() => exit(false)}>Explore</button></section>;
  const checkpoint = config.checkpoints[state.index];
  const explanation = state.answer ? checkpoint[state.answer] : '';
  return <section className={`explore-guide adaptive-explore ${state.help ? 'adaptive-help' : ''}`} lang={config.language}>
@@ -81,19 +82,18 @@ export default function AdaptiveExplore({ scope, active, onExit }: { scope: stri
  <div className="adaptive-progress"><p aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {config.checkpoints.length}</p><progress value={state.index+1} max={config.checkpoints.length} aria-label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} /></div>
  <h2 className="adaptive-question" id="howto-title" tabIndex={-1} ref={heading}>{checkpoint.question}</h2>
  <ExploreVisual key={checkpoint.id} id={checkpoint.visualId} language={config.language} />
- <div className="adaptive-listen"><StepListen title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} /></div>
+ <div className="adaptive-listen"><StepListen iconOnly title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} /></div>
  <div className="adaptive-answers"><button type="button" ref={answerButton} className="explore-primary" onClick={() => update({ answer: 'yes', popup: true, messages: state.answer === 'yes' ? state.messages : [] })}>{t('Yes','ဟုတ်ပါသည်')}</button><button type="button" ref={noAnswerButton} className="explore-secondary" onClick={() => update({ answer: 'no', popup: true, messages: state.answer === 'no' ? state.messages : [] })}>{t('No','မဟုတ်ပါ')}</button></div>
  </>}
  <nav className="adaptive-navigation" aria-label={t('Lesson navigation','သင်ခန်းစာ လမ်းညွှန်')}>
  {!state.complete && <button type="button" className="adaptive-secondary-action" disabled={state.index === 0} onClick={() => update({ index: state.index-1, answer: null, popup: false, messages: [] })}>{t('Back','နောက်သို့')}</button>}
- <button type="button" className="adaptive-secondary-action" onClick={() => exit(false)}>{t('Pause','ခဏရပ်ရန်')}</button>
  <button type="button" className="adaptive-secondary-action" onClick={() => exit(true)}>{t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')}</button>
  </nav>
  </>}
  {error && <p role="alert">{error}</p>}
  <dialog className="adaptive-explanation" ref={dialog} aria-labelledby="adaptive-explanation-title" aria-describedby="adaptive-explanation-text" onCancel={e => { e.preventDefault(); update({ popup: false }); }}>
  <h3 id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</h3><p id="adaptive-explanation-text">{explanation}</p>
- <div className="adaptive-listen"><StepListen title="" instruction={explanation} language={config.language} active={active && state.popup && !state.help} /></div>
+ <div className="adaptive-listen"><StepListen iconOnly title="" instruction={explanation} language={config.language} active={active && state.popup && !state.help} /></div>
  <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={() => { setState(adaptiveAdvance(state)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button><button type="button" className="explore-secondary" onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button></div>
  </dialog>
  </section>;

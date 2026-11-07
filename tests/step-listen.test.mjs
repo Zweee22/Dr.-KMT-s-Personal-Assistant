@@ -52,3 +52,11 @@ test('step/language changes, leaving Explore, opening chatbot and backgrounding 
 test('speech errors and failure to start restore Listen with unavailable feedback',()=>{
  for(const mode of ['error','timeout']){const f=fixture();button(f.render()).props.onClick();if(mode==='error')f.spoken[0].onerror();else [...f.timers.values()][0]();assert.equal(button(f.render()).props['aria-pressed'],false);assert.ok(f.render().some(n=>n.props.children===labels.getExploreCopy().audioUnavailable));f.unmount();}
 });
+test('icon-only control retains localized accessible Listen/Stop labels, native button and identical playback',()=>{
+ for(const language of ['English','Burmese']) {
+  const f=fixture({language,voices:[{lang:language==='Burmese'?'my-MM':'en-GB',localService:true}]});const c=labels.getExploreCopy(language);
+  let tree=f.render({iconOnly:true});let control=button(tree);assert.equal(control.props['aria-label'],c.listen);assert.equal(control.props.title,c.listen);assert.equal(control.props.type,'button');
+  assert.ok(!nodes(control).some(n=>n.props.children===c.listen));control.props.onClick();assert.equal(f.spoken.length,1);
+  tree=f.render();control=button(tree);assert.equal(control.props['aria-label'],c.stopAudio);assert.equal(control.props['aria-pressed'],true);control.props.onClick();assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
+ }
+});
