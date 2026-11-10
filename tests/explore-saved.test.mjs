@@ -175,3 +175,32 @@ test('adaptive metadata survives v1 snapshot signing/storage; legacy signatures 
  const opened=await (await api.route.GET(new Request(`https://example.test/api/companion/explore/saved?id=${signed.snapshot.id}`))).json();assert.equal(opened.snapshot.guide.steps[0].checkpoint.version,1);
  const tampered=structuredClone(signed);tampered.snapshot.guide.steps[0].checkpoint.noInstruction='Different recovery';assert.equal(saved.verifySavedGuide(tampered,'owned'),null);assert.equal(saved.verifySavedGuide(signed,'other-household'),null);
 });
+
+test('curated versions and authoring sources persist unchanged through signing, saving and reopening',()=>{
+ const guideContent=JSON.parse(fs.readFileSync('content/explore/google-translate-text.en.v1.json','utf8'));
+ const sourcesForLesson=sources.savedSourceReferences.filter(s=>s.id.startsWith('translate-text-')).map(({id,label,url})=>({id,label,url,checkedAt:'2026-11-09T00:00:00.000Z'}));
+ const original={...guideContent,sources:sourcesForLesson};const provenance={id:'google-translate-text',version:1,startingPoint:'beginning'};
+ const issued=saved.issueSavedGuide(original,'owned','en','unknown',provenance);assert.ok(saved.verifySavedGuide(issued,'owned'));const parsed=saved.parseSavedSnapshot(issued.snapshot);assert.equal(parsed.curated.version,1);assert.equal(parsed.curated.id,provenance.id);assert.equal(parsed.language,'en');assert.equal(parsed.guide.steps[0].instruction,original.steps[0].instruction);
+ const persisted=JSON.parse(JSON.stringify(issued.snapshot));original.steps[0].instruction='Future edition';const reopened=saved.parseSavedSnapshot(persisted);assert.notEqual(reopened.guide.steps[0].instruction,original.steps[0].instruction);assert.equal(reopened.curated.version,1);assert.equal(reopened.guide.sources[0].checkedAt,'2026-11-09T00:00:00.000Z');assert.ok(saved.verifySavedGuide(saved.signSavedSnapshot(reopened,'owned'),'owned'));
+ const tampered=structuredClone(issued);tampered.snapshot.curated.version=2;assert.equal(saved.verifySavedGuide(tampered,'owned'),null);
+ for(const version of [0,-1,1.5]) assert.equal(saved.parseSavedSnapshot({...persisted,curated:{...provenance,version}}),null);
+ // Same shared adaptive transformation and viewer contract as generated guides.
+ const adaptive=load('lib/explore-adaptive.ts');assert.equal(adaptive.guideCheckpoints(reopened.guide).length,guideContent.steps.length);
+});
+
+test('curated snapshot goes through the existing manual Save and reopen endpoints without registry substitution',async()=>{
+ const c=JSON.parse(fs.readFileSync('content/explore/google-translate-text.en.v1.json','utf8'));
+ const refs=sources.savedSourceReferences.filter(s=>s.id.startsWith('translate-text-')).map(({id,label,url})=>({id,label,url,checkedAt:'2026-11-09T00:00:00.000Z'}));
+ const e=saved.issueSavedGuide({...c,sources:refs},'owned','en','unknown',{id:'google-translate-text',version:1,startingPoint:'app-open'});
+ const f=endpoint();assert.equal((await f.route.POST(f.request('POST',e))).status,200);assert.equal(f.rows.size,1);
+ const reopened=await (await f.route.GET(f.request('GET',null,`?id=${e.snapshot.id}`))).json();assert.equal(reopened.snapshot.curated.version,1);assert.equal(reopened.snapshot.curated.startingPoint,'app-open');assert.equal(reopened.snapshot.guide.steps[0].instruction,c.steps[0].instruction);assert.ok(saved.verifySavedGuide(reopened.saveEnvelope,'owned'));assert.equal(f.calls(),1);
+});
+
+test('uploaded immutable media references survive signing, saving and historical reopening without URLs',async()=>{
+ const media={key:'12345678-1234-1234-1234-123456789abc.webp',width:640,height:480,alt:'Example interface',attribution:'Original teaching image',reviewed:true};
+ const original={...content,steps:[{...content.steps[0],media}]};const signed=saved.issueSavedGuide(original,'owned','en','unknown',{id:'media-lesson',version:1,startingPoint:'beginning'});
+ const persisted=JSON.parse(JSON.stringify(signed));assert.ok(saved.verifySavedGuide(persisted,'owned'));const reopened=saved.parseSavedSnapshot(persisted.snapshot);assert.equal(reopened.guide.steps[0].media.key,media.key);
+ const later={...media,key:'abcdef12-1234-1234-1234-123456789abc.webp'};assert.notEqual(reopened.guide.steps[0].media.key,later.key);
+ const changed=structuredClone(persisted);changed.snapshot.guide.steps[0].media.key=later.key;assert.equal(saved.verifySavedGuide(changed,'owned'),null);
+ const invalid=structuredClone(persisted.snapshot);invalid.guide.steps[0].media.key='https://untrusted/image.png';assert.equal(saved.parseSavedSnapshot(invalid),null);
+});

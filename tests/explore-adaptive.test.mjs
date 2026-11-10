@@ -176,3 +176,42 @@ test('dynamic Help retains compact step context and accessible speakers without 
  const input=tree.find(n=>n.type==='textarea');input.props.onChange({target:{value:'Which setting?',style:{},scrollHeight:80}});tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
  const post=v.requests.find(r=>r.options?.method==='POST');const payload=JSON.parse(post.options.body);assert.equal(payload.envelope.signature,envelope.signature);assert.equal(payload.checkpoint,'step-0');
 });
+
+test('overview reviews every checkpoint without changing completed progress or making requests',async()=>{
+ const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');
+ const v=viewer(new Map(),'en',{lesson,envelope,initialIndex:lesson.steps.length-1,initialFinished:true});v.render();await tick();let tree=v.render();
+ const before=v.store.get(model.ADAPTIVE_KEY);const calls=v.requests.length;
+ button(tree,'Review').props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='h2'&&n.props.children==='Lesson overview'));
+ for(const step of lesson.steps){button(tree,step.heading).props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&n.props.children===step.instruction));assert.ok(tree.some(n=>n.type==='p'&&n.props.children===step.checkpoint.noInstruction));assert.ok(!button(tree,'Okay'));button(tree,'Back to overview').props.onClick();tree=v.render();}
+ button(tree,'Back to lesson').props.onClick();tree=v.render();assert.ok(button(tree,'Review'));assert.equal(v.store.get(model.ADAPTIVE_KEY),before);assert.equal(v.requests.length,calls);
+});
+test('reopened adaptive saved lesson can review without answering or advancing',async()=>{
+ const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','my','unknown');const v=viewer(new Map(),'my',{lesson,envelope});v.render();await tick();let tree=v.render();const before=v.store.get(model.ADAPTIVE_KEY);
+ button(tree,'သင်ခန်းစာ ပြန်ကြည့်ရန်').props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='h2'&&n.props.children==='သင်ခန်းစာ အကျဉ်းချုပ်'));button(tree,'သင်ခန်းစာသို့ ပြန်ရန်').props.onClick();v.render();assert.equal(v.store.get(model.ADAPTIVE_KEY),before);
+});
+
+test('review preserves unsupported-source and safety notices, including on sourced lessons',async()=>{
+ const lesson=dynamicLesson();lesson.sources=[{id:'checked',label:'Official help',url:'https://support.google.com',checkedAt:'2026-11-09T00:00:00Z'}];
+ const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();button(tree,'Review lesson').props.onClick();tree=v.render();button(tree,lesson.steps[0].heading).props.onClick();tree=v.render();
+ assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('No supporting source was verified')));assert.ok(tree.some(n=>n.type==='p'&&n.props.children===lesson.steps[0].safetyNote));assert.ok(!button(tree,'Yes'));
+});
+test('legacy Maps prototype can enter and leave overview without losing learning position',async()=>{
+ const v=viewer();v.render();await tick();let tree=v.render();const before=v.store.get(model.ADAPTIVE_KEY);button(tree,'Review lesson').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.type==='li').length,model.adaptiveCheckpoints('en').length);button(tree,'Back to lesson').props.onClick();v.render();assert.equal(v.store.get(model.ADAPTIVE_KEY),before);
+});
+
+test('authored curated content uses the shared overview and signed isolated Help without progress mutation',async()=>{
+ const lesson=JSON.parse(fs.readFileSync('content/explore/google-translate-text.en.v1.json','utf8'));
+ const refs=load('lib/explore-sources.ts').savedSourceReferences;
+ const ids=new Set(lesson.steps.flatMap(s=>s.sourceIds));lesson.sources=refs.filter(s=>ids.has(s.id)).map(({id,label,url})=>({id,label,url,checkedAt:'2026-11-09T00:00:00.000Z'}));
+ const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown',{id:'google-translate-text',version:1,startingPoint:'beginning'});
+ const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();const before=v.store.get(model.ADAPTIVE_KEY);
+ button(tree,'Review lesson').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.type==='li').length,lesson.steps.length);button(tree,lesson.steps[2].heading).props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&n.props.children===lesson.steps[2].checkpoint.noInstruction));button(tree,'Back to overview').props.onClick();tree=v.render();button(tree,'Back to lesson').props.onClick();tree=v.render();assert.equal(v.store.get(model.ADAPTIVE_KEY),before);
+ button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
+ const e=endpoint();assert.equal((await e.post({checkpoint:'step-0',answer:'no',envelope,messages:[{role:'user',content:'I cannot find the app.'}]})).status,200);const trusted=JSON.parse(e.calls[1].input);assert.equal(trusted.checkpoint.question,lesson.steps[0].heading);assert.equal(trusted.displayedExplanation,lesson.steps[0].checkpoint.noInstruction);
+ button(tree,'Return to Explore').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
+});
+
+test('admin preview uses the shared interaction without reading/writing learner progress or opening Help',async()=>{
+ const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const store=new Map([[model.ADAPTIVE_KEY,'learner-state-must-stay']]);
+ const v=viewer(store,'en',{lesson,envelope,preview:true});v.render();await tick();let tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help').props.disabled,true);button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(!button(tree,'Return to Explore'));button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Leave lesson').props.onClick();v.render();assert.equal(store.get(model.ADAPTIVE_KEY),'learner-state-must-stay');assert.equal(v.requests.length,0);
+});

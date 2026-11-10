@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { isApprovedCaregiver } from "@/lib/caregiver-approval";
+import { isApprovedCaregiver, caregiverAccessMessage } from "@/lib/caregiver-approval";
+import { resolveExploreAdmin } from "@/lib/explore-admin";
+import CaregiverAccessStatus from "./access-status";
 import DashboardClient from "./dashboard-client";
 
 export default async function DashboardPage() {
@@ -13,8 +15,9 @@ export default async function DashboardPage() {
   }
 
   if (!(await isApprovedCaregiver(supabase))) {
-    return <main className="mx-auto max-w-lg p-8"><h1 className="text-2xl font-bold">Caregiver approval required</h1><p className="mt-4">Your account is awaiting study approval, or approval could not be verified. Please contact the study administrator and try again after approval.</p></main>;
+    return <CaregiverAccessStatus message={await caregiverAccessMessage(supabase)} />;
   }
 
-  return <DashboardClient caregiverId={caregiverId} />;
+  const administrator=await resolveExploreAdmin();
+  return <DashboardClient caregiverId={caregiverId} administrator={!!administrator} />;
 }

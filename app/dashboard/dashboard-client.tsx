@@ -61,7 +61,7 @@ function profileToAboutForm(profile: EndUserProfile): AboutForm {
   };
 }
 
-export default function DashboardClient({ caregiverId }: { caregiverId: string }) {
+export default function DashboardClient({ caregiverId, administrator = false }: { caregiverId: string; administrator?: boolean }) {
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
   const [profiles, setProfiles] = useState<EndUserProfile[]>([]);
@@ -289,9 +289,10 @@ export default function DashboardClient({ caregiverId }: { caregiverId: string }
           <p className="text-sm font-medium uppercase tracking-wide text-gray-500">Care Companion</p>
           <h1 className="mt-1 text-2xl font-semibold">People</h1>
         </div>
+        <div className="flex flex-wrap items-center gap-3">{administrator && <Link href="/admin" className="rounded-lg border px-4 py-3 font-semibold">Administration</Link>}
         <button onClick={logOut} type="button" className="rounded-lg border px-4 py-2 text-sm">
           Log out
-        </button>
+        </button></div>
       </header>
 
       {logoutError && <p role="alert" className="mt-4 text-sm text-red-700">Could not log out: {logoutError}</p>}

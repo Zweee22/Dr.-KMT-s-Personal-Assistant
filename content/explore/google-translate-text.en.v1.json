@@ -1,0 +1,107 @@
+{
+  "kind": "guide",
+  "title": "Translate a short text with Google Translate",
+  "notice": "Manually authored English reference lesson, version 1. App screens may differ. Documentation was checked during authoring; it is not a live verification of your screen.",
+  "question": "",
+  "steps": [
+    {
+      "heading": "Can you find the app named Google Translate on your phone?",
+      "instruction": "That is the app to use. Tap its icon to open it.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look through your installed apps or use your phone’s app search for Google Translate. If it is missing, you may need to install it from your phone’s official app store. Ask Explore Help if you cannot find it.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [],
+      "application": "google-translate",
+      "visualIntent": "open-app",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see the language choices on the Google Translate screen?",
+      "instruction": "Tap the choice for the language your original text is written in. A list of languages should open.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look for language names on the text-translation screen. If another translation mode is open or the choices are missing, use Explore Help rather than guessing where to tap.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "translate-text-iphone",
+        "translate-text-android"
+      ],
+      "application": "google-translate",
+      "visualIntent": "select-languages",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see your original language in the language list?",
+      "instruction": "Tap that language. You should return to the translation screen. Then tap the language you want the result in to open its list.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Read or scroll through the language list. If it offers a language search, you can use it. Ask Explore Help if you cannot find the language; do not choose an unfamiliar one at random.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "translate-text-iphone",
+        "translate-text-android"
+      ],
+      "application": "google-translate",
+      "visualIntent": "none",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see the language you want the translation in?",
+      "instruction": "Tap that language. Back on the translation screen, check the two language choices match your intended original and result languages.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look through the language list for the name you need. If you cannot identify it, ask Explore Help before continuing.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "translate-text-iphone",
+        "translate-text-android"
+      ],
+      "application": "google-translate",
+      "visualIntent": "none",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you find the area for entering text?",
+      "instruction": "Tap that area to bring up the keyboard. Type a short practice sentence. Look for the translation to appear; if the app offers a Translate control, use it if needed.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look for an empty text-entry area or a prompt to enter text on the translation screen. If you cannot find one, ask Explore Help; do not tap unrelated controls.",
+        "completion": false
+      },
+      "safetyNote": "Use a practice sentence without passwords or private details.",
+      "sourceIds": [
+        "translate-text-iphone",
+        "translate-text-android"
+      ],
+      "application": "google-translate",
+      "visualIntent": "none",
+      "action": "type"
+    },
+    {
+      "heading": "Can you see a translated result for your practice sentence?",
+      "instruction": "You have reached the text-translation result. You can read it or, if available, use the result’s Listen control to hear it. This is different from Care Companion’s Listen control, which reads this lesson.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Check the chosen languages and whether your practice text is present. If the result is still missing, use Explore Help to check what the app shows. Do not assume missing output means you must restart your phone.",
+        "completion": true
+      },
+      "safetyNote": "A displayed translation is not a guarantee of accuracy. For important health, legal or financial information, seek qualified language help.",
+      "sourceIds": [
+        "translate-text-iphone",
+        "translate-text-android"
+      ],
+      "application": "google-translate",
+      "visualIntent": "view-text-translation",
+      "action": "none"
+    }
+  ]
+}

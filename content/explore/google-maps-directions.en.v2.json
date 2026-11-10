@@ -1,0 +1,152 @@
+{
+  "kind": "guide",
+  "title": "Find a place and plan directions with Google Maps",
+  "notice": "Manually authored English reference lesson, version 2. App screens may differ. Documentation was checked during authoring; it is not a live verification of your screen.",
+  "question": "",
+  "steps": [
+    {
+      "heading": "Can you find the app named Google Maps on your phone?",
+      "instruction": "Tap the Google Maps icon to open it.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look through your installed apps or search your phone for Google Maps. If it is missing, you may need to install it from your phone’s official app store. Ask Explore Help if you cannot find it.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [],
+      "application": "google-maps",
+      "visualIntent": "open-app",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see a map on your screen?",
+      "instruction": "This is where you can look for places. Look for the place-search field; it may contain a search prompt.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "A permission prompt or another screen may be covering the map. Read any prompt before choosing. If you cannot reach the map, tell Explore Help what you see rather than guessing.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [],
+      "application": "google-maps",
+      "visualIntent": "none",
+      "action": "none"
+    },
+    {
+      "heading": "Can you find the field for searching for a place?",
+      "instruction": "Tap the search field and type the place name or address you want to find. Include the town or city if the name could refer to several places. Look for matching results.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look for a place-search prompt or search symbol within Maps. If you cannot identify the field, ask Explore Help before tapping elsewhere.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "maps-search-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "enter-destination",
+      "action": "search"
+    },
+    {
+      "heading": "Can you see a search result matching your intended place?",
+      "instruction": "Check its name and address, then tap the matching result. The app should show information about that place.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Check your spelling and add a town or address to narrow the search. If no result matches, ask Explore Help rather than choosing a different place.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "maps-search-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "none",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see the selected place’s name and address?",
+      "instruction": "Read them to make sure this is the place you intended. If they match, look for the Directions control in the place information.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look for the information about the result you selected. If the place is wrong or its details are missing, use Back to return to the search or ask Explore Help.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "maps-search-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "none",
+      "action": "none"
+    },
+    {
+      "heading": "Can you find Directions for the selected place?",
+      "instruction": "Tap Directions. Look for the route-planning screen, where you can check the starting point and choose how to travel.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look through the selected place’s information for Directions. If it is not available, ask Explore Help. Do not use an unrelated control just because it resembles the example.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "maps-iphone",
+        "maps-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "get-directions",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see the starting point and destination for the route?",
+      "instruction": "Check the starting point is where you intend to begin. If it is not, tap its field and enter your intended starting place. Also check the destination still matches your chosen place.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look for the route’s start and destination fields. If either is missing or unclear, ask Explore Help before trying to follow a route.",
+        "completion": false
+      },
+      "safetyNote": "Location access can help use your current position, but is not required to search for a place or plan from an entered starting point.",
+      "sourceIds": [
+        "maps-iphone",
+        "maps-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "none",
+      "action": "type"
+    },
+    {
+      "heading": "Can you see choices for how to travel?",
+      "instruction": "Choose the option that matches your trip, such as walking or driving, if available. Look for a route and its estimated time.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Look for travel choices on the directions screen. Some modes are unavailable in some places. If your intended mode is missing, ask Explore Help rather than choosing an unsuitable one.",
+        "completion": false
+      },
+      "safetyNote": "",
+      "sourceIds": [
+        "maps-iphone",
+        "maps-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "select-travel-mode",
+      "action": "tap"
+    },
+    {
+      "heading": "Can you see a route and an estimated travel time for your chosen mode?",
+      "instruction": "Review where it goes and whether it suits your trip. You have learned how to find a place and plan directions. You do not need to start navigation to finish this lesson.",
+      "checkpoint": {
+        "version": 1,
+        "noInstruction": "Check the starting point, destination and travel mode. If Maps cannot show a route, use Explore Help or another reliable local source before travelling.",
+        "completion": true
+      },
+      "safetyNote": "Routes and times are estimates, not guarantees of accessibility, safety or current conditions. Check local signs and surroundings. Stop somewhere safe before looking at your phone.",
+      "sourceIds": [
+        "maps-iphone",
+        "maps-android"
+      ],
+      "application": "google-maps",
+      "visualIntent": "review-route",
+      "action": "none"
+    }
+  ]
+}

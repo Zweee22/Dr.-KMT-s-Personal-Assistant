@@ -35,8 +35,8 @@ export function consequentialSafeguards(text: string, language: Language) {
     ? ' ကုဒ်ဖြင့်ကာကွယ်ထားသော ချိတ်ဆက်မှုရှိခြင်းက ရောင်းသူယုံကြည်ရကြောင်း မဆိုလိုပါ။ ရောင်းသူကို သီးခြားစစ်ပါ။'
     : ' Encryption does not prove a seller is trustworthy; check the seller separately.') : '';
   const last = language === 'my'
-    ? 'ဤလမ်းညွှန်က လုပ်ဆောင်မှုအောင်မြင်ကြောင်း အတည်မပြုနိုင်ပါ။ မသေချာပါက ထပ်မလုပ်မီ ဝန်ဆောင်မှု၏ ငွေပေးချေမှု၊ အမှာစာ သို့မဟုတ် ဘွတ်ကင်အခြေအနေကို စစ်ပါ။'
-    : 'This guide cannot confirm completion. If uncertain, check the service’s transaction/order/booking status before retrying.';
+    ? 'ဤလမ်းညွှန်က အောင်မြင်ကြောင်း မအတည်ပြုနိုင်ပါ။ ထပ်မလုပ်မီ တရားဝင်အခြေအနေကို စစ်ပါ။ မသေချာပါက ထပ်မလုပ်ဘဲ တရားဝင်အကူအညီ သို့မဟုတ် စောင့်ရှောက်သူကို မေးပါ။'
+    : 'This guide cannot confirm completion. Check official status before retrying. If unclear, do not submit again; ask official support or a trusted caregiver.';
   const pending = payment ? (language === 'my' ? ' အတည်မပြုချက်မရခြင်း သို့မဟုတ် စောင့်ဆိုင်းဆဲဖြစ်ခြင်းက မအောင်မြင်ဟု မဆိုလိုပါ။' : ' Missing confirmation or a pending payment is not proof of failure.') : '';
   return { first: entry + trust, last: last + pending };
 }
@@ -50,6 +50,49 @@ export function unsupportedCompletionClaim(text: string): boolean {
 // confirmation/charge is not evidence of failure. Other phrasings are not proven.
 export function unsupportedRetryClaim(text: string): boolean {
   return /(?:^|[.!?]\s+|\n)(?:only\s+)?(?:try\s+to\s+)?(?:pay|retry|try)\b[^.!?\n]{0,90}\b(?:if|when)\s+(?:you\s+)?(?:do not|don't|cannot|can't)\s+(?:see|find|receive)\b/i.test(text);
+}
+// Conservative proposal check, applied per generated field before server notes.
+// A later warning or pending-charge condition cannot excuse an earlier retry.
+// Known English proposals need an explicit provider-confirmed failed/not-submitted
+// outcome in the same sentence. This is not general semantic verification.
+export function unsafeConsequentialRetry(text: string): boolean {
+ const sentences = text.toLowerCase().split(/[.!?;\n]+/);
+ return sentences.some(sentence => {
+  const proposals = [...sentence.matchAll(/\b(?:retry|re-submit|resubmit|rebook|try again|pay again|book again|order again|submit again|send again|request again|repeat (?:the |your )?(?:payment|booking|order|transaction))\b/g)];
+  return proposals.some(match => {
+   const prefix = sentence.slice(0, match.index);
+   if (/(?:do not|don't|never|avoid|must not|not to)\s+(?:(?:automatically|simply|just|immediately|ever)\s+){0,2}$/.test(prefix)) return false;
+   // The proposal must be conditional on an established unsuccessful outcome,
+   // not merely no confirmation, no charge, a delay or checking status alone.
+   const established = /\b(?:service|provider|bank|official (?:status|history|record)|booking status|transaction status|order status)\b[^;.!?]{0,65}\bconfirm(?:s|ed)?\b[^;.!?]{0,55}\b(?:failed|not submitted|not placed|not created)\b/.test(sentence);
+   const conditional = /\b(?:only[^.!?;]{0,35}\b(?:if|after|once|when)|after|once)\b/.test(sentence);
+   const uncertain = /\b(?:unclear|unknown|pending|uncertain|no confirmation|do not see|don't see|not sure)\b/.test(sentence);
+   const unconfirmed = /\b(?:not|never|cannot|can't|doesn't)\b[^;.!?]{0,25}\bconfirm|\bconfirm(?:s|ed)?\b[^;.!?]{0,55}\b(?:whether|not failed)\b/.test(sentence);
+   return !established || !conditional || uncertain || unconfirmed;
+  });
+ });
+}
+
+// Three narrow, topic-independent contradiction forms. Questions and their own
+// answers are compared, never unrelated checkpoints or visual availability.
+export function contradictoryCheckpoint(step: GuideContent['steps'][number]): boolean {
+ if (!step.checkpoint) return false;
+ const question = step.heading.toLowerCase();
+ const yes = step.instruction.toLowerCase().replace(/^(?:great|good|okay|ok)[!,.:\s]+/, '');
+ const no = step.checkpoint.noInstruction.toLowerCase();
+ if (/^is (?:the |your )?(?:[\p{L}]+ ){0,4}app (?:already )?open\b/u.test(question)
+   && /^open (?:the |your |it\b)(?:[\p{L}]+ ){0,4}(?:app(?=[.!?,]|$| (?:on|to|and)\b)|$)/u.test(yes)) return true;
+ const entered = /^have you (?:already )?(?:entered|typed) (?:the |your )?(.+?)[?.]*$/.exec(question);
+ if (entered) {
+  const object = entered[1].replace(/[?.]+$/, '').trim();
+  if (object && (yes.startsWith(`type ${object}`) || yes.startsWith(`type your ${object}`) || yes.startsWith(`enter ${object}`) || yes.startsWith(`enter your ${object}`) || yes.startsWith(`type the ${object}`) || yes.startsWith(`enter the ${object}`))) return true;
+ }
+ const visible = /^(?:can you|do you) see (?:the |a |an |your )?([^?]{1,70}?(?:field|box|button|control))\?*$/.exec(question);
+ if (visible && /^(?:tap|click|press|select)\b/.test(no)) {
+  const control = visible[1].replace(/^(?:the |a |an |your )/, '').trim();
+  if (no.startsWith(`tap the ${control}`) || no.startsWith(`click the ${control}`) || no.startsWith(`press the ${control}`) || no.startsWith(`select the ${control}`)) return true;
+ }
+ return false;
 }
 // These targeted lexical checks withhold uncertain new output; they do not
 // establish general procedural correctness or rewrite old signed snapshots.
@@ -115,8 +158,12 @@ export function applyExploreReliability(guide: GuideContent, input: ExploreReque
   const task = `${input.task} ${input.clarification}`;
   const adaptive = guide.steps.every(s => s.checkpoint?.version === 1);
   const texts = guide.steps.map(s => `${s.heading}\n${s.instruction}\n${s.checkpoint?.noInstruction ?? ''}\n${s.safetyNote ?? ''}`);
-  if (consequentialKind(task) && texts.some(unsafeCancellationRetry)) return withheld(language);
+  if (consequentialKind(task) && guide.steps.some(s =>
+    [s.instruction, s.checkpoint?.noInstruction ?? '', s.safetyNote ?? ''].some(text => unsafeCancellationRetry(text) || unsafeConsequentialRetry(text)))) return withheld(language);
   if (adaptive) {
+    if (guide.steps.some(contradictoryCheckpoint)) return withheld(language);
+    // Reject only empty teaching acknowledgments, not legitimate outcome checks.
+    if (guide.steps.some(s => /^(?:great|good|well done|okay|ok|yes|no|continue|next)[.!\s]*$/i.test(s.instruction.trim()) || /^(?:try again|ask for help)[.!\s]*$/i.test(s.checkpoint!.noInstruction.trim()))) return withheld(language);
     const questions = guide.steps.map(s => s.heading.toLowerCase().replace(/[?။၊\s]+/gu, ' ').trim());
     if (new Set(questions).size !== questions.length) return withheld(language);
     if (paymentActionRequested(task) && consequentialKind(task) === 'payment' && !hasPaymentPhases(guide)) return withheld(language);

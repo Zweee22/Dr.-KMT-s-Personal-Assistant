@@ -215,7 +215,7 @@ export default function Explore({ language, active, onHome, scope }: {
         : <article lang={contentLanguage ?? undefined} className="explore-step" aria-labelledby="current-step-heading">
           <p className="explore-counter" aria-live="polite">{c.step} {index + 1} {c.of} {result.steps.length}</p>
           <h3 id="current-step-heading">{step.heading}</h3>
-          <ExploreVisual key={`${index}:${step.visualId || "none"}`} id={step.visualId} language={contentLanguage ?? language} />
+          <ExploreVisual key={`${index}:${step.visualId || "none"}`} media={step.media} id={step.visualId} language={contentLanguage ?? language} />
           <p className="explore-instruction">{step.instruction}</p>
           {step.safetyNote && <p className="explore-safety">{step.safetyNote}</p>}
           {!guideUnchecked && !step.sourceIds.length && <p className="explore-note">{step.visualIntent === "open-app" && step.application !== "other" ? c.briefLimit : c.briefUnchecked}</p>}

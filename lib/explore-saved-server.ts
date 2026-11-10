@@ -1,9 +1,9 @@
 import "server-only";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { parseGuide, type ExploreResult, type ExploreDevice } from "./explore";
-import { exploreResources } from "./explore-sources";
+import { savedSourceReferences } from "./explore-sources";
 import { validExploreVisualId } from "./explore-visual-matching";
-import { MAX_SNAPSHOT_BYTES, type SavedSnapshot } from "./explore-saved";
+import { MAX_SNAPSHOT_BYTES, type SavedSnapshot, type CuratedProvenance } from "./explore-saved";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const validSavedId = (id: unknown): id is string => typeof id === "string" && uuid.test(id);
 function key() {
@@ -15,21 +15,23 @@ function signature(snapshot: SavedSnapshot, profile: string) {
   return createHmac("sha256", key()).update(JSON.stringify(["explore-saved-v1", profile, snapshot])).digest("hex");
 }
 export function signSavedSnapshot(snapshot: SavedSnapshot, profile: string) { return { snapshot, signature: signature(snapshot, profile) }; }
-export function issueSavedGuide(guide: ExploreResult, profile: string, language: "en" | "my", device: ExploreDevice) {
-  const snapshot: SavedSnapshot = { version: 1, id: randomUUID(), language, generatedAt: new Date().toISOString(), device, guide };
+export function issueSavedGuide(guide: ExploreResult, profile: string, language: "en" | "my", device: ExploreDevice, curated?: CuratedProvenance) {
+  const snapshot: SavedSnapshot = { version: 1, ...(curated ? { curated } : {}), id: randomUUID(), language, generatedAt: new Date().toISOString(), device, guide };
   return { snapshot, signature: signature(snapshot, profile) };
 }
 export function parseSavedSnapshot(value: unknown): SavedSnapshot | null {
   if (!value || typeof value !== "object" || Buffer.byteLength(JSON.stringify(value)) > MAX_SNAPSHOT_BYTES) return null;
   const s = value as SavedSnapshot;
+  if (s.curated !== undefined && (!s.curated || typeof s.curated.id !== 'string' || !/^[a-z][a-z0-9-]{0,79}$/.test(s.curated.id)
+    || !Number.isSafeInteger(s.curated.version) || s.curated.version < 1 || !['beginning', 'app-open'].includes(s.curated.startingPoint))) return null;
   if (s.version !== 1 || !validSavedId(s.id) || !["en", "my"].includes(s.language)
     || !["unknown", "iphone", "android"].includes(s.device) || typeof s.generatedAt !== "string" || !Number.isFinite(Date.parse(s.generatedAt))
     || !s.guide || !Array.isArray(s.guide.sources) || s.guide.sources.length > 4) return null;
   if (!s.guide.sources.every(source => source && typeof source.checkedAt === "string" && Number.isFinite(Date.parse(source.checkedAt))
-    && exploreResources.some(resource => resource.id === source.id && resource.url === source.url && resource.label === source.label))) return null;
+    && savedSourceReferences.some(resource => resource.id === source.id && resource.url === source.url && resource.label === source.label))) return null;
   const guide = parseGuide(s.guide, s.guide.sources.map(source => source.id));
   if (!guide || guide.kind !== "guide") return null;
-  return { version: 1, id: s.id, language: s.language, generatedAt: s.generatedAt, device: s.device,
+  return { version: 1, ...(s.curated ? { curated: { id: s.curated.id, version: s.curated.version, startingPoint: s.curated.startingPoint } } : {}), id: s.id, language: s.language, generatedAt: s.generatedAt, device: s.device,
     guide: { ...guide, sources: s.guide.sources.map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt })),
       steps: guide.steps.map((step, index) => ({ ...step, visualId: validExploreVisualId(s.guide.steps[index].visualId, step.action ?? "none", { application: step.application ?? "other", device: s.device, visualIntent: step.visualIntent }) })) } };
 }

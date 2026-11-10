@@ -14,6 +14,13 @@ export const exploreResources: readonly Resource[] = [
   { id: "wifi-android", label: "Android Help — Connect to Wi-Fi", url: "https://support.google.com/android/answer/9075847?hl=en", topic: "wifi", device: "android", title: "Connect to Wi-Fi", markers: ["Settings", "network", "Internet"] },
   { id: "payment-safety-ftc", label: "FTC — Online shopping safety (US guidance)", url: "https://consumer.ftc.gov/articles/online-shopping", topic: "payments", device: "any", title: "Learn About Sellers and Products", markers: ["encrypted", "legitimate", "Keep Records"] },
 ];
+// Authoring references only: never added to live AI retrieval candidates.
+export const curatedDocumentationSources = [
+ { id: 'maps-search-android', label: 'Google Maps Help — Search for places', url: 'https://support.google.com/maps/answer/3092445?hl=en&co=GENIE.Platform%3DAndroid' },
+ { id: 'translate-text-iphone', label: 'Google Translate Help — Written text on iPhone', url: 'https://support.google.com/translate/answer/6142478?hl=en&co=GENIE.Platform%3DiOS' },
+ { id: 'translate-text-android', label: 'Google Translate Help — Written text on Android', url: 'https://support.google.com/translate/answer/6142478?hl=en&co=GENIE.Platform%3DAndroid' },
+] as const;
+export const savedSourceReferences = [...exploreResources, ...curatedDocumentationSources];
 export type SourceEvidence = ExploreSource & { text: string };
 export function sourceCandidates(input: ExploreRequest) {
   const topic = /google\s*maps|ဂူဂဲလ်.*မြေပုံ|ဂူဂယ်.*မြေပုံ/i.test(input.task) ? "maps"

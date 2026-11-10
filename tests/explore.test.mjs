@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 function load(file, deps = {}, extra = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), Buffer, Response, Request, URL, AbortSignal, AbortController, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
+    { exports, require: name => deps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), Buffer, Response, Request, URL, AbortSignal, AbortController, structuredClone, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
 const visuals = load('lib/explore-visuals.ts');
@@ -21,6 +21,7 @@ const copy = load('lib/learner-copy.ts');
 const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
 const reliability = load('lib/explore-reliability.ts');
 const sourceModule = load('lib/explore-sources.ts', { 'server-only': {}, './explore-reliability': reliability });
+const curated = load('lib/explore-curated.ts', Object.fromEntries(['google-maps-directions','google-translate-text'].map(id=>[`../content/explore/${id}.en.v2.json`,{default:JSON.parse(fs.readFileSync(`content/explore/${id}.en.v2.json`,'utf8'))}])));
 const input = { task: 'How do I use Google Maps?', device: 'iphone', country: '', clarification: '' };
 const content = { kind: 'guide', title: 'Find a route', notice: 'Labels may vary.', question: '', steps: [
   { heading: 'Open Maps', instruction: 'Open Google Maps on your phone.', sourceIds: ['maps-iphone'] },
@@ -66,6 +67,8 @@ function paymentPhasesFixture() {
 function endpoint(options = {}) {
   const calls = [], events = [];
   const route = load('app/api/companion/explore/route.ts', {
+    '@/lib/explore-published': { selectPublishedLesson: async () => null },
+    '@/lib/explore-curated': { selectCuratedLesson: options.useCurated ? curated.selectCuratedLesson : () => null },
     '@/lib/explore-reliability': reliability,
     '@/lib/explore-saved-server': { issueSavedGuide: () => ({ snapshot: { language: 'en' }, signature: 'test' }) },
     openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.rawContent ?? adaptiveFixture(options.content ?? content)) }; } }; } },
@@ -73,7 +76,7 @@ function endpoint(options = {}) {
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
     '@/lib/learner-copy': copy, '@/lib/explore': guide, '@/lib/explore-visual-matching': matching,
-    '@/lib/explore-sources': { applicableSourceIds: sourceModule.applicableSourceIds, evidenceForPrompt: sourceModule.evidenceForPrompt, retrieveExploreSources: async (args) => { events.push('sources'); options.inspectInput?.(args); return options.sources ?? [evidence]; } },
+    '@/lib/explore-sources': { savedSourceReferences: sourceModule.savedSourceReferences, applicableSourceIds: sourceModule.applicableSourceIds, evidenceForPrompt: sourceModule.evidenceForPrompt, retrieveExploreSources: async (args) => { events.push('sources'); options.inspectInput?.(args); return options.sources ?? [evidence]; } },
   }, { process: { env: { OPENAI_API_KEY: 'test' } } });
   return { calls, events, post: (body = input) => route.POST(new Request('http://localhost/api/companion/explore', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: typeof body === 'string' ? body : JSON.stringify(body) })) };
 }
@@ -422,9 +425,9 @@ test('unknown device goes directly to generation with device-neutral policy and 
     assert.equal(JSON.parse(f.calls[0].input).device, 'unknown');
     assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
     const policy = f.calls[0].instructions;
-    assert.ok(policy.includes('Proceed directly to a guide for in-domain tasks whenever safe, useful device-neutral instructions are possible'));
-    assert.ok(policy.includes('An unknown device is not by itself a reason to ask a question'));
-    assert.ok(policy.includes('Do not assume iPhone, Android'));
+    assert.ok(policy.includes('Proceed with a safe actionable device-neutral guide when possible'));
+    assert.ok(policy.includes('Clarify device/OS only if it materially changes the instructions'));
+    assert.ok(policy.includes('Do not infer screen visibility, device, account, location or permissions'));
     assert.ok(!policy.includes('For phone app tasks, ask which device when unknown'));
   }
 });
@@ -621,7 +624,7 @@ test('in-domain tasks retain dynamic text-only generation and optional essential
     const f = endpoint({ sources: [], content: generated });
     const response = await f.post({ ...input, task, device: 'unknown', country: reliability.rideBookingTask(task) ? 'Singapore' : '' });
     const body = await response.json();
-    assert.equal(response.status, 200); assert.equal(body.steps[0].visualId, null);
+    assert.equal(response.status, 200); assert.equal(body.kind, "guide", task+JSON.stringify(body)); assert.equal(body.steps[0].visualId, null);
     assert.equal(JSON.parse(f.calls[0].input).task, task);
     assert.equal(JSON.parse(f.calls[0].input).device, 'unknown');
     assert.equal(f.calls.length, 1);
@@ -682,7 +685,7 @@ test('official Maps recognition is local unmodified artwork with bounded educati
 test('consequential guidance distinguishes legitimate forms from disclosure and omits speculative bank authentication', async () => {
   const f = endpoint(); await f.post();
   const prompt = f.calls[0].instructions;
-  for (const rule of ['card details, including the security code, may be entered into a legitimate', 'Do not send them to people through messages', 'do not teach code entry or authentication procedures', 'check reliable payment status before retrying', 'does not prove the seller is trustworthy', 'Do not tell the learner both to never enter a code and later to enter it']) assert.ok(prompt.includes(rule), rule);
+  for (const rule of ['card details, including the security code, may be entered into a legitimate', 'Do not send them to people through messages', 'do not teach code entry or authentication procedures', 'check reliable payment status before retrying', 'does not prove a seller is trustworthy', 'Do not tell the learner both to never enter a code and later to enter it']) assert.ok(prompt.includes(rule), rule);
   assert.ok(!prompt.includes('review-route for reviewing route options, comparing travel modes'));
 });
 
@@ -1014,5 +1017,150 @@ test('new adaptive output with identical questions is withheld; distinct or lega
 });
 test('prompt corrections require version-neutral controls, non-repetition, real connectivity and explicit authorization',async()=>{
  const f=endpoint();await f.post();const prompt=f.calls[0].instructions;
- for(const phrase of ['acknowledge an action already confirmed','not rephrase it as another redundant final checkpoint','Do not invent positions, colors or icons','Wi-Fi network does not establish working internet','Reviewing details alone does not submit a payment','Never jump directly from review to a presumed receipt','Cancellation is not a generic fix','Browser security indicators vary']) assert.ok(prompt.includes(phrase),phrase);
+ for(const phrase of ['acknowledge an action already confirmed','not rephrase it as another redundant final checkpoint','Never invent exact button labels, positions, colors or icons','Wi-Fi network does not establish working internet','Reviewing details alone does not submit a payment','Never jump directly from review to a presumed receipt','Cancellation is not a generic fix','Browser security indicators vary']) assert.ok(prompt.includes(phrase),phrase);
+});
+
+test('recognition guidance teaches actions while narrow validation rejects praise-only explanations',()=>{
+ const prompt=fs.readFileSync('app/api/companion/explore/route.ts','utf8');assert.ok(prompt.includes('recognition → action → verification'));assert.ok(prompt.includes('Recognition alone never establishes authorization'));
+ const adaptive={...content,steps:content.steps.map((s,i)=>({...s,checkpoint:{version:1,noInstruction:'Look for the search field or ask for help if your screen differs.',completion:i===content.steps.length-1}}))};
+ assert.equal(reliability.applyExploreReliability({...adaptive,steps:adaptive.steps.map((s,i)=>i? s:{...s,instruction:'Well done!'})},input,'en').kind,'unavailable');
+ assert.equal(reliability.applyExploreReliability(adaptive,input,'en').kind,'guide');
+});
+
+test('conditional checkpoints reject clear self-contradictions without rejecting recognition or outcome checks',()=>{
+ const make=(heading,instruction,noInstruction)=>({...content.steps[0],heading,instruction,checkpoint:{version:1,noInstruction,completion:true}});
+ for(const step of [
+  make('Is the app open?','Open the app.','Find the app in your app list.'),
+  make('Is the Google Translate app open on your device?','Open the Google Translate app on your smartphone.','Find the app by name.'),
+  make('Have you entered your destination?','Type your destination and select a result.','Look for the destination field.'),
+  make('Can you see the text field?','Enter a short phrase.','Tap the text field.'),
+ ]) {
+  assert.equal(reliability.contradictoryCheckpoint(step),true,step.heading);
+  assert.equal(reliability.applyExploreReliability({...content,steps:[step]},input,'en').kind,'unavailable');
+ }
+ for(const step of [
+  make('Can you see the app icon?','Open the app.','Search your app list by name.'),
+  make('Is the app open?','Look for the language selection control.','Open the app from your app list.'),
+  make('Is the app open?',"Open the app's settings to review permissions.",'Find and open the app.'),
+  make('Have you entered your destination?','Check the result matches your intended place.','Find the search field and enter your destination.'),
+  make('Can you see the text field?','Type a short phrase.','Look for a text-entry area. Once you find it, tap the field.'),
+  make('Do you see a transaction status?','Read whether it is pending, failed or complete.','Open official transaction history; if unclear, ask official support.'),
+ ]) assert.equal(reliability.contradictoryCheckpoint(step),false,step.heading);
+ // Legacy snapshots are not rewritten or subjected to adaptive branch checks.
+ const legacy=make('Is the app open?','Open the app.','Find it.');delete legacy.checkpoint;assert.equal(reliability.contradictoryCheckpoint(legacy),false);
+});
+
+test('consequential retry checks reject exact Grab failure and paraphrases independent of later safeguards',()=>{
+ const exact="If you do not see a confirmation or driver assigned, check for any error messages and wait a few minutes or try again. If booking fails but you see a pending charge, check the Grab 'My Bookings' or 'History' tab first before rebooking to avoid duplicates.";
+ for(const text of [exact,
+  'If no driver appears, wait and request again.',
+  'No confirmation? You can resubmit the booking.',
+  'If status is unknown, retry after a few minutes.',
+  'Check the status, then book again.',
+  'Try again if no charge appears.',
+  'Pay again after waiting a minute.',
+  'Only retry if the provider confirms it failed but the status remains unclear.',
+  'Only retry if the provider cannot confirm the payment failed.',
+  'Only retry if the provider confirms the payment has not failed.',
+  'Only retry if the service confirms whether it failed.',
+ ]) {
+  assert.equal(reliability.unsafeConsequentialRetry(text),true,text);
+  for(const task of ['Book a Grab taxi in Thailand','Book a hotel room','Order food online','Buy something online']) {
+   const fixture={...content,steps:[{...content.steps[0],instruction:'Review the details.',checkpoint:{version:1,noInstruction:text,completion:true},safetyNote:'Check reliable status before retrying.'}]};
+   assert.equal(reliability.applyExploreReliability(fixture,{...input,task},'en').kind,'unavailable',task);
+   fixture.steps[0].instruction=text;fixture.steps[0].checkpoint.noInstruction='Use official support if status is unclear.';
+   assert.equal(reliability.applyExploreReliability(fixture,{...input,task},'en').kind,'unavailable',task+' Yes');
+  }
+ }
+ for(const text of [
+  'Do not retry if confirmation is missing. Check official status and ask support if unclear.',
+  'Never pay again while status is pending.',
+  'Avoid resubmitting. Ask a trusted caregiver to help check official booking status.',
+  'Check reliable status before retrying.',
+  'Only retry if the service confirms the first payment failed.',
+  'After the provider confirms the booking was not submitted, request again only if needed.',
+ ]) assert.equal(reliability.unsafeConsequentialRetry(text),false,text);
+ // A harmless field-entry retry outside consequential tasks stays available.
+ const ordinary={...content,steps:[{...content.steps[0],instruction:'Try again with a shorter search phrase.'}]};
+ assert.equal(reliability.applyExploreReliability(ordinary,{...input,task:'Search for an app'},'en').kind,'guide');
+});
+
+test('planning-first policy establishes beginner and known starting points before checkpoint writing in both languages',async()=>{
+ for(const language of ['English','Burmese']) {
+  for(const task of ['How do I use Google Translate?','I am already on the translation screen. How do I change the target language?']) {
+   const f=endpoint({language,sources:[],content:{...content,steps:content.steps.map(s=>({...s,sourceIds:[]}))}});const response=await f.post({...input,task,device:'unknown',clarification:'Keep my current screen as the starting point.'});assert.equal(response.status,200);
+   const call=f.calls[0],payload=JSON.parse(call.input);
+   const policy=call.instructions;
+   const stages=['1. Establish the starting point','2. Internally plan','3. For each action identify','4. Write a short observable','5. Explain recovery','6. Include useful observable verification','7. Review the full sequence'];
+   for(let i=1;i<stages.length;i++) assert.ok(policy.indexOf(stages[i-1])<policy.indexOf(stages[i]));
+   for(const rule of ['begin by finding its name or recognizable icon','not by asking whether it is already open','start there and skip app-finding/opening','Do not force an app-icon introduction','Yes must accept the recognized condition as true','No must help locate or reach the missing condition','Do not ask learners to judge unfamiliar-language accuracy','return only the existing lesson JSON','never an intermediate plan']) assert.ok(policy.includes(rule),rule);
+   assert.equal(payload.task,task);assert.equal(payload.clarification,'Keep my current screen as the starting point.');assert.equal(payload.device,'unknown');assert.equal(f.calls.length,1);
+   assert.ok(!JSON.stringify(await response.json()).includes('visualCapabilities'));
+  }
+ }
+});
+
+test('visual capabilities reflect actual eligible selection without asset IDs, paths or invented Grab artwork',()=>{
+ const now=new Date('2026-11-09T12:00:00Z');const capabilities=matching.exploreVisualCapabilities('unknown',visuals.exploreVisuals,now);
+ assert.ok(capabilities.length>0&&capabilities.length<=16);
+ assert.ok(capabilities.some(c=>c.application==='google-maps'&&c.kind==='app-icon'));
+ assert.ok(capabilities.some(c=>c.application==='google-translate'&&c.kind==='app-icon'));
+ assert.ok(capabilities.some(c=>c.kind==='example-screen'));
+ assert.ok(capabilities.some(c=>c.category==='action'&&c.kind==='illustration'&&c.application==='other'));
+ assert.ok(!capabilities.some(c=>c.application==='grab'));
+ for(const capability of capabilities) {
+  assert.deepEqual(Object.keys(capability).sort(),['application','category','description','kind','matches']);
+  for(const combination of capability.matches) {
+   const id=matching.matchGeneratedExploreVisual(combination.action,{application:capability.application,device:'unknown',visualIntent:combination.visualIntent},visuals.exploreVisuals,now);
+   const asset=visuals.exploreVisuals.find(a=>a.id===id);assert.ok(asset);assert.equal(capability.description,asset.description.en.slice(0,450));
+  }
+ }
+ const encoded=JSON.stringify(capabilities);assert.ok(!encoded.includes('/explore-visuals/'));assert.ok(!encoded.includes('google-translate-official-v1'));assert.ok(!encoded.includes('https://'));
+ assert.equal(matching.exploreVisualCapabilities('unknown',[],now).length,0);
+ const icon=visuals.exploreVisuals.find(a=>a.id==='google-translate-official-v1');
+ for(const change of [{status:'withdrawn'},{permission:'pending'},{origin:''},{attribution:''},{reuseBasis:''},{reviewedBy:''},{reviewDue:'2026-11-08'},{reviewedOn:'2026-11-10'},{device:'iphone'},{interfaceLanguage:'en'},{appVersion:'unconfirmed'},{osVersion:'unconfirmed'},{country:'Thailand'},{compatibleActions:[]}]) {
+  assert.equal(matching.exploreVisualCapabilities('unknown',[{...icon,...change}],now).length,0,JSON.stringify(change));
+ }
+ assert.equal(matching.exploreVisualCapabilities('iphone',[{...icon,device:'iphone'}],now).length,1);
+ assert.equal(matching.matchGeneratedExploreVisual('none',{application:'google-translate',device:'unknown',visualIntent:'open-app'},[],now),null);
+});
+
+test('model receives only server-owned capabilities and retains one-call safety and text-only fallback policy',async()=>{
+ const f=endpoint({sources:[],content:{...content,steps:content.steps.map(s=>({...s,sourceIds:[]}))}});const response=await f.post({...input,task:'Book a Grab taxi in Thailand',device:'unknown',visualCapabilities:[{application:'grab',id:'unreviewed',path:'https://untrusted'}]});
+ assert.equal(response.status,200);assert.equal(f.calls.length,1);const payload=JSON.parse(f.calls[0].input);assert.ok(payload.visualCapabilities.length>0);assert.ok(!JSON.stringify(payload).includes('unreviewed'));assert.ok(!payload.visualCapabilities.some(c=>c.application==='grab'));
+ for(const rule of ['No capability means text-only recognition','every question and explanation must remain understandable','withdrawn or fails to load','without IDs or paths','not an authentic screenshot','generic gesture cannot identify','explicit learner-controlled authorization/submission','observing reliable actual status','Only consider another attempt after the provider confirms','Lesson completion never confirms an external transaction']) assert.ok(f.calls[0].instructions.includes(rule),rule);
+ assert.deepEqual(f.calls[0].text.format.schema,guide.guideSchemaForSources([]));
+});
+
+test('curated registry selects only supported English tasks and respects explicit starting points',()=>{
+ const at=new Date('2026-11-09T12:00:00Z');
+ for(const task of ['How do I use Google Translate?','How do I translate text using Google Translate?',"How do I use Google Translate on my phone? I've never used it before.",'How do I find directions using Google Maps?','How do I use Google Maps?','Find a nearby library with Google Maps']) {
+  const lesson=curated.selectCuratedLesson({...input,task},'en',at);assert.ok(lesson,task);assert.equal(lesson.provenance.startingPoint,'beginning');assert.ok(lesson.guide.steps[0].heading.includes('Can you find the app named'));assert.equal(lesson.guide.steps[0].visualIntent,'open-app');
+  assert.equal(lesson.provenance.version,2);assert.ok(guide.parseGuide(lesson.guide,sourceModule.savedSourceReferences.map(s=>s.id)));assert.equal(reliability.applyExploreReliability(lesson.guide,{...input,task},'en').kind,'guide');
+  assert.ok(lesson.guide.steps.every(s=>!reliability.contradictoryCheckpoint(s)));assert.ok(lesson.guide.steps.at(-1).checkpoint.completion);
+ }
+ const known=curated.selectCuratedLesson({...input,task:'I already have Google Translate open on my phone. How do I translate some text?'},'en',at);assert.equal(known.provenance.startingPoint,'app-open');assert.equal(known.guide.steps[0].visualIntent,'select-languages');
+ for(const task of ['Share my live location in Google Maps','Use Google Translate camera','Use Google Maps to find my lost phone','Find offline directions in Google Maps','Book a Grab taxi','Translate a document in Google Translate','Google Maps traffic settings','What is text translation in Google Translate?','Compare Google Maps directions with Apple Maps','Book a taxi with Google Maps directions','I already selected languages in Google Translate. Translate text.']) assert.equal(curated.selectCuratedLesson({...input,task},'en',at),null,task);
+ assert.equal(curated.selectCuratedLesson(input,'my',at),null);assert.equal(curated.selectCuratedLesson(input,'en',new Date('2027-03-01')),null);
+ const first=curated.selectCuratedLesson(input,'en',at);first.guide.steps[0].instruction='Changed by caller';assert.notEqual(curated.selectCuratedLesson(input,'en',at).guide.steps[0].instruction,'Changed by caller');
+});
+
+test('curated lessons use existing authorized handler and reviewed visuals with no AI admission or retrieval',async()=>{
+ for(const task of ['How do I use Google Maps?','How do I use Google Translate?']) {
+  const f=endpoint({useCurated:true,admit:false});const response=await f.post({...input,task,device:'unknown'});const result=await response.json();assert.equal(response.status,200);assert.equal(result.kind,'guide');assert.deepEqual(f.events,['auth']);assert.equal(f.calls.length,0);assert.ok(result.steps[0].visualId.includes('official'));assert.ok(result.saveEnvelope);assert.ok(result.steps.every(s=>s.checkpoint.version===1));
+ }
+ for(const options of [{origin:false},{access:{ok:false}},{access:{ok:true,mode:'caregiver'}}]) {
+  const f=endpoint({...options,useCurated:true});assert.equal((await f.post()).status,403);assert.equal(f.calls.length,0);assert.ok(!f.events.includes('admit'));
+ }
+ for(const [task,language] of [['How do I share my location in Google Maps?','English'],['How do I use Google Maps?','Burmese'],['How do I connect to Wi-Fi?','English']]) {
+  const f=endpoint({useCurated:true,language});assert.equal((await f.post({...input,task})).status,200);assert.equal(f.calls.length,1);assert.deepEqual(f.events,['auth','admit','sources','model']);
+ }
+});
+
+test('documentation-only schema blocks visual-derived source IDs without relaxing parser or adding fields',async()=>{
+ const empty=guide.guideSchemaForSources([]).properties.steps.items.properties.sourceIds;assert.equal(empty.maxItems,0);
+ const bounded=guide.guideSchemaForSources(['maps-iphone']).properties.steps.items.properties.sourceIds;assert.deepEqual(Array.from(bounded.items.enum),['maps-iphone']);
+ assert.deepEqual(Object.keys(guide.guideSchemaForSources([]).properties),Object.keys(guide.guideSchema.properties));
+ const bad=adaptiveFixture({...content,steps:content.steps.map(s=>({...s,sourceIds:['google-translate|app-icon']}))});
+ const f=endpoint({sources:[],rawContent:bad});assert.equal((await f.post()).status,502);const payload=JSON.parse(f.calls[0].input);assert.deepEqual(payload.documentationSourceIds,[]);assert.ok(payload.visualCapabilities.length>0);assert.ok(f.calls[0].instructions.includes('visualCapabilities are NOT documentation and cannot be cited'));
 });

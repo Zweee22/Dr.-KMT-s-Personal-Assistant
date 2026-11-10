@@ -69,7 +69,7 @@ export default function Home() {
           router.replace("/dashboard");
           router.refresh();
         } else {
-          setMessage("Account created. Check your email to confirm, then log in.");
+          setMessage("Account created. Confirm your email, then log in. Caregiver access requires administrator approval.");
         }
       } else {
         const { data, error: authError } = await supabase.auth.signInWithPassword({
