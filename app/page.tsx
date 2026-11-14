@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
@@ -152,7 +153,13 @@ export default function Home() {
             />
           </label>
 
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {mode === "login" && (
+            <Link href="/auth/forgot-password" className="-mt-2 self-start p-1 text-sm underline">
+              Forgot password?
+            </Link>
+          )}
+
+          {error &&<p role="alert" className="text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="text-sm text-green-800">{message}</p>}
 
           <button

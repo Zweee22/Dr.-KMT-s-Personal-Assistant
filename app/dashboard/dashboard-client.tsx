@@ -10,6 +10,7 @@ import ReferencePhotosSection from "./reference-photos-section";
 import MedicationsSection from "./medications-section";
 import TimezoneSection from "./timezone-section";
 import CompanionAccessSection from "./companion-access-section";
+import ChangePassword from "./change-password";
 
 type EndUserProfile = {
   id: string;
@@ -296,6 +297,11 @@ export default function DashboardClient({ caregiverId, administrator = false }: 
       </header>
 
       {logoutError && <p role="alert" className="mt-4 text-sm text-red-700">Could not log out: {logoutError}</p>}
+
+      <details className="mt-4 rounded-lg border p-4">
+        <summary className="cursor-pointer font-semibold">Account settings</summary>
+        <ChangePassword />
+      </details>
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <section aria-labelledby="people-heading">

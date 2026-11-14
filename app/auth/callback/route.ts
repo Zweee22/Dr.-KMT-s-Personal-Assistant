@@ -13,5 +13,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(new URL("/", request.url));
+  // Missing, expired, reused or cross-browser links get a clear explanation.
+  return NextResponse.redirect(new URL("/auth/link-invalid", request.url));
 }
