@@ -28,4 +28,4 @@ export function appSettingsFake(patch = {}) {
 }
 
 /** Both module ids a route or page may import. */
-export const appSettingsDeps = (patch) => ({ '@/lib/app-settings': appSettingsFake(patch), '@/lib/app-settings-schema': schema });
+export const appSettingsDeps = (patch) => ({ '@/lib/app-settings': appSettingsFake(patch), '@/lib/app-settings-schema': schema, './companion-instructions': instructions });

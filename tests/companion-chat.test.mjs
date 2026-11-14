@@ -638,3 +638,13 @@ test('chat uses the administrator model, reply length and message cap, and web s
   await noSearch.post();
   assert.ok(!(noSearch.modelInputs[0].tools ?? []).some(tool => tool.type === 'web_search_preview'));
 });
+
+test('chat sends the administrator persona and extra guidance, always followed by the locked rules', async () => {
+  const f = fixture({ settings: { instructions: { persona: 'You are Test Persona. Speak like a friendly librarian.', extraGuidance: 'Mention the library card game when relevant.' } } });
+  assert.equal((await f.post()).status, 200);
+  const sent = f.modelInputs[0].instructions;
+  const persona = sent.indexOf('You are Test Persona.'), extra = sent.indexOf('Mention the library card game'), locked = sent.indexOf('NON-NEGOTIABLE RULES');
+  assert.ok(persona >= 0 && extra > persona && locked > extra, 'persona, then guidance, then locked rules');
+  assert.ok(sent.slice(locked).includes('Never diagnose.'));
+  assert.ok(!sent.includes('You are Care Companion.'), 'default persona replaced');
+});

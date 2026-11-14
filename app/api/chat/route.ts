@@ -393,6 +393,7 @@ export async function POST(request: Request) {
       healthcareContacts,
       emergencyContacts,
       homeServices,
+      settings.instructions,
     );
     const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${buildCardLearningInstructions(textValue, history)}`;
     const useWeb = settings.features.webSearch && needsWebSearch(textValue);

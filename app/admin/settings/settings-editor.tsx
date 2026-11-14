@@ -14,7 +14,7 @@ import {
 import { LOCKED_RULES } from "@/lib/companion-instructions";
 
 /** Sections switched on as their server-side wiring ships (see docs/ROADMAP.md, admin settings). */
-export const EDITABLE = { instructions: false, dailyLimits: false } as const;
+export const EDITABLE = { instructions: true, dailyLimits: false } as const;
 
 type HistoryItem = { version: number; note: string; createdBy: string | null; createdAt: string; restoredFrom: number | null };
 type SettingsResponse = {

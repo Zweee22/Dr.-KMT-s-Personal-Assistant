@@ -92,11 +92,13 @@ test('locked safety rules are always present and last, whatever the editable per
   assert.ok(instructions.composeCompanionInstructions('', '').includes('You are Care Companion.'), 'blank persona falls back to the default');
 });
 
-test('default persona plus locked rules contain every line of the original constitution', () => {
-  const original = fs.readFileSync('lib/constitution.ts', 'utf8');
-  const composed = instructions.composeCompanionInstructions(instructions.DEFAULT_PERSONA, '');
-  const lines = original.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('export') && line !== '`;' && !line.startsWith('import'));
-  for (const line of lines) assert.ok(composed.includes(line), line);
+test('the default instructions are the default persona plus locked rules and keep every original section', () => {
+  const { constitution } = load('lib/constitution.ts', { './companion-instructions': instructions });
+  assert.equal(constitution, instructions.composeCompanionInstructions(instructions.DEFAULT_PERSONA, ''));
+  for (const heading of ['IDENTITY', 'COMMUNICATION', 'PERSONALIZATION', '## Web Search Behavior', 'HEALTH', 'CURRENT INFORMATION', 'TIME', 'LEARNING', 'PRIVACY', 'HONESTY']) {
+    assert.ok(constitution.includes(`\n${heading}\n`), heading);
+  }
+  for (const heading of ['HEALTH', 'TIME', 'PRIVACY', 'HONESTY']) assert.equal(instructions.DEFAULT_PERSONA.includes(`\n${heading}\n`), false, `${heading} is locked, not editable`);
 });
 
 // ---------- server cache ----------
