@@ -8,6 +8,13 @@ import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import "./parent-chat.css";
 import VoiceInput from "./voice-input";
 import { MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
+import type { PublicSettings } from "@/lib/app-settings-schema";
+
+const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
+  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true },
+  notice: { enabled: false, message: "", audience: "all" },
+  maxMessageChars: MAX_MESSAGE_CHARS,
+};
 import CompanionLogout from "./companion-logout";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
@@ -35,7 +42,7 @@ type ChatMessage = {
 
 type PendingSend = { id: string; text: string; image: File | null; status: "sending" | "retry" | "uncertain" | "checked" };
 
-type AssistantClientProps = { profileName: string; profileLanguage?: string | null; learnerProgressId?: string; exploreScope?: string } & (
+type AssistantClientProps = { profileName: string; profileLanguage?: string | null; learnerProgressId?: string; exploreScope?: string; publicSettings?: PublicSettings } & (
   | { mode: "caregiver"; profileId: string }
   | { mode: "end-user"; profileId?: never }
 );
@@ -55,7 +62,8 @@ async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, su
   }
 }
 
-export default function AssistantClient({ profileId, profileName, profileLanguage, mode, learnerProgressId, exploreScope }: AssistantClientProps) {
+export default function AssistantClient({ profileId, profileName, profileLanguage, mode, learnerProgressId, exploreScope, publicSettings = DEFAULT_PUBLIC_SETTINGS }: AssistantClientProps) {
+  const { features, notice, maxMessageChars } = publicSettings;
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -315,7 +323,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     let preparing = true;
     let dailyLimitReached = false;
     try {
-      if (userMessage.length > MAX_MESSAGE_CHARS) throw new Error("Message too large.");
+      if (userMessage.length > maxMessageChars) throw new Error("Message too large.");
       if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
       if ((await new Response(formData).blob()).size > IMAGE_PAYLOAD_BYTES - 1024) throw new Error("Request too large.");
       preparing = false;
@@ -388,16 +396,17 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   return (
     <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
+      {notice.enabled && notice.message && <p role="status" data-admin-notice className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">{notice.message}</p>}
       {mode === "end-user" && learnerView !== "explore" && learnerView !== "cards" && (
         <header className="learning-header">
           {learnerView === "home" && <><h1 className="learner-header-greeting">{labels.hello}, {profileName}!</h1><CompanionLogout iconOnly language={profileLanguage} /></>}
           {learnerView !== "home" && <button ref={homeOpener} type="button" className="learning-home-link" onClick={() => { if (learnerView === "chat" && returnToGuide) { setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); } else if (learnerView === "chat" && returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); } else goHome(); }}>← {learnerView === "chat" && returnToGuide ? exploreCopy.backGuide : learnerView === "chat" && returnToGame ? labels.games : labels.home}</button>}
         </header>
       )}
-      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} onExplore={() => { clearActiveGuide(); setExploreSession(current => current + 1); window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, ""); setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }} onGames={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
+      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} showExplore={features.explore} showGames={features.cardGames} onExplore={() => { clearActiveGuide(); setExploreSession(current => current + 1); window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, ""); setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }} onGames={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface" data-learning-surface><Explore key={`${exploreScope || "unscoped"}:${exploreSession}`} scope={exploreScope} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} onHome={goHome} onPrepareQuestion={prepareCardQuestion} /></div>}
-      {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} /></div>}
+      {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} showMedications={features.medications} /></div>}
       {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true">?</span>{labels.ask}</button></div>}
       {mode === "caregiver" && <><h1 className="text-3xl font-bold">Hello, {profileName}</h1><p className="mt-2 text-gray-600">How can I help you today?</p></>}
 
@@ -486,11 +495,11 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
             className="hidden"
             onChange={(event) => setImage(event.target.files?.[0] || null)}
           />
-          {mode === "end-user" ? <textarea id="learner-question" ref={learnerInput} rows={2} maxLength={MAX_MESSAGE_CHARS} placeholder={labels.placeholder} value={message} onChange={event => setMessage(event.target.value)} /> : (
+          {mode === "end-user" ? <textarea id="learner-question" ref={learnerInput} rows={2} maxLength={maxMessageChars} placeholder={labels.placeholder} value={message} onChange={event => setMessage(event.target.value)} /> : (
           <input
             type="text"
             placeholder="Ask me anything..."
-            maxLength={MAX_MESSAGE_CHARS}
+            maxLength={maxMessageChars}
             aria-label="Your message"
             value={message}
             onChange={(event) => setMessage(event.target.value)}
@@ -501,7 +510,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           />
           )}
           <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className="text-2xl" data-learner-photo aria-label={mode === "end-user" ? labels.photo : "Attach image"} title={mode === "end-user" ? labels.photo : "Choose or take a photo"} onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg><span>{labels.photo}</span></> : "📷"}</button>
-          {mode === "end-user" ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
+          {mode === "end-user" ? (features.voiceInput ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : null) : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
           <button
             type="button"
             disabled={isLoading || isLoadingHistory || (mode === "end-user" && Boolean(pendingSend))}

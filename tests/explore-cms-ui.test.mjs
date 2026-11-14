@@ -18,7 +18,7 @@ function screen(mode='create',options={}){
 }
 test('homepage has exactly the three navigation choices; route layout protects every CMS page',async()=>{
  const Home=load('app/admin/explore/page.tsx',{'react/jsx-runtime':jsx,'next/link':{default:'a'}}).default;const tree=nodes(Home());assert.deepEqual(nodes(tree.find(n=>n.type==='nav')).filter(n=>n.type==='a').map(n=>n.props.children),['Create Lessons','Edit Lessons','Review Drafts']);assert.equal(tree.some(n=>n.type==='form'||n.type==='input'),false);
- for(const allowed of [false,true]){const Layout=load('app/admin/layout.tsx',{'react/jsx-runtime':jsx,'next/link':{default:'a'},'@/lib/explore-admin':{resolveExploreAdmin:async()=>allowed?{}:null},'@/app/assistant/parent-chat.css':{},'./lesson-cms.css':{}}).default;const html=renderToStaticMarkup(await Layout({children:'PRIVATE EDITOR'}));assert.equal(html.includes('PRIVATE EDITOR'),allowed);}
+ for(const allowed of [false,true]){const Layout=load('app/admin/layout.tsx',{'react/jsx-runtime':jsx,'next/link':{default:'a'},'@/lib/explore-admin':{resolveExploreAdmin:async()=>allowed?{}:null},'@/app/assistant/parent-chat.css':{},'./lesson-cms.css':{},'./admin-nav':{default:()=>null}}).default;const html=renderToStaticMarkup(await Layout({children:'PRIVATE EDITOR'}));assert.equal(html.includes('PRIVATE EDITOR'),allowed);}
  for(const route of ['create','edit','drafts'])assert.ok(fs.existsSync(`app/admin/explore/${route}/page.tsx`));
 });
 test('Create starts with only Manual Setup and Import; manual IDs stay hidden and stable through edits and saves',async()=>{
@@ -77,7 +77,7 @@ test('admin layout wraps short and long content in one light viewport surface in
  const css=fs.readFileSync('app/globals.css','utf8');const shell=css.match(/\.light-app-shell\s*\{([^}]+)\}/)[1];
  for(const rule of [/--background:\s*#fff/,/background:\s*var\(--background\)/,/width:\s*100%/,/min-width:\s*0/,/min-height:\s*100vh/,/min-height:\s*100dvh/,/flex:\s*1 0 auto/,/color-scheme:\s*light/])assert.match(shell,rule);
  assert.doesNotMatch(shell,/(?:^|;)\s*(?:height|max-height):/);assert.doesNotMatch(shell,/100vw|position:\s*fixed|overflow:\s*hidden/);
- for(const allowed of [false,true])for(const content of ['Short page','Long form '.repeat(300)]){const Layout=load('app/admin/layout.tsx',{'react/jsx-runtime':jsx,'next/link':{default:'a'},'@/lib/explore-admin':{resolveExploreAdmin:async()=>allowed?{}:null}}).default;const markup=renderToStaticMarkup(await Layout({children:content}));assert.ok(markup.startsWith('<div class="administration-shell light-app-shell"><main class="lesson-cms">'));assert.equal(markup.includes(content),allowed);}
+ for(const allowed of [false,true])for(const content of ['Short page','Long form '.repeat(300)]){const Layout=load('app/admin/layout.tsx',{'react/jsx-runtime':jsx,'next/link':{default:'a'},'./admin-nav':{default:()=>null},'@/lib/explore-admin':{resolveExploreAdmin:async()=>allowed?{}:null}}).default;const markup=renderToStaticMarkup(await Layout({children:content}));assert.ok(markup.startsWith(allowed?'<div class="administration-shell light-app-shell admin-shell">':'<div class="administration-shell light-app-shell"><main class="lesson-cms">'));if(allowed)assert.ok(markup.includes('<main class="lesson-cms admin-content">'+content));assert.equal(markup.includes(content),allowed);}
 
 });
 test('caregiver dashboard and administration share an explicit light theme without changing parent routes',()=>{

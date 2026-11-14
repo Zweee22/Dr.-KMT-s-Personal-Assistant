@@ -1,0 +1,389 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  AI_RANGES,
+  changedSettingPaths,
+  LIMIT_RANGES,
+  MODEL_OPTIONS,
+  NOTICE_AUDIENCES,
+  TEXT_LIMITS,
+  validateAppSettings,
+  type AppSettings,
+} from "@/lib/app-settings-schema";
+import { LOCKED_RULES } from "@/lib/companion-instructions";
+
+/** Sections switched on as their server-side wiring ships (see docs/ROADMAP.md, admin settings). */
+export const EDITABLE = { instructions: false, dailyLimits: false } as const;
+
+type HistoryItem = { version: number; note: string; createdBy: string | null; createdAt: string; restoredFrom: number | null };
+type SettingsResponse = {
+  installed: boolean;
+  version: number;
+  settings: AppSettings;
+  defaults: AppSettings;
+  history: HistoryItem[];
+  compare?: { version: number; settings: AppSettings };
+};
+type Tab = "features" | "ai" | "limits" | "instructions" | "history";
+const TABS: { id: Tab; label: string; prefix: string[] }[] = [
+  { id: "features", label: "Features & notice", prefix: ["features", "notice"] },
+  { id: "ai", label: "AI models", prefix: ["ai"] },
+  { id: "limits", label: "Usage limits", prefix: ["limits"] },
+  { id: "instructions", label: "AI instructions", prefix: ["instructions"] },
+  { id: "history", label: "History", prefix: [] },
+];
+
+const FEATURES: { key: keyof AppSettings["features"]; title: string; hint: string }[] = [
+  { key: "webSearch", title: "Web search in chat", hint: "Lets the Companion look up news, weather and current events." },
+  { key: "explore", title: "Explore lessons", hint: "Step-by-step lessons and their AI Help." },
+  { key: "cardGames", title: "Card learning games", hint: "The cards and games tile on the parent home screen." },
+  { key: "medications", title: "Medications for parents", hint: "Parents' medication list and taken/not-taken reports. Caregiver tools are unaffected." },
+  { key: "voiceInput", title: "Voice input", hint: "Speak-to-type for parents. Uses the daily transcription limit." },
+];
+const AI_ROUTES: { key: keyof AppSettings["ai"]; title: string; hint: string }[] = [
+  { key: "chat", title: "Companion chat", hint: "Everyday conversation with parents and caregivers." },
+  { key: "explore", title: "Explore lesson generation", hint: "Used only when no published or built-in lesson fits." },
+  { key: "help", title: "Explore AI Help", hint: "Short help at a lesson checkpoint." },
+];
+const LIMITS: { key: keyof AppSettings["limits"]; title: string; hint: string; database: boolean }[] = [
+  { key: "dailyAiMessagesPerProfile", title: "AI messages per parent per day", hint: "Chat, Explore and Help share this allowance. 0 pauses AI.", database: true },
+  { key: "dailyTranscriptionsPerProfile", title: "Voice transcriptions per parent per day", hint: "0 turns voice input off in practice.", database: true },
+  { key: "dailyAiMessagesGlobal", title: "AI messages per day, whole app", hint: "Safety cap across everyone. 0 means no overall cap.", database: true },
+  { key: "maxMessageChars", title: "Longest chat message (characters)", hint: "Applies to the typing box and the server.", database: false },
+];
+const AUDIENCE_LABELS: Record<AppSettings["notice"]["audience"], string> = { all: "Everyone", parents: "Parents only", caregivers: "Caregivers only" };
+
+function valueAt(settings: unknown, path: string): unknown {
+  return path.split(".").reduce<unknown>((value, key) => (value && typeof value === "object" ? (value as Record<string, unknown>)[key] : undefined), settings);
+}
+function preview(value: unknown): string {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return text.length > 100 ? `${text.slice(0, 100)}…` : text || "(empty)";
+}
+
+function Switch({ checked, label, disabled, onChange }: { checked: boolean; label: string; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return <button type="button" role="switch" aria-checked={checked} aria-label={label} className="admin-switch" disabled={disabled} onClick={() => onChange(!checked)} />;
+}
+
+function Card({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="admin-card">
+      <h2>{title}</h2>
+      {hint && <p className="cms-hint">{hint}</p>}
+      {children}
+    </section>
+  );
+}
+
+export default function SettingsEditor() {
+  const [data, setData] = useState<SettingsResponse | null>(null);
+  const [draft, setDraft] = useState<AppSettings | null>(null);
+  const [tab, setTab] = useState<Tab>("features");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<string[]>([]);
+  const [compare, setCompare] = useState<SettingsResponse["compare"] | null>(null);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    async function load() {
+      setLoading(true);
+      try {
+        const response = await fetch("/api/admin/settings", { cache: "no-store", signal: controller.signal });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error ?? "Unable to load settings.");
+        if (active) {
+          setData(body);
+          setDraft(structuredClone(body.settings));
+          setCompare(null);
+        }
+      } catch (caught) {
+        if (active && !controller.signal.aborted) setError(caught instanceof Error ? caught.message : "Unable to load settings.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [reload]);
+
+  if (loading && !draft) return <p role="status">Loading settings…</p>;
+  if (!data || !draft) return <div className="admin-alert" data-tone="danger" role="alert">{error || "Unable to load settings."}</div>;
+
+  const update = (change: (next: AppSettings) => void) => {
+    const next = structuredClone(draft);
+    change(next);
+    setDraft(next);
+    setMessage("");
+  };
+  const unsaved = changedSettingPaths(data.settings, draft);
+  const unsavedIn = (prefixes: string[]) => unsaved.filter(path => prefixes.some(prefix => path.startsWith(`${prefix}.`))).length;
+  const localCheck = validateAppSettings(draft);
+  const status = !data.installed
+    ? { tone: "danger", text: "Storage not installed" }
+    : data.version ? { tone: "ok", text: `Active version ${data.version}` } : { tone: "warn", text: "Built-in defaults" };
+
+  async function save(settings: AppSettings, saveNote: string, restoredFrom?: number) {
+    if (!data) return;
+    setBusy(true);
+    setError("");
+    setMessage("");
+    setFieldErrors([]);
+    try {
+      const response = await fetch("/api/admin/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ settings, note: saveNote, expectedVersion: data.version, restoredFrom }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(body.error ?? "Could not save settings.");
+        if (Array.isArray(body.errors)) setFieldErrors(body.errors);
+        return;
+      }
+      setNote("");
+      setMessage(body.message ?? "Saved.");
+      setReload(value => value + 1);
+    } catch {
+      setError("Could not save settings. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadCompare(version: number) {
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/settings?version=${version}`, { cache: "no-store" });
+      const body = await response.json();
+      if (!response.ok || !body.compare) throw new Error(body.error ?? "Unable to load that version.");
+      setCompare(body.compare);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to load that version.");
+    }
+  }
+
+  const numberField = (label: string, value: number, range: { min: number; max: number }, set: (value: number) => void, disabled = false) => (
+    <label>
+      {label}
+      <input type="number" inputMode="numeric" min={range.min} max={range.max} step={1} value={Number.isNaN(value) ? "" : value} disabled={disabled || busy}
+        aria-invalid={!Number.isInteger(value) || value < range.min || value > range.max}
+        onChange={event => set(event.target.value === "" ? Number.NaN : Number(event.target.value))} />
+      <span className="cms-hint">{range.min.toLocaleString()}–{range.max.toLocaleString()}</span>
+    </label>
+  );
+
+  return (
+    <>
+      <header className="admin-page-header">
+        <div>
+          <h1>Settings</h1>
+          <p>Control features, AI behaviour and limits. Saved changes apply across the app within about a minute.</p>
+        </div>
+        <span className="admin-pill" data-tone={status.tone}>{status.text}</span>
+      </header>
+      {!data.installed && (
+        <div className="admin-alert" data-tone="danger">
+          The settings database migration is not installed yet, so the app is running on its built-in defaults and saving is unavailable.
+        </div>
+      )}
+
+      <div className="admin-tabs" role="tablist" aria-label="Settings sections">
+        {TABS.map(item => {
+          const count = unsavedIn(item.prefix);
+          return (
+            <button key={item.id} type="button" role="tab" id={`tab-${item.id}`} aria-controls={`panel-${item.id}`} aria-selected={tab === item.id} onClick={() => setTab(item.id)}>
+              {item.label}
+              {count > 0 && <span className="admin-tab-badge" aria-label={`${count} unsaved`}>{count}</span>}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="admin-panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "features" && (
+          <>
+            <Card title="Features" hint="Switched-off features disappear from the app and their server endpoints refuse requests.">
+              {FEATURES.map(feature => (
+                <div key={feature.key} className="admin-switch-row">
+                  <div><strong>{feature.title}</strong><span className="admin-hint">{feature.hint}</span></div>
+                  <Switch checked={draft.features[feature.key]} label={feature.title} disabled={busy}
+                    onChange={value => update(next => { next.features[feature.key] = value; })} />
+                </div>
+              ))}
+            </Card>
+            <Card title="Notice banner" hint="A short message at the top of the parent screen and/or caregiver dashboard.">
+              <div className="admin-switch-row">
+                <div><strong>Show notice</strong><span className="admin-hint">For maintenance windows or important announcements.</span></div>
+                <Switch checked={draft.notice.enabled} label="Show notice" disabled={busy} onChange={value => update(next => { next.notice.enabled = value; })} />
+              </div>
+              <label>
+                Message <span className="admin-counter">{draft.notice.message.length}/{TEXT_LIMITS.noticeMessage}</span>
+                <textarea rows={2} maxLength={TEXT_LIMITS.noticeMessage} value={draft.notice.message} disabled={busy}
+                  onChange={event => update(next => { next.notice.message = event.target.value; })} />
+              </label>
+              <label>
+                Who sees it
+                <select value={draft.notice.audience} disabled={busy}
+                  onChange={event => update(next => { next.notice.audience = event.target.value as AppSettings["notice"]["audience"]; })}>
+                  {NOTICE_AUDIENCES.map(audience => <option key={audience} value={audience}>{AUDIENCE_LABELS[audience]}</option>)}
+                </select>
+              </label>
+            </Card>
+          </>
+        )}
+
+        {tab === "ai" && (
+          <div className="admin-route-cards">
+            {AI_ROUTES.map(route => (
+              <Card key={route.key} title={route.title} hint={route.hint}>
+                <label>
+                  Model
+                  <select value={draft.ai[route.key].model} disabled={busy}
+                    onChange={event => update(next => { next.ai[route.key].model = event.target.value as AppSettings["ai"]["chat"]["model"]; })}>
+                    {MODEL_OPTIONS.map(model => <option key={model} value={model}>{model}</option>)}
+                  </select>
+                </label>
+                {numberField("Longest reply (output tokens)", draft.ai[route.key].maxOutputTokens, AI_RANGES[route.key].maxOutputTokens,
+                  value => update(next => { next.ai[route.key].maxOutputTokens = value; }))}
+                {numberField("Time limit (seconds)", draft.ai[route.key].timeoutSeconds, AI_RANGES[route.key].timeoutSeconds,
+                  value => update(next => { next.ai[route.key].timeoutSeconds = value; }))}
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {tab === "limits" && (
+          <Card title="Usage limits" hint="Daily counters reset at midnight UTC.">
+            {!EDITABLE.dailyLimits && (
+              <p className="admin-readonly-note">Daily limits are enforced inside the database. They become editable once the usage-limits migration is installed; until then they show the current fixed values.</p>
+            )}
+            <div className="admin-field-grid">
+              {LIMITS.map(limit => (
+                <div key={limit.key}>
+                  {numberField(limit.title, draft.limits[limit.key], LIMIT_RANGES[limit.key],
+                    value => update(next => { next.limits[limit.key] = value; }), limit.database && !EDITABLE.dailyLimits)}
+                  <span className="cms-hint">{limit.hint}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {tab === "instructions" && (
+          <>
+            <Card title="Persona & tone" hint="Who the Companion is and how it speaks. Used for Companion chat.">
+              {!EDITABLE.instructions && <p className="admin-readonly-note">Instruction editing is being connected to the chat. Shown read-only for now.</p>}
+              <label>
+                Persona <span className="admin-counter">{draft.instructions.persona.length}/{TEXT_LIMITS.persona}</span>
+                <textarea rows={14} maxLength={TEXT_LIMITS.persona} value={draft.instructions.persona} disabled={busy || !EDITABLE.instructions}
+                  onChange={event => update(next => { next.instructions.persona = event.target.value; })} />
+              </label>
+              <label>
+                Extra guidance <span className="admin-counter">{draft.instructions.extraGuidance.length}/{TEXT_LIMITS.extraGuidance}</span>
+                <textarea rows={5} maxLength={TEXT_LIMITS.extraGuidance} value={draft.instructions.extraGuidance} disabled={busy || !EDITABLE.instructions}
+                  placeholder="Optional. Added after the persona and before the locked safety rules."
+                  onChange={event => update(next => { next.instructions.extraGuidance = event.target.value; })} />
+              </label>
+            </Card>
+            <Card title="Locked safety rules" hint="Always added last and take precedence over the text above. Changing these needs a reviewed code change.">
+              <pre className="admin-locked">{LOCKED_RULES}</pre>
+            </Card>
+          </>
+        )}
+
+        {tab === "history" && (
+          <Card title="Version history" hint="Every save is kept. Compare an older version with the active one, then restore it as a new version.">
+            {data.history.length === 0 ? <p className="cms-hint">No saved versions yet. The app is using its built-in defaults.</p> : (
+              <ol className="admin-history">
+                {data.history.map(item => (
+                  <li key={item.version}>
+                    <div>
+                      <strong>Version {item.version}</strong>{" "}
+                      {item.version === data.version && <span className="admin-pill" data-tone="ok">Active</span>}
+                      <div>{item.note}</div>
+                      <div className="admin-history-meta">
+                        {new Date(item.createdAt).toLocaleString()} · {item.createdBy ?? "unknown"}{item.restoredFrom ? ` · restored from version ${item.restoredFrom}` : ""}
+                      </div>
+                    </div>
+                    {item.version !== data.version && (
+                      <button type="button" disabled={busy} onClick={() => void loadCompare(item.version)}>Compare</button>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {compare && (() => {
+              const differences = changedSettingPaths(compare.settings, data.settings);
+              return (
+                <div className="admin-card" style={{ marginTop: "1rem" }}>
+                  <h2>Version {compare.version} → active version {data.version}</h2>
+                  {differences.length === 0 ? <p>No differences.</p> : (
+                    <ul className="admin-diff">
+                      {differences.map(path => (
+                        <li key={path}><code>{path}</code>: <del>{preview(valueAt(compare.settings, path))}</del> → <ins>{preview(valueAt(data.settings, path))}</ins></li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="cms-row-actions">
+                    <button type="button" className="admin-primary" disabled={busy || differences.length === 0 || !data.installed}
+                      onClick={() => {
+                        if (window.confirm(`Restore version ${compare.version}? It will be saved as a new version.`)) {
+                          void save(compare.settings, `Restore version ${compare.version}`, compare.version);
+                        }
+                      }}>
+                      Restore version {compare.version}
+                    </button>
+                    <button type="button" onClick={() => setCompare(null)}>Close</button>
+                  </div>
+                </div>
+              );
+            })()}
+          </Card>
+        )}
+      </div>
+
+      {error && (
+        <div className="admin-alert" data-tone="danger" role="alert">
+          {error}
+          {fieldErrors.length > 0 && <ul>{fieldErrors.map(item => <li key={item}>{item}</li>)}</ul>}
+        </div>
+      )}
+      {message && <div className="admin-alert" data-tone="ok" role="status">{message}</div>}
+      {!localCheck.ok && unsaved.length > 0 && (
+        <div className="admin-alert" data-tone="danger"><strong>Fix before saving:</strong><ul>{localCheck.errors.map(item => <li key={item}>{item}</li>)}</ul></div>
+      )}
+
+      <div className="admin-savebar" data-dirty={unsaved.length > 0}>
+        <span className="admin-savebar-status" aria-live="polite">
+          {unsaved.length ? `${unsaved.length} unsaved change${unsaved.length === 1 ? "" : "s"}` : "All changes saved"}
+        </span>
+        <label>
+          <span className="cms-sr-only">What changed and why</span>
+          <input type="text" placeholder="What changed and why (required)" maxLength={TEXT_LIMITS.note} value={note} disabled={busy || !unsaved.length}
+            onChange={event => setNote(event.target.value)} />
+        </label>
+        <button type="button" disabled={busy || !unsaved.length} onClick={() => { setDraft(structuredClone(data.settings)); setMessage(""); }}>
+          Discard
+        </button>
+        <button type="button" disabled={busy} title="Fill the form with the built-in defaults (not saved until you save)"
+          onClick={() => { setDraft(structuredClone(data.defaults)); setMessage(""); }}>
+          Load defaults
+        </button>
+        <button type="button" className="admin-primary" disabled={busy || !data.installed || !unsaved.length || !note.trim() || !localCheck.ok}
+          onClick={() => void save(draft, note)}>
+          {busy ? "Saving…" : "Save new version"}
+        </button>
+      </div>
+    </>
+  );
+}

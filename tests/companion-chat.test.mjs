@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
+import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
 
 function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
@@ -28,6 +29,7 @@ imageDeps['@/lib/companion-image-client'] = { prepareCompanionChatImage: async i
 imageDeps['@/lib/learning-cards'] = load('lib/learning-cards.ts', { '../data/care_companion_card_library.json': { default: JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8')) }, '../data/card-image-manifest.json': { default: JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8')) } });
 imageDeps['@/lib/learner-copy'] = load('lib/learner-copy.ts', {});
 imageDeps['@/lib/chat-limits'] = load('lib/chat-limits.ts', {});
+Object.assign(imageDeps, appSettingsDeps());
 imageDeps['@/lib/companion-request-origin'] = { isSameOriginCompanionRequest: request => request.headers.get('origin') !== 'https://attacker.example' };
 imageDeps['@/lib/explore'] = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts', {}) });
 imageDeps['@/lib/explore-copy'] = load('lib/explore-copy.ts', { './learner-copy': imageDeps['@/lib/learner-copy'] });
@@ -89,7 +91,7 @@ function fixture(options = {}) {
   } }; } }
   const photoHelper = load('lib/companion-reference-photo.ts', { 'server-only': {} });
   const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
-  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } }, { process: { env: {} } });
+  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
   function post({ profileId, message = 'Question', image } = {}) {
     const body = new FormData(); body.append('message', message);
     if (profileId !== undefined) body.append('profileId', profileId);
@@ -120,7 +122,8 @@ test('parent rendering requires the exact active pairing row and exposes no inte
   const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
   const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
   assert.equal(result.type, Chat);
-  assert.deepEqual(Object.keys(result.props).sort(), ['exploreScope','learnerProgressId','mode','profileLanguage','profileName']);
+  assert.deepEqual(Object.keys(result.props).sort(), ['exploreScope','learnerProgressId','mode','profileLanguage','profileName','publicSettings']);
+  assert.deepEqual(Object.keys(result.props.publicSettings).sort(), ['features','maxMessageChars','notice'], 'parents never receive AI instructions or daily limits');
   assert.equal(result.props.mode, 'end-user');
   assert.match(result.props.learnerProgressId, /^[a-f0-9]{64}$/);
   assert.notEqual(result.props.learnerProgressId, 'profile-a');
@@ -620,4 +623,18 @@ test('chat never stores conversations at OpenAI and replays tool rounds locally 
   assert.equal('id' in replay[callIndex], false, 'server item IDs are not replayed');
   assert.equal(replay[callIndex + 1].type, 'function_call_output');
   assert.equal(replay[callIndex + 1].call_id, 'call');
+});
+
+test('chat uses the administrator model, reply length and message cap, and web search only when switched on', async () => {
+  const tuned = fixture({ settings: { ai: { chat: { model: 'gpt-4.1-mini', maxOutputTokens: 400, timeoutSeconds: 60 } }, limits: { maxMessageChars: 600 } } });
+  assert.equal((await tuned.post({ message: 'x'.repeat(600) })).status, 200);
+  assert.equal(tuned.modelInputs[0].model, 'gpt-4.1-mini');
+  assert.equal(tuned.modelInputs[0].max_output_tokens, 400);
+  assert.equal((await tuned.post({ message: 'x'.repeat(601) })).status, 400);
+  const searching = fixture({ webSearch: true });
+  await searching.post();
+  assert.ok((searching.modelInputs[0].tools ?? []).some(tool => tool.type === 'web_search_preview'));
+  const noSearch = fixture({ webSearch: true, settings: { features: { webSearch: false } } });
+  await noSearch.post();
+  assert.ok(!(noSearch.modelInputs[0].tools ?? []).some(tool => tool.type === 'web_search_preview'));
 });
