@@ -1,6 +1,6 @@
 # Care Companion — Roadmap
 
-Last updated: 14 November 2026. Source: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details).
+Last updated: 14 November 2026. Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
 
 The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Companion chat, adaptive Explore lessons, Saved Guides, lesson CMS and caregiver User Management. **Don't rebuild them.** Each stage below ends with a written record in `docs/acceptance/`.
 
@@ -19,6 +19,7 @@ The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Compa
 |---|---|---|---|
 | 0 | Baseline | **In progress** | We know what's deployed, what's in the database and where the backup is |
 | 1 | Email, passwords & account lifecycle | **In progress** (code done on `stage1/auth-passwords`; email delivery + live tests pending) | Real emails delivered; signup → confirm → approve, forgot/change password and blocked states all pass end to end |
+| 1.5 | Engineering foundation & hardening (from `docs/TAKEOVER_REVIEW.md`) | Not started | P0 privacy/cost/security fixes shipped; CI gate on every PR; formatter, README/.env.example, logging in place |
 | 2 | Parent → caregiver help messages | Not started | Durable two-way messages with exact lesson checkpoint context, isolated per household |
 | 3 | Personalized Explore | Not started | Lessons use only the right household's authorized data; global lessons stay free of personal data |
 | 4 | Yes/No intent question before lesson selection | Not started | Ambiguous requests are clarified first; curated lessons chosen before AI fallback |
@@ -31,6 +32,12 @@ Run the full local check suite; record the live Vercel deployment SHA; take a re
 - **Email delivery (dashboard):** choose an SMTP provider, verify a sender domain, configure Supabase custom SMTP, Site URL and redirect allow-list, and set `ADMIN_PASSWORD_RESET_ORIGIN` in Vercel.
 - **Code (done, branch `stage1/auth-passwords`):** "Forgot password?" on the login page → `/auth/forgot-password` → `POST /api/auth/password-recovery` (generic answer, no account discovery, trusted redirect only); "Change password" in dashboard Account settings and on the blocked-access screen; `/auth/link-invalid` explanation page for expired, reused or cross-browser email links.
 - **Live acceptance:** the lifecycle matrix in the handover §5. Record: `docs/acceptance/Stage1_Lifecycle_Acceptance.md`.
+
+### Stage 1.5 — Engineering foundation & hardening (`docs/TAKEOVER_REVIEW.md`)
+- **P0 hotfixes (small PRs):** same-origin + size checks on chat and companion-access; global security headers; chat message/history caps and per-caregiver/global AI limits; chat `store:false`. Owner sets an OpenAI budget alert.
+- **Foundation:** CI (tests, tsc, lint, build) + branch protection; Prettier one-time reformat (coordinate with the other developer); real README + `.env.example`; redacted logging + Sentry + `/api/health`; docs index/archive.
+- **Shared code:** `lib/http`, `lib/auth`, `lib/openai`, shared test helpers — routes migrate as they're touched.
+- **Needs live DB (Session pooler):** anon/public grants audit, bucket settings, schema baseline for a local Supabase.
 
 ### Stage 2 — Parent → caregiver help messages (handover §6)
 At a lesson checkpoint the parent asks their caregiver for help; the caregiver sees the exact lesson/checkpoint and replies later; the parent reads the reply after reopening. Text only at first, in-app inbox with unread state, no push required.
