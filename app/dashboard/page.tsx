@@ -4,6 +4,8 @@ import { isApprovedCaregiver, caregiverAccessMessage } from "@/lib/caregiver-app
 import { resolveExploreAdmin } from "@/lib/explore-admin";
 import CaregiverAccessStatus from "./access-status";
 import DashboardClient from "./dashboard-client";
+import { getAppSettings } from "@/lib/app-settings";
+import { toPublicSettings } from "@/lib/app-settings-schema";
 
 export default async function DashboardPage() {
   const supabase = await createServerSupabaseClient();
@@ -19,5 +21,6 @@ export default async function DashboardPage() {
   }
 
   const administrator=await resolveExploreAdmin();
-  return <DashboardClient caregiverId={caregiverId} administrator={!!administrator} />;
+  const { notice } = toPublicSettings(await getAppSettings(), "caregivers");
+  return <DashboardClient caregiverId={caregiverId} administrator={!!administrator} notice={notice.enabled ? notice.message : ""} />;
 }

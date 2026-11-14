@@ -10,6 +10,9 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveCompanionAccess, type CompanionAccess } from "@/lib/companion-authorization";
 import { loadCompanionReferencePhoto } from "@/lib/companion-reference-photo";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
+import { budgetModelHistory } from "@/lib/chat-limits";
+import { getAppSettings } from "@/lib/app-settings";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 1 });
 const HISTORY_LIMIT = 100;
@@ -323,6 +326,8 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginCompanionRequest(request)) return json({ error: "Invalid request origin." }, 403);
+  const settings = await getAppSettings();
   let formData: FormData;
   try {
     formData = await readChatForm(request);
@@ -334,7 +339,7 @@ export async function POST(request: Request) {
   const image = formData.get("image");
   if (formData.getAll("profileId").length > 1 || formData.getAll("message").length !== 1
       || formData.getAll("image").length > 1
-      || typeof textValue !== "string" || textValue.length > 100_000 || (!textValue.trim() && !(image instanceof File))) {
+      || typeof textValue !== "string" || textValue.length > settings.limits.maxMessageChars || (!textValue.trim() && !(image instanceof File))) {
     return json({ error: "Enter a message or attach a supported image." }, 400);
   }
   const owned = await resolveCompanionAccess(formData.get("profileId"));
@@ -356,7 +361,7 @@ export async function POST(request: Request) {
       return json({ code: "daily_ai_limit", error: "Care Companion has reached today's message limit. Please come back tomorrow." }, 429);
     }
     // One deadline across all model/tool rounds, including SDK retries.
-    const modelSignal = AbortSignal.timeout(90_000);
+    const modelSignal = AbortSignal.timeout(settings.ai.chat.timeoutSeconds * 1000);
     const [
       { health, healthcareContacts, emergencyContacts, memories, homeServices },
       history,
@@ -388,20 +393,20 @@ export async function POST(request: Request) {
       healthcareContacts,
       emergencyContacts,
       homeServices,
+      settings.instructions,
     );
     const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${buildCardLearningInstructions(textValue, history)}`;
-    const useWeb = needsWebSearch(textValue);
+    const useWeb = settings.features.webSearch && needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),
       ...(referencePhotos && referencePhotos.length > 0 ? [referencePhotoTool] : []),
     ];
     const responseTools = tools.length > 0 ? tools : undefined;
     const allowedReferencePhotoIds = new Set((referencePhotos || []).map((photo) => photo.id));
-    const input = [
-      ...history.map((item) => ({
-        role: item.role === "user" ? "user" as const : "assistant" as const,
-        content: item.content,
-      })),
+    // Model input items are kept locally and resent each round, because
+    // conversations are not stored at OpenAI (store: false).
+    const input: OpenAI.Responses.ResponseInputItem[] = [
+      ...budgetModelHistory(history),
       {
         role: "user" as const,
         content: [
@@ -410,6 +415,7 @@ export async function POST(request: Request) {
             ? [{
                 type: "input_image" as const,
                 image_url: imageDataUrl,
+                detail: "auto" as const,
               }]
             : []),
         ],
@@ -417,8 +423,9 @@ export async function POST(request: Request) {
     ];
 
     let response = await openai.responses.create({
-      model: "gpt-4.1",
-      max_output_tokens: 800,
+      model: settings.ai.chat.model,
+      max_output_tokens: settings.ai.chat.maxOutputTokens,
+      store: false,
       tools: responseTools,
       instructions,
       input,
@@ -458,13 +465,24 @@ export async function POST(request: Request) {
         if (result.retrievedPhoto) retrievedReferencePhoto = result.retrievedPhoto;
       }
 
+      // Replay this round's function calls (without server item IDs, which
+      // only exist for stored responses) followed by their outputs.
+      input.push(
+        ...functionCalls.map((call) => ({
+          type: "function_call" as const,
+          call_id: call.call_id,
+          name: call.name,
+          arguments: call.arguments,
+        })),
+        ...toolOutputs,
+      );
       response = await openai.responses.create({
-        model: "gpt-4.1",
-        max_output_tokens: 800,
+        model: settings.ai.chat.model,
+        max_output_tokens: settings.ai.chat.maxOutputTokens,
+        store: false,
         tools: responseTools,
         instructions,
-        previous_response_id: response.id,
-        input: toolOutputs,
+        input,
       }, { signal: modelSignal });
     }
 

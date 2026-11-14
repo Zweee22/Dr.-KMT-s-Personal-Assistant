@@ -5,9 +5,11 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as crypto from 'node:crypto';
 import * as jsx from 'react/jsx-runtime';
+import { appSettingsDeps } from './helpers/app-settings-fake.mjs';
+const settingsDeps = appSettingsDeps();
 function load(file, deps = {}, extra = {}) {
  const exports = {};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n],Buffer,Response,Request,AbortSignal,AbortController,Date,queueMicrotask,process:{env:{OPENAI_API_KEY:'test',COMPANION_ACCESS_CODE_HMAC_KEY:'synthetic-adaptive-test-key-'.repeat(3)}},...extra}); return exports;
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n]??settingsDeps[n],Buffer,Response,Request,AbortSignal,AbortController,Date,queueMicrotask,process:{env:{OPENAI_API_KEY:'test',COMPANION_ACCESS_CODE_HMAC_KEY:'synthetic-adaptive-test-key-'.repeat(3)}},...extra}); return exports;
 }
 const model = load('lib/explore-adaptive.ts');
 const visual = load('lib/explore-visuals.ts');

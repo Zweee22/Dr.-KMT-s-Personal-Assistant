@@ -5,6 +5,8 @@ import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import AssistantClient from "@/app/assistant/assistant-client";
 import InstallInstructions from "../install-instructions";
 import CompanionPinForm from "./pin-form";
+import { getAppSettings } from "@/lib/app-settings";
+import { toPublicSettings } from "@/lib/app-settings-schema";
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f4f7f5" };
 
@@ -19,7 +21,8 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
   const { pairingId } = await params;
   const access = await resolveCompanionAccess(null, pairingId);
   if (access.ok && access.mode === "end-user") {
-    return <AssistantClient key={exploreSessionScope(access.profile.id, access.user.id)} exploreScope={exploreSessionScope(access.profile.id, access.user.id)} learnerProgressId={createHash("sha256").update(`card-game-v1:${access.profile.id}`).digest("hex")} mode="end-user" profileLanguage={access.profile.language} profileName={access.profile.preferred_name || access.profile.name || "there"} />;
+    const publicSettings = toPublicSettings(await getAppSettings(), "parents");
+    return <AssistantClient publicSettings={publicSettings} key={exploreSessionScope(access.profile.id, access.user.id)} exploreScope={exploreSessionScope(access.profile.id, access.user.id)} learnerProgressId={createHash("sha256").update(`card-game-v1:${access.profile.id}`).digest("hex")} mode="end-user" profileLanguage={access.profile.language} profileName={access.profile.preferred_name || access.profile.name || "there"} />;
   }
 
   return (

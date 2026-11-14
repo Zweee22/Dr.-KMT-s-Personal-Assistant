@@ -1,2 +1,6 @@
 import { readMedicationDay } from '@/lib/medication-api';
-export async function GET(request: Request) { return readMedicationDay(request); }
+import { featureDisabledResponse, getAppSettings } from '@/lib/app-settings';
+export async function GET(request: Request) {
+  if (!(await getAppSettings()).features.medications) return featureDisabledResponse();
+  return readMedicationDay(request);
+}

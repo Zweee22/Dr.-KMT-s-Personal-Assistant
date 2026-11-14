@@ -61,7 +61,7 @@ function profileToAboutForm(profile: EndUserProfile): AboutForm {
   };
 }
 
-export default function DashboardClient({ caregiverId, administrator = false }: { caregiverId: string; administrator?: boolean }) {
+export default function DashboardClient({ caregiverId, administrator = false, notice = "" }: { caregiverId: string; administrator?: boolean; notice?: string }) {
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
   const [profiles, setProfiles] = useState<EndUserProfile[]>([]);
@@ -296,6 +296,7 @@ export default function DashboardClient({ caregiverId, administrator = false }: 
       </header>
 
       {logoutError && <p role="alert" className="mt-4 text-sm text-red-700">Could not log out: {logoutError}</p>}
+      {notice && <p role="status" data-admin-notice className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">{notice}</p>}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <section aria-labelledby="people-heading">

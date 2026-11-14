@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { referenceLabel, type ReferenceKind, type ReferenceGroup } from "@/lib/learner-reference";
 
-export default function ReferenceInformation({ kind, language }: { kind: ReferenceKind; language?: string | null }) {
+export default function ReferenceInformation({ kind, language, showMedications = true }: { kind: ReferenceKind; language?: string | null; showMedications?: boolean }) {
   const { labels, lang } = getLearnerCopy(language);
   const [groups, setGroups] = useState<ReferenceGroup[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -36,7 +36,7 @@ export default function ReferenceInformation({ kind, language }: { kind: Referen
           <dt>{referenceLabel(field.key, lang)}</dt><dd>{typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value}</dd>
         </div>)}</dl>)}
       </section>)}
-    {kind === "health" && <Link className="learning-back" href="/companion/medications">{labels.medications}</Link>}
+    {kind === "health" && showMedications && <Link className="learning-back" href="/companion/medications">{labels.medications}</Link>}
     <p className="learning-hint">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</p>
   </section>;
 }

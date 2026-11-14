@@ -1,4 +1,5 @@
 import { constitution } from "./constitution";
+import { composeCompanionInstructions } from "./companion-instructions";
 
 type EndUserProfile = {
   timezone?: string | null;
@@ -101,6 +102,7 @@ export function buildContext(
   healthcareContacts: HealthcareContactContext[] = [],
   emergencyContacts: EmergencyContactContext[] = [],
   homeServices: HomeServicesContext | null = null,
+  instructions: { persona: string; extraGuidance: string } | null = null,
 ) {
   const memoryContext = memories
     .map((memory) => `- ${memory.type || "Note"}: ${memory.content || ""}`)
@@ -149,7 +151,7 @@ export function buildContext(
   ].filter(([, fields]) => Boolean(fields)).map(([label, fields]) => `${label}:\n${fields}`).join("\n");
 
   return `
-${constitution}
+${instructions ? composeCompanionInstructions(instructions.persona, instructions.extraGuidance) : constitution}
 
 ================================
 COMPANION PROFILE

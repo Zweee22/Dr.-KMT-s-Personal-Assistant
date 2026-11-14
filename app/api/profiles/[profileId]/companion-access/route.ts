@@ -2,6 +2,9 @@ import { isApprovedCaregiver } from "@/lib/caregiver-approval";
 import { createCompanionPinVerifier, isValidCompanionPin } from "@/lib/companion-access-pin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
+
+const MAX_PIN_BODY_BYTES = 1024;
 
 type RouteContext = { params: Promise<{ profileId: string }> };
 
@@ -34,6 +37,30 @@ async function authorizeCaregiver(profileId: string) {
   return { authorized: true };
 }
 
+/** Reads at most `limit` bytes; returns null when the body is larger. */
+async function readBoundedText(request: Request, limit: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > limit) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > limit) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 type AuthorizedCaregiver = Awaited<ReturnType<typeof authorizeCaregiver>>;
 function isDenied(result: AuthorizedCaregiver): result is { response: Response } {
   return "response" in result;
@@ -64,13 +91,19 @@ export async function GET(_request: Request, context: RouteContext) {
 }
 
 export async function POST(request: Request, context: RouteContext) {
+  if (!isSameOriginCompanionRequest(request)) return json({ error: "Invalid request origin." }, 403);
   const { profileId } = await context.params;
   const authorization = await authorizeCaregiver(profileId);
   if (isDenied(authorization)) return authorization.response;
 
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/json") {
+    return json({ error: "Use a JSON request." }, 400);
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await readBoundedText(request, MAX_PIN_BODY_BYTES);
+    if (text === null) return json({ error: "Request too large." }, 413);
+    body = JSON.parse(text);
   } catch {
     return json({ error: "Enter a valid PIN and confirmation." }, 400);
   }
@@ -97,7 +130,8 @@ export async function POST(request: Request, context: RouteContext) {
   }
 }
 
-export async function DELETE(_request: Request, context: RouteContext) {
+export async function DELETE(request: Request, context: RouteContext) {
+  if (!isSameOriginCompanionRequest(request)) return json({ error: "Invalid request origin." }, 403);
   const { profileId } = await context.params;
   const authorization = await authorizeCaregiver(profileId);
   if (isDenied(authorization)) return authorization.response;

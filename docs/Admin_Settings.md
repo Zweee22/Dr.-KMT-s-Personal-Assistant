@@ -1,0 +1,53 @@
+# Admin Settings — feature notes and activation
+
+Prepared 14 November 2026. Branch `feature/admin-settings`. Nothing in this document has been applied to the live database.
+
+## What it does
+
+`/admin/settings` (administrators only) controls, at runtime:
+
+| Tab | Settings | Enforced in |
+|---|---|---|
+| Features & notice | Web search, Explore (+ Help), card games, parent medications, voice input; notice banner (parents / caregivers / everyone) | API routes refuse with `feature_disabled`; parent UI hides the entry points; banner on parent screen and caregiver dashboard |
+| AI models | Model (`gpt-4.1` / `gpt-4.1-mini`), longest reply, time limit — separately for chat, Explore generation, Explore Help | `app/api/chat`, `app/api/companion/explore`, `.../explore/adaptive` |
+| Usage limits | AI messages per parent/day (0 = paused), transcriptions per parent/day, whole-app daily AI cap (0 = none), longest chat message | Daily limits: database functions (after Migration B). Message length: chat route + typing box |
+| AI instructions | Persona & tone, extra guidance (chat). Locked safety rules shown read-only | `lib/buildContext.ts` → `composeCompanionInstructions()`; locked rules always last |
+| History | Every save is a version (who, when, note); compare and restore | `public.app_settings_versions` (append-only) |
+
+Defaults (`DEFAULT_APP_SETTINGS`) equal the values that were hard-coded before, so nothing changes until an administrator saves. Settings reach every server within about 60 seconds. If settings storage is missing or unreachable, the app keeps running on the last good value or the defaults.
+
+Behaviour note: the default Companion instructions now include a `NON-NEGOTIABLE RULES` heading between the persona and the safety/health/time/privacy rules. The wording of every rule is unchanged.
+
+## Activation (owner approval required for each migration)
+
+1. Take a fresh database backup.
+2. **Migration A** `supabase/migrations/20261114120000_app_settings.sql` — new objects only (table, triggers, validation and save/read functions). Until applied, the Settings page shows "Storage not installed" and saving is disabled.
+3. **Before Migration B**, read the installed definitions and compare with `20261009170000` / `20261009180000`:
+   ```sql
+   SELECT pg_get_functiondef('public.admit_companion_ai_message(text,uuid)'::regprocedure);
+   SELECT pg_get_functiondef('public.admit_companion_transcription(text,uuid)'::regprocedure);
+   ```
+   If they differ from the repository versions, reconcile before applying.
+4. **Migration B** `supabase/migrations/20261114130000_configurable_usage_limits.sql` — replaces both admission functions (same signatures, grants and authorization checks), relaxes the old fixed maximums, adds the whole-app counter and the `usage_limits_configurable()` marker. The Usage limits tab unlocks automatically once the marker exists.
+5. Smoke test: change chat reply length, show a notice, switch voice off → visible within ~60 s; restore the previous version.
+
+## Tests
+
+- Node: `tests/app-settings.test.mjs` (validator, cache/fallback, API, switches, locked rules) plus switch/settings tests in the chat, Explore and voice suites.
+- SQL (disposable Docker Postgres only — never Production): `supabase/tests/app_settings*.sql` and `supabase/tests/usage_limits*.sql`; run order is in each file's header. Both passed on 14 November 2026 (Postgres 15).
+
+## Activation record
+
+**14 November 2026 — Migration A applied** to the shared Supabase project with explicit owner approval.
+- File `20261114120000_app_settings.sql`, SHA-256 `c085b8843f9e63e86b29b7995d01b12f4324bd760856d794cf59d376557298f0`, applied once as `postgres` in a single transaction through the Session pooler (IPv4; the direct host is IPv6-only).
+- Pre-checks (read-only): no existing objects with the new names; `private` schema, `is_explore_admin()`, two `explore_admins` rows and all roles present. No `supabase_migrations` history table exists, so this is recorded here rather than in CLI history.
+- Backup note: the migration only creates new objects and changes no existing object or row; the prepared undo script drops exactly the created objects. No separate database backup was taken.
+- Post-checks: RLS on; `save_app_settings` executable only by `authenticated` (admin-checked inside); `current_app_settings` only by `service_role`; no direct INSERT for any role; admin-only read policy; both immutability triggers present; table empty (app on defaults). Through the Supabase API the secret key can read settings and the public key is refused for read, history and save.
+
+**Migration B prerequisite checked (14 November 2026):** the installed bodies of `admit_companion_ai_message` and `admit_companion_transcription` are identical to `20261009170000` / `20261009180000`; live CHECK constraints are `1–50` and `1–20`. Migration B is **not applied** yet.
+
+**14 November 2026 — Migration B applied** with explicit owner approval, after the owner confirmed Migration A end to end (two test versions saved).
+- File `20261114130000_configurable_usage_limits.sql`, SHA-256 `88c0235a2a90ad9c44f92b296b8045962068cae3a00d538a41f3b22c901f0404`, single transaction as `postgres` via the Session pooler.
+- Pre-checks: Migration A present; no B objects existed; live function definitions unchanged since the earlier comparison; active limits 50 / 20 / no global cap (so no user-visible change on apply).
+- Post-checks: admission functions executable only by `service_role`; both read `current_app_settings()` and keep their authorization checks; CHECKs relaxed to `submissions >= 1`; global counter table has RLS and no grants; `usage_limits_configurable()` callable by `authenticated` (Usage limits tab unlocked).
+- Undo prepared: restores the saved original function definitions and the 1–50 / 1–20 constraints, drops the new table and marker.

@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+const settingsDeps = appSettingsDeps();
 function load(file, deps, globals = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name], Request, Response, File, Buffer, Blob, AbortSignal, AbortController, DOMException, ...globals });
+    { exports, require: name => deps[name] ?? settingsDeps[name], Request, Response, File, Buffer, Blob, AbortSignal, AbortController, DOMException, ...globals });
   return exports;
 }
 function route(options = {}) {
@@ -17,6 +19,8 @@ function route(options = {}) {
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => options.access ?? { ok: true, mode: 'end-user', user: { id: 'fixture' }, profile: { id: 'fixture-profile' } } },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name,args) => { calls.push(['quota',name,args]); return options.quota ?? { data: true }; } }) },
+
+    ...(options.deps ?? {}),
   };
   const handler = load('app/api/companion/transcribe/route.ts',deps,{process:{env:{OPENAI_API_KEY:'test-placeholder'}}});
   const body = options.body ?? Buffer.from([0,0,0,12,102,116,121,112,77,52,65,32]);
@@ -99,4 +103,12 @@ test('Cancel during transcription suppresses a late result without modifying the
   f.button('Stop').props.onClick();assert.equal(f.states[0],'transcribing');
   f.button('Cancel').props.onClick();f.finish();await f.recording().pending;
   assert.equal(f.transcripts.length,0);assert.equal(f.states[0],'idle');
+});
+
+test('voice input switched off by an administrator refuses before access checks, quota or transcription', async () => {
+  const f = route({ deps: { '@/lib/app-settings': appSettingsFake({ features: { voiceInput: false } }) } });
+  const response = await f.post();
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'feature_disabled');
+  assert.ok(!f.calls.some(([kind]) => kind === 'quota' || kind === 'openai'));
 });
