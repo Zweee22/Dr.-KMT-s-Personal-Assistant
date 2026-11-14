@@ -191,6 +191,9 @@ test('GET reports defaults with installed:false when the settings table is missi
   const missing = await (await adminApi({ history: { data: null, error: { code: '42P01' } } }).route.GET(new Request('http://localhost/api/admin/settings'))).json();
   assert.equal(missing.installed, false); assert.equal(missing.version, 0); assert.equal(missing.settings.ai.chat.model, 'gpt-4.1');
   const present = await (await adminApi().route.GET(new Request('http://localhost/api/admin/settings'))).json();
+  assert.equal(present.limitsConfigurable, false, 'daily limits stay locked until the limits migration marker exists');
+  const unlocked = await (await adminApi({ rpcResult: { data: true, error: null } }).route.GET(new Request('http://localhost/api/admin/settings'))).json();
+  assert.equal(unlocked.limitsConfigurable, true);
   assert.equal(present.installed, true); assert.equal(present.version, 1); assert.equal(present.history[0].createdBy, 'admin@example.invalid');
   assert.equal((await adminApi().route.GET(new Request('http://localhost/api/admin/settings?version=abc'))).status, 400);
 });

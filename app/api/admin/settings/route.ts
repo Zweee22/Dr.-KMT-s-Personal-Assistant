@@ -53,8 +53,10 @@ export async function GET(request: Request) {
       .order("version", { ascending: false })
       .limit(HISTORY_SIZE);
     if (history.error) {
-      return json({ installed: false, version: 0, settings: DEFAULT_APP_SETTINGS, defaults: DEFAULT_APP_SETTINGS, history: [] });
+      return json({ installed: false, limitsConfigurable: false, version: 0, settings: DEFAULT_APP_SETTINGS, defaults: DEFAULT_APP_SETTINGS, history: [] });
     }
+    const marker = await admin.supabase.rpc("usage_limits_configurable");
+    const limitsConfigurable = !marker.error && marker.data === true;
     const rows = (history.data ?? []) as VersionRow[];
     const latest = rows[0]?.version ?? 0;
     const current = latest
@@ -70,6 +72,7 @@ export async function GET(request: Request) {
     }
     return json({
       installed: true,
+      limitsConfigurable,
       version: latest,
       settings: current.data ? resolveStoredSettings(current.data.settings) : DEFAULT_APP_SETTINGS,
       defaults: DEFAULT_APP_SETTINGS,

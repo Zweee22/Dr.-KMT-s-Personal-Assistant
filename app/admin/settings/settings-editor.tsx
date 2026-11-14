@@ -13,12 +13,10 @@ import {
 } from "@/lib/app-settings-schema";
 import { LOCKED_RULES } from "@/lib/companion-instructions";
 
-/** Sections switched on as their server-side wiring ships (see docs/ROADMAP.md, admin settings). */
-export const EDITABLE = { instructions: true, dailyLimits: false } as const;
-
 type HistoryItem = { version: number; note: string; createdBy: string | null; createdAt: string; restoredFrom: number | null };
 type SettingsResponse = {
   installed: boolean;
+  limitsConfigurable: boolean;
   version: number;
   settings: AppSettings;
   defaults: AppSettings;
@@ -264,14 +262,14 @@ export default function SettingsEditor() {
 
         {tab === "limits" && (
           <Card title="Usage limits" hint="Daily counters reset at midnight UTC.">
-            {!EDITABLE.dailyLimits && (
+            {!data.limitsConfigurable && (
               <p className="admin-readonly-note">Daily limits are enforced inside the database. They become editable once the usage-limits migration is installed; until then they show the current fixed values.</p>
             )}
             <div className="admin-field-grid">
               {LIMITS.map(limit => (
                 <div key={limit.key}>
                   {numberField(limit.title, draft.limits[limit.key], LIMIT_RANGES[limit.key],
-                    value => update(next => { next.limits[limit.key] = value; }), limit.database && !EDITABLE.dailyLimits)}
+                    value => update(next => { next.limits[limit.key] = value; }), limit.database && !data.limitsConfigurable)}
                   <span className="cms-hint">{limit.hint}</span>
                 </div>
               ))}
@@ -282,15 +280,14 @@ export default function SettingsEditor() {
         {tab === "instructions" && (
           <>
             <Card title="Persona & tone" hint="Who the Companion is and how it speaks. Used for Companion chat.">
-              {!EDITABLE.instructions && <p className="admin-readonly-note">Instruction editing is being connected to the chat. Shown read-only for now.</p>}
               <label>
                 Persona <span className="admin-counter">{draft.instructions.persona.length}/{TEXT_LIMITS.persona}</span>
-                <textarea rows={14} maxLength={TEXT_LIMITS.persona} value={draft.instructions.persona} disabled={busy || !EDITABLE.instructions}
+                <textarea rows={14} maxLength={TEXT_LIMITS.persona} value={draft.instructions.persona} disabled={busy}
                   onChange={event => update(next => { next.instructions.persona = event.target.value; })} />
               </label>
               <label>
                 Extra guidance <span className="admin-counter">{draft.instructions.extraGuidance.length}/{TEXT_LIMITS.extraGuidance}</span>
-                <textarea rows={5} maxLength={TEXT_LIMITS.extraGuidance} value={draft.instructions.extraGuidance} disabled={busy || !EDITABLE.instructions}
+                <textarea rows={5} maxLength={TEXT_LIMITS.extraGuidance} value={draft.instructions.extraGuidance} disabled={busy}
                   placeholder="Optional. Added after the persona and before the locked safety rules."
                   onChange={event => update(next => { next.instructions.extraGuidance = event.target.value; })} />
               </label>
