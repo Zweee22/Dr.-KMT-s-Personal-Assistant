@@ -35,3 +35,13 @@ Behaviour note: the default Companion instructions now include a `NON-NEGOTIABLE
 
 - Node: `tests/app-settings.test.mjs` (validator, cache/fallback, API, switches, locked rules) plus switch/settings tests in the chat, Explore and voice suites.
 - SQL (disposable Docker Postgres only — never Production): `supabase/tests/app_settings*.sql` and `supabase/tests/usage_limits*.sql`; run order is in each file's header. Both passed on 14 November 2026 (Postgres 15).
+
+## Activation record
+
+**14 November 2026 — Migration A applied** to the shared Supabase project with explicit owner approval.
+- File `20261114120000_app_settings.sql`, SHA-256 `c085b8843f9e63e86b29b7995d01b12f4324bd760856d794cf59d376557298f0`, applied once as `postgres` in a single transaction through the Session pooler (IPv4; the direct host is IPv6-only).
+- Pre-checks (read-only): no existing objects with the new names; `private` schema, `is_explore_admin()`, two `explore_admins` rows and all roles present. No `supabase_migrations` history table exists, so this is recorded here rather than in CLI history.
+- Backup note: the migration only creates new objects and changes no existing object or row; the prepared undo script drops exactly the created objects. No separate database backup was taken.
+- Post-checks: RLS on; `save_app_settings` executable only by `authenticated` (admin-checked inside); `current_app_settings` only by `service_role`; no direct INSERT for any role; admin-only read policy; both immutability triggers present; table empty (app on defaults). Through the Supabase API the secret key can read settings and the public key is refused for read, history and save.
+
+**Migration B prerequisite checked (14 November 2026):** the installed bodies of `admit_companion_ai_message` and `admit_companion_transcription` are identical to `20261009170000` / `20261009180000`; live CHECK constraints are `1–50` and `1–20`. Migration B is **not applied** yet.
