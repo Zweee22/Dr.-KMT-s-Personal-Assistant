@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import { featureDisabledResponse, getAppSettings } from "@/lib/app-settings";
 
 export const runtime = "nodejs";
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 0 });
@@ -12,6 +13,7 @@ function json(body: object, status = 200) {
 export async function POST(request: Request) {
   if (!isSameOriginCompanionRequest(request)) return json({ error: "Recording request unavailable." }, 403);
   try {
+  if (!(await getAppSettings()).features.voiceInput) return featureDisabledResponse();
   const access = await resolveCompanionAccess();
   if (!access.ok || access.mode !== "end-user") return json({ error: "Please reconnect to Care Companion." }, 403);
   const mime = request.headers.get("content-type")?.split(';')[0].trim().toLowerCase();

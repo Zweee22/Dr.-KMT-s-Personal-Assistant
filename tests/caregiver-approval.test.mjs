@@ -18,6 +18,7 @@ test('unapproved caregiver cannot reach privileged access status, PIN change or 
   const deps = {
     '@/lib/caregiver-approval': exports,
     '@/lib/companion-access-pin': {},
+    '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => true },
     '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'synthetic-caregiver', is_anonymous: false } }, error: null }) }, rpc: async () => ({ data: false, error: null }), from: () => { throw new Error('Must deny before profile lookup'); } }) },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => { throw new Error('Must deny before privileged access'); } },
   };

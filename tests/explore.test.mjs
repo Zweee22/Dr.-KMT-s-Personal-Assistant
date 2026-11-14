@@ -7,11 +7,13 @@ import ts from 'typescript';
 import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+const settingsDeps = appSettingsDeps();
 
 function load(file, deps = {}, extra = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), Buffer, Response, Request, URL, AbortSignal, AbortController, structuredClone, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
+    { exports, require: name => deps[name] ?? settingsDeps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), Buffer, Response, Request, URL, AbortSignal, AbortController, structuredClone, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
 const visuals = load('lib/explore-visuals.ts');
@@ -77,6 +79,7 @@ function endpoint(options = {}) {
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
     '@/lib/learner-copy': copy, '@/lib/explore': guide, '@/lib/explore-visual-matching': matching,
     '@/lib/explore-sources': { savedSourceReferences: sourceModule.savedSourceReferences, applicableSourceIds: sourceModule.applicableSourceIds, evidenceForPrompt: sourceModule.evidenceForPrompt, retrieveExploreSources: async (args) => { events.push('sources'); options.inspectInput?.(args); return options.sources ?? [evidence]; } },
+    ...(options.deps ?? {}),
   }, { process: { env: { OPENAI_API_KEY: 'test' } } });
   return { calls, events, post: (body = input) => route.POST(new Request('http://localhost/api/companion/explore', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: typeof body === 'string' ? body : JSON.stringify(body) })) };
 }
@@ -639,7 +642,8 @@ test('conversational policy applies responsibilities without forcing guides onto
   const { constitution } = load('lib/constitution.ts');
   for (const rule of ['on any topic', 'NOT four mandatory', 'do not automatically turn chat into an Explore guide', 'omit unnecessary setup', 'reliable sequence', 'observable progress cues', 'payment, booking, order', 'without evidence', 'only when useful', 'Answer factual questions directly', 'natural social and supportive conversation', 'English and Burmese', 'do not recommend treatment changes, solicit credentials']) assert.ok(constitution.includes(rule), rule);
   const chat = fs.readFileSync('app/api/chat/route.ts', 'utf8');
-  assert.ok(chat.includes('max_output_tokens: 800'));
+  assert.ok(chat.includes('max_output_tokens: settings.ai.chat.maxOutputTokens'));
+  assert.equal(settingsDeps['@/lib/app-settings-schema'].DEFAULT_APP_SETTINGS.ai.chat.maxOutputTokens, 800);
 });
 
 test('payment security wording survives unchanged URL validation; protocol strings still fail closed', async () => {
@@ -1163,4 +1167,16 @@ test('documentation-only schema blocks visual-derived source IDs without relaxin
  assert.deepEqual(Object.keys(guide.guideSchemaForSources([]).properties),Object.keys(guide.guideSchema.properties));
  const bad=adaptiveFixture({...content,steps:content.steps.map(s=>({...s,sourceIds:['google-translate|app-icon']}))});
  const f=endpoint({sources:[],rawContent:bad});assert.equal((await f.post()).status,502);const payload=JSON.parse(f.calls[0].input);assert.deepEqual(payload.documentationSourceIds,[]);assert.ok(payload.visualCapabilities.length>0);assert.ok(f.calls[0].instructions.includes('visualCapabilities are NOT documentation and cannot be cited'));
+});
+
+test('administrator settings switch Explore off before any AI work and choose the generation model, length and deadline', async () => {
+  const off = endpoint({ deps: { '@/lib/app-settings': appSettingsFake({ features: { explore: false } }) } });
+  const response = await off.post();
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'feature_disabled');
+  assert.deepEqual(off.events, []);
+  const tuned = endpoint({ deps: { '@/lib/app-settings': appSettingsFake({ ai: { explore: { model: 'gpt-4.1-mini', maxOutputTokens: 3000, timeoutSeconds: 30 } } }) } });
+  assert.equal((await tuned.post()).status, 200);
+  assert.equal(tuned.calls[0].model, 'gpt-4.1-mini');
+  assert.equal(tuned.calls[0].max_output_tokens, 3000);
 });

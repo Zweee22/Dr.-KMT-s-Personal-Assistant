@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
-function load(file,deps={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n],Buffer,structuredClone,TextEncoder,Date,Request,Response,URL,AbortSignal});return exports;}
+import { appSettingsDeps } from './helpers/app-settings-fake.mjs';
+const settingsDeps = appSettingsDeps();
+function load(file,deps={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n]??settingsDeps[n],Buffer,structuredClone,TextEncoder,Date,Request,Response,URL,AbortSignal});return exports;}
 const visuals=load('lib/explore-visuals.ts');const parse=load('lib/explore.ts',{'./explore-visuals':visuals});const reliability=load('lib/explore-reliability.ts');const sources=load('lib/explore-sources.ts',{'./explore-reliability':reliability});const matching=load('lib/explore-visual-matching.ts',{'./explore-visuals':visuals});
 const cms=load('lib/explore-cms.ts',{'./explore':parse,'./explore-sources':sources,'./explore-visuals':visuals,'./explore-visual-matching':matching,'./explore-reliability':reliability});
 const format=load('lib/explore-cms-format.ts');

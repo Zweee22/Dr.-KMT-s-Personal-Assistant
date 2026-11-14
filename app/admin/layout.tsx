@@ -1,8 +1,29 @@
 import Link from 'next/link';
 import { resolveExploreAdmin } from '@/lib/explore-admin';
+import AdminNav from './admin-nav';
 import '@/app/assistant/parent-chat.css';
 import './explore/lesson-cms.css';
-export default async function AdministrationLayout({children}:{children:React.ReactNode}) {
- const admin=await resolveExploreAdmin();
- return <div className="administration-shell light-app-shell"><main className="lesson-cms">{admin ? children : <><h1>Administrator access required</h1><p>Sign in with an account approved to manage Care Companion.</p><Link href="/">Return to sign in</Link></>}</main></div>;
+import './admin.css';
+
+export default async function AdministrationLayout({ children }: { children: React.ReactNode }) {
+  const admin = await resolveExploreAdmin();
+  if (!admin) {
+    return (
+      <div className="administration-shell light-app-shell">
+        <main className="lesson-cms">
+          <h1>Administrator access required</h1>
+          <p>Sign in with an account approved to manage Care Companion.</p>
+          <Link href="/">Return to sign in</Link>
+        </main>
+      </div>
+    );
+  }
+  return (
+    <div className="administration-shell light-app-shell admin-shell">
+      <AdminNav email={admin.user?.email ?? ''} />
+      <div className="admin-main">
+        <main className="lesson-cms admin-content">{children}</main>
+      </div>
+    </div>
+  );
 }

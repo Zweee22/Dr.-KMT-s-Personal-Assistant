@@ -5,6 +5,7 @@ import OpenAI from "openai";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import { getAppSettings } from "@/lib/app-settings";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { guideSchemaForSources, parseExploreRequest, parseGuide, visualMetadataIssues } from "@/lib/explore";
 import { validExploreVisualId, exploreVisualCapabilities, matchGeneratedExploreVisual } from "@/lib/explore-visual-matching";
@@ -18,6 +19,8 @@ function json(body: object, status = 200) {
 }
 export async function POST(request: Request) {
   if (!isSameOriginCompanionRequest(request)) return json({ code: "origin" }, 403);
+  const settings = await getAppSettings();
+  if (!settings.features.explore) return json({ code: "feature_disabled" }, 503);
   try {
     const access = await resolveCompanionAccess();
     if (!access.ok || access.mode !== "end-user") return json({ code: "access" }, 403);
@@ -59,11 +62,11 @@ export async function POST(request: Request) {
     if (!admission.data) return json({ code: "daily_ai_limit" }, 429);
     const locationQuestion = serviceLocationQuestion(input, guideLanguage);
     if (locationQuestion) return json({ kind: "clarification", title: lang === "my" ? "စီးမည့်နေရာ" : "Your ride location", notice: "", question: locationQuestion, steps: [], sources: [] });
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(55_000)]);
+    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(settings.ai.explore.timeoutSeconds * 1000)]);
     const evidence = await retrieveExploreSources(input, signal);
     const safety = consequentialSafeguards(`${input.task} ${input.clarification}`, guideLanguage);
     const response = await openai.responses.create({
-      model: "gpt-4.1", store: false, max_output_tokens: 6500,
+      model: settings.ai.explore.model, store: false, max_output_tokens: settings.ai.explore.maxOutputTokens,
       text: { format: { type: "json_schema", name: "practical_guide", strict: true, schema: guideSchemaForSources(evidence.map(source => source.id)) } },
       instructions: `Explore supports digital inclusion and digital/financial literacy for older adults: practical digital skills, smartphone and internet use, digital services, online transactions, scam awareness and financial literacy, including unfamiliar future topics. The six MVP examples are not a topic allowlist. Every learner is a beginner by default unless their request establishes a starting point; they need not ask for beginner guidance. Generate in ${lang === "my" ? "Burmese" : "English"}. This scope applies only to Explore, not ordinary companion conversation. For out-of-domain tasks return kind=unavailable with no steps and a brief, respectful response in question; suggest the general companion or an appropriate source where useful. Do not generate physical household, appliance or gardening tutorials.
 
