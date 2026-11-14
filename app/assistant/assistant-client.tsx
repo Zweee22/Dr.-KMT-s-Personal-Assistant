@@ -7,6 +7,7 @@ import { prepareCompanionChatImage } from "@/lib/companion-image-client";
 import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import "./parent-chat.css";
 import VoiceInput from "./voice-input";
+import { MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
 import CompanionLogout from "./companion-logout";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
@@ -314,7 +315,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     let preparing = true;
     let dailyLimitReached = false;
     try {
-      if (userMessage.length > 100_000) throw new Error("Message too large.");
+      if (userMessage.length > MAX_MESSAGE_CHARS) throw new Error("Message too large.");
       if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
       if ((await new Response(formData).blob()).size > IMAGE_PAYLOAD_BYTES - 1024) throw new Error("Request too large.");
       preparing = false;
@@ -485,10 +486,11 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
             className="hidden"
             onChange={(event) => setImage(event.target.files?.[0] || null)}
           />
-          {mode === "end-user" ? <textarea id="learner-question" ref={learnerInput} rows={2} placeholder={labels.placeholder} value={message} onChange={event => setMessage(event.target.value)} /> : (
+          {mode === "end-user" ? <textarea id="learner-question" ref={learnerInput} rows={2} maxLength={MAX_MESSAGE_CHARS} placeholder={labels.placeholder} value={message} onChange={event => setMessage(event.target.value)} /> : (
           <input
             type="text"
             placeholder="Ask me anything..."
+            maxLength={MAX_MESSAGE_CHARS}
             aria-label="Your message"
             value={message}
             onChange={(event) => setMessage(event.target.value)}

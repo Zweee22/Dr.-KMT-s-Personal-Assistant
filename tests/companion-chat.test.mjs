@@ -27,6 +27,8 @@ imageDeps['@/lib/companion-image-server'] = imageDeps['./companion-image-server'
 imageDeps['@/lib/companion-image-client'] = { prepareCompanionChatImage: async image => image };
 imageDeps['@/lib/learning-cards'] = load('lib/learning-cards.ts', { '../data/care_companion_card_library.json': { default: JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8')) }, '../data/card-image-manifest.json': { default: JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8')) } });
 imageDeps['@/lib/learner-copy'] = load('lib/learner-copy.ts', {});
+imageDeps['@/lib/chat-limits'] = load('lib/chat-limits.ts', {});
+imageDeps['@/lib/companion-request-origin'] = { isSameOriginCompanionRequest: request => request.headers.get('origin') !== 'https://attacker.example' };
 imageDeps['@/lib/explore'] = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts', {}) });
 imageDeps['@/lib/explore-copy'] = load('lib/explore-copy.ts', { './learner-copy': imageDeps['@/lib/learner-copy'] });
 imageDeps['./explore'] = { default: 'explore' };
@@ -584,4 +586,38 @@ test('household free-text notes and legacy credentials never enter automatic AI 
   assert.ok(!JSON.stringify(f.events.filter(event => event.action === 'rpc')).includes(secret));
   const projection = f.selections.find(item => item.table === 'home_services').columns;
   for (const field of ['home_notes', 'electricity_notes', 'gas_notes', 'water_notes', 'notes', 'wifi_password']) assert.ok(!projection.split(', ').includes(field));
+});
+
+test('chat POST rejects cross-origin requests before reading the form, authorizing or calling the model', async () => {
+  const f = fixture();
+  const body = new FormData(); body.append('message', 'Question');
+  const response = await f.route.POST(new Request('http://localhost/api/chat', { method: 'POST', headers: { origin: 'https://attacker.example' }, body }));
+  assert.equal(response.status, 403);
+  assert.equal(f.modelInputs.length, 0);
+  assert.ok(!f.events.some(e => e.action === 'rpc'));
+});
+
+test('chat accepts messages up to 4,000 characters and rejects longer ones before any model call', async () => {
+  assert.equal((await fixture().post({ message: 'x'.repeat(4_000) })).status, 200);
+  const rejected = fixture();
+  assert.equal((await rejected.post({ message: 'x'.repeat(4_001) })).status, 400);
+  assert.equal(rejected.modelInputs.length, 0);
+});
+
+test('chat never stores conversations at OpenAI and replays tool rounds locally without previous_response_id', async () => {
+  const f = fixture({ photos: true, photoCalls: [photoId] });
+  assert.equal((await f.post()).status, 200);
+  assert.equal(f.modelInputs.length, 2);
+  for (const input of f.modelInputs) {
+    assert.equal(input.store, false);
+    assert.equal('previous_response_id' in input, false);
+  }
+  const replay = f.modelInputs[1].input;
+  const callIndex = replay.findIndex(item => item.type === 'function_call');
+  assert.ok(callIndex > 0, 'second round resends the conversation plus the function call');
+  assert.equal(replay[callIndex].call_id, 'call');
+  assert.equal(replay[callIndex].name, 'get_reference_photo_image');
+  assert.equal('id' in replay[callIndex], false, 'server item IDs are not replayed');
+  assert.equal(replay[callIndex + 1].type, 'function_call_output');
+  assert.equal(replay[callIndex + 1].call_id, 'call');
 });

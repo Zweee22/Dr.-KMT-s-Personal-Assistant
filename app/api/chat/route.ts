@@ -10,6 +10,8 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { resolveCompanionAccess, type CompanionAccess } from "@/lib/companion-authorization";
 import { loadCompanionReferencePhoto } from "@/lib/companion-reference-photo";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
+import { budgetModelHistory, MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 1 });
 const HISTORY_LIMIT = 100;
@@ -323,6 +325,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isSameOriginCompanionRequest(request)) return json({ error: "Invalid request origin." }, 403);
   let formData: FormData;
   try {
     formData = await readChatForm(request);
@@ -334,7 +337,7 @@ export async function POST(request: Request) {
   const image = formData.get("image");
   if (formData.getAll("profileId").length > 1 || formData.getAll("message").length !== 1
       || formData.getAll("image").length > 1
-      || typeof textValue !== "string" || textValue.length > 100_000 || (!textValue.trim() && !(image instanceof File))) {
+      || typeof textValue !== "string" || textValue.length > MAX_MESSAGE_CHARS || (!textValue.trim() && !(image instanceof File))) {
     return json({ error: "Enter a message or attach a supported image." }, 400);
   }
   const owned = await resolveCompanionAccess(formData.get("profileId"));
@@ -397,11 +400,10 @@ export async function POST(request: Request) {
     ];
     const responseTools = tools.length > 0 ? tools : undefined;
     const allowedReferencePhotoIds = new Set((referencePhotos || []).map((photo) => photo.id));
-    const input = [
-      ...history.map((item) => ({
-        role: item.role === "user" ? "user" as const : "assistant" as const,
-        content: item.content,
-      })),
+    // Model input items are kept locally and resent each round, because
+    // conversations are not stored at OpenAI (store: false).
+    const input: OpenAI.Responses.ResponseInputItem[] = [
+      ...budgetModelHistory(history),
       {
         role: "user" as const,
         content: [
@@ -410,6 +412,7 @@ export async function POST(request: Request) {
             ? [{
                 type: "input_image" as const,
                 image_url: imageDataUrl,
+                detail: "auto" as const,
               }]
             : []),
         ],
@@ -419,6 +422,7 @@ export async function POST(request: Request) {
     let response = await openai.responses.create({
       model: "gpt-4.1",
       max_output_tokens: 800,
+      store: false,
       tools: responseTools,
       instructions,
       input,
@@ -458,13 +462,24 @@ export async function POST(request: Request) {
         if (result.retrievedPhoto) retrievedReferencePhoto = result.retrievedPhoto;
       }
 
+      // Replay this round's function calls (without server item IDs, which
+      // only exist for stored responses) followed by their outputs.
+      input.push(
+        ...functionCalls.map((call) => ({
+          type: "function_call" as const,
+          call_id: call.call_id,
+          name: call.name,
+          arguments: call.arguments,
+        })),
+        ...toolOutputs,
+      );
       response = await openai.responses.create({
         model: "gpt-4.1",
         max_output_tokens: 800,
+        store: false,
         tools: responseTools,
         instructions,
-        previous_response_id: response.id,
-        input: toolOutputs,
+        input,
       }, { signal: modelSignal });
     }
 
