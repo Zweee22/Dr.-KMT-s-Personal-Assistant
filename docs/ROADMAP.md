@@ -1,0 +1,61 @@
+# Care Companion — Roadmap
+
+Last updated: 14 November 2026. Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
+
+The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Companion chat, adaptive Explore lessons, Saved Guides, lesson CMS and caregiver User Management. **Don't rebuild them.** Each stage below ends with a written record in `docs/acceptance/`.
+
+## Ways of working
+
+1. **One branch per piece of work**, PR to `main`. A push or merge to `main` deploys **Production** on Vercel, so merge only with the project owner's explicit OK. Test on the PR's Vercel Preview first.
+2. **Before every commit:** `node --test tests/*.test.mjs` · `node node_modules/typescript/bin/tsc --noEmit --incremental false` · `npm run lint` · `npm run build` · `git diff --check`.
+3. **Read `node_modules/next/dist/docs/`** before writing Next.js code (Next 16 differs from older versions).
+4. **Database:** new forward migration files only; never replay old ones or bulk-push. Apply one file at a time after a fresh backup and owner approval, and record it.
+5. **Testing on the shared live database (current decision):** test accounts use plus-addresses (e.g. `yourname+cc-t1@gmail.com`); test data is named `TEST – …`; never touch the two protected administrators or real parent profiles; reject or suspend test accounts afterwards and list them in the acceptance record.
+6. Never commit secrets, private exports, reset links or participant data.
+
+## Stages
+
+| # | Stage | Status | Exit gate |
+|---|---|---|---|
+| 0 | Baseline | **In progress** | We know what's deployed, what's in the database and where the backup is |
+| 1 | Email, passwords & account lifecycle | **In progress** (code done on `stage1/auth-passwords`; email delivery + live tests pending) | Real emails delivered; signup → confirm → approve, forgot/change password and blocked states all pass end to end |
+| 1.5 | Engineering foundation & hardening (from `docs/TAKEOVER_REVIEW.md`) | Not started | P0 privacy/cost/security fixes shipped; CI gate on every PR; formatter, README/.env.example, logging in place |
+| 2 | Parent → caregiver help messages | Not started | Durable two-way messages with exact lesson checkpoint context, isolated per household |
+| 3 | Personalized Explore | Not started | Lessons use only the right household's authorized data; global lessons stay free of personal data |
+| 4 | Yes/No intent question before lesson selection | Not started | Ambiguous requests are clarified first; curated lessons chosen before AI fallback |
+| 5 | Study release | Not started | Device/language/accessibility matrix passes; backup/restore and retention agreed |
+
+### Stage 0 — Baseline
+Run the full local check suite; record the live Vercel deployment SHA; take a read-only inventory of the live database (migrations, tables, functions, policies); confirm where the database and Storage backups are; snapshot the Supabase Auth settings; get the other developer's uncommitted `design/`, `preparation/` and `supabase/tests/caregiver_approval.sql` work committed or shared. Record: `docs/acceptance/Stage0_Baseline.md`.
+
+### Stage 1 — Email, passwords & account lifecycle
+- **Email delivery (dashboard):** choose an SMTP provider, verify a sender domain, configure Supabase custom SMTP, Site URL and redirect allow-list, and set `ADMIN_PASSWORD_RESET_ORIGIN` in Vercel.
+- **Code (done, branch `stage1/auth-passwords`):** "Forgot password?" on the login page → `/auth/forgot-password` → `POST /api/auth/password-recovery` (generic answer, no account discovery, trusted redirect only); "Change password" in dashboard Account settings and on the blocked-access screen; `/auth/link-invalid` explanation page for expired, reused or cross-browser email links.
+- **Live acceptance:** the lifecycle matrix in the handover §5. Record: `docs/acceptance/Stage1_Lifecycle_Acceptance.md`.
+
+### Stage 1.5 — Engineering foundation & hardening (`docs/TAKEOVER_REVIEW.md`)
+- **P0 hotfixes (small PRs):** same-origin + size checks on chat and companion-access; global security headers; chat message/history caps and per-caregiver/global AI limits; chat `store:false`. Owner sets an OpenAI budget alert.
+- **Foundation:** CI (tests, tsc, lint, build) + branch protection; Prettier one-time reformat (coordinate with the other developer); real README + `.env.example`; redacted logging + Sentry + `/api/health`; docs index/archive.
+- **Shared code:** `lib/http`, `lib/auth`, `lib/openai`, shared test helpers — routes migrate as they're touched.
+- **Needs live DB (Session pooler):** anon/public grants audit, bucket settings, schema baseline for a local Supabase.
+
+### Stage 2 — Parent → caregiver help messages (handover §6)
+At a lesson checkpoint the parent asks their caregiver for help; the caregiver sees the exact lesson/checkpoint and replies later; the parent reads the reply after reopening. Text only at first, in-app inbox with unread state, no push required.
+**Decide first:** who receives requests (owning caregiver only, or household members?); response-time expectations shown to parents; are notifications needed for the study?
+
+### Stage 3 — Personalized Explore (handover §7)
+Use caregiver-entered facts (Wi-Fi network name, provider/help contact, device notes) and saved Reference Photos inside digital lessons, through a narrow server-side context builder.
+**Decide first:** do photos need immutable historical versions?; how are personalized saved guides erased?
+
+### Stage 4 — Yes/No intent question (handover §8)
+Task → one short Yes/No intent question → confirmed intent → curated lesson (published, then built-in) → AI fallback only if nothing fits → existing checkpoints. "No" narrows the question; "Something else" is the escape.
+
+### Stage 5 — Study release (handover §9, §13)
+Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and** restore exercised; consent, AI disclosure, retention and erasure agreed; release checklist signed off.
+
+## Open decisions (owner)
+- SMTP provider and sender domain (Stage 1)
+- Whether to keep testing on the live database or create a separate test Supabase project
+- Stage 2 recipients, response expectations, notifications
+- Stage 3 photo versioning and erasure
+- Supported device/language matrix and enabled medication features for the study (Stage 5)
