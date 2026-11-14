@@ -45,3 +45,9 @@ Behaviour note: the default Companion instructions now include a `NON-NEGOTIABLE
 - Post-checks: RLS on; `save_app_settings` executable only by `authenticated` (admin-checked inside); `current_app_settings` only by `service_role`; no direct INSERT for any role; admin-only read policy; both immutability triggers present; table empty (app on defaults). Through the Supabase API the secret key can read settings and the public key is refused for read, history and save.
 
 **Migration B prerequisite checked (14 November 2026):** the installed bodies of `admit_companion_ai_message` and `admit_companion_transcription` are identical to `20261009170000` / `20261009180000`; live CHECK constraints are `1–50` and `1–20`. Migration B is **not applied** yet.
+
+**14 November 2026 — Migration B applied** with explicit owner approval, after the owner confirmed Migration A end to end (two test versions saved).
+- File `20261114130000_configurable_usage_limits.sql`, SHA-256 `88c0235a2a90ad9c44f92b296b8045962068cae3a00d538a41f3b22c901f0404`, single transaction as `postgres` via the Session pooler.
+- Pre-checks: Migration A present; no B objects existed; live function definitions unchanged since the earlier comparison; active limits 50 / 20 / no global cap (so no user-visible change on apply).
+- Post-checks: admission functions executable only by `service_role`; both read `current_app_settings()` and keep their authorization checks; CHECKs relaxed to `submissions >= 1`; global counter table has RLS and no grants; `usage_limits_configurable()` callable by `authenticated` (Usage limits tab unlocked).
+- Undo prepared: restores the saved original function definitions and the 1–50 / 1–20 constraints, drops the new table and marker.
