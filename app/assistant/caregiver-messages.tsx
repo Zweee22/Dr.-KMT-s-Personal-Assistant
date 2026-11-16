@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import PushToggle from "@/app/push-toggle";
@@ -14,6 +15,7 @@ type Thread = {
 const COPY = {
   en: {
     tile: "Messages from my caregiver", tileDetail: "Replies to your help requests.", newReplies: "new",
+    banner: "You have a new message from your caregiver", bannerMany: "new messages from your caregiver", open: "Open",
     title: "Messages from my caregiver", empty: "No messages yet. In a lesson, tap “Ask my caregiver” to send one.",
     loading: "Loading messages…", error: "Messages could not be loaded. Please try again.", retry: "Try again",
     back: "All messages", step: "Step", of: "of", you: "You", caregiver: "Your caregiver", resolved: "Finished",
@@ -22,6 +24,7 @@ const COPY = {
   },
   my: {
     tile: "စောင့်ရှောက်သူ၏ စာများ", tileDetail: "သင့်အကူအညီတောင်းချက်များအတွက် အဖြေများ။", newReplies: "အသစ်",
+    banner: "စောင့်ရှောက်သူထံမှ စာအသစ် ရောက်နေပါသည်", bannerMany: "စောင့်ရှောက်သူထံမှ စာအသစ်များ", open: "ဖွင့်မယ်",
     title: "စောင့်ရှောက်သူ၏ စာများ", empty: "စာ မရှိသေးပါ။ သင်ခန်းစာထဲတွင် “စောင့်ရှောက်သူကို မေးမယ်” ကို နှိပ်ပြီး ပို့နိုင်ပါသည်။",
     loading: "စာများ ဖွင့်နေသည်…", error: "စာများကို မဖွင့်နိုင်ပါ။ ထပ်ကြိုးစားပါ။", retry: "ထပ်ကြိုးစားမယ်",
     back: "စာအားလုံး", step: "အဆင့်", of: "/", you: "သင်", caregiver: "စောင့်ရှောက်သူ", resolved: "ပြီးဆုံးပြီ",
@@ -46,22 +49,40 @@ export const PARENT_PUSH_TEXT = {
   },
 } as const;
 
-/** Home-screen tile with an unread badge. Polls only while mounted. */
-export function CaregiverMessagesTile({ language, onOpen }: { language: Lang; onOpen: () => void }) {
+/**
+ * Home-screen entry with an unread badge. Polls only while mounted.
+ * variant "tile": always shown in the tile list. variant "banner": shown at the top of home only
+ * while there are unread replies, so a reply is never hidden below the fold on small phones.
+ */
+export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { language: Lang; onOpen: () => void; variant?: "tile" | "banner" }) {
   const t = COPY[language];
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     let active = true;
     async function load() {
+      // Skip while the screen is hidden (tablet asleep, other app); check again when it returns.
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       try {
-        const response = await fetch("/api/companion/help", { cache: "no-store" });
+        const response = await fetch("/api/companion/help/unread", { cache: "no-store" });
         if (response.ok && active) setUnread(Number((await response.json()).unread) || 0);
       } catch { /* badge is optional */ }
     }
     void load();
     const timer = setInterval(() => void load(), 60_000);
-    return () => { active = false; clearInterval(timer); };
+    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
+  if (variant === "banner") {
+    if (!unread) return null;
+    return (
+      <button type="button" onClick={onOpen} className="caregiver-banner" data-caregiver-messages-banner>
+        <span aria-hidden="true">✉</span>
+        <span>{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</span>
+        <strong>{t.open} →</strong>
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={onOpen} data-caregiver-messages-tile>
       <span aria-hidden="true" className="learning-action-icon">✉</span>
@@ -142,7 +163,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
   if (threads === null) {
     return error
       ? <section className="caregiver-messages"><p role="alert">{t.error}</p><button type="button" className="explore-secondary" onClick={() => void load()}>{t.retry}</button></section>
-      : <section className="caregiver-messages"><p role="status">{t.loading}</p></section>;
+      : <section className="caregiver-messages"><p role="status">{t.loading}</p><Skeleton variant="list" rows={3} decorative /></section>;
   }
 
   if (thread) {
@@ -174,7 +195,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
   return (
     <section className="caregiver-messages" aria-labelledby="caregiver-messages-title">
       <h2 id="caregiver-messages-title" tabIndex={-1}>{t.title}</h2>
-      <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} />
+      <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
       {error && <p role="alert">{t.error}</p>}
       {threads.length === 0 ? <p>{t.empty}</p> : (
         <ul className="caregiver-thread-list">

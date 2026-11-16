@@ -80,6 +80,8 @@ Size: ~203 tracked code files, ~18k lines (≈1.24M chars — compressed lines m
 
 ## 6. Needs a live database check (requires Session pooler connection)
 
+> **Done 16 Nov 2026** — see `docs/acceptance/Security_Audit_2026-11-16.md`: storage buckets private with limits ✅; `anon` SELECT on `profiles` found (0 rows visible) and revoked ✅; no permissive `public`/`anon` policies on household tables ✅.
+
 - Grants/policies for `anon`/`public` on hand-made tables (`profiles`, `health_info`, `messages`); `anon` may still hold `SELECT` on `profiles`. Any permissive `TO public` policy would bypass the restrictive guards (which apply `TO authenticated`).
 - Storage buckets: `public=false`, `allowed_mime_types`, size limits.
 - Installed functions/triggers vs migration files; migration history.

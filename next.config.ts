@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/chat": ["./node_modules/@img/sharp-*/**/*"],
     "/api/chat/messages/*/reference-photo": ["./node_modules/@img/sharp-*/**/*"],
+    "/api/companion/explore/photo/*": ["./node_modules/@img/sharp-*/**/*"],
+    "/api/admin/explore/media": ["./node_modules/@img/sharp-*/**/*"],
   },
   allowedDevOrigins: process.env.NODE_ENV === "development"
     ? (process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").map(origin => origin.trim()).filter(Boolean)
@@ -30,6 +32,19 @@ const nextConfig: NextConfig = {
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "X-Robots-Tag", value: "noindex, nofollow" },
       ],
+    }, {
+      // Public, non-personal static files. Next serves public/ with max-age=0 by default.
+      // Learning cards live in a content-hash folder, so a changed card gets a new URL.
+      source: "/learning-cards/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+    }, {
+      // Reviewed lesson visuals carry a version in their file name (-v1); a week is safe.
+      source: "/explore-visuals/:path*",
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
+    }, {
+      // App icons (after the /companion rule, so this later rule wins for Cache-Control).
+      source: "/companion/icon-:size.png",
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800" }],
     }];
   },
 };

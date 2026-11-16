@@ -1,4 +1,5 @@
 "use client";
+import { PermissionHelp } from "@/app/ui/states/permission-help";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -114,6 +115,7 @@ export default function VoiceInput({ onTranscript, disabled, label, language }: 
       <button type="button" onClick={cancel}>{t("Cancel")}</button>
     </div>}
     {error && <p role="alert" data-voice-error>{t(error)}</p>}
+    {error.startsWith("Microphone permission was denied") && <PermissionHelp kind="microphone" language={isBurmese ? "my" : "en"} />}
   </div>;
 }
 

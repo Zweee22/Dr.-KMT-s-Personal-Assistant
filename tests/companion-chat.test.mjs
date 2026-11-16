@@ -7,6 +7,8 @@ import ts from 'typescript';
 import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+import { serverTiming } from './helpers/server-timing.mjs';
+import nodeCryptoModule from 'node:crypto';
 
 function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
@@ -31,7 +33,10 @@ imageDeps['@/lib/learner-copy'] = load('lib/learner-copy.ts', {});
 imageDeps['@/lib/chat-limits'] = load('lib/chat-limits.ts', {});
 Object.assign(imageDeps, appSettingsDeps());
 imageDeps['@/lib/companion-request-origin'] = { isSameOriginCompanionRequest: request => request.headers.get('origin') !== 'https://attacker.example' };
-imageDeps['@/lib/explore'] = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts', {}) });
+imageDeps['@/lib/server-timing'] = serverTiming;
+imageDeps['@/app/ui/states/offline'] = { OfflineBanner: () => null };
+imageDeps['@/app/ui/states/state-views'] = { Skeleton: ({ label }) => label };
+imageDeps['@/lib/explore'] = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts', {}), './explore-visuals': load('lib/explore-visuals.ts', {}) });
 imageDeps['@/lib/explore-copy'] = load('lib/explore-copy.ts', { './learner-copy': imageDeps['@/lib/learner-copy'] });
 imageDeps['./explore'] = { default: 'explore' };
 imageDeps['./learner-home'] = { default: 'learner-home' };
@@ -75,7 +80,7 @@ function fixture(options = {}) {
     }
     return q;
   }
-  const session = { rpc: async () => ({ data: options.approved !== false, error: options.approvalError || null }), auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
+  const session = { rpc: async () => ({ data: options.approved !== false, error: options.approvalError || null }), auth: { getUser: async () => ({ data: { user }, error: options.authError || null }), getClaims: async () => ({ data: user ? { claims: { sub: user.id, is_anonymous: user.is_anonymous } } : null, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
   const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: name === 'admit_companion_ai_message' ? 'admission' : 'rpc', name, args }); return { data: name === "admit_companion_ai_message" ? options.admissionData ?? !options.dailyLimit : !options.claimRevoked, error: (name === "admit_companion_ai_message" ? options.admissionError : options.rpcError) ? { message: 'PRIVATE RPC error' } : null }; } };
   const auth = load('lib/companion-authorization.ts', { 'server-only': {}, '@/lib/supabase/server': { createServerSupabaseClient: async () => session }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
   const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
@@ -90,8 +95,8 @@ function fixture(options = {}) {
     return { id: 'response', output_text: options.reply || 'Safe reply', output: [] };
   } }; } }
   const photoHelper = load('lib/companion-reference-photo.ts', { 'server-only': {} });
-  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
-  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
+  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-photo-cache': load('lib/companion-photo-cache.ts', { 'server-only': {}, 'node:crypto': nodeCryptoModule }), '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
+  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
   function post({ profileId, message = 'Question', image } = {}) {
     const body = new FormData(); body.append('message', message);
     if (profileId !== undefined) body.append('profileId', profileId);
@@ -647,4 +652,26 @@ test('chat sends the administrator persona and extra guidance, always followed b
   assert.ok(persona >= 0 && extra > persona && locked > extra, 'persona, then guidance, then locked rules');
   assert.ok(sent.slice(locked).includes('Never diagnose.'));
   assert.ok(!sent.includes('You are Care Companion.'), 'default persona replaced');
+});
+
+test('chat tells the Companion about "Ask my caregiver" only while that feature is switched on', async () => {
+  const on = fixture({ settings: { features: { caregiverHelp: true } } });
+  await on.post({ message: 'Please tell my daughter I need help' });
+  assert.ok(on.modelInputs[0].instructions.includes('CAREGIVER MESSAGES'));
+  assert.ok(on.modelInputs[0].instructions.includes('Messages from my caregiver'));
+  const off = fixture({ settings: { features: { caregiverHelp: false } } });
+  await off.post();
+  assert.ok(!off.modelInputs[0].instructions.includes('CAREGIVER MESSAGES'));
+});
+
+test('knowledge switches keep switched-off caregiver data and photo tools out of the model input', async () => {
+  const all = fixture({ photos: true });
+  await all.post();
+  assert.ok(all.modelInputs[0].instructions.includes('MEDICAL INFORMATION'));
+  const limited = fixture({ photos: true, settings: { behavior: { chat: { knowledge: { health: false, contacts: false, home: false, memories: false, referencePhotos: false } } } } });
+  await limited.post();
+  const sent = limited.modelInputs[0];
+  for (const hidden of ['MEDICAL INFORMATION', 'EMERGENCY CONTACTS', 'INTERNET / WI-FI', 'MEMORIES AND PERSONAL CONTEXT']) assert.ok(!sent.instructions.includes(hidden), hidden);
+  assert.ok(!(sent.tools ?? []).some(tool => tool.name === 'get_reference_photo_image'), 'no photo tool');
+  assert.ok(sent.instructions.includes('COMPANION PROFILE'));
 });

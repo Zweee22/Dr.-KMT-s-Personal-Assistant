@@ -23,14 +23,14 @@ export function verifySharpTrace(traceFile, runtime, projectRoot = root) {
 
 export async function verifySharpRuntime() {
   const runtime = `${process.platform === 'linux' && process.report.getReport().header.glibcVersionRuntime === undefined ? 'linuxmusl' : process.platform}-${process.arch}`;
-  for (const route of ['api/chat', 'api/chat/messages/[messageId]/reference-photo']) {
+  for (const route of ['api/chat', 'api/chat/messages/[messageId]/reference-photo', 'api/companion/explore/photo/[photoId]', 'api/admin/explore/media']) {
     verifySharpTrace(path.join(root, '.next/server/app', route, 'route.js.nft.json'), runtime);
   }
   // Decode/encode on the build platform as well as checking deployment traces.
   const sharp = require('sharp');
   const image = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'white' } }).png().toBuffer();
   assert.equal((await sharp(image).metadata()).width, 2);
-  console.log(`Sharp runtime and both route traces verified (${runtime}).`);
+  console.log(`Sharp runtime and all image route traces verified (${runtime}).`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await verifySharpRuntime();

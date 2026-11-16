@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as crypto from 'node:crypto';
 import * as jsx from 'react/jsx-runtime';
-import { appSettingsDeps } from './helpers/app-settings-fake.mjs';
+import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
 const settingsDeps = appSettingsDeps();
 function load(file, deps = {}, extra = {}) {
  const exports = {};
@@ -13,7 +13,7 @@ function load(file, deps = {}, extra = {}) {
 }
 const model = load('lib/explore-adaptive.ts');
 const visual = load('lib/explore-visuals.ts');
-const parsing = load('lib/explore.ts',{'./explore-visuals':visual});
+const parsing = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'),'./explore-visuals':visual});
 const savedServer = load('lib/explore-saved-server.ts',{'node:crypto':crypto,'./explore':parsing,'./explore-sources':load('lib/explore-sources.ts'),'./explore-visual-matching':load('lib/explore-visual-matching.ts',{'./explore-visuals':visual}),'./explore-saved':{MAX_SNAPSHOT_BYTES:262144}});
 
 const state = {scope:'a'.repeat(64),index:0,answer:'no',popup:true,help:false,complete:false,messages:[],updatedAt:Date.now()};
@@ -35,13 +35,14 @@ function endpoint(options={}) {
  const calls=[];
  const route=load('app/api/companion/explore/adaptive/route.ts',{
  '@/lib/explore-saved-server':savedServer,'@/lib/explore-adaptive':model,'@/lib/explore-reliability':load('lib/explore-reliability.ts'),
- '@/lib/companion-authorization':{resolveCompanionAccess:async()=>({ok:options.allowed!==false,mode:options.mode||'end-user',profile:{id:'owned',language:'en',preferred_name:'Parent',notes:'PRIVATE NOTES'},user:{id:'auth'}})},
+ '@/lib/companion-authorization':{resolveCompanionAccess:async()=>({ok:options.allowed!==false,mode:options.mode||'end-user',profile:{id:'owned',language:'en',preferred_name:'Parent',notes:'PRIVATE NOTES'},user:{id:'auth'},supabase:{from:table=>{calls.push({table});return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{internet_provider:'MyNet',wifi_network_name:'HomeNet-5G'},error:null})})})};}}})},
  '@/lib/companion-request-origin':{isSameOriginCompanionRequest:()=>options.origin!==false},
  '@/lib/explore-session-server':{exploreSessionScope:()=>state.scope},
  '@/lib/learner-copy':{getLearnerCopy:()=>({lang:'en'})},
  '@/lib/explore-visual-matching':{matchGeneratedExploreVisual:()=>null},
  '@/lib/supabase/admin':{createPrivilegedSupabaseClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return {data:options.admit!==false,error:null};}})},
  openai:{default:class{responses={create:async args=>{calls.push(args);return {status:'completed',output_text:'Let’s find the search field. What do you see?'};}};}},
+ ...(options.deps??{}),
  });
  return {route,calls,post:body=>route.POST(new Request('https://example.test/api/companion/explore/adaptive',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}))};
 }
@@ -68,7 +69,7 @@ function viewer(store = new Map(), language = 'en', options = {}) {
  const adaptive=load('lib/explore-adaptive.ts',{}, {sessionStorage:storage});
  const react={useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}];},useRef(initial){const i=cursor++;return values[i]??={current:initial};},useEffect(fn,deps){const i=cursor++;if(!effects[i]||deps.some((v,j)=>!Object.is(v,effects[i][j]))){effects[i]=deps;pending.push(fn);}}};
  const requests=[];
- const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'@/lib/learner-copy':load('lib/learner-copy.ts'),'@/lib/explore-copy':load('lib/explore-copy.ts',{'./learner-copy':load('lib/learner-copy.ts')}),'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
+ const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/app/ui/states/state-views':{Skeleton:'skeleton'},'@/lib/explore-adaptive':adaptive,'@/lib/learner-copy':load('lib/learner-copy.ts'),'@/lib/explore-copy':load('lib/explore-copy.ts',{'./learner-copy':load('lib/learner-copy.ts')}),'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
  function render(){cursor=0;const tree=nodes(Component({scope:state.scope,language,active:true,onExit:()=>exited++,...options}));pending.splice(0).forEach(fn=>fn());return tree;}
  return {render,store,requests,exited:()=>exited};
 }
@@ -216,4 +217,16 @@ test('authored curated content uses the shared overview and signed isolated Help
 test('admin preview uses the shared interaction without reading/writing learner progress or opening Help',async()=>{
  const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const store=new Map([[model.ADAPTIVE_KEY,'learner-state-must-stay']]);
  const v=viewer(store,'en',{lesson,envelope,preview:true});v.render();await tick();let tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help').props.disabled,true);button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(!button(tree,'Return to Explore'));button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Leave lesson').props.onClick();v.render();assert.equal(store.get(model.ADAPTIVE_KEY),'learner-state-must-stay');assert.equal(v.requests.length,0);
+});
+
+test('AI Help uses the administrator persona and rules, and shares the name or home internet only when allowed', async () => {
+ const plain=endpoint();await plain.post(input);
+ const call=plain.calls.find(c=>c.instructions);const sent=JSON.parse(call.input);
+ assert.equal(sent.preferredName,'Parent');assert.equal(sent.homeInternet,undefined);assert.ok(!plain.calls.some(c=>c.table==='home_services'),'no home lookup by default');
+ assert.ok(call.instructions.includes('You are Explore Help')&&call.instructions.includes('Do not request passwords, PINs, payment details or one-time codes.'));
+ const tuned=endpoint({deps:{'@/lib/app-settings':appSettingsFake({behavior:{help:{persona:'You are Test Helper.',coreRules:'- Rule A.',knowledge:{preferredName:false,homeInternet:true}}}})}});
+ await tuned.post(input);
+ const call2=tuned.calls.find(c=>c.instructions);const sent2=JSON.parse(call2.input);
+ assert.equal(sent2.preferredName,undefined);assert.deepEqual(sent2.homeInternet,{provider:'MyNet',wifiNetworkName:'HomeNet-5G'});
+ assert.ok(call2.instructions.startsWith('\nYou are Test Helper. Reply in English.'));assert.ok(call2.instructions.trim().endsWith('- Rule A.'));
 });

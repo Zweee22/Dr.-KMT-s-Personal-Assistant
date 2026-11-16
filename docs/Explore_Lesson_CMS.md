@@ -118,3 +118,25 @@ The editor presents Lesson Title, Category, Language and checkpoint cards with Q
 Complete JSON envelopes retain their supplied IDs, aliases, language, category, checkpoint/source/visual/media metadata and review settings. Import does not save or publish. Raw guide-only JSON receives an automatically generated ID and title-based matching question; administrators must review its default category/language. Importing a complete file whose ID already has a draft still produces the existing safe save conflict: reopen that draft through Review Drafts instead. Matching remains exact and existing built-in routing precedence is unchanged. The UI does not silently replace existing matching aliases.
 
 Mobile styling provides 48-pixel controls, stacked cards and narrow-screen layout, field labels, inline error descriptions, keyboard focus and preview focus. Actual browser/iPhone and screen-reader acceptance of the redesigned navigation remains pending. Previously approved backend/security/media acceptance status is unchanged; this presentation update performs no live model calls or database writes.
+
+## Photo keywords per checkpoint (Stage 3, 16 November 2026)
+
+Caregivers can save **reference photos** of the parent's own devices (for example "Living room router"). When the admin switch **Explore lessons: caregiver photos** is on, a lesson checkpoint can show the parent's own matching photo above the lesson image. The lesson image is still shown and labelled as an example.
+
+Matching is automatic: it uses the checkpoint question and explanations, and common synonyms such as router, Wi-Fi, modem and internet box. If you want to choose the match yourself, add the optional field **`photoKeywords`** to a step:
+
+```json
+{
+  "heading": "Can you see the network name on your router?",
+  "instruction": "Good. Choose that name in the Wi-Fi list.",
+  "checkpoint": { "version": 1, "noInstruction": "Look for a sticker on the back of the router.", "completion": false },
+  "photoKeywords": ["router", "Wi-Fi"],
+  "sourceIds": [], "action": "none", "application": "other", "visualIntent": "none", "safetyNote": ""
+}
+```
+
+- **Optional.** Old lesson JSON without the field imports and publishes exactly as before.
+- **Limits:** up to 8 keywords per step, each up to 40 characters, letters, numbers, spaces and hyphens only. English or Burmese.
+- **How it changes matching:** when present, only these keywords are used for matching that step, not the question text. An empty list is not allowed; leave the field out instead.
+- **Editor:** *More checkpoint options → Photo keywords (optional)*, comma-separated.
+- **Privacy:** keywords are part of the lesson. Caregiver photos are never written into lessons, editions or saved guides. The match is worked out on the parent's device session each time.

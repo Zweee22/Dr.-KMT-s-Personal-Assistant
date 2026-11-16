@@ -75,8 +75,8 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
 
-  // The sheet is rendered (portal) into the parent app's main element — where the learner styles
-  // apply — so it stays visible even when the button sits inside a dialog that closes at once.
+  // The sheet is rendered (portal) into the lesson section, where the learner button styles apply,
+  // so it stays visible even when the button sits inside a dialog that closes at the same moment.
   useEffect(() => {
     if (isOpen && dialog.current && !dialog.current.open) {
       dialog.current.showModal();
@@ -135,7 +135,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
             <h3 id="ask-caregiver-title">{t.sentTitle}</h3>
             <p role="status">{t.sent}</p>
             <p className="explore-safety">{t.emergency}</p>
-            <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} />
+            <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
             <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={close}>{t.close}</button></div>
           </>
         ) : (
@@ -153,15 +153,16 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
             <textarea id="ask-caregiver-text" rows={4} maxLength={1000} placeholder={t.placeholder} value={text} aria-describedby="ask-caregiver-privacy ask-caregiver-emergency"
               disabled={status === "sending"} onChange={event => setText(event.target.value)} />
             <p className="adaptive-privacy" id="ask-caregiver-privacy">{t.privacy}</p>
-            <p className="explore-safety" id="ask-caregiver-emergency">{t.emergency}</p>
             {error && <p role="alert">{error}</p>}
-            <div className="adaptive-popup-actions">
+            {/* Pinned to the bottom of the sheet so Send is always visible on small phones. */}
+            <div className="adaptive-popup-actions ask-caregiver-actions">
               <button type="submit" className="explore-primary" disabled={status === "sending" || !text.trim()}>{status === "sending" ? t.sending : t.send}</button>
               <button type="button" className="explore-secondary" onClick={close}>{t.cancel}</button>
             </div>
+            <p className="explore-safety" id="ask-caregiver-emergency">{t.emergency}</p>
           </form>
         )}
-      </dialog>, document.querySelector('[data-parent-chat="true"]') ?? document.body)}
+      </dialog>, document.querySelector('[data-parent-chat="true"] .explore-guide') ?? document.querySelector('[data-parent-chat="true"]') ?? document.body)}
     </>
   );
 }

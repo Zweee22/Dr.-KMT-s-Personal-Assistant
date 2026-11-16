@@ -12,8 +12,8 @@ export default async function AdministrationLayout({ children }: { children: Rea
       <div className="administration-shell light-app-shell">
         <main className="lesson-cms">
           <h1>Administrator access required</h1>
-          <p>Sign in with an account approved to manage Care Companion.</p>
-          <Link href="/">Return to sign in</Link>
+          <p>This area is only for Care Companion administrators. If you are a caregiver, your own pages are on the dashboard. If you think you should have access, sign in with your administrator account.</p>
+          <p className="cms-row-actions"><Link href="/dashboard">Go to my dashboard</Link> <Link href="/?next=%2Fadmin">Sign in as administrator</Link></p>
         </main>
       </div>
     );

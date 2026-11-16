@@ -38,7 +38,7 @@ function uiFixture(mode='parent',failure=null){
  const occurrence={id:uuid,localDate:'2026-10-12',localTime:'08:00:00',timezone:'Asia/Yangon',name:'Example',instructions:'Instructions',scheduledAt:'2026-10-12T01:30Z',requiresReview:false,resolution:null,revision:0,status:null,reportedAt:null,reports:[]};
  const day={date:'2026-10-12',today:'2026-10-12',minDate:'2026-07-15',timezone:'Asia/Yangon',ambiguousCount:0,occurrences:[occurrence]};
  const react={useState:initial=>{const i=stateIndex++;if(!(i in states))states[i]=initial;return [states[i],value=>{states[i]=value;}];},useRef:initial=>{const i=refIndex++;refs[i]??={current:initial};return refs[i];},useEffect:fn=>effects.push(fn)};
- const ui=load('app/medication-history.tsx',{'react/jsx-runtime':jsx,react,'@/lib/medication-occurrences':model},{crypto:{randomUUID:()=>uuid},fetch:async(url,options={})=>{calls.push([url,options]);if(options.method==='POST'&&failure) return failure();return Response.json(day);}});
+ const ui=load('app/medication-history.tsx',{'react/jsx-runtime':jsx,react,'@/app/ui/states/state-views': { Skeleton: 'skeleton' }, '@/lib/medication-occurrences':model},{crypto:{randomUUID:()=>uuid},fetch:async(url,options={})=>{calls.push([url,options]);if(options.method==='POST'&&failure) return failure();return Response.json(day);}});
  function render(){stateIndex=0;refIndex=0;return ui.default({mode,profileId:'profile'});}
  const nodes=node=>node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];
  return {states,refs,effects,calls,render,nodes,day,occurrence};

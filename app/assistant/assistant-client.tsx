@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { restorePrependedScroll } from "@/lib/companion-history-scroll";
 import Link from "next/link";
 import { prepareCompanionChatImage } from "@/lib/companion-image-client";
+import { OfflineBanner } from "@/app/ui/states/offline";
+import { Skeleton } from "@/app/ui/states/state-views";
 import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import "./parent-chat.css";
 import VoiceInput from "./voice-input";
@@ -12,7 +14,7 @@ import { MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
 import type { PublicSettings } from "@/lib/app-settings-schema";
 
 const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
-  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false },
+  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false, lessonPhotos: false },
   notice: { enabled: false, message: "", audience: "all" },
   maxMessageChars: MAX_MESSAGE_CHARS,
 };
@@ -49,18 +51,31 @@ type AssistantClientProps = { profileName: string; profileLanguage?: string | nu
 );
 
 async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, suffix: string, update: (fn: (messages: ChatMessage[]) => ChatMessage[]) => void) {
-  for (const item of history) {
-    if (signal.aborted) break;
-    if (!item.id || !item.hasReferencePhoto || item.sender !== "assistant") continue;
+  const pending = history.filter(item => item.id && item.hasReferencePhoto && item.sender === "assistant");
+  const loadOne = async (item: ChatMessage) => {
+    if (signal.aborted) return;
     try {
-      const response = await fetch(`/api/chat/messages/${encodeURIComponent(item.id)}/reference-photo${suffix}`, { signal, cache: "no-store" });
+      const response = await fetch(`/api/chat/messages/${encodeURIComponent(item.id!)}/reference-photo${suffix}`, { signal, cache: "no-store" });
       if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error("Unavailable photo");
       const photo = await response.json();
       if (!signal.aborted) update(current => current.map(message => message.id === item.id ? { ...message, referencePhoto: photo.referencePhoto, photoUnavailable: !photo.referencePhoto } : message));
     } catch {
       if (!signal.aborted) update(current => current.map(message => message.id === item.id ? { ...message, photoUnavailable: true } : message));
     }
-  }
+  };
+  // Three at a time instead of one after another (each photo is a separate server round trip).
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, pending.length) }, async () => {
+    while (next < pending.length && !signal.aborted) await loadOne(pending[next++]);
+  }));
+}
+
+// One object URL per selected file, reused across renders (a new URL per render leaked memory).
+const objectUrls = new WeakMap<Blob, string>();
+function objectUrl(file: Blob) {
+  let url = objectUrls.get(file);
+  if (!url) { url = URL.createObjectURL(file); objectUrls.set(file, url); }
+  return url;
 }
 
 export default function AssistantClient({ profileId, profileName, profileLanguage, mode, learnerProgressId, exploreScope, publicSettings = DEFAULT_PUBLIC_SETTINGS }: AssistantClientProps) {
@@ -322,7 +337,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let preparing = true;
-    let dailyLimitReached = false;
+    let dailyLimitReached = false, signedOut = false;
     try {
       if (userMessage.length > maxMessageChars) throw new Error("Message too large.");
       if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
@@ -330,6 +345,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       preparing = false;
       timeout = setTimeout(() => controller.abort(), 120_000);
       const response = await fetch("/api/chat", { method: "POST", body: formData, signal: controller.signal });
+      if (response.status === 401 || response.status === 403) signedOut = true;
       if (response.status === 429 && response.headers.get("content-type")?.includes("application/json")) {
         const failure = await response.json();
         dailyLimitReached = failure.code === "daily_ai_limit";
@@ -353,9 +369,16 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       setImage(null);
       setPendingSend(null);
     } catch {
+      // Offline or signed out: the message certainly did not arrive, so offer a plain resend.
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      const notSent = preparing || signedOut || offline;
       if (mode === "caregiver") setMessage(userMessage);
-      else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: preparing ? "retry" : "uncertain" });
-      setError(dailyLimitReached
+      else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: notSent ? "retry" : "uncertain" });
+      setError(signedOut
+        ? "You were disconnected from Care Companion. This is not something you did. Your message is kept — reconnect, then send it again."
+        : offline
+        ? "You are offline, so your message was not sent. It is kept here — send it again when you are back online."
+        : dailyLimitReached
         ? "Care Companion has reached today’s message limit. Please come back tomorrow."
         : preparing
         ? "Could not prepare your message. Use a JPEG, PNG or WebP image up to 5 MB and try a shorter message."
@@ -398,14 +421,15 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
       {notice.enabled && notice.message && <p role="status" data-admin-notice className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">{notice.message}</p>}
+      {mode === "end-user" && <OfflineBanner language={lang === "my" ? "my" : "en"} stillWorks={lang === "my" ? "ကတ်ဂိမ်းများနှင့် မျက်နှာပြင်ပေါ်ရှိ သင်ခန်းစာကို ဆက်သုံးနိုင်ပါသည်။" : "Card games and the lesson on screen still work."} />}
       {mode === "end-user" && learnerView !== "explore" && learnerView !== "cards" && (
         <header className="learning-header">
           {learnerView === "home" && <><h1 className="learner-header-greeting">{labels.hello}, {profileName}!</h1><CompanionLogout iconOnly language={profileLanguage} /></>}
           {learnerView !== "home" && <button ref={homeOpener} type="button" className="learning-home-link" onClick={() => { if (learnerView === "chat" && returnToGuide) { setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); } else if (learnerView === "chat" && returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); } else goHome(); }}>← {learnerView === "chat" && returnToGuide ? exploreCopy.backGuide : learnerView === "chat" && returnToGame ? labels.games : labels.home}</button>}
         </header>
       )}
-      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} showExplore={features.explore} showGames={features.cardGames} messagesTile={features.caregiverHelp ? <CaregiverMessagesTile language={lang === "my" ? "my" : "en"} onOpen={() => { setLearnerView("messages"); requestAnimationFrame(() => document.getElementById("caregiver-messages-title")?.focus()); }} /> : null} onExplore={() => { clearActiveGuide(); setExploreSession(current => current + 1); window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, ""); setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }} onGames={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
-      {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface" data-learning-surface><Explore key={`${exploreScope || "unscoped"}:${exploreSession}`} caregiverHelp={features.caregiverHelp} scope={exploreScope} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
+      {mode === "end-user" && learnerView === "home" && <div className="learning-surface" data-learning-surface><LearnerHome name={profileName} labels={labels} showExplore={features.explore} showGames={features.cardGames} messagesTile={features.caregiverHelp ? <CaregiverMessagesTile language={lang === "my" ? "my" : "en"} onOpen={() => { setLearnerView("messages"); requestAnimationFrame(() => document.getElementById("caregiver-messages-title")?.focus()); }} /> : null} messagesBanner={features.caregiverHelp ? <CaregiverMessagesTile variant="banner" language={lang === "my" ? "my" : "en"} onOpen={() => { setLearnerView("messages"); requestAnimationFrame(() => document.getElementById("caregiver-messages-title")?.focus()); }} /> : null} onExplore={() => { clearActiveGuide(); setExploreSession(current => current + 1); window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, ""); setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }} onGames={() => { setLearnerView("cards"); requestAnimationFrame(() => document.getElementById("explore-title")?.focus()); }} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
+      {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface" data-learning-surface><Explore key={`${exploreScope || "unscoped"}:${exploreSession}`} caregiverHelp={features.caregiverHelp} lessonPhotos={features.lessonPhotos} scope={exploreScope} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} onHome={goHome} onPrepareQuestion={prepareCardQuestion} /></div>}
       {mode === "end-user" && learnerView === "messages" && features.caregiverHelp && <div className="learning-surface" data-learning-surface><CaregiverMessages language={lang === "my" ? "my" : "en"} /></div>}
       {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} showMedications={features.medications} /></div>}
@@ -413,7 +437,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       {mode === "caregiver" && <><h1 className="text-3xl font-bold">Hello, {profileName}</h1><p className="mt-2 text-gray-600">How can I help you today?</p></>}
 
       <div ref={conversation} hidden={mode === "end-user" && learnerView !== "chat"} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label={mode === "end-user" ? labels.conversation : "Conversation"} aria-live={mode === "end-user" && learnerView !== "chat" ? "off" : "polite"} aria-relevant="additions">
-        {mode === "end-user" && <p role="status" data-history-loading>Loading conversation…</p>}
+        {mode === "end-user" && <div data-history-loading><Skeleton variant="bubbles" rows={3} label="Loading conversation…" /></div>}
         <div data-history-content className="contents">
         {mode === "end-user" && <div data-history-pagination>{nextCursor && <button type="button" onClick={() => void loadEarlier()} disabled={isLoadingEarlier}>{isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"}</button>}</div>}
         <div className="max-w-xl rounded-2xl bg-gray-100 p-4 text-gray-900">
@@ -433,7 +457,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
             ))}
             {msg.image && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={URL.createObjectURL(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />
+              <img src={objectUrl(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />
             )}
             {mode === "end-user" && msg.hasReferencePhoto && !msg.referencePhoto && <div data-historical-photo><p>Saved reference photo</p><div role="status">{msg.photoUnavailable ? "Photo unavailable" : "Loading photo…"}</div></div>}
             {msg.referencePhoto && (
@@ -472,7 +496,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           setError("Please check the conversation before sending your draft again.");
         }}>Keep text in input</button>}
       </section>}
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+      {error && <div role="alert" className="mt-4 text-sm text-red-700" data-chat-error><p>{error}</p>{error.startsWith("Could not load conversation") && <button type="button" className="mt-2 rounded-lg border px-4 py-2 font-semibold" onClick={() => window.location.reload()}>Try again</button>}{error.startsWith("You were disconnected") && mode === "end-user" && <Link className="mt-2 inline-block rounded-lg border px-4 py-2 font-semibold" href="/companion">Reconnect</Link>}</div>}
 
       {mode === "end-user" && <div data-latest-control hidden={learnerView !== "chat"}>
         <button ref={latestButton} type="button" hidden aria-label="Go to latest messages" onClick={() => {
@@ -486,7 +510,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
         {mode === "end-user" && draftNotice && <p role="status" className="learning-draft-notice">{draftNotice}</p>}
         {image && <div className={mode === "end-user" ? "learning-selected-photo" : undefined}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={URL.createObjectURL(image)} alt={mode === "end-user" ? labels.selectedPhoto : "Selected"} className="max-w-xs rounded-2xl" />
+          <img src={objectUrl(image)} alt={mode === "end-user" ? labels.selectedPhoto : "Selected"} className="max-w-xs rounded-2xl" />
           {mode === "end-user" && <button type="button" onClick={() => { setImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>{labels.removePhoto}</button>}
         </div>}
         <div className="mt-8 flex items-center gap-3 rounded-2xl">

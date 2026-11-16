@@ -31,3 +31,39 @@ export async function prepareCompanionChatImage(file: File): Promise<File> {
     throw new Error("Could not prepare image.");
   } finally { URL.revokeObjectURL(url); }
 }
+
+const UPLOAD_EDGE = 2048;
+const UPLOAD_TARGET_BYTES = 1_500_000;
+/**
+ * Caregiver reference-photo uploads: phone photos are often 3–5 MB and 4000+ px. Shrink in the
+ * browser to at most 2048 px (WebP) before upload, so storage, parent lessons and chat all load a
+ * smaller original. Small photos are uploaded unchanged; any failure falls back to the original.
+ */
+export async function prepareReferencePhotoUpload(file: File): Promise<File> {
+  if (!IMAGE_MIME_TYPES.includes(file.type.toLowerCase())) return file;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const { naturalWidth: width, naturalHeight: height } = image;
+    if (!width || !height) return file;
+    if (Math.max(width, height) <= UPLOAD_EDGE && file.size <= UPLOAD_TARGET_BYTES) return file;
+    const scale = Math.min(1, UPLOAD_EDGE / Math.max(width, height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) return file;
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.85, 0.75]) {
+      const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/webp", quality));
+      if (blob && blob.size > 0 && blob.size < file.size && IMAGE_MIME_TYPES.includes(blob.type)) {
+        return new File([blob], file.name.replace(/\.[^.]+$/, "") + (blob.type === "image/webp" ? ".webp" : ".png"), { type: blob.type });
+      }
+    }
+    return file;
+  } catch {
+    return file;
+  } finally { URL.revokeObjectURL(url); }
+}

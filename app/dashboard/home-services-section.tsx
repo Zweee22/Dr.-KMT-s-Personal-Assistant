@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -257,7 +258,7 @@ export default function HomeServicesSection({
     </div>
   );
 
-  if (isLoading) return <p role="status" className="mt-5 text-sm text-gray-600">Loading home and services…</p>;
+  if (isLoading) return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading home and services…</p><Skeleton variant="form" rows={4} decorative /></div>;
 
   return (
     <div className="mt-5 space-y-5">

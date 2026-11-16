@@ -24,7 +24,7 @@ function fixture(options = {}) {
     emergency_contacts: [{ user_id: 'own', name: 'Sample contact', relationship: 'Family', phone: '456' }, { user_id: 'foreign', name: 'OTHER_PERSON_CONTACT' }],
   };
   const supabase = {
-    auth: { getUser: async () => ({ data: { user }, error: null }) },
+    auth: { getUser: async () => ({ data: { user }, error: null }), getClaims: async () => ({ data: user ? { claims: { sub: user.id, is_anonymous: user.is_anonymous } } : null, error: null }) },
     from(table) {
       const filters = []; let columns = '';
       const q = {
@@ -114,7 +114,7 @@ test('home reference projection ignores credentials and preserves notes only as 
 function clientFixture(fail = false) {
   const states = [], effects = [], calls = []; let cursor = 0;
   const react = { useState(initial) { const index = cursor++; if (!(index in states)) states[index] = initial; return [states[index], value => { states[index] = typeof value === 'function' ? value(states[index]) : value; }]; }, useEffect(fn) { effects.push(fn); } };
-  const view = load('app/assistant/reference-information.tsx', { react, 'react/jsx-runtime': jsx, 'next/link': { default: 'a' }, '@/lib/learner-copy': copy, '@/lib/learner-reference': reference }, {
+  const view = load('app/assistant/reference-information.tsx', { react, 'react/jsx-runtime': jsx, '@/app/ui/states/state-views': { Skeleton: 'skeleton' }, 'next/link': { default: 'a' }, '@/lib/learner-copy': copy, '@/lib/learner-reference': reference }, {
     AbortController, setTimeout, clearTimeout,
     fetch: async (url, options) => { calls.push({ url, options }); return fail ? Response.json({ error: 'Unavailable' }, { status: 503 }) : Response.json({ groups: reference.buildHomeReference({ home_notes: '<script>read only</script>' }) }); },
   });

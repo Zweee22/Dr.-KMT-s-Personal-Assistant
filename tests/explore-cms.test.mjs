@@ -6,8 +6,8 @@ import ts from 'typescript';
 import { appSettingsDeps } from './helpers/app-settings-fake.mjs';
 const settingsDeps = appSettingsDeps();
 function load(file,deps={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n]??settingsDeps[n],Buffer,structuredClone,TextEncoder,Date,Request,Response,URL,AbortSignal});return exports;}
-const visuals=load('lib/explore-visuals.ts');const parse=load('lib/explore.ts',{'./explore-visuals':visuals});const reliability=load('lib/explore-reliability.ts');const sources=load('lib/explore-sources.ts',{'./explore-reliability':reliability});const matching=load('lib/explore-visual-matching.ts',{'./explore-visuals':visuals});
-const cms=load('lib/explore-cms.ts',{'./explore':parse,'./explore-sources':sources,'./explore-visuals':visuals,'./explore-visual-matching':matching,'./explore-reliability':reliability});
+const visuals=load('lib/explore-visuals.ts');const parse=load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'),'./explore-visuals':visuals});const reliability=load('lib/explore-reliability.ts');const sources=load('lib/explore-sources.ts',{'./explore-reliability':reliability});const matching=load('lib/explore-visual-matching.ts',{'./explore-visuals':visuals});
+const cms=load('lib/explore-cms.ts',{'./lesson-photo-match':load('lib/lesson-photo-match.ts'),'./explore':parse,'./explore-sources':sources,'./explore-visuals':visuals,'./explore-visual-matching':matching,'./explore-reliability':reliability});
 const format=load('lib/explore-cms-format.ts');
 const registry=load('lib/explore-curated.ts',Object.fromEntries(['google-maps-directions','google-translate-text'].map(id=>[`../content/explore/${id}.en.v2.json`,{default:JSON.parse(fs.readFileSync(`content/explore/${id}.en.v2.json`,'utf8'))}])));
 const published=load('lib/explore-published.ts',{'./explore-cms':cms,'./explore-curated':registry,'./explore-cms-format':format});
@@ -110,4 +110,18 @@ test('published pagination exposes older editions and unreviewed images never re
 test('draft-only library requests never depend on published edition query availability',async()=>{
  const e=endpoint();e.db.drafts.set('existing',{lesson_id:'existing',language:'en',title:'Saved draft',revision:11,updated_at:'2026-11-10T00:00:00Z'});const from=e.db.from.bind(e.db);e.db.from=table=>{assert.equal(table,'explore_lesson_drafts');return from(table);};
  const response=await e.route.GET(new Request('https://example.test/api/admin/explore?library=drafts&draftPage=0'));assert.equal(response.status,200);const data=await response.json();assert.equal(data.drafts[0].title,'Saved draft');assert.equal(data.drafts[0].revision,11);assert.equal(data.editions.length,0);
+});
+
+test('optional photo keywords: old JSON unchanged, valid keywords kept through validation and publishing, invalid ones explained', () => {
+  const old = cms.validateCmsLesson(lesson());
+  assert.equal(old.errors.length, 0, old.errors.join("; ")); assert.ok(old.lesson.guide.steps.every(s => !('photoKeywords' in s)), 'lessons without the field stay as they were');
+  const withKeywords = lesson(); withKeywords.guide.steps[0].photoKeywords = ['phone', 'ဖုန်း'];
+  const ok = cms.validateCmsLesson(withKeywords);
+  assert.equal(ok.errors.length, 0, ok.errors.join("; "));
+  assert.deepEqual(JSON.parse(JSON.stringify(ok.lesson.guide.steps[0].photoKeywords)), ['phone', 'ဖုန်း']);
+  assert.deepEqual(JSON.parse(JSON.stringify(cms.materializeCmsLesson(ok.lesson).steps[0].photoKeywords)), ['phone', 'ဖုန်း'], 'published lessons carry the keywords');
+  for (const bad of [['<b>'], 'router', Array(9).fill('tv'), ['x'.repeat(41)], []]) {
+    const value = lesson(); value.guide.steps[1].photoKeywords = bad;
+    assert.ok(cms.validateCmsLesson(value).errors.some(e => e.startsWith('Checkpoint 2: use up to 8 photo keywords')), JSON.stringify(bad).slice(0, 40));
+  }
 });

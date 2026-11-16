@@ -14,7 +14,7 @@ function fixture() {
   } };
   const exports = {};
   const jsx = (type, props) => ({ type, props });
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/dashboard/home-services-section.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => ({ react: { useEffect: effect => effects.push(effect), useState: initial => { const i = cursor++; if (!(i in state)) state[i] = initial; return [state[i], value => { state[i] = typeof value === 'function' ? value(state[i]) : value; }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx }, '@/lib/supabase/client': { createBrowserSupabaseClient: () => client } })[name] });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/dashboard/home-services-section.tsx', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => ({ react: { useEffect: effect => effects.push(effect), useState: initial => { const i = cursor++; if (!(i in state)) state[i] = initial; return [state[i], value => { state[i] = typeof value === 'function' ? value(state[i]) : value; }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx }, '@/lib/supabase/client': { createBrowserSupabaseClient: () => client }, '@/app/ui/states/state-views': { Skeleton: 'skeleton' } })[name] });
   function render() { cursor = 0; return exports.default({ caregiverId: 'caregiver', profileId: 'profile' }); }
   function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
   return { render, nodes, effects, state, reads, writes, row };

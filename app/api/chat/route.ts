@@ -1,3 +1,4 @@
+import { measure, withServerTiming } from "@/lib/server-timing";
 import { buildCardLearningInstructions, getLearningCardPreviews, getHistoryCardPreviews } from "@/lib/learning-cards";
 import { validateCompanionImage, createCompanionDisplayImage } from "@/lib/companion-image-server";
 import { IMAGE_PAYLOAD_BYTES, TRANSPORT_IMAGE_BYTES } from "@/lib/companion-image-limits";
@@ -13,6 +14,8 @@ import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { budgetModelHistory } from "@/lib/chat-limits";
 import { getAppSettings } from "@/lib/app-settings";
+import { CAREGIVER_HELP_GUIDANCE } from "@/lib/companion-instructions";
+import { composeChatInstructions } from "@/lib/ai-behavior";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 1 });
 const HISTORY_LIMIT = 100;
@@ -141,7 +144,7 @@ async function getReferencePhotoToolOutput(
   }
 
   try {
-    const photo = await loadCompanionReferencePhoto(supabase, profileId, photoId);
+    const photo = await measure("storage", loadCompanionReferencePhoto(supabase, profileId, photoId));
     if (!photo) {
       return unavailable("The requested Reference Photo could not be checked. Continue from available text/context and do not claim to have seen it.");
     }
@@ -300,8 +303,8 @@ async function loadConversationHistory(
   return (data || []).reverse();
 }
 
-export async function GET(request: Request) {
-  const access = await resolveCompanionAccess(new URL(request.url).searchParams.get("profileId"));
+export const GET = withServerTiming(async function GET(request: Request) {
+  const access = await measure("auth", resolveCompanionAccess(new URL(request.url).searchParams.get("profileId")));
   if (!access.ok) return denied(access.status);
   try {
     const page = access.mode === "end-user"
@@ -323,9 +326,9 @@ export async function GET(request: Request) {
   } catch {
     return json({ error: "Could not load conversation. Please try again." }, 503);
   }
-}
+});
 
-export async function POST(request: Request) {
+export const POST = withServerTiming(async function POST(request: Request) {
   if (!isSameOriginCompanionRequest(request)) return json({ error: "Invalid request origin." }, 403);
   const settings = await getAppSettings();
   let formData: FormData;
@@ -342,7 +345,7 @@ export async function POST(request: Request) {
       || typeof textValue !== "string" || textValue.length > settings.limits.maxMessageChars || (!textValue.trim() && !(image instanceof File))) {
     return json({ error: "Enter a message or attach a supported image." }, 400);
   }
-  const owned = await resolveCompanionAccess(formData.get("profileId"));
+  const owned = await measure("auth", resolveCompanionAccess(formData.get("profileId")));
   if (!owned.ok) return denied(owned.status);
   const profileId = owned.profile.id;
   let imageDataUrl: string | null;
@@ -369,7 +372,7 @@ export async function POST(request: Request) {
     ] = await Promise.all([
       loadProfileContext(owned.supabase, profileId),
       loadConversationHistory(owned.supabase, profileId),
-      loadReferencePhotoMetadata(owned.supabase, profileId),
+      settings.behavior.chat.knowledge.referencePhotos ? loadReferencePhotoMetadata(owned.supabase, profileId) : Promise.resolve([] as ReferencePhotoMetadata[]),
     ]);
     let profile = owned.profile;
 
@@ -393,9 +396,10 @@ export async function POST(request: Request) {
       healthcareContacts,
       emergencyContacts,
       homeServices,
-      settings.instructions,
+      composeChatInstructions(settings),
+      settings.behavior.chat.knowledge,
     );
-    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${buildCardLearningInstructions(textValue, history)}`;
+    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${settings.behavior.chat.knowledge.learningCards ? buildCardLearningInstructions(textValue, history) : ""}${settings.features.caregiverHelp ? `\n\n${CAREGIVER_HELP_GUIDANCE}` : ""}`;
     const useWeb = settings.features.webSearch && needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),
@@ -422,14 +426,14 @@ export async function POST(request: Request) {
       },
     ];
 
-    let response = await openai.responses.create({
+    let response = await measure("ai", openai.responses.create({
       model: settings.ai.chat.model,
       max_output_tokens: settings.ai.chat.maxOutputTokens,
       store: false,
       tools: responseTools,
       instructions,
       input,
-    }, { signal: modelSignal });
+    }, { signal: modelSignal, timeout: settings.ai.chat.timeoutSeconds * 1000 }));
 
     let referencePhotoSelectionCount = 0;
     let retrievedReferencePhoto: RetrievedReferencePhoto | null = null;
@@ -476,14 +480,14 @@ export async function POST(request: Request) {
         })),
         ...toolOutputs,
       );
-      response = await openai.responses.create({
+      response = await measure("ai", openai.responses.create({
         model: settings.ai.chat.model,
         max_output_tokens: settings.ai.chat.maxOutputTokens,
         store: false,
         tools: responseTools,
         instructions,
         input,
-      }, { signal: modelSignal });
+      }, { signal: modelSignal, timeout: settings.ai.chat.timeoutSeconds * 1000 }));
     }
 
     const remainingToolCall = response.output.some((item) => item.type === "function_call");
@@ -500,7 +504,7 @@ export async function POST(request: Request) {
     if (referencePhotoUsedForReply) {
       try {
         referencePhoto = {
-          dataUrl: await createCompanionDisplayImage(referencePhotoUsedForReply.bytes, referencePhotoUsedForReply.mime),
+          dataUrl: await measure("image", createCompanionDisplayImage(referencePhotoUsedForReply.bytes, referencePhotoUsedForReply.mime)),
           name: referencePhotoUsedForReply.name.slice(0, 1024),
         };
       } catch { /* A display failure must not fail or duplicate an exchange. */ }
@@ -516,4 +520,4 @@ export async function POST(request: Request) {
   } catch {
     return json({ error: "The Companion could not complete that request. Please try again." }, 503);
   }
-}
+});

@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui/states/state-views";
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MedicationSchedule, MedicationVersion } from '@/lib/medication-schedules';
 import MedicationHistory from '@/app/medication-history';
@@ -72,7 +73,7 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
     <p className="mt-2 text-sm text-gray-600">Times affected by daylight-saving gaps require review in the medication reports section below.</p>
     {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
     {success && <p role="status" className="mt-4 text-green-800">{success}</p>}
-    {loading ? <p role="status" className="mt-4">Loading medications…</p> : <>
+    {loading ? <div className="mt-4"><p role="status">Loading medications…</p><Skeleton variant="card" rows={2} decorative /></div> : <>
       <button type="button" disabled={busy} className="mt-4 rounded-lg border px-4 py-3" onClick={() => { setError(''); void reload().catch(() => setError('Could not reload medications. Please try again.')); }}>Reload medications</button>
       {!schedules.length && <p className="mt-4">No medication schedules yet.</p>}
       <ul className="mt-4 space-y-3">{schedules.map(schedule => {

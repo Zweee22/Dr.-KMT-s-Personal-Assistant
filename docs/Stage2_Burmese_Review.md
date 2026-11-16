@@ -72,3 +72,19 @@ Generated from the source; edit the Burmese in the listed file, keeping the mean
 | body | Your caregiver replied. Open Care Companion to read it. | စောင့်ရှောက်သူက ပြန်စာ ပို့ထားပါသည်။ ဖတ်ရန် Care Companion ကို ဖွင့်ပါ။ | ☐ |
 
 Also reuse existing reviewed phrases where possible (e.g. the privacy line already used in AI Help).
+
+## Lesson photos (`app/assistant/caregiver-step-photo.tsx`, Stage 3)
+
+| Key | English | Burmese (draft) | Reviewed |
+|---|---|---|---|
+| label | Your photo | သင့်ဓာတ်ပုံ | ☐ |
+| note | Saved by your caregiver | သင့်စောင့်ရှောက်သူက သိမ်းထားပေးသည် | ☐ |
+
+## Lesson generation progress (`lib/explore-copy.ts`, speed pass)
+
+| Key | English | Burmese (draft) | Reviewed |
+|---|---|---|---|
+| usually | Usually takes 10–20 seconds. | ပုံမှန်အားဖြင့် ၁၀–၂၀ စက္ကန့်ခန့် ကြာပါသည်။ | ☐ |
+| seconds | s | စက္ကန့် | ☐ |
+| slow | This is taking longer than usual — the connection may be slow. You can keep waiting, or choose a ready-made lesson instead. | ပုံမှန်ထက် ကြာနေပါသည်။ အင်တာနက် နှေးနေနိုင်ပါသည်။ ဆက်စောင့်နိုင်ပါသည်၊ သို့မဟုတ် ပြင်ဆင်ပြီးသား သင်ခန်းစာကို ရွေးနိုင်ပါသည်။ | ☐ |
+| readyMade | Choose a ready-made lesson | ပြင်ဆင်ပြီးသား သင်ခန်းစာ ရွေးမယ် | ☐ |

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { normalizeCmsSteps, moveCmsCheckpoint, decodeCmsImport } from '@/lib/explore-cms-format';
 import { categoryLabels, cmsEditorErrors, insertCmsCheckpoint, newCmsLesson } from '@/lib/explore-cms-editor';
 import AdaptiveExplore from '@/app/assistant/explore-adaptive';
+import PhotoKeywordsField from './photo-keywords-field';
 import type { CmsLesson } from '@/lib/explore-cms';
 import type { GuideStep, LessonMedia, ExploreResult } from '@/lib/explore';
 import type { SaveEnvelope } from '@/lib/explore-saved';
@@ -148,6 +149,7 @@ export default function LessonCms({mode}:{mode:Mode}) {
      {warnings.some(w=>w.startsWith(`Checkpoint ${i+1}:`))&&<p className="cms-hint">The existing illustration may not be available for this question. Check Preview; the instructions remain usable without it.</p>}
      <details open={!!errors[`${i}.safetyNote`]}><summary>More checkpoint options</summary><label>Safety advice (optional)<textarea maxLength={500} value={s.safetyNote??''} {...invalid(`${i}.safetyNote`)} onChange={e=>editStep(i,'safetyNote',e.target.value)}/></label>{error(`${i}.safetyNote`)}
       <label>Existing illustration<select value={s.visualId===null?'text':s.visualId??'auto'} onChange={e=>{const v=visuals.find(v=>v.id===e.target.value);steps(lesson.guide.steps.map((x,j)=>j!==i?x:v?{...x,visualId:v.id,action:v.action,application:v.application==='any'?x.application:v.application,visualIntent:v.intent}:{...x,visualId:e.target.value==='text'?null:undefined}));}}><option value="auto">Choose automatically when relevant</option><option value="text">No illustration</option>{s.visualId&&!visuals.some(v=>v.id===s.visualId)&&<option value={s.visualId}>Previously selected illustration — currently unavailable</option>}{visuals.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label><p className="cms-hint">Uploaded images take priority. Removing an image here keeps the stored file and earlier lessons.</p>
+      <PhotoKeywordsField key={`${lesson.id}:${i}`} value={s.photoKeywords} disabled={readOnly} onChange={next=>steps(lesson.guide.steps.map((x,j)=>{if(j!==i)return x;const copy={...x};if(next)copy.photoKeywords=next;else delete copy.photoKeywords;return copy;}))}/>{error(`${i}.photoKeywords`)}
      </details>
      <div className="cms-checkpoint-actions"><button type="button" disabled={lesson.guide.steps.length>=10} onClick={()=>steps(insertCmsCheckpoint(lesson.guide.steps,i))}>Add Checkpoint</button><button type="button" className="cms-delete" disabled={lesson.guide.steps.length===1} onClick={()=>steps(lesson.guide.steps.filter((_,j)=>j!==i))}>Remove Checkpoint</button></div>
     </section>)}

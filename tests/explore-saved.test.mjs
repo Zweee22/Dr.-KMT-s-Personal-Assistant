@@ -11,7 +11,7 @@ function load(path, deps = {}) {
   return exports;
 }
 const visuals = load('lib/explore-visuals.ts');
-const guide = load('lib/explore.ts', { './explore-visuals': visuals });
+const guide = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'), './explore-visuals': visuals });
 const sources = load('lib/explore-sources.ts');
 const matching = load('lib/explore-visual-matching.ts', { './explore-visuals': visuals });
 const saved = load('lib/explore-saved-server.ts', { 'node:crypto': crypto, './explore': guide, './explore-sources': sources, './explore-visual-matching': matching, './explore-saved': { MAX_SNAPSHOT_BYTES: 262144 } });

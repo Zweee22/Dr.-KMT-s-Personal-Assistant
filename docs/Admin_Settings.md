@@ -51,3 +51,42 @@ Behaviour note: the default Companion instructions now include a `NON-NEGOTIABLE
 - Pre-checks: Migration A present; no B objects existed; live function definitions unchanged since the earlier comparison; active limits 50 / 20 / no global cap (so no user-visible change on apply).
 - Post-checks: admission functions executable only by `service_role`; both read `current_app_settings()` and keep their authorization checks; CHECKs relaxed to `submissions >= 1`; global counter table has RLS and no grants; `usage_limits_configurable()` callable by `authenticated` (Usage limits tab unlocked).
 - Undo prepared: restores the saved original function definitions and the 1–50 / 1–20 constraints, drops the new table and marker.
+
+## AI behaviour & knowledge controls (16 November 2026)
+
+Admin → Settings → **AI behaviour** (Companion chat | Explore AI Help): persona, extra guidance, style (reading level, answer length, tone, emoji, reply language), focus/blocked topics with a reply, knowledge sources (chat: profile, health, contacts, home/internet/utilities, memories, reference photos, learning cards, web search, priority when sources disagree; Help: preferred name, home internet = provider + Wi-Fi network name), and **editable core safety rules** (owner decision) with "Reset to original". Composed by `lib/ai-behavior.ts`; switched-off caregiver data is not sent to the AI at all. Defaults reproduce the previous behaviour.
+
+**16 November 2026 — Migration F applied** (`20261116200000_ai_behavior_settings.sql`, SHA-256 `10b2b9863026462afd695fa38cd910b377d63724c4359b0d191fda87b3e8c184`) with explicit owner approval; single transaction via the Session pooler. Replaces `private.app_settings_valid` (accepts the new `behavior` section and every previously saved shape) and adds four private helper checks. Pre/post-checks: no name collisions; saved versions 1–4 valid before and after; helpers not executable by `authenticated`; a document with `behavior` accepted. Undo restores the previous validator definition and drops the helpers. Docker test: `supabase/tests/ai_behavior.sql`.
+
+## Lesson photos switch (16 November 2026)
+
+New feature switch **Explore lessons: caregiver photos** (`features.lessonPhotos`, default **off**). When on, a lesson step can show the parent's own reference photo (one the caregiver ticked "Use in lessons") above the lesson's example image. Matching is by keywords and synonyms, with no AI and no quota. See `lib/lesson-photo-match.ts`.
+
+**16 November 2026 — Migration G applied** (`20261116220000_lesson_photos.sql`, SHA-256 `b83f771e4642f97009d29d7955fc917856fff00866cbc3487917dd6f4106a3ed`) with explicit owner approval, in a single transaction via the Session pooler. It adds `reference_photos.use_in_lessons boolean NOT NULL DEFAULT true` and replaces `private.app_settings_valid`, which now accepts the 8-key features object as well as the older 7-key and 5-key shapes.
+- **Pre-checks:** the column didn't exist yet; 4 photos; saved versions 1–4 valid.
+- **Post-checks:**
+  - All 4 photos have `use_in_lessons = true`.
+  - Versions 1–4 are still valid.
+  - The latest version with `lessonPhotos: false` is accepted, and a non-boolean value is rejected.
+  - `authenticated` can read and update the column (still limited by the existing RLS).
+- **Undo:** restores the previous validator and drops the column. It's only safe while no saved version contains `lessonPhotos`.
+- **Docker test:** `supabase/tests/lesson_photos.sql`.
+
+## Caregiver photo settings (17 November 2026)
+
+**Migration H applied** (`20261117090000_photo_sharing.sql`, SHA-256 `8c329cc5e436bee605213f9eff874f41b21d92d8887ff6f6c4675f7ccfacfa77`) with explicit owner approval, in a single transaction via the Session pooler.
+- **What it adds:**
+  - `reference_photos.share_group`, which marks linked copies of one photo across a caregiver's two people. Each copy lives in its own person's folder, so every existing security rule still applies.
+  - `profiles.lesson_photos` (default on), the per-person "show photos in lessons" switch, with SELECT and UPDATE column grants for `authenticated`.
+  - No policy changes.
+- **Pre-checks:**
+  - Neither column existed yet.
+  - 6 profiles, 4 photos.
+  - Only the caregiver policy allows profile updates, and it blocks anonymous (parent) sessions.
+- **Post-checks:**
+  - All 4 photos are unshared.
+  - All 6 profiles have the switch on.
+  - `authenticated` can read and update the switch; `anon` cannot.
+  - The index exists.
+- **Undo:** unlinks shared copies (each copy stays as an ordinary photo) and drops the switch.
+- **Docker test:** `supabase/tests/photo_sharing.sql`.

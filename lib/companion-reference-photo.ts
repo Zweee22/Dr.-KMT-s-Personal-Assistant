@@ -28,7 +28,9 @@ export async function loadCompanionReferencePhoto(
       name: photo.name as string,
       description: photo.description as string | null,
       location: photo.location as string | null,
-      dataUrl: `data:${mime};base64,${bytes.toString("base64")}`,
+      storagePath: photo.storage_path as string,
+      /** Base64 of the original is built only when a caller needs it (vision input), not per view. */
+      get dataUrl() { return `data:${mime};base64,${bytes.toString("base64")}`; },
     };
   } catch { return null; }
 }

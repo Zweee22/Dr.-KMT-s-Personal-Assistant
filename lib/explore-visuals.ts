@@ -6,6 +6,8 @@ export const visualIntents = ["none", "open-app", "select-languages", "view-text
 export type VisualIntent = typeof visualIntents[number];
 export type VisualAsset = {
   id: string; category: "action" | "recognition" | "interface" | "outcome"; visualIntent?: Exclude<VisualIntent, "none">; compatibleActions?: readonly VisualAction[]; compatibleIntents?: readonly Exclude<VisualIntent, "none">[]; kind: "illustration" | "app-icon" | "screenshot" | "example-screen"; path: string;
+  /** Smaller, pixel-identical copy shown to learners (lossless WebP); `path` stays the reviewed master. */
+  displayPath?: string;
   width: number; height: number; action: VisualAction;
   application: VisualApplication | "any"; device: "iphone" | "android" | "any";
   interfaceLanguage: string | "any"; appVersion: string | null; osVersion: string | null; country: string | null;
@@ -63,11 +65,11 @@ const officialTranslateIcon: VisualAsset = {
 // Approved candidate bytes are preserved; these are generated examples, not screenshots.
 const mapsExamples: readonly VisualAsset[] = [
   { id: "maps-destination-entry-v1", category: "interface", visualIntent: "enter-destination", compatibleActions: ["search", "type", "tap"],
-    kind: "example-screen", path: "/explore-visuals/maps-destination-entry-v1.png", width: 1448, height: 1086, action: "search",
+    kind: "example-screen", path: "/explore-visuals/maps-destination-entry-v1.png", displayPath: "/explore-visuals/maps-destination-entry-v1.webp", width: 1448, height: 1086, action: "search",
     origin: "Built-in image generation from owner-provided iPhone Search bar.jpg reference; approved maps-destination-search-candidate-v2.png copied unchanged. See docs/Explore_Google_Maps_Visuals.md.",
     description: { en: "Illustrative Google Maps destination search. A large Search here field with search and microphone symbols appears above a fictional map. It does not show your location or exact app layout.", my: "Google Maps နေရာရှာဖွေခြင်း နမူနာပုံဖြစ်သည်။ နမူနာမြေပုံအပေါ်တွင် Search here အကွက်ကြီးနှင့် ရှာဖွေရန်၊ အသံဖြင့်ပြောရန် ပုံများကို ပြထားသည်။ သင့်တည်နေရာ သို့မဟုတ် အက်ပ်ပုံစံအတိအကျ မဟုတ်ပါ။" } },
   { id: "maps-route-overview-v1", category: "outcome", visualIntent: "review-route", compatibleIntents: ["get-directions", "select-travel-mode"], compatibleActions: ["none", "tap"],
-    kind: "example-screen", path: "/explore-visuals/maps-route-overview-v1.png", width: 1448, height: 1086, action: "none",
+    kind: "example-screen", path: "/explore-visuals/maps-route-overview-v1.png", displayPath: "/explore-visuals/maps-route-overview-v1.webp", width: 1448, height: 1086, action: "none",
     origin: "Built-in image generation from owner-provided iPhone Direction.jpg and Mode of travel.jpg references; approved maps-route-overview-candidate-v3.png copied unchanged. Two separate before/after states. See docs/Explore_Google_Maps_Visuals.md.",
     description: { en: "Two separate example states: first a fictional destination with Directions; after tapping Directions, travel-mode choices and a fictional route appear. These are not one simultaneous app screen, a real route, or proof that navigation has started.", my: "နမူနာအခြေအနေနှစ်ခုကို ပြထားသည်။ ပထမတွင် နမူနာနေရာနှင့် Directions ခလုတ်ကို ပြသည်။ Directions ကို နှိပ်ပြီးမှ သွားလာမှုပုံစံရွေးချယ်မှုများနှင့် နမူနာလမ်းကြောင်းကို ပြသည်။ တစ်ချိန်တည်းပေါ်သော မျက်နှာပြင်တစ်ခု မဟုတ်ပါ။ လမ်းကြောင်းအမှန် သို့မဟုတ် လမ်းညွှန်မှုစတင်ပြီးကြောင်း အတည်ပြုချက် မဟုတ်ပါ။" } },
 ].map(asset => ({ ...asset, application: "google-maps", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,

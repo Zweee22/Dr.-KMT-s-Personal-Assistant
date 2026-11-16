@@ -8,6 +8,7 @@ import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+import { serverTiming } from './helpers/server-timing.mjs';
 const settingsDeps = appSettingsDeps();
 
 function load(file, deps = {}, extra = {}) {
@@ -18,7 +19,7 @@ function load(file, deps = {}, extra = {}) {
 }
 const visuals = load('lib/explore-visuals.ts');
 const matching = load('lib/explore-visual-matching.ts', { 'server-only': {}, './explore-visuals': visuals });
-const guide = load('lib/explore.ts', { './explore-visuals': visuals });
+const guide = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'), './explore-visuals': visuals });
 const copy = load('lib/learner-copy.ts');
 const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
 const reliability = load('lib/explore-reliability.ts');
@@ -38,6 +39,20 @@ test('guide boundary rejects invalid structure, invented source IDs, executable 
   assert.ok(guide.parseGuide({ kind: 'clarification', title: 'Your phone', notice: '', question: 'Which phone are you using?', steps: [] }));
   assert.equal(guide.parseExploreRequest({ ...input, task: ' ' }), null);
   assert.equal(guide.parseExploreRequest({ ...input, task: 'a'.repeat(1001) }), null);
+});
+
+test('official help pages are cached per server for hours; failures are never cached; injected fetchers bypass the cache', async () => {
+  let calls = 0, fail = true;
+  const page = async () => { calls++; if (fail) throw new Error('offline'); return new Response('<main><h1>Get directions</h1><p>iPhone destination Directions</p></main>', { headers: { 'content-type': 'text/html' } }); };
+  const cached = load('lib/explore-sources.ts', { 'server-only': {}, './explore-reliability': reliability }, { fetch: page });
+  assert.equal((await cached.retrieveExploreSources(input, new AbortController().signal)).length, 0, 'failure');
+  fail = false;
+  const first = await cached.retrieveExploreSources(input, new AbortController().signal);
+  const second = await cached.retrieveExploreSources(input, new AbortController().signal);
+  assert.equal(first.length, 1); assert.equal(calls, 2, 'the failed fetch was retried, the successful one reused');
+  assert.equal(second[0].checkedAt, first[0].checkedAt, 'checkedAt is the real time the page was fetched');
+  await cached.retrieveExploreSources(input, new AbortController().signal, (...args) => page(...args));
+  assert.equal(calls, 3, 'an explicitly injected fetcher always fetches');
 });
 
 test('source retrieval uses fixed device-specific URLs and withholds failures or irrelevant content', async () => {
@@ -74,6 +89,7 @@ function endpoint(options = {}) {
     '@/lib/explore-reliability': reliability,
     '@/lib/explore-saved-server': { issueSavedGuide: () => ({ snapshot: { language: 'en' }, signature: 'test' }) },
     openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.rawContent ?? adaptiveFixture(options.content ?? content)) }; } }; } },
+    '@/lib/server-timing': serverTiming,
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => { events.push('auth'); return options.access ?? { ok: true, mode: 'end-user', profile: { id: 'owned', language: options.language, notes: 'PRIVATE' }, user: { id: 'learner' } }; } },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
@@ -118,7 +134,7 @@ function nodes(node) { return node && typeof node === 'object' ? [node, ...[node
 function ui({ language, replies = [result], scope } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+  const Component = load('app/assistant/explore.tsx', { './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
   const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onHelp: (...args) => help.push(args) })); };
@@ -177,7 +193,8 @@ test('cancellation and leaving Explore discard late responses and allow a fresh 
   submitSuggested(f, 'Use Google Maps');
   submitSuggested(f, 'Use Google Maps');
   assert.equal(f.requests.length, 1);
-  button(f.render(), 'Cancel').props.onClick();
+  // Cancel now lives in the progress component (elapsed time + lighter path).
+  f.render().find(node => node.type === 'generation-progress').props.onCancel();
   assert.equal(f.requests[0].options.signal.aborted, true);
   submitSuggested(f, 'Connect to Wi-Fi'); await tick();
   assert.ok(f.render().some(node => node.props.children === 'Open Maps'));
@@ -372,9 +389,8 @@ test('starting page has one question, no configuration form, and suggestions bef
   assert.ok(!tree.some(n=>['select','details'].includes(n.type)));assert.ok(!tree.some(n=>['explore-device','explore-country'].includes(n.props.id)));
   const input=tree.find(n=>n.props.id==='explore-task');assert.equal(input.props['aria-labelledby'],'howto-title');
   for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,label))<tree.indexOf(button(tree,c.show)));
-  button(tree,c.maps).props.onClick();tree=f.render();assert.equal(f.requests.length,0);
-  assert.equal(tree.find(n=>n.props.id==='explore-task').props.value,'How do I use Google Maps?');assert.equal(button(tree,c.maps).props['aria-pressed'],true);
-  tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
+  // Usability review H1: tapping a suggestion starts the lesson straight away.
+  button(tree,c.maps).props.onClick();await tick();assert.equal(f.requests.length,1);
   const body=JSON.parse(f.requests[0].options.body);assert.equal(body.device,'unknown');assert.equal(body.country,'');assert.equal(body.task,'How do I use Google Maps?');
  }
 });
@@ -557,6 +573,11 @@ test('approved Maps PNGs preserve candidate bytes, proportions, approval and loc
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.equal(bytes.readUInt32BE(16), asset.width); assert.equal(bytes.readUInt32BE(20), asset.height);
     assert.equal(asset.width * 3, asset.height * 4); assert.equal(asset.kind, 'example-screen');
+    // Learners see a lossless WebP: smaller file, same size, under the reviewed folder.
+    const display = fs.readFileSync(`public${asset.displayPath}`);
+    assert.equal(asset.displayPath, asset.path.replace(/\.png$/, '.webp'));
+    assert.equal(display.subarray(0, 4).toString(), 'RIFF'); assert.equal(display.subarray(8, 12).toString(), 'WEBP');
+    assert.ok(display.length < bytes.length * 0.75, 'display copy is meaningfully smaller');
     assert.equal(asset.application, 'google-maps'); assert.equal(asset.device, 'any');
     assert.ok(asset.reviewedBy.includes('Owner approved')); assert.ok(asset.origin.includes('candidate-v'));
     for (const language of ['English', 'Burmese']) {
@@ -905,8 +926,7 @@ test('unified Explore submits Maps suggestions and typed/voice tasks to the one 
  for(const language of ['English','Burmese']) {
   const f=ui({scope,language});await ready(f);const c=exploreCopy.getExploreCopy(language);let tree=f.render();
   assert.ok(!tree.some(n=>n.type==='button'&&String(n.props.children).includes('learn with questions')));
-  button(tree,c.maps).props.onClick();tree=f.render();assert.ok(tree.some(n=>n.props.id==='explore-task'));assert.equal(f.requests.length,0);
-  tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();assert.equal(f.requests.length,1);
+  button(tree,c.maps).props.onClick();await tick();assert.equal(f.requests.length,1);
  }
  for(const voice of [false,true]) {
   const f=ui({scope});await ready(f);let tree=f.render();const task='How do I get walking directions to a nearby library using Google Maps?';

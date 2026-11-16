@@ -48,8 +48,24 @@ export function paymentSecurityExcerpt(text: string): string | null {
   const cost = text.match(/Learn the total cost of the product[^.]*\./i)?.[0] ?? '';
   return [sellers, cost, security, records].filter(Boolean).join(' ').slice(0, 10000);
 }
+// The official help pages are a fixed list: keep successful fetches for a few hours per server
+// instance instead of downloading them before every lesson (was ~3 s per generation). Failures are
+// never cached. `checkedAt` stays the real time the page was fetched and checked.
+const SOURCE_TTL_MS = 6 * 60 * 60 * 1000;
+const sourceCache = new Map<string, { at: number; evidence: SourceEvidence }>();
+
 export async function retrieveExploreSources(input: ExploreRequest, signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<SourceEvidence[]> {
+  const useCache = typeof fetch === "function" && fetcher === fetch;
   const results = await Promise.allSettled(sourceCandidates(input).map(async resource => {
+    const cached = useCache ? sourceCache.get(resource.url) : undefined;
+    if (cached && Date.now() - cached.at < SOURCE_TTL_MS) return cached.evidence;
+    const evidence = await fetchSource(resource);
+    if (evidence && useCache) sourceCache.set(resource.url, { at: Date.now(), evidence });
+    return evidence;
+  }));
+  return results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+
+  async function fetchSource(resource: ReturnType<typeof sourceCandidates>[number]): Promise<SourceEvidence | null> {
     const response = await fetcher(resource.url, { redirect: "error", cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]), headers: { Accept: "text/html" } });
     if (!response.ok || !response.headers.get("content-type")?.includes("text/html") || !response.body) return null;
     const reader = response.body.getReader();
@@ -68,8 +84,7 @@ export async function retrieveExploreSources(input: ExploreRequest, signal: Abor
     const excerpt = resource.topic === "payments" ? paymentSecurityExcerpt(text) : text.slice(start, start + 10000);
     if (!excerpt) return null;
     return { id: resource.id, label: resource.label, url: resource.url, checkedAt: new Date().toISOString(), text: excerpt };
-  }));
-  return results.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+  }
 }
 
 // The model sees applicability, not an inferred learner device/country. No URLs

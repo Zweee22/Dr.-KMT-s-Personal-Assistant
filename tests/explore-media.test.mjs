@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';import vm from 'node:vm';import ts from 'typescript';import sharp from 'sharp';import * as crypto from 'node:crypto';
 import React from 'react';import * as jsx from 'react/jsx-runtime';import {renderToStaticMarkup} from 'react-dom/server';
 function load(file,deps={},extra={}){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText,{exports,require:n=>deps[n]??{},Buffer,structuredClone,TextEncoder,Date,Request,Response,URL,AbortSignal,...extra});return exports;}
-const visuals=load('lib/explore-visuals.ts');const guide=load('lib/explore.ts',{'./explore-visuals':visuals});
+const visuals=load('lib/explore-visuals.ts');const guide=load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'),'./explore-visuals':visuals});
 const media={key:'12345678-1234-1234-1234-123456789abc.webp',width:640,height:480,alt:'Example search field',attribution:'Original teaching image',reviewed:true};
 const limits=load('lib/companion-image-limits.ts');const images=load('lib/companion-image-server.ts',{sharp,'./companion-image-limits':limits});
 const imageServer=load('lib/explore-media-server.ts',{sharp,'node:crypto':crypto,'./companion-image-server':images});
