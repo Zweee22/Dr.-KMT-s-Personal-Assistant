@@ -10,7 +10,8 @@ function transpile(file, deps) {
 }
 
 export const instructions = transpile('lib/companion-instructions.ts', {});
-export const schema = transpile('lib/app-settings-schema.ts', { './companion-instructions': instructions, '@/lib/companion-instructions': instructions });
+export const schema = transpile('lib/app-settings-schema.ts', { './companion-instructions': instructions });
+export const aiBehavior = transpile('lib/ai-behavior.ts', { './companion-instructions': instructions });
 export const defaults = () => JSON.parse(JSON.stringify(schema.DEFAULT_APP_SETTINGS));
 
 /** Fake for '@/lib/app-settings'. `patch` deep-merges over defaults, e.g. { features: { explore: false } }. */
@@ -28,4 +29,4 @@ export function appSettingsFake(patch = {}) {
 }
 
 /** Both module ids a route or page may import. */
-export const appSettingsDeps = (patch) => ({ '@/lib/app-settings': appSettingsFake(patch), '@/lib/app-settings-schema': schema, './companion-instructions': instructions, '@/lib/companion-instructions': instructions });
+export const appSettingsDeps = (patch) => ({ '@/lib/app-settings': appSettingsFake(patch), '@/lib/app-settings-schema': schema, './companion-instructions': instructions, '@/lib/companion-instructions': instructions, '@/lib/ai-behavior': aiBehavior });

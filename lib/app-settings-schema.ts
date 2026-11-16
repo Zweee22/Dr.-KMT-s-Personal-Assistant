@@ -1,4 +1,4 @@
-import { DEFAULT_PERSONA } from "./companion-instructions";
+import { DEFAULT_HELP_PERSONA, DEFAULT_HELP_RULES, DEFAULT_PERSONA, LOCKED_RULES } from "./companion-instructions";
 
 /**
  * Runtime settings edited in /admin/settings. Shared by the server and the admin UI.
@@ -11,6 +11,29 @@ export const NOTICE_AUDIENCES = ["parents", "caregivers", "all"] as const;
 export type NoticeAudience = (typeof NOTICE_AUDIENCES)[number];
 
 export type AiRouteSettings = { model: ModelOption; maxOutputTokens: number; timeoutSeconds: number };
+
+export const READING_LEVELS = ["very-simple", "simple", "standard"] as const;
+export const ANSWER_LENGTHS = ["very-short", "short", "medium"] as const;
+export const TONES = ["warm", "encouraging", "neutral"] as const;
+export const LANGUAGE_RULES = ["profile", "match-user"] as const;
+export const KNOWLEDGE_PRIORITIES = ["caregiver-system-ai", "system-caregiver-ai"] as const;
+export type BehaviorStyle = {
+  readingLevel: (typeof READING_LEVELS)[number];
+  answerLength: (typeof ANSWER_LENGTHS)[number];
+  tone: (typeof TONES)[number];
+  emoji: boolean;
+  languageRule: (typeof LANGUAGE_RULES)[number];
+};
+export type BehaviorTopics = { focus: string; blocked: string; blockedReply: string };
+export type ChatKnowledge = {
+  profile: boolean; health: boolean; contacts: boolean; home: boolean; memories: boolean;
+  referencePhotos: boolean; learningCards: boolean; priority: (typeof KNOWLEDGE_PRIORITIES)[number];
+};
+export type HelpKnowledge = { preferredName: boolean; homeInternet: boolean };
+export type AppBehavior = {
+  chat: { coreRules: string; style: BehaviorStyle; topics: BehaviorTopics; knowledge: ChatKnowledge };
+  help: { persona: string; coreRules: string; extraGuidance: string; style: BehaviorStyle; topics: BehaviorTopics; knowledge: HelpKnowledge };
+};
 export type AppSettings = {
   features: {
     webSearch: boolean; explore: boolean; cardGames: boolean; medications: boolean; voiceInput: boolean;
@@ -28,6 +51,8 @@ export type AppSettings = {
     maxMessageChars: number;
   };
   instructions: { persona: string; extraGuidance: string };
+  /** AI behaviour & knowledge controls (chat + Explore AI Help). */
+  behavior: AppBehavior;
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -40,6 +65,22 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   },
   limits: { dailyAiMessagesPerProfile: 50, dailyTranscriptionsPerProfile: 20, dailyAiMessagesGlobal: 0, maxMessageChars: 4000 },
   instructions: { persona: DEFAULT_PERSONA, extraGuidance: "" },
+  behavior: {
+    chat: {
+      coreRules: LOCKED_RULES,
+      style: { readingLevel: "simple", answerLength: "short", tone: "warm", emoji: false, languageRule: "profile" },
+      topics: { focus: "", blocked: "", blockedReply: "" },
+      knowledge: { profile: true, health: true, contacts: true, home: true, memories: true, referencePhotos: true, learningCards: true, priority: "caregiver-system-ai" },
+    },
+    help: {
+      persona: DEFAULT_HELP_PERSONA,
+      coreRules: DEFAULT_HELP_RULES,
+      extraGuidance: "",
+      style: { readingLevel: "simple", answerLength: "short", tone: "warm", emoji: false, languageRule: "profile" },
+      topics: { focus: "", blocked: "", blockedReply: "" },
+      knowledge: { preferredName: true, homeInternet: false },
+    },
+  },
 };
 
 type Range = { min: number; max: number };
@@ -54,7 +95,7 @@ export const LIMIT_RANGES: Record<keyof AppSettings["limits"], Range> = {
   dailyAiMessagesGlobal: { min: 0, max: 50_000 },
   maxMessageChars: { min: 500, max: 8000 },
 };
-export const TEXT_LIMITS = { noticeMessage: 300, persona: 4000, extraGuidance: 4000, note: 500 } as const;
+export const TEXT_LIMITS = { noticeMessage: 300, persona: 4000, extraGuidance: 4000, note: 500, coreRules: 8000, topicList: 1000, blockedReply: 300 } as const;
 
 export type ValidationResult = { ok: true; value: AppSettings } | { ok: false; errors: string[] };
 
@@ -86,7 +127,7 @@ export function validateAppSettings(input: unknown): ValidationResult {
     if (typeof value !== "string" || !options.includes(value)) errors.push(`${path} must be one of: ${options.join(", ")}.`);
   };
 
-  const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions"]);
+  const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions", "behavior"]);
   if (root) {
     const features = object(root.features, "features", Object.keys(DEFAULT_APP_SETTINGS.features));
     if (features) for (const key of Object.keys(DEFAULT_APP_SETTINGS.features)) if (key in features) bool(features[key], `features.${key}`);
@@ -118,6 +159,52 @@ export function validateAppSettings(input: unknown): ValidationResult {
       text(instructions.persona, "instructions.persona", TEXT_LIMITS.persona);
       text(instructions.extraGuidance, "instructions.extraGuidance", TEXT_LIMITS.extraGuidance);
       if (typeof instructions.persona === "string" && !instructions.persona.trim()) errors.push("instructions.persona must not be empty.");
+    }
+
+    const style = (value: unknown, path: string) => {
+      const s = object(value, path, ["readingLevel", "answerLength", "tone", "emoji", "languageRule"]);
+      if (!s) return;
+      oneOf(s.readingLevel, `${path}.readingLevel`, READING_LEVELS);
+      oneOf(s.answerLength, `${path}.answerLength`, ANSWER_LENGTHS);
+      oneOf(s.tone, `${path}.tone`, TONES);
+      bool(s.emoji, `${path}.emoji`);
+      oneOf(s.languageRule, `${path}.languageRule`, LANGUAGE_RULES);
+    };
+    const topics = (value: unknown, path: string) => {
+      const t = object(value, path, ["focus", "blocked", "blockedReply"]);
+      if (!t) return;
+      text(t.focus, `${path}.focus`, TEXT_LIMITS.topicList);
+      text(t.blocked, `${path}.blocked`, TEXT_LIMITS.topicList);
+      text(t.blockedReply, `${path}.blockedReply`, TEXT_LIMITS.blockedReply);
+    };
+    const rules = (value: unknown, path: string) => {
+      text(value, path, TEXT_LIMITS.coreRules);
+      if (typeof value === "string" && !value.trim()) errors.push(`${path} must not be empty.`);
+    };
+    const behavior = object(root.behavior, "behavior", ["chat", "help"]);
+    if (behavior) {
+      const chat = object(behavior.chat, "behavior.chat", ["coreRules", "style", "topics", "knowledge"]);
+      if (chat) {
+        rules(chat.coreRules, "behavior.chat.coreRules");
+        style(chat.style, "behavior.chat.style");
+        topics(chat.topics, "behavior.chat.topics");
+        const k = object(chat.knowledge, "behavior.chat.knowledge", ["profile", "health", "contacts", "home", "memories", "referencePhotos", "learningCards", "priority"]);
+        if (k) {
+          for (const key of ["profile", "health", "contacts", "home", "memories", "referencePhotos", "learningCards"]) if (key in k) bool(k[key], `behavior.chat.knowledge.${key}`);
+          oneOf(k.priority, "behavior.chat.knowledge.priority", KNOWLEDGE_PRIORITIES);
+        }
+      }
+      const help = object(behavior.help, "behavior.help", ["persona", "coreRules", "extraGuidance", "style", "topics", "knowledge"]);
+      if (help) {
+        text(help.persona, "behavior.help.persona", TEXT_LIMITS.persona);
+        if (typeof help.persona === "string" && !help.persona.trim()) errors.push("behavior.help.persona must not be empty.");
+        rules(help.coreRules, "behavior.help.coreRules");
+        text(help.extraGuidance, "behavior.help.extraGuidance", TEXT_LIMITS.extraGuidance);
+        style(help.style, "behavior.help.style");
+        topics(help.topics, "behavior.help.topics");
+        const k = object(help.knowledge, "behavior.help.knowledge", ["preferredName", "homeInternet"]);
+        if (k) { bool(k.preferredName, "behavior.help.knowledge.preferredName"); bool(k.homeInternet, "behavior.help.knowledge.homeInternet"); }
+      }
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true, value: input as AppSettings };

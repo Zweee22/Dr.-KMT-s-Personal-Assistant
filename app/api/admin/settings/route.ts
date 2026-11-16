@@ -3,7 +3,7 @@ import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { invalidateAppSettings } from "@/lib/app-settings";
 import { DEFAULT_APP_SETTINGS, resolveStoredSettings, TEXT_LIMITS, validateAppSettings } from "@/lib/app-settings-schema";
 
-const MAX_BODY_BYTES = 32 * 1024;
+const MAX_BODY_BYTES = 64 * 1024;
 const HISTORY_SIZE = 30;
 const json = (body: object, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });

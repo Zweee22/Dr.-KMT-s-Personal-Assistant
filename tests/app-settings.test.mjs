@@ -162,7 +162,7 @@ test('settings API is administrator-only, same-origin, JSON-only and size-limite
   assert.equal((await adminApi({ origin: false }).post(validSave())).status, 403);
   const api = adminApi();
   assert.equal((await api.post(validSave(), { 'content-type': 'text/plain' })).status, 400);
-  assert.equal((await api.post({ ...validSave(), pad: 'x'.repeat(33 * 1024) })).status, 413);
+  assert.equal((await api.post({ ...validSave(), pad: 'x'.repeat(65 * 1024) })).status, 413);
   assert.equal((await api.post('{bad')).status, 400);
   assert.equal(api.rpcCalls.length, 0);
 });

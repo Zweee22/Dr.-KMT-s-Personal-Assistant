@@ -14,6 +14,7 @@ import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { budgetModelHistory } from "@/lib/chat-limits";
 import { getAppSettings } from "@/lib/app-settings";
 import { CAREGIVER_HELP_GUIDANCE } from "@/lib/companion-instructions";
+import { composeChatInstructions } from "@/lib/ai-behavior";
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 30_000, maxRetries: 1 });
 const HISTORY_LIMIT = 100;
@@ -370,7 +371,7 @@ export async function POST(request: Request) {
     ] = await Promise.all([
       loadProfileContext(owned.supabase, profileId),
       loadConversationHistory(owned.supabase, profileId),
-      loadReferencePhotoMetadata(owned.supabase, profileId),
+      settings.behavior.chat.knowledge.referencePhotos ? loadReferencePhotoMetadata(owned.supabase, profileId) : Promise.resolve([] as ReferencePhotoMetadata[]),
     ]);
     let profile = owned.profile;
 
@@ -394,9 +395,10 @@ export async function POST(request: Request) {
       healthcareContacts,
       emergencyContacts,
       homeServices,
-      settings.instructions,
+      composeChatInstructions(settings),
+      settings.behavior.chat.knowledge,
     );
-    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${buildCardLearningInstructions(textValue, history)}${settings.features.caregiverHelp ? `\n\n${CAREGIVER_HELP_GUIDANCE}` : ""}`;
+    const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${settings.behavior.chat.knowledge.learningCards ? buildCardLearningInstructions(textValue, history) : ""}${settings.features.caregiverHelp ? `\n\n${CAREGIVER_HELP_GUIDANCE}` : ""}`;
     const useWeb = settings.features.webSearch && needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),

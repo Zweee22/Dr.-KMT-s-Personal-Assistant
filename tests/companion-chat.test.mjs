@@ -658,3 +658,15 @@ test('chat tells the Companion about "Ask my caregiver" only while that feature 
   await off.post();
   assert.ok(!off.modelInputs[0].instructions.includes('CAREGIVER MESSAGES'));
 });
+
+test('knowledge switches keep switched-off caregiver data and photo tools out of the model input', async () => {
+  const all = fixture({ photos: true });
+  await all.post();
+  assert.ok(all.modelInputs[0].instructions.includes('MEDICAL INFORMATION'));
+  const limited = fixture({ photos: true, settings: { behavior: { chat: { knowledge: { health: false, contacts: false, home: false, memories: false, referencePhotos: false } } } } });
+  await limited.post();
+  const sent = limited.modelInputs[0];
+  for (const hidden of ['MEDICAL INFORMATION', 'EMERGENCY CONTACTS', 'INTERNET / WI-FI', 'MEMORIES AND PERSONAL CONTEXT']) assert.ok(!sent.instructions.includes(hidden), hidden);
+  assert.ok(!(sent.tools ?? []).some(tool => tool.name === 'get_reference_photo_image'), 'no photo tool');
+  assert.ok(sent.instructions.includes('COMPANION PROFILE'));
+});

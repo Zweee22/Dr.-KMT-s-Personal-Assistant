@@ -3,6 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
   AI_RANGES,
+  ANSWER_LENGTHS,
+  KNOWLEDGE_PRIORITIES,
+  LANGUAGE_RULES,
+  READING_LEVELS,
+  TONES,
+  type BehaviorStyle,
+  type BehaviorTopics,
   changedSettingPaths,
   LIMIT_RANGES,
   MODEL_OPTIONS,
@@ -11,7 +18,7 @@ import {
   validateAppSettings,
   type AppSettings,
 } from "@/lib/app-settings-schema";
-import { LOCKED_RULES } from "@/lib/companion-instructions";
+import { DEFAULT_HELP_PERSONA, DEFAULT_HELP_RULES, LOCKED_RULES } from "@/lib/companion-instructions";
 
 type HistoryItem = { version: number; note: string; createdBy: string | null; createdAt: string; restoredFrom: number | null };
 type SettingsResponse = {
@@ -28,7 +35,7 @@ const TABS: { id: Tab; label: string; prefix: string[] }[] = [
   { id: "features", label: "Features & notice", prefix: ["features", "notice"] },
   { id: "ai", label: "AI models", prefix: ["ai"] },
   { id: "limits", label: "Usage limits", prefix: ["limits"] },
-  { id: "instructions", label: "AI instructions", prefix: ["instructions"] },
+  { id: "instructions", label: "AI behaviour", prefix: ["instructions", "behavior"] },
   { id: "history", label: "History", prefix: [] },
 ];
 
@@ -88,6 +95,7 @@ export default function SettingsEditor() {
   const [fieldErrors, setFieldErrors] = useState<string[]>([]);
   const [compare, setCompare] = useState<SettingsResponse["compare"] | null>(null);
   const [reload, setReload] = useState(0);
+  const [assistant, setAssistant] = useState<"chat" | "help">("chat");
 
   useEffect(() => {
     let active = true;
@@ -279,26 +287,118 @@ export default function SettingsEditor() {
           </Card>
         )}
 
-        {tab === "instructions" && (
-          <>
-            <Card title="Persona & tone" hint="Who the Companion is and how it speaks. Used for Companion chat.">
-              <label>
-                Persona <span className="admin-counter">{draft.instructions.persona.length}/{TEXT_LIMITS.persona}</span>
-                <textarea rows={14} maxLength={TEXT_LIMITS.persona} value={draft.instructions.persona} disabled={busy}
-                  onChange={event => update(next => { next.instructions.persona = event.target.value; })} />
-              </label>
-              <label>
-                Extra guidance <span className="admin-counter">{draft.instructions.extraGuidance.length}/{TEXT_LIMITS.extraGuidance}</span>
-                <textarea rows={5} maxLength={TEXT_LIMITS.extraGuidance} value={draft.instructions.extraGuidance} disabled={busy}
-                  placeholder="Optional. Added after the persona and before the locked safety rules."
-                  onChange={event => update(next => { next.instructions.extraGuidance = event.target.value; })} />
-              </label>
-            </Card>
-            <Card title="Locked safety rules" hint="Always added last and take precedence over the text above. Changing these needs a reviewed code change.">
-              <pre className="admin-locked">{LOCKED_RULES}</pre>
-            </Card>
-          </>
-        )}
+        {tab === "instructions" && (() => {
+          const isChat = assistant === "chat";
+          const b = draft.behavior[assistant];
+          const setStyle = (key: keyof BehaviorStyle, value: string | boolean) => update(next => { (next.behavior[assistant].style as Record<string, unknown>)[key] = value; });
+          const setTopic = (key: keyof BehaviorTopics, value: string) => update(next => { next.behavior[assistant].topics[key] = value; });
+          const select = (label: string, key: keyof BehaviorStyle, options: readonly string[], names: Record<string, string>) => (
+            <label>
+              {label}
+              <select value={String(b.style[key])} disabled={busy} onChange={event => setStyle(key, event.target.value)}>
+                {options.map(option => <option key={option} value={option}>{names[option] ?? option}</option>)}
+              </select>
+            </label>
+          );
+          const persona = isChat ? draft.instructions.persona : draft.behavior.help.persona;
+          const extra = isChat ? draft.instructions.extraGuidance : draft.behavior.help.extraGuidance;
+          const originalRules = isChat ? LOCKED_RULES : DEFAULT_HELP_RULES;
+          return (
+            <>
+              <div className="admin-tabs" role="tablist" aria-label="Which AI">
+                {(["chat", "help"] as const).map(id => (
+                  <button key={id} type="button" role="tab" aria-selected={assistant === id} onClick={() => setAssistant(id)}>
+                    {id === "chat" ? "Companion chat" : "Explore AI Help"}
+                  </button>
+                ))}
+              </div>
+              <Card title="Persona & tone" hint={isChat ? "Who the Companion is and how it speaks." : "Who the lesson helper is (shown when a parent taps Still need help)."}>
+                <label>
+                  Persona <span className="admin-counter">{persona.length}/{TEXT_LIMITS.persona}</span>
+                  <textarea rows={isChat ? 12 : 4} maxLength={TEXT_LIMITS.persona} value={persona} disabled={busy}
+                    onChange={event => update(next => { if (isChat) next.instructions.persona = event.target.value; else next.behavior.help.persona = event.target.value; })} />
+                </label>
+                {!isChat && <button type="button" disabled={busy} onClick={() => update(next => { next.behavior.help.persona = DEFAULT_HELP_PERSONA; })}>Reset persona to original</button>}
+                <label>
+                  Extra guidance <span className="admin-counter">{extra.length}/{TEXT_LIMITS.extraGuidance}</span>
+                  <textarea rows={4} maxLength={TEXT_LIMITS.extraGuidance} value={extra} disabled={busy} placeholder="Optional additional instructions."
+                    onChange={event => update(next => { if (isChat) next.instructions.extraGuidance = event.target.value; else next.behavior.help.extraGuidance = event.target.value; })} />
+                </label>
+              </Card>
+              <Card title="Style" hint="Simple settings that are turned into clear instructions for the AI.">
+                <div className="admin-field-grid">
+                  {select("Reading level", "readingLevel", READING_LEVELS, { "very-simple": "Very simple", simple: "Simple", standard: "Standard" })}
+                  {select("Answer length", "answerLength", ANSWER_LENGTHS, { "very-short": "Very short", short: "Short", medium: "Medium" })}
+                  {select("Tone", "tone", TONES, { warm: "Warm", encouraging: "Encouraging", neutral: "Neutral" })}
+                  {isChat && select("Reply language", "languageRule", LANGUAGE_RULES, { profile: "Profile language", "match-user": "Same language as the person writes" })}
+                </div>
+                <div className="admin-switch-row">
+                  <div><strong>Emoji</strong><span className="admin-hint">Allow an occasional friendly emoji.</span></div>
+                  <Switch checked={b.style.emoji} label="Emoji" disabled={busy} onChange={value => setStyle("emoji", value)} />
+                </div>
+              </Card>
+              <Card title="Topics" hint="One topic per line (or separated by commas). Leave empty for no restriction.">
+                <label>Focus on <span className="admin-counter">{b.topics.focus.length}/{TEXT_LIMITS.topicList}</span>
+                  <textarea rows={3} maxLength={TEXT_LIMITS.topicList} value={b.topics.focus} disabled={busy} placeholder={"Smartphones\nMessaging apps\nOnline safety"} onChange={event => setTopic("focus", event.target.value)} /></label>
+                <label>Do not help with <span className="admin-counter">{b.topics.blocked.length}/{TEXT_LIMITS.topicList}</span>
+                  <textarea rows={3} maxLength={TEXT_LIMITS.topicList} value={b.topics.blocked} disabled={busy} placeholder={"Medication doses\nInvestment advice"} onChange={event => setTopic("blocked", event.target.value)} /></label>
+                <label>Reply for blocked topics <span className="admin-counter">{b.topics.blockedReply.length}/{TEXT_LIMITS.blockedReply}</span>
+                  <input type="text" maxLength={TEXT_LIMITS.blockedReply} value={b.topics.blockedReply} disabled={busy} placeholder="I can't help with that here. Please ask your caregiver." onChange={event => setTopic("blockedReply", event.target.value)} /></label>
+              </Card>
+              <Card title="Knowledge sources" hint={isChat ? "Choose what the Companion may use. Switched-off information is not sent to the AI at all." : "The helper always sees the lesson step. Choose what else it may use."}>
+                {isChat ? (
+                  <>
+                    {([
+                      ["profile", "Personal profile", "Birthday, gender and notes (name and language are always used)."],
+                      ["health", "Health information", "Conditions, medications, allergies and medical notes."],
+                      ["contacts", "Doctor & emergency contacts", "Family doctor, specialists, pharmacy, emergency contacts."],
+                      ["home", "Home, internet & utilities", "Address, Wi-Fi network name, providers and service phones."],
+                      ["memories", "Memories", "Personal context saved for the Companion."],
+                      ["referencePhotos", "Reference photos", "The caregiver's saved photos and their descriptions."],
+                      ["learningCards", "Learning cards (system)", "The printed card library."],
+                    ] as const).map(([key, title, hint]) => (
+                      <div key={key} className="admin-switch-row">
+                        <div><strong>{title}</strong><span className="admin-hint">{hint}</span></div>
+                        <Switch checked={draft.behavior.chat.knowledge[key]} label={title} disabled={busy} onChange={value => update(next => { next.behavior.chat.knowledge[key] = value; })} />
+                      </div>
+                    ))}
+                    <div className="admin-switch-row">
+                      <div><strong>Web search</strong><span className="admin-hint">Live search for news, weather and current events (same as the feature switch).</span></div>
+                      <Switch checked={draft.features.webSearch} label="Web search" disabled={busy} onChange={value => update(next => { next.features.webSearch = value; })} />
+                    </div>
+                    <label>
+                      When sources disagree, trust
+                      <select value={draft.behavior.chat.knowledge.priority} disabled={busy}
+                        onChange={event => update(next => { next.behavior.chat.knowledge.priority = event.target.value as typeof KNOWLEDGE_PRIORITIES[number]; })}>
+                        <option value="caregiver-system-ai">Caregiver first, then system lessons/cards, then AI knowledge</option>
+                        <option value="system-caregiver-ai">System lessons/cards first, then caregiver, then AI knowledge</option>
+                      </select>
+                    </label>
+                  </>
+                ) : (
+                  ([
+                    ["preferredName", "Preferred name", "Address the person by their preferred name."],
+                    ["homeInternet", "Home internet details", "Internet provider and Wi-Fi network name entered by the caregiver (never passwords)."],
+                  ] as const).map(([key, title, hint]) => (
+                    <div key={key} className="admin-switch-row">
+                      <div><strong>{title}</strong><span className="admin-hint">{hint}</span></div>
+                      <Switch checked={draft.behavior.help.knowledge[key]} label={title} disabled={busy} onChange={value => update(next => { next.behavior.help.knowledge[key] = value; })} />
+                    </div>
+                  ))
+                )}
+              </Card>
+              <Card title="Core safety rules" hint="Always placed last and take precedence over everything above.">
+                <p className="admin-alert" data-tone="danger">These rules protect older adults (health, privacy, passwords, honesty, money). Changes apply to every parent within about a minute. Every save is kept in History and can be restored.</p>
+                <label>
+                  Core rules <span className="admin-counter">{b.coreRules.length}/{TEXT_LIMITS.coreRules}</span>
+                  <textarea rows={16} maxLength={TEXT_LIMITS.coreRules} value={b.coreRules} disabled={busy}
+                    onChange={event => update(next => { next.behavior[assistant].coreRules = event.target.value; })} />
+                </label>
+                <button type="button" disabled={busy || b.coreRules === originalRules} onClick={() => update(next => { next.behavior[assistant].coreRules = originalRules; })}>Reset core rules to original</button>
+              </Card>
+            </>
+          );
+        })()}
 
         {tab === "history" && (
           <Card title="Version history" hint="Every save is kept. Compare an older version with the active one, then restore it as a new version.">

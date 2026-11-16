@@ -1,6 +1,10 @@
 import { constitution } from "./constitution";
 import { composeCompanionInstructions } from "./companion-instructions";
 
+/** Which caregiver-entered categories the chat may use (Admin → Settings → AI behaviour). */
+export type ContextKnowledge = { profile: boolean; health: boolean; contacts: boolean; home: boolean; memories: boolean };
+const ALL_KNOWLEDGE: ContextKnowledge = { profile: true, health: true, contacts: true, home: true, memories: true };
+
 type EndUserProfile = {
   timezone?: string | null;
   name?: string | null;
@@ -102,7 +106,8 @@ export function buildContext(
   healthcareContacts: HealthcareContactContext[] = [],
   emergencyContacts: EmergencyContactContext[] = [],
   homeServices: HomeServicesContext | null = null,
-  instructions: { persona: string; extraGuidance: string } | null = null,
+  instructions: { persona: string; extraGuidance: string } | string | null = null,
+  knowledge: ContextKnowledge = ALL_KNOWLEDGE,
 ) {
   const memoryContext = memories
     .map((memory) => `- ${memory.type || "Note"}: ${memory.content || ""}`)
@@ -150,79 +155,39 @@ export function buildContext(
     ])],
   ].filter(([, fields]) => Boolean(fields)).map(([label, fields]) => `${label}:\n${fields}`).join("\n");
 
-  return `
-${instructions ? composeCompanionInstructions(instructions.persona, instructions.extraGuidance) : constitution}
+  const block = (title: string, body: string, major = false) => {
+    const rule = major ? "================================" : "--------------------------------";
+    return `${rule}\n${title}\n${rule}\n\n${body}`;
+  };
+  const header = typeof instructions === "string"
+    ? instructions
+    : instructions ? composeCompanionInstructions(instructions.persona, instructions.extraGuidance) : constitution;
+  // Knowledge switches (Admin → Settings → AI behaviour): a switched-off category is not sent at all.
+  const profileLines = [
+    `Name: ${profile.name || ""}`,
+    `Preferred Name: ${profile.preferred_name || ""}`,
+    ...(knowledge.profile ? [`Gender: ${profile.gender || ""}`, `Date of Birth: ${profile.date_of_birth || ""}`] : []),
+    `Language: ${profile.language || ""}`,
+    ...(knowledge.profile ? [`Notes: ${profile.notes || ""}`] : []),
+  ].join("\n");
+  const sections = [
+    block("COMPANION PROFILE", profileLines, true),
+    knowledge.health && block("MEDICAL INFORMATION", medicalInformation || "No medical information is recorded."),
+    knowledge.contacts && block("FAMILY DOCTOR", familyDoctor ? formatContact(familyDoctor) : "No family doctor is recorded."),
+    knowledge.contacts && block("SPECIALISTS & CLINICS", specialists.length > 0
+      ? specialists.map((contact, index) => `Specialist ${index + 1}:\n${formatContact(contact)}`).join("\n\n")
+      : "No specialists or clinics are recorded."),
+    knowledge.contacts && block("PHARMACY", pharmacy ? formatContact(pharmacy) : "No pharmacy is recorded."),
+    knowledge.contacts && `${block("EMERGENCY CONTACTS", emergencyContacts.length > 0
+      ? emergencyContacts.map((contact, index) => `Emergency contact ${index + 1}:\n${formatEmergencyContact(contact)}`).join("\n\n")
+      : legacyEmergencyContact
+        ? "No structured emergency contacts are recorded."
+        : "No emergency contacts are recorded.")}${legacyEmergencyContact ? `\n\n${legacyEmergencyContact}` : ""}`,
+    knowledge.home && block("HOME", homeInformation || "No home information is recorded."),
+    knowledge.home && block("INTERNET / WI-FI", internetInformation || "No internet information is recorded."),
+    knowledge.home && block("UTILITIES", utilityInformation || "No utility information is recorded."),
+    knowledge.memories && block("MEMORIES AND PERSONAL CONTEXT", memoryContext || "No memories or personal context recorded yet.", true),
+  ].filter(Boolean);
 
-================================
-COMPANION PROFILE
-================================
-
-Name: ${profile.name || ""}
-Preferred Name: ${profile.preferred_name || ""}
-Gender: ${profile.gender || ""}
-Date of Birth: ${profile.date_of_birth || ""}
-Language: ${profile.language || ""}
-Notes: ${profile.notes || ""}
-
---------------------------------
-MEDICAL INFORMATION
---------------------------------
-
-${medicalInformation || "No medical information is recorded."}
-
---------------------------------
-FAMILY DOCTOR
---------------------------------
-
-${familyDoctor ? formatContact(familyDoctor) : "No family doctor is recorded."}
-
---------------------------------
-SPECIALISTS & CLINICS
---------------------------------
-
-${specialists.length > 0
-    ? specialists.map((contact, index) => `Specialist ${index + 1}:\n${formatContact(contact)}`).join("\n\n")
-    : "No specialists or clinics are recorded."}
-
---------------------------------
-PHARMACY
---------------------------------
-
-${pharmacy ? formatContact(pharmacy) : "No pharmacy is recorded."}
-
---------------------------------
-EMERGENCY CONTACTS
---------------------------------
-
-${emergencyContacts.length > 0
-    ? emergencyContacts.map((contact, index) => `Emergency contact ${index + 1}:\n${formatEmergencyContact(contact)}`).join("\n\n")
-    : legacyEmergencyContact
-      ? "No structured emergency contacts are recorded."
-      : "No emergency contacts are recorded."}
-${legacyEmergencyContact ? `\n${legacyEmergencyContact}` : ""}
-
---------------------------------
-HOME
---------------------------------
-
-${homeInformation || "No home information is recorded."}
-
---------------------------------
-INTERNET / WI-FI
---------------------------------
-
-${internetInformation || "No internet information is recorded."}
-
---------------------------------
-UTILITIES
---------------------------------
-
-${utilityInformation || "No utility information is recorded."}
-
-================================
-MEMORIES AND PERSONAL CONTEXT
-================================
-
-${memoryContext || "No memories or personal context recorded yet."}
-`;
+  return `\n${header}\n\n${sections.join("\n\n")}\n`;
 }
