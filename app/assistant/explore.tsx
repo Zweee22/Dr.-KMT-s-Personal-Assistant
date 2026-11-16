@@ -181,7 +181,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
         {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}
         <p className="explore-note">{c.voice}</p>
         <h3>{c.suggestions}</h3>
-        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} aria-pressed={task === query} onClick={() => setTask(query)}>{label}</button>)}</div>
+        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} onClick={() => void generate(query)}>{label}</button>)}</div>
         <p className="explore-note">{c.privacy}</p>
         <button className="explore-primary" type="submit" disabled={busy || !task.trim()}>{c.show}</button>
       </form>

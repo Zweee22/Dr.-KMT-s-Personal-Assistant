@@ -372,9 +372,8 @@ test('starting page has one question, no configuration form, and suggestions bef
   assert.ok(!tree.some(n=>['select','details'].includes(n.type)));assert.ok(!tree.some(n=>['explore-device','explore-country'].includes(n.props.id)));
   const input=tree.find(n=>n.props.id==='explore-task');assert.equal(input.props['aria-labelledby'],'howto-title');
   for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,label))<tree.indexOf(button(tree,c.show)));
-  button(tree,c.maps).props.onClick();tree=f.render();assert.equal(f.requests.length,0);
-  assert.equal(tree.find(n=>n.props.id==='explore-task').props.value,'How do I use Google Maps?');assert.equal(button(tree,c.maps).props['aria-pressed'],true);
-  tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
+  // Usability review H1: tapping a suggestion starts the lesson straight away.
+  button(tree,c.maps).props.onClick();await tick();assert.equal(f.requests.length,1);
   const body=JSON.parse(f.requests[0].options.body);assert.equal(body.device,'unknown');assert.equal(body.country,'');assert.equal(body.task,'How do I use Google Maps?');
  }
 });
@@ -905,8 +904,7 @@ test('unified Explore submits Maps suggestions and typed/voice tasks to the one 
  for(const language of ['English','Burmese']) {
   const f=ui({scope,language});await ready(f);const c=exploreCopy.getExploreCopy(language);let tree=f.render();
   assert.ok(!tree.some(n=>n.type==='button'&&String(n.props.children).includes('learn with questions')));
-  button(tree,c.maps).props.onClick();tree=f.render();assert.ok(tree.some(n=>n.props.id==='explore-task'));assert.equal(f.requests.length,0);
-  tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();assert.equal(f.requests.length,1);
+  button(tree,c.maps).props.onClick();await tick();assert.equal(f.requests.length,1);
  }
  for(const voice of [false,true]) {
   const f=ui({scope});await ready(f);let tree=f.render();const task='How do I get walking directions to a nearby library using Google Maps?';

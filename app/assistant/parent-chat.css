@@ -402,3 +402,6 @@
 [data-parent-chat="true"] .caregiver-messages :focus-visible,
 [data-parent-chat="true"] .ask-caregiver :focus-visible { outline: 3px solid #125ea9; outline-offset: 3px; }
 .push-toggle p:empty { display: none; }
+/* Usability review H2: keep Send/Cancel visible at the bottom of the Ask sheet on small phones. */
+[data-parent-chat="true"] .ask-caregiver-actions { position: sticky; bottom: -1.25rem; z-index: 1; margin: 0 -1.25rem; padding: .75rem 1.25rem 1.25rem; background: #fff; box-shadow: 0 -10px 14px -12px rgb(12 35 28 / 45%); }
+@media (max-width: 360px) { [data-parent-chat="true"] .ask-caregiver-actions { bottom: -1rem; margin: 0 -1rem; padding: .75rem 1rem 1rem; } }

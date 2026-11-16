@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-const ACCESS_ERROR = "We couldn't connect Care Companion. Check the PIN or ask your caregiver for help.";
+// One message for every failure on purpose (a guesser must not learn whether the profile is
+// already paired), so it names both likely causes in plain words.
+const ACCESS_ERROR = "We couldn't connect Care Companion. Please check the PIN. If the PIN is right, Care Companion may already be connected on another phone or tablet: ask your caregiver to set a new PIN.";
 
 export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
   const [pin, setPin] = useState("");
@@ -27,7 +29,7 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
         body: JSON.stringify({ pin }), cache: "no-store", credentials: "same-origin",
       });
       if (response.status === 429) {
-        setError("Please wait a little while before trying again, or ask your caregiver for help.");
+        setError("Too many tries. Please wait about 15 minutes, or ask your caregiver for help.");
       } else if (response.ok && response.headers.get("content-type")?.includes("application/json")
           && (await response.json()).ok === true) {
         setPin("");
