@@ -68,6 +68,9 @@ Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and
 - **Note:** both switches were already **on** in the shared settings (version 4, saved during localhost testing), so the feature went live for everyone on deploy.
 - **Open:** VAPID keys in Vercel (confirm via the caregiver notification button), real-iPhone acceptance (`docs/acceptance/Stage2_Help_Messages.md` rows 7–12), Burmese review.
 
+### 16 November 2026 — Usability review
+Phone/tablet/desktop walkthrough as an older adult and a caregiver: 6 high, 8 medium, 9 low findings — `docs/UX_Review_2026-11-16.md` (report with screenshots linked there). Suggested next: fix H1–H6 as a small "UX polish" release before the study.
+
 ## Open decisions (owner)
 - SMTP provider and sender domain (Stage 1)
 - Whether to keep testing on the live database or create a separate test Supabase project
