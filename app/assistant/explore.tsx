@@ -7,6 +7,7 @@ import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explo
 import ExploreVisual from "./explore-visual";
 import CaregiverStepPhoto from "./caregiver-step-photo";
 import GenerationProgress from "./generation-progress";
+import Link from "next/link";
 import ExploreNoResults from "./explore-no-results";
 import { Skeleton } from "@/app/ui/states/state-views";
 import { getLearnerCopy } from "@/lib/learner-copy";
@@ -232,7 +233,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
     </>}
     {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".explore-suggestions button")?.focus()); }} />}
     {error && <div role="alert"><p>{error}</p>{error === c.access
-      ? <a className="explore-primary" href="/companion">{c.reconnect}</a>
+      ? <Link className="explore-primary" href="/companion">{c.reconnect}</Link>
       : <button type="button" className="explore-secondary" onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")}>{c.retry}</button>}</div>}
   </section>;
 }

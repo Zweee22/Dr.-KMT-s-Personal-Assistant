@@ -496,7 +496,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           setError("Please check the conversation before sending your draft again.");
         }}>Keep text in input</button>}
       </section>}
-      {error && <div role="alert" className="mt-4 text-sm text-red-700" data-chat-error><p>{error}</p>{error.startsWith("Could not load conversation") && <button type="button" className="mt-2 rounded-lg border px-4 py-2 font-semibold" onClick={() => window.location.reload()}>Try again</button>}{error.startsWith("You were disconnected") && mode === "end-user" && <a className="mt-2 inline-block rounded-lg border px-4 py-2 font-semibold" href="/companion">Reconnect</a>}</div>}
+      {error && <div role="alert" className="mt-4 text-sm text-red-700" data-chat-error><p>{error}</p>{error.startsWith("Could not load conversation") && <button type="button" className="mt-2 rounded-lg border px-4 py-2 font-semibold" onClick={() => window.location.reload()}>Try again</button>}{error.startsWith("You were disconnected") && mode === "end-user" && <Link className="mt-2 inline-block rounded-lg border px-4 py-2 font-semibold" href="/companion">Reconnect</Link>}</div>}
 
       {mode === "end-user" && <div data-latest-control hidden={learnerView !== "chat"}>
         <button ref={latestButton} type="button" hidden aria-label="Go to latest messages" onClick={() => {
