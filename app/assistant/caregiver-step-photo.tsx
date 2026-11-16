@@ -29,7 +29,10 @@ function loadMatches(envelope: SaveEnvelope | undefined, language: string): Prom
   }).then(async response => {
     if (!response.ok) throw new Error();
     const data = await response.json() as { matches?: Match[] };
-    return Array.isArray(data.matches) ? data.matches : [];
+    const matches = Array.isArray(data.matches) ? data.matches : [];
+    // Start loading the matched photos now, so each is ready when the parent reaches its step.
+    for (const id of new Set(matches.map(match => match.photoId))) void loadPhoto(id);
+    return matches;
   }).catch(() => { matchCache.delete(key); return []; }));
 }
 function loadPhoto(id: string): Promise<Photo | null> {

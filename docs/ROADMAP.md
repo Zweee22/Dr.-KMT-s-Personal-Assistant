@@ -71,6 +71,9 @@ Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and
 ### 16 November 2026 — Usability review
 Phone/tablet/desktop walkthrough as an older adult and a caregiver: 6 high, 8 medium, 9 low findings — `docs/UX_Review_2026-11-16.md` (report with screenshots linked there). Suggested next: fix H1–H6 as a small "UX polish" release before the study.
 
+### 16 November 2026 — Lesson photos (branch `feature/lesson-photos`, not yet released)
+A caregiver's reference photos ("Use in lessons", on by default) now appear in matching Explore lesson steps, above the lesson's own image. Matching is by keywords and synonyms, with no AI. Lesson authors can add optional `photoKeywords` per step in the CMS or JSON. The admin switch is **Explore lessons: caregiver photos**. Migration G was applied, and settings version 5 turns the switch on. Acceptance record: `docs/acceptance/Stage3_Lesson_Photos.md`.
+
 ### 16 November 2026 — AI behaviour & knowledge controls (branch `feature/ai-behavior`, not yet released)
 Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: persona, extra guidance, style, topics, knowledge sources, editable core rules (owner decision) and a **Try it** preview on a fictional learner. Migration F applied. Verified live: a blocked topic returned the admin's configured reply. Details: `docs/Admin_Settings.md`.
 

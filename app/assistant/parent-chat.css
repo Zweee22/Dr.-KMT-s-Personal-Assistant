@@ -323,6 +323,7 @@
 [data-parent-chat="true"] .caregiver-step-photo .explore-visual-frame { border: 3px solid #1f6b4a; background: #fff; padding: 0; overflow: hidden; }
 [data-parent-chat="true"] .caregiver-step-photo .explore-visual-frame > img { width: 100%; height: 100%; object-fit: cover; }
 [data-parent-chat="true"] .caregiver-step-photo figcaption { display: flex; flex-direction: column; gap: .15rem; text-align: center; font-size: 1.1rem; }
+[data-parent-chat="true"] .caregiver-step-photo figcaption .explore-note { margin: 0; }
 [data-parent-chat="true"] .explore-visual-example-screen .explore-visual-frame > img, [data-parent-chat="true"] .explore-visual-screenshot .explore-visual-frame > img { width: 100%; height: 100%; }
 [data-parent-chat="true"] .explore-visual-app-icon .explore-visual-frame > img { width: 45%; height: 70%; max-width: 9rem; }
 
