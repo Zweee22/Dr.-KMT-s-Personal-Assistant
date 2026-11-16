@@ -54,3 +54,61 @@ test('behaviour settings are strictly validated', () => {
   const old = defaults(); delete old.behavior;
   assert.equal(schema.resolveStoredSettings(old).behavior.chat.knowledge.health, true, 'older saved versions get default behaviour');
 });
+
+// ---------- Try it route ----------
+import fs from 'node:fs';
+import vm from 'node:vm';
+import ts from 'typescript';
+function load(file, deps = {}, extra = {}) {
+  const exports = {};
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText,
+    { exports, require: name => { if (!(name in deps)) throw new Error(`unmocked ${name} in ${file}`); return deps[name]; }, Response, Request, URL, JSON, Number, Object, Array, Date, Intl, AbortSignal, Map, ...extra });
+  return exports;
+}
+function tryRoute({ admin = true, origin = true } = {}) {
+  const calls = [];
+  const route = load('app/api/admin/settings/try/route.ts', {
+    openai: { default: class { constructor() { this.responses = { create: async (args) => { calls.push(args); return { output_text: 'Sample reply' }; } }; } } },
+    '@/lib/explore-admin': { resolveExploreAdmin: async () => admin ? { user: { id: 'admin-1' } } : null },
+    '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => origin },
+    '@/lib/app-settings-schema': schema,
+    '@/lib/ai-behavior': aiBehavior,
+    '@/lib/companion-instructions': instructions,
+    '@/lib/buildContext': load('lib/buildContext.ts', { './constitution': load('lib/constitution.ts', { './companion-instructions': instructions }), './companion-instructions': instructions }),
+    '@/lib/companion-time': load('lib/companion-time.ts', { 'server-only': {} }),
+    '@/lib/explore-adaptive': load('lib/explore-adaptive.ts', {}),
+    '@/lib/ai-preview-sample': load('lib/ai-preview-sample.ts', { 'server-only': {} }),
+  }, { process: { env: {} } });
+  const post = body => route.POST(new Request('http://localhost/api/admin/settings/try', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }));
+  return { post, calls };
+}
+
+test('Try it is admin-only, same-origin, validates the draft and the sample question', async () => {
+  assert.equal((await tryRoute({ admin: false }).post({ settings: defaults(), assistant: 'chat', message: 'Hi' })).status, 403);
+  assert.equal((await tryRoute({ origin: false }).post({ settings: defaults(), assistant: 'chat', message: 'Hi' })).status, 403);
+  const r = tryRoute();
+  const bad = defaults(); bad.behavior.chat.style.tone = 'angry';
+  assert.equal((await r.post({ settings: bad, assistant: 'chat', message: 'Hi' })).status, 400);
+  assert.equal((await r.post({ settings: defaults(), assistant: 'admin', message: 'Hi' })).status, 400);
+  assert.equal((await r.post({ settings: defaults(), assistant: 'chat', message: '' })).status, 400);
+  assert.equal(r.calls.length, 0);
+});
+
+test('Try it runs the unsaved draft on the fictional learner only, without storing at OpenAI', async () => {
+  const r = tryRoute();
+  const draft = defaults();
+  draft.instructions.persona = 'You are Preview Persona.';
+  draft.behavior.chat.knowledge.health = false;
+  const response = await r.post({ settings: draft, assistant: 'chat', message: 'How do I make a video call?' });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.reply, 'Sample reply');
+  const call = r.calls[0];
+  assert.equal(call.store, false);
+  assert.ok(call.instructions.includes('You are Preview Persona.') && call.instructions.includes('Daw Sample'));
+  assert.ok(!call.instructions.includes('MEDICAL INFORMATION'), 'switched-off health is not sent');
+  assert.equal(body.instructions, call.instructions, 'admin sees exactly what was sent');
+  const help = tryRoute(); const h = defaults(); h.behavior.help.knowledge.homeInternet = true;
+  await help.post({ settings: h, assistant: 'help', message: 'Where is my router?' });
+  assert.equal(JSON.parse(help.calls[0].input).homeInternet.wifiNetworkName, 'SampleHome-5G');
+});

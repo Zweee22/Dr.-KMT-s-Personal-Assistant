@@ -19,6 +19,7 @@ import {
   type AppSettings,
 } from "@/lib/app-settings-schema";
 import { DEFAULT_HELP_PERSONA, DEFAULT_HELP_RULES, LOCKED_RULES } from "@/lib/companion-instructions";
+import TryIt from "./try-it";
 
 type HistoryItem = { version: number; note: string; createdBy: string | null; createdAt: string; restoredFrom: number | null };
 type SettingsResponse = {
@@ -396,6 +397,7 @@ export default function SettingsEditor() {
                 </label>
                 <button type="button" disabled={busy || b.coreRules === originalRules} onClick={() => update(next => { next.behavior[assistant].coreRules = originalRules; })}>Reset core rules to original</button>
               </Card>
+              <TryIt settings={draft} assistant={assistant} />
             </>
           );
         })()}
