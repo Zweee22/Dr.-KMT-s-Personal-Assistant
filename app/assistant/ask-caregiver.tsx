@@ -75,8 +75,8 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
 
-  // The sheet is rendered (portal) into the parent app's main element — where the learner styles
-  // apply — so it stays visible even when the button sits inside a dialog that closes at once.
+  // The sheet is rendered (portal) into the lesson section, where the learner button styles apply,
+  // so it stays visible even when the button sits inside a dialog that closes at the same moment.
   useEffect(() => {
     if (isOpen && dialog.current && !dialog.current.open) {
       dialog.current.showModal();
@@ -161,7 +161,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
             </div>
           </form>
         )}
-      </dialog>, document.querySelector('[data-parent-chat="true"]') ?? document.body)}
+      </dialog>, document.querySelector('[data-parent-chat="true"] .explore-guide') ?? document.querySelector('[data-parent-chat="true"]') ?? document.body)}
     </>
   );
 }
