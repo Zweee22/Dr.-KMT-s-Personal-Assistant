@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import PushToggle from "@/app/push-toggle";
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
 type Thread = {
@@ -29,6 +30,21 @@ const COPY = {
   },
 } as const;
 type Lang = keyof typeof COPY;
+
+export const PARENT_PUSH_TEXT = {
+  en: {
+    enable: "Notify me when my caregiver replies", disable: "Turn off reply notifications", on: "Notifications are on for this phone.",
+    working: "Turning on…", denied: "Notifications are not allowed. You can still check “Messages from my caregiver”.",
+    unsupported: "This phone or browser cannot show notifications.", installFirst: "First add Care Companion to your Home Screen, open it from there, then try again.",
+    failed: "Could not change notifications. Please try again.",
+  },
+  my: {
+    enable: "စောင့်ရှောက်သူ ပြန်စာပို့လျှင် အသိပေးပါ", disable: "ပြန်စာ အသိပေးချက် ပိတ်ရန်", on: "ဤဖုန်းတွင် အသိပေးချက်များ ဖွင့်ထားပါသည်။",
+    working: "ဖွင့်နေသည်…", denied: "အသိပေးချက်ကို ခွင့်မပြုထားပါ။ “စောင့်ရှောက်သူ၏ စာများ” တွင် ဆက်ကြည့်နိုင်ပါသည်။",
+    unsupported: "ဤဖုန်း သို့မဟုတ် ဘရောက်ဇာတွင် အသိပေးချက် မပြနိုင်ပါ။", installFirst: "Care Companion ကို Home Screen တွင် အရင်ထည့်ပြီး ထိုနေရာမှဖွင့်၍ ထပ်ကြိုးစားပါ။",
+    failed: "အသိပေးချက်ကို မပြောင်းနိုင်ပါ။ ထပ်ကြိုးစားပါ။",
+  },
+} as const;
 
 /** Home-screen tile with an unread badge. Polls only while mounted. */
 export function CaregiverMessagesTile({ language, onOpen }: { language: Lang; onOpen: () => void }) {
@@ -157,6 +173,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
   return (
     <section className="caregiver-messages" aria-labelledby="caregiver-messages-title">
       <h2 id="caregiver-messages-title" tabIndex={-1}>{t.title}</h2>
+      <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} />
       {error && <p role="alert">{t.error}</p>}
       {threads.length === 0 ? <p>{t.empty}</p> : (
         <ul className="caregiver-thread-list">

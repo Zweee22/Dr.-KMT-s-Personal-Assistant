@@ -1,6 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import PushToggle from "@/app/push-toggle";
+
+const CAREGIVER_PUSH_TEXT = {
+  enable: "Turn on notifications on this device", disable: "Turn off notifications on this device", on: "You will get a notification for new help requests.",
+  working: "Turning on…", denied: "Notifications are blocked for this site in your browser settings.",
+  unsupported: "This browser cannot show notifications.", installFirst: "On iPhone: tap Share → Add to Home Screen, open the dashboard from the Home Screen, then turn notifications on.",
+  failed: "Could not change notifications. Please try again.",
+};
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
 type Thread = {
@@ -169,6 +177,7 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
     <section className="mt-5 rounded-xl border p-5" aria-labelledby="help-list-title">
       <h3 id="help-list-title" className="text-lg font-semibold">Help requests from {personName}</h3>
       <p className="mt-1 text-sm text-gray-600">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</p>
+      <PushToggle scope="/dashboard/" script="/dashboard/sw.js" text={CAREGIVER_PUSH_TEXT} className="mt-3 text-sm" />
       {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       {ordered.length === 0 ? <p className="mt-4 text-gray-600">No help requests yet.</p> : (
         <ul className="mt-4 flex flex-col gap-2">

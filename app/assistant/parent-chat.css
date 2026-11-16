@@ -393,3 +393,5 @@
 .caregiver-unread { color: #8a4b00; font-weight: 700; }
 .caregiver-bubble { background: #e9f5ef; border: 1px solid #b7dcc8; }
 .caregiver-bubble .adaptive-speaker { position: static; width: auto; height: auto; clip-path: none; font-weight: 700; color: #1d5b45; }
+.push-toggle { display: flex; flex-direction: column; gap: .4rem; }
+.push-toggle button { min-height: 3rem; padding: .6rem 1rem; font: inherit; font-weight: 600; color: #1d4f3e; background: #eef6f2; border: 1px solid #8fb5a5; border-radius: .8rem; }

@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import type { SaveEnvelope } from "@/lib/explore-saved";
+import PushToggle from "@/app/push-toggle";
+import { PARENT_PUSH_TEXT } from "./caregiver-messages";
 
 /** Burmese strings are a first draft for review (Stage 2 M3). */
 const COPY = {
@@ -121,6 +123,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
             <h3 id="ask-caregiver-title">{t.sentTitle}</h3>
             <p role="status">{t.sent}</p>
             <p className="explore-safety">{t.emergency}</p>
+            <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} />
             <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={close}>{t.close}</button></div>
           </>
         ) : (
