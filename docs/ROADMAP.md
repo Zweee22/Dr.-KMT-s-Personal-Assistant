@@ -71,6 +71,11 @@ Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and
 ### 16 November 2026 — Usability review
 Phone/tablet/desktop walkthrough as an older adult and a caregiver: 6 high, 8 medium, 9 low findings — `docs/UX_Review_2026-11-16.md` (report with screenshots linked there). Suggested next: fix H1–H6 as a small "UX polish" release before the study.
 
+### 16 November 2026 — AI behaviour & knowledge controls (branch `feature/ai-behavior`, not yet released)
+Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: persona, extra guidance, style, topics, knowledge sources, editable core rules (owner decision) and a **Try it** preview on a fictional learner. Migration F applied. Verified live: a blocked topic returned the admin's configured reply. Details: `docs/Admin_Settings.md`.
+
+**Next (requested):** caregiver reference photos inside Explore lesson steps, falling back to the lesson's own (admin) image — part of Stage 3. The content developer imports lessons via the CMS JSON import, so lesson steps should be able to carry matching keywords without breaking existing JSON.
+
 ## Open decisions (owner)
 - SMTP provider and sender domain (Stage 1)
 - Whether to keep testing on the live database or create a separate test Supabase project
