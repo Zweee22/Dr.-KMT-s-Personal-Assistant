@@ -104,9 +104,9 @@ export default function PushToggle({ scope, script, text, className = "" }: { sc
   return (
     <div className={`push-toggle ${className}`} data-push-toggle>
       {state === "on"
-        ? <button type="button" onClick={() => void disable()}>{text.disable}</button>
-        : <button type="button" disabled={state === "working"} onClick={() => void enable()}>{state === "working" ? text.working : text.enable}</button>}
-      {message && <p role="status">{message}</p>}
+        ? <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" onClick={() => void disable()}>{text.disable}</button>
+        : <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" disabled={state === "working"} onClick={() => void enable()}>{state === "working" ? text.working : text.enable}</button>}
+      <p role="status" aria-live="polite">{message}</p>
     </div>
   );
 }

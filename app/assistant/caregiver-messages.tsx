@@ -162,7 +162,8 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
         {thread.messages.at(-1)?.from === "parent" && <p className="explore-note">{t.waiting}</p>}
         <form onSubmit={event => { event.preventDefault(); void reply(); }}>
           <label htmlFor="caregiver-reply">{t.reply}</label>
-          <textarea id="caregiver-reply" rows={3} maxLength={1000} value={text} disabled={sending} onChange={event => setText(event.target.value)} />
+          <textarea id="caregiver-reply" rows={3} maxLength={1000} value={text} disabled={sending} aria-describedby="caregiver-reply-privacy" onChange={event => setText(event.target.value)} />
+          <p className="adaptive-privacy" id="caregiver-reply-privacy">{language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."}</p>
           {failed && <p role="alert">{t.failed}</p>}
           <button type="submit" className="explore-primary" disabled={sending || !text.trim()}>{sending ? t.sending : t.send}</button>
         </form>

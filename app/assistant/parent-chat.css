@@ -395,3 +395,10 @@
 .caregiver-bubble .adaptive-speaker { position: static; width: auto; height: auto; clip-path: none; font-weight: 700; color: #1d5b45; }
 .push-toggle { display: flex; flex-direction: column; gap: .4rem; }
 .push-toggle button { min-height: 3rem; padding: .6rem 1rem; font: inherit; font-weight: 600; color: #1d4f3e; background: #eef6f2; border: 1px solid #8fb5a5; border-radius: .8rem; }
+/* Large, clearly focusable targets for the Stage 2 controls (older adults, 200 % text). */
+[data-parent-chat="true"] .ask-caregiver button,
+[data-parent-chat="true"] .caregiver-messages button,
+[data-parent-chat="true"] .push-toggle button { min-height: 48px; }
+[data-parent-chat="true"] .caregiver-messages :focus-visible,
+[data-parent-chat="true"] .ask-caregiver :focus-visible { outline: 3px solid #125ea9; outline-offset: 3px; }
+.push-toggle p:empty { display: none; }

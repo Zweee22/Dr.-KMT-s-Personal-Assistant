@@ -20,7 +20,7 @@ The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Compa
 | 0 | Baseline | **In progress** (DB access via Session pooler works; Vercel SHA `6592abb` live; backup location + Auth settings snapshot still open) | We know what's deployed, what's in the database and where the backup is |
 | 1 | Email, passwords & account lifecycle | **In progress** — forgot/change password **deployed 14 Nov** (`6592abb`); custom SMTP + lifecycle matrix pending | Real emails delivered; signup → confirm → approve, forgot/change password and blocked states all pass end to end |
 | 1.5 | Engineering foundation & hardening (from `docs/TAKEOVER_REVIEW.md`) | **In progress** — P0 fixes **deployed 14 Nov**; CI, formatter, README/.env.example, logging pending | P0 privacy/cost/security fixes shipped; CI gate on every PR; formatter, README/.env.example, logging in place |
-| 2 | Parent → caregiver help messages | Not started | Durable two-way messages with exact lesson checkpoint context, isolated per household |
+| 2 | Parent → caregiver help messages | **Built** (M1–M3 on `feature/caregiver-help`; migrations C + D live; localhost accepted; Release 2 + iPhone tests pending) | Durable two-way messages with exact lesson checkpoint context, isolated per household |
 | 3 | Personalized Explore | Not started | Lessons use only the right household's authorized data; global lessons stay free of personal data |
 | 4 | Yes/No intent question before lesson selection | Not started | Ambiguous requests are clarified first; curated lessons chosen before AI fallback |
 | 5 | Study release | Not started | Device/language/accessibility matrix passes; backup/restore and retention agreed |

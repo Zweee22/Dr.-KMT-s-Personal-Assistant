@@ -78,7 +78,10 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
   // The sheet is rendered (portal) into the parent app's main element — where the learner styles
   // apply — so it stays visible even when the button sits inside a dialog that closes at once.
   useEffect(() => {
-    if (isOpen && dialog.current && !dialog.current.open) dialog.current.showModal();
+    if (isOpen && dialog.current && !dialog.current.open) {
+      dialog.current.showModal();
+      dialog.current.querySelector<HTMLTextAreaElement>("#ask-caregiver-text")?.focus();
+    }
   }, [isOpen]);
 
   function open() {
@@ -147,10 +150,10 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
               </ul>
             </div>
             <label htmlFor="ask-caregiver-text">{t.label}</label>
-            <textarea id="ask-caregiver-text" rows={4} maxLength={1000} placeholder={t.placeholder} value={text}
+            <textarea id="ask-caregiver-text" rows={4} maxLength={1000} placeholder={t.placeholder} value={text} aria-describedby="ask-caregiver-privacy ask-caregiver-emergency"
               disabled={status === "sending"} onChange={event => setText(event.target.value)} />
-            <p className="adaptive-privacy">{t.privacy}</p>
-            <p className="explore-safety">{t.emergency}</p>
+            <p className="adaptive-privacy" id="ask-caregiver-privacy">{t.privacy}</p>
+            <p className="explore-safety" id="ask-caregiver-emergency">{t.emergency}</p>
             {error && <p role="alert">{error}</p>}
             <div className="adaptive-popup-actions">
               <button type="submit" className="explore-primary" disabled={status === "sending" || !text.trim()}>{status === "sending" ? t.sending : t.send}</button>
