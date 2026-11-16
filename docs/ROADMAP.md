@@ -77,7 +77,13 @@ A caregiver's reference photos ("Use in lessons", on by default) now appear in m
 ### 16 November 2026 — AI behaviour & knowledge controls (branch `feature/ai-behavior`, not yet released)
 Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: persona, extra guidance, style, topics, knowledge sources, editable core rules (owner decision) and a **Try it** preview on a fictional learner. Migration F applied. Verified live: a blocked topic returned the admin's configured reply. Details: `docs/Admin_Settings.md`.
 
-**Next (requested):** caregiver reference photos inside Explore lesson steps, falling back to the lesson's own (admin) image — part of Stage 3. The content developer imports lessons via the CMS JSON import, so lesson steps should be able to carry matching keywords without breaking existing JSON.
+**Owner decisions, 16 November 2026 (first-impression and access):**
+- **Remove the Vercel login gate on Production.** Today people need a Vercel account before they reach our sign-up. This is a Vercel dashboard switch (Deployment Protection) that the team owner flips; no code. **Prerequisite:** custom SMTP (Stage 1). Supabase's built-in email sends only a few messages per hour, so sign-up confirmations and password resets would fail.
+- **Caregiver sign-in stays email + password**, our app only.
+- **Keep admin approval** for new caregivers. Show a clear "waiting for approval" message and email them when approved.
+- **Reference-photo settings for caregivers (up to two people each):**
+  - Share one photo with both people (Father / Mother / Both), so the same photo isn't uploaded twice.
+  - A per-person switch for "show my photos in this person's lessons".
 
 ## Open decisions (owner)
 - SMTP provider and sender domain (Stage 1)
