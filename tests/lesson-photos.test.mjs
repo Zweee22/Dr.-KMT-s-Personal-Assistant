@@ -59,9 +59,10 @@ const rows = [
   { id: HIDDEN_ID, user_id: PROFILE, name: 'Bedroom router', description: null, location: null, created_at: '2026-11-15', use_in_lessons: false },
   { id: 'aaaaaaaa-0000-4000-8000-000000000003', user_id: OTHER, name: 'Other router', description: null, location: null, created_at: '2026-11-16', use_in_lessons: true },
 ];
-function routeWorld({ feature = true, origin = true, mode = 'end-user', profile = PROFILE } = {}) {
+function routeWorld({ feature = true, origin = true, mode = 'end-user', profile = PROFILE, personSwitch = true } = {}) {
   const supabase = {
     from(table) {
+      if (table === 'profiles') { const c = { select() { return c; }, eq() { return c; }, maybeSingle: async () => ({ data: { lesson_photos: personSwitch }, error: null }) }; return c; }
       assert.equal(table, 'reference_photos');
       const filters = [];
       const chain = {
@@ -130,4 +131,13 @@ test('the photo route serves only a ticked photo of this profile, display-sized 
   assert.deepEqual(w.loaded, [PHOTO_ID], 'storage is never read for refused photos');
   assert.equal((await get(routeWorld({ mode: 'caregiver' }).photo, PHOTO_ID)).status, 404);
   assert.equal((await (await get(routeWorld({ feature: false }).photo, PHOTO_ID)).json()).code, 'feature_disabled');
+});
+
+test("the caregiver's per-person switch keeps photos out of that person's lessons", async () => {
+  const off = routeWorld({ personSwitch: false });
+  const response = await off.matches.POST(post({ envelope: { snapshot, signature: 'valid' } }));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).matches.length, 0);
+  assert.equal((await get(off.photo, PHOTO_ID)).status, 404);
+  assert.deepEqual(off.loaded, [], 'storage is never read when the switch is off');
 });

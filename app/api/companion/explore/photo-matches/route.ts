@@ -38,6 +38,11 @@ export async function POST(request: Request) {
       }));
     }
 
+    // The caregiver's per-person switch (Migration H): photos stay out of this person's lessons.
+    const person = await access.supabase.from("profiles").select("lesson_photos").eq("id", access.profile.id).maybeSingle();
+    if (person.error || !person.data) return json({ code: "unavailable" }, 503);
+    if (person.data.lesson_photos === false) return json({ matches: [] });
+
     const photos = await access.supabase.from("reference_photos")
       .select("id, name, description, location, created_at")
       .eq("user_id", access.profile.id).eq("use_in_lessons", true).limit(20);

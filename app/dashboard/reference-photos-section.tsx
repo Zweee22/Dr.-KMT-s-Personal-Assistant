@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import LessonPhotosSwitch from "./lesson-photos-switch";
 
 const BUCKET = "care-companion-reference-photos";
 const MAX_PHOTOS = 10;
@@ -80,9 +81,11 @@ function Field({
 export default function ReferencePhotosSection({
   caregiverId,
   profileId,
+  profileName = "this person",
 }: {
   caregiverId: string;
   profileId: string;
+  profileName?: string;
 }) {
   const supabase = createBrowserSupabaseClient();
   const [photos, setPhotos] = useState<ReferencePhoto[]>([]);
@@ -437,6 +440,8 @@ export default function ReferencePhotosSection({
           </button>
         )}
       </div>
+
+      <LessonPhotosSwitch caregiverId={caregiverId} profileId={profileId} name={profileName} />
 
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="mt-4 text-sm text-green-800">{notice}</p>}

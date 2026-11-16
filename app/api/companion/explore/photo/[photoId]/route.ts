@@ -15,6 +15,8 @@ export async function GET(_request: Request, context: { params: Promise<{ photoI
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(photoId)) return unavailable();
     const access = await resolveCompanionAccess();
     if (!access.ok || access.mode !== "end-user") return unavailable();
+    const person = await access.supabase.from("profiles").select("lesson_photos").eq("id", access.profile.id).maybeSingle();
+    if (person.error || person.data?.lesson_photos !== true) return unavailable();
     const allowed = await access.supabase.from("reference_photos").select("id")
       .eq("id", photoId).eq("user_id", access.profile.id).eq("use_in_lessons", true).maybeSingle();
     if (allowed.error || !allowed.data) return unavailable();

@@ -493,6 +493,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                   key={selectedProfile.id}
                   caregiverId={caregiverId}
                   profileId={selectedProfile.id}
+                  profileName={selectedProfile.preferred_name || selectedProfile.name}
                 />
               ) : (
                 <CompanionAccessSection
