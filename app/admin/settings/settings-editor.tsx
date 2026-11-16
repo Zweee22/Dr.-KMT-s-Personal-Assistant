@@ -38,6 +38,8 @@ const FEATURES: { key: keyof AppSettings["features"]; title: string; hint: strin
   { key: "cardGames", title: "Card learning games", hint: "The cards and games tile on the parent home screen." },
   { key: "medications", title: "Medications for parents", hint: "Parents' medication list and taken/not-taken reports. Caregiver tools are unaffected." },
   { key: "voiceInput", title: "Voice input", hint: "Speak-to-type for parents. Uses the daily transcription limit." },
+  { key: "caregiverHelp", title: "Ask my caregiver", hint: "Parents can send their caregiver a help request from a lesson step; caregivers reply from the dashboard." },
+  { key: "pushNotifications", title: "Push notifications", hint: "Phone/browser notifications for new help requests and replies (devices must opt in)." },
 ];
 const AI_ROUTES: { key: keyof AppSettings["ai"]; title: string; hint: string }[] = [
   { key: "chat", title: "Companion chat", hint: "Everyday conversation with parents and caregivers." },

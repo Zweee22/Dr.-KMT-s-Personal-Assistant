@@ -21,6 +21,6 @@ export default async function DashboardPage() {
   }
 
   const administrator=await resolveExploreAdmin();
-  const { notice } = toPublicSettings(await getAppSettings(), "caregivers");
-  return <DashboardClient caregiverId={caregiverId} administrator={!!administrator} notice={notice.enabled ? notice.message : ""} />;
+  const { notice, features } = toPublicSettings(await getAppSettings(), "caregivers");
+  return <DashboardClient caregiverId={caregiverId} administrator={!!administrator} notice={notice.enabled ? notice.message : ""} caregiverHelp={features.caregiverHelp} />;
 }

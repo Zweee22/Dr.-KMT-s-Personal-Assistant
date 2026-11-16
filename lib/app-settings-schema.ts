@@ -12,7 +12,13 @@ export type NoticeAudience = (typeof NOTICE_AUDIENCES)[number];
 
 export type AiRouteSettings = { model: ModelOption; maxOutputTokens: number; timeoutSeconds: number };
 export type AppSettings = {
-  features: { webSearch: boolean; explore: boolean; cardGames: boolean; medications: boolean; voiceInput: boolean };
+  features: {
+    webSearch: boolean; explore: boolean; cardGames: boolean; medications: boolean; voiceInput: boolean;
+    /** Stage 2: parents can ask their caregiver for help from a lesson step. */
+    caregiverHelp: boolean;
+    /** Stage 2: phone/browser push notifications for help messages. */
+    pushNotifications: boolean;
+  };
   notice: { enabled: boolean; message: string; audience: NoticeAudience };
   ai: { chat: AiRouteSettings; explore: AiRouteSettings; help: AiRouteSettings };
   limits: {
@@ -25,7 +31,7 @@ export type AppSettings = {
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true },
+  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false },
   notice: { enabled: false, message: "", audience: "all" },
   ai: {
     chat: { model: "gpt-4.1", maxOutputTokens: 800, timeoutSeconds: 90 },
@@ -82,7 +88,7 @@ export function validateAppSettings(input: unknown): ValidationResult {
 
   const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions"]);
   if (root) {
-    const features = object(root.features, "features", ["webSearch", "explore", "cardGames", "medications", "voiceInput"]);
+    const features = object(root.features, "features", Object.keys(DEFAULT_APP_SETTINGS.features));
     if (features) for (const key of Object.keys(DEFAULT_APP_SETTINGS.features)) if (key in features) bool(features[key], `features.${key}`);
 
     const notice = object(root.notice, "notice", ["enabled", "message", "audience"]);
