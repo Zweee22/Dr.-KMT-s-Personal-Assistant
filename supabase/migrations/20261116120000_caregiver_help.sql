@@ -232,7 +232,10 @@ CREATE OR REPLACE FUNCTION private.app_settings_valid(s jsonb) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = '' AS $$
   SELECT COALESCE(
     private.settings_keys_exact(s, ARRAY['features','notice','ai','limits','instructions'])
-    AND private.settings_keys_exact(s -> 'features', ARRAY['webSearch','explore','cardGames','medications','voiceInput','caregiverHelp','pushNotifications'])
+    -- Accept the new switches, and (for compatibility with the previously deployed admin page)
+    -- also documents saved without them; the app fills missing switches with their defaults.
+    AND (private.settings_keys_exact(s -> 'features', ARRAY['webSearch','explore','cardGames','medications','voiceInput','caregiverHelp','pushNotifications'])
+         OR private.settings_keys_exact(s -> 'features', ARRAY['webSearch','explore','cardGames','medications','voiceInput']))
     AND (SELECT pg_catalog.bool_and(pg_catalog.jsonb_typeof(value) = 'boolean') FROM pg_catalog.jsonb_each(s -> 'features'))
     AND private.settings_keys_exact(s -> 'notice', ARRAY['enabled','message','audience'])
     AND pg_catalog.jsonb_typeof(s #> '{notice,enabled}') = 'boolean'
