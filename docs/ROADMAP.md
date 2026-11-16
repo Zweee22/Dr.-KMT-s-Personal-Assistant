@@ -71,6 +71,13 @@ Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and
 ### 16 November 2026 — Usability review
 Phone/tablet/desktop walkthrough as an older adult and a caregiver: 6 high, 8 medium, 9 low findings — `docs/UX_Review_2026-11-16.md` (report with screenshots linked there). Suggested next: fix H1–H6 as a small "UX polish" release before the study.
 
+### 17 November 2026 — Caregiver photo settings (branch `feature/photo-sharing`, not yet released)
+Caregivers can now:
+- Share a reference photo with both of their people (linked copies, kept in sync).
+- Turn photos off for one person's lessons.
+
+Migration H was applied. Verified in the browser with a dedicated test caregiver. Acceptance record: `docs/acceptance/Stage3_Lesson_Photos.md`.
+
 ### 16 November 2026 — Lesson photos (branch `feature/lesson-photos`, not yet released)
 A caregiver's reference photos ("Use in lessons", on by default) now appear in matching Explore lesson steps, above the lesson's own image. Matching is by keywords and synonyms, with no AI. Lesson authors can add optional `photoKeywords` per step in the CMS or JSON. The admin switch is **Explore lessons: caregiver photos**. Migration G was applied, and settings version 5 turns the switch on. Acceptance record: `docs/acceptance/Stage3_Lesson_Photos.md`.
 

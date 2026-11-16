@@ -34,3 +34,30 @@ Date: 16 November 2026 · Branch `feature/lesson-photos` (not yet released) · D
 - Production ignores the new switch until this code is released (it only keeps setting keys it knows).
 - Matching is generous for Wi-Fi lessons (the router shows on most Wi-Fi steps). Lesson authors can narrow this with `photoKeywords`.
 - Burmese strings are listed in `docs/Stage2_Burmese_Review.md`.
+
+## Caregiver photo settings: sharing and the per-person switch (17 November 2026)
+
+Branch `feature/photo-sharing`. Migration H applied (record in `docs/Admin_Settings.md`).
+
+### Automated
+- 409/409 tests.
+- Sharing helpers (`tests/photo-sharing.test.mjs`):
+  - A link makes a copy in the other person's folder.
+  - A failed copy or a full photo limit leaves nothing behind.
+  - The lessons toggle and a replaced image reach every copy.
+  - Removing one copy keeps the other and unshares it.
+  - A failed refresh restores the old image path.
+- Parent routes: with the person's switch off, they return no matches and a 404 for the photo, and storage is never read.
+
+### Browser walkthrough
+Headless WebKit at iPhone size. A dedicated, approved test caregiver `+photoshare-test` with two people, "TEST – Father" and "TEST – Mother".
+1. Added "TEST – Living room router" for Father with **Both** selected. The database shows two linked copies, each in its own person's folder, each with its image. The "Also show for" box is ticked on both sides.
+2. Mother's parent device, Wi-Fi lesson: the shared photo appears on the Wi-Fi steps.
+3. Turned Mother's **Show these photos in her lessons** switch off. Her lesson returns no matches and shows no photo.
+4. Father unticked **Use in lessons**. Both copies changed.
+5. Father unticked **Also show for Mother**. Mother's copy and its image were removed; Father's photo is no longer shared.
+6. Re-shared, then removed the photo on Mother's side. The confirm message says Father keeps his copy, and he does.
+7. Cleanup: removed the photos through the UI, deleted both TEST people in one guarded transaction, and deleted Mother's anonymous parent login. The test caregiver account is kept, with no people, for future checks.
+
+### Notes
+- On a fresh parent session, the match request and the first photo can arrive after the first steps. This is tracked in the next performance pass.
