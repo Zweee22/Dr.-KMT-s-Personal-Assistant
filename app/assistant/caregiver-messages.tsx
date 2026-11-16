@@ -14,6 +14,7 @@ type Thread = {
 const COPY = {
   en: {
     tile: "Messages from my caregiver", tileDetail: "Replies to your help requests.", newReplies: "new",
+    banner: "You have a new message from your caregiver", bannerMany: "new messages from your caregiver", open: "Open",
     title: "Messages from my caregiver", empty: "No messages yet. In a lesson, tap “Ask my caregiver” to send one.",
     loading: "Loading messages…", error: "Messages could not be loaded. Please try again.", retry: "Try again",
     back: "All messages", step: "Step", of: "of", you: "You", caregiver: "Your caregiver", resolved: "Finished",
@@ -22,6 +23,7 @@ const COPY = {
   },
   my: {
     tile: "စောင့်ရှောက်သူ၏ စာများ", tileDetail: "သင့်အကူအညီတောင်းချက်များအတွက် အဖြေများ။", newReplies: "အသစ်",
+    banner: "စောင့်ရှောက်သူထံမှ စာအသစ် ရောက်နေပါသည်", bannerMany: "စောင့်ရှောက်သူထံမှ စာအသစ်များ", open: "ဖွင့်မယ်",
     title: "စောင့်ရှောက်သူ၏ စာများ", empty: "စာ မရှိသေးပါ။ သင်ခန်းစာထဲတွင် “စောင့်ရှောက်သူကို မေးမယ်” ကို နှိပ်ပြီး ပို့နိုင်ပါသည်။",
     loading: "စာများ ဖွင့်နေသည်…", error: "စာများကို မဖွင့်နိုင်ပါ။ ထပ်ကြိုးစားပါ။", retry: "ထပ်ကြိုးစားမယ်",
     back: "စာအားလုံး", step: "အဆင့်", of: "/", you: "သင်", caregiver: "စောင့်ရှောက်သူ", resolved: "ပြီးဆုံးပြီ",
@@ -46,8 +48,12 @@ export const PARENT_PUSH_TEXT = {
   },
 } as const;
 
-/** Home-screen tile with an unread badge. Polls only while mounted. */
-export function CaregiverMessagesTile({ language, onOpen }: { language: Lang; onOpen: () => void }) {
+/**
+ * Home-screen entry with an unread badge. Polls only while mounted.
+ * variant "tile": always shown in the tile list. variant "banner": shown at the top of home only
+ * while there are unread replies, so a reply is never hidden below the fold on small phones.
+ */
+export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { language: Lang; onOpen: () => void; variant?: "tile" | "banner" }) {
   const t = COPY[language];
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -62,6 +68,16 @@ export function CaregiverMessagesTile({ language, onOpen }: { language: Lang; on
     const timer = setInterval(() => void load(), 60_000);
     return () => { active = false; clearInterval(timer); };
   }, []);
+  if (variant === "banner") {
+    if (!unread) return null;
+    return (
+      <button type="button" onClick={onOpen} className="caregiver-banner" data-caregiver-messages-banner>
+        <span aria-hidden="true">✉</span>
+        <span>{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</span>
+        <strong>{t.open} →</strong>
+      </button>
+    );
+  }
   return (
     <button type="button" onClick={onOpen} data-caregiver-messages-tile>
       <span aria-hidden="true" className="learning-action-icon">✉</span>

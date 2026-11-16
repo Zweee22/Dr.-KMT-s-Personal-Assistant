@@ -405,3 +405,8 @@
 /* Usability review H2: keep Send/Cancel visible at the bottom of the Ask sheet on small phones. */
 [data-parent-chat="true"] .ask-caregiver-actions { position: sticky; bottom: -1.25rem; z-index: 1; margin: 0 -1.25rem; padding: .75rem 1.25rem 1.25rem; background: #fff; box-shadow: 0 -10px 14px -12px rgb(12 35 28 / 45%); }
 @media (max-width: 360px) { [data-parent-chat="true"] .ask-caregiver-actions { bottom: -1rem; margin: 0 -1rem; padding: .75rem 1rem 1rem; } }
+/* Usability review H3: unread caregiver reply banner at the top of home. */
+[data-parent-chat="true"] .caregiver-banner { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 4rem; margin-bottom: 1.25rem; padding: .9rem 1.1rem; text-align: left; font: inherit; font-size: 1.15rem; color: #5a3600; background: #fff4d6; border: 2px solid #e0a93a; border-radius: 1rem; }
+[data-parent-chat="true"] .caregiver-banner > span:first-child { font-size: 1.5rem; }
+[data-parent-chat="true"] .caregiver-banner > span:nth-child(2) { flex: 1; font-weight: 700; }
+[data-parent-chat="true"] .caregiver-banner strong { white-space: nowrap; color: #115e59; }
