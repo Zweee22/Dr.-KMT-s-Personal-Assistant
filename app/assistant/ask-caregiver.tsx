@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { SaveEnvelope } from "@/lib/explore-saved";
 import PushToggle from "@/app/push-toggle";
 import { PARENT_PUSH_TEXT } from "./caregiver-messages";
@@ -72,16 +73,24 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+
+  // The sheet is rendered (portal) into the parent app's main element — where the learner styles
+  // apply — so it stays visible even when the button sits inside a dialog that closes at once.
+  useEffect(() => {
+    if (isOpen && dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, [isOpen]);
 
   function open() {
     onOpen?.();
     setStatus("idle");
     setError("");
     requestId.current ??= crypto.randomUUID();
-    requestAnimationFrame(() => dialog.current?.showModal());
+    setIsOpen(true);
   }
   function close() {
     dialog.current?.close();
+    setIsOpen(false);
     if (status === "sent") {
       setText("");
       setStatus("idle");
@@ -117,7 +126,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
   return (
     <>
       <button type="button" className={className ?? "explore-secondary"} onClick={open}>{t.open}</button>
-      <dialog ref={dialog} className="adaptive-explanation ask-caregiver" aria-labelledby="ask-caregiver-title" onCancel={event => { event.preventDefault(); close(); }}>
+      {isOpen && createPortal(<dialog ref={dialog} className="adaptive-explanation ask-caregiver" aria-labelledby="ask-caregiver-title" onCancel={event => { event.preventDefault(); close(); }}>
         {status === "sent" ? (
           <>
             <h3 id="ask-caregiver-title">{t.sentTitle}</h3>
@@ -149,7 +158,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
             </div>
           </form>
         )}
-      </dialog>
+      </dialog>, document.querySelector('[data-parent-chat="true"]') ?? document.body)}
     </>
   );
 }
