@@ -71,3 +71,22 @@ New feature switch **Explore lessons: caregiver photos** (`features.lessonPhotos
   - `authenticated` can read and update the column (still limited by the existing RLS).
 - **Undo:** restores the previous validator and drops the column. It's only safe while no saved version contains `lessonPhotos`.
 - **Docker test:** `supabase/tests/lesson_photos.sql`.
+
+## Caregiver photo settings (17 November 2026)
+
+**Migration H applied** (`20261117090000_photo_sharing.sql`, SHA-256 `8c329cc5e436bee605213f9eff874f41b21d92d8887ff6f6c4675f7ccfacfa77`) with explicit owner approval, in a single transaction via the Session pooler.
+- **What it adds:**
+  - `reference_photos.share_group`, which marks linked copies of one photo across a caregiver's two people. Each copy lives in its own person's folder, so every existing security rule still applies.
+  - `profiles.lesson_photos` (default on), the per-person "show photos in lessons" switch, with SELECT and UPDATE column grants for `authenticated`.
+  - No policy changes.
+- **Pre-checks:**
+  - Neither column existed yet.
+  - 6 profiles, 4 photos.
+  - Only the caregiver policy allows profile updates, and it blocks anonymous (parent) sessions.
+- **Post-checks:**
+  - All 4 photos are unshared.
+  - All 6 profiles have the switch on.
+  - `authenticated` can read and update the switch; `anon` cannot.
+  - The index exists.
+- **Undo:** unlinks shared copies (each copy stays as an ordinary photo) and drops the switch.
+- **Docker test:** `supabase/tests/photo_sharing.sql`.
