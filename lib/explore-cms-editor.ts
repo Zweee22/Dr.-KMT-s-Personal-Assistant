@@ -1,5 +1,6 @@
 import type { CmsLesson } from './explore-cms';
 import type { GuideStep } from './explore';
+import { cleanPhotoKeywords } from './lesson-photo-match';
 export const categoryLabels:Record<CmsLesson['topic'],string>={'google-maps':'Google Maps','google-translate':'Google Translate',grab:'Grab',uber:'Uber','food-ordering':'Food ordering','online-payments':'Online payments','hotel-booking':'Hotel booking'};
 export const emptyCheckpoint=():GuideStep=>({heading:'',instruction:'',checkpoint:{version:1,noInstruction:'',completion:true},safetyNote:'',sourceIds:[],action:'none',application:'other',visualIntent:'none'});
 export function newCmsLesson(id:string):CmsLesson {
@@ -15,7 +16,7 @@ export function cmsEditorErrors(lesson:CmsLesson,publication=false):Record<strin
  check('notice',lesson.guide.notice,900,'lesson notes',true);
  if(lesson.aliases.length>20||lesson.aliases.some(a=>a.length>180||/(https?:\/\/|www\.|<\/?[a-z])/i.test(a)))errors.aliases='Use up to 20 short questions, one per line, without links or HTML.';
  if(publication&&!lesson.aliases.some(a=>a.trim())&&!['google-maps-directions','google-translate-text'].includes(lesson.id))errors.aliases='Add at least one question that opens this lesson.';
- lesson.guide.steps.forEach((s,i)=>{check(`${i}.heading`,s.heading,180,'a question');check(`${i}.yes`,s.instruction,700,'the explanation for Yes');check(`${i}.no`,s.checkpoint?.noInstruction,700,'the explanation for No');check(`${i}.safetyNote`,s.safetyNote??'',500,'a safety note',true);if(s.media){check(`${i}.alt`,s.media.alt,500,'a description of the image');check(`${i}.attribution`,s.media.attribution,500,'the image source and permission');if(publication&&!s.media.reviewed)errors[`${i}.reviewed`]='Review this image and confirm it is accurate, private and permitted to use.';}});
+ lesson.guide.steps.forEach((s,i)=>{check(`${i}.heading`,s.heading,180,'a question');check(`${i}.yes`,s.instruction,700,'the explanation for Yes');check(`${i}.no`,s.checkpoint?.noInstruction,700,'the explanation for No');check(`${i}.safetyNote`,s.safetyNote??'',500,'a safety note',true);if(s.media){check(`${i}.alt`,s.media.alt,500,'a description of the image');check(`${i}.attribution`,s.media.attribution,500,'the image source and permission');if(publication&&!s.media.reviewed)errors[`${i}.reviewed`]='Review this image and confirm it is accurate, private and permitted to use.';}if(s.photoKeywords!==undefined&&!cleanPhotoKeywords(s.photoKeywords))errors[`${i}.photoKeywords`]='Use up to 8 photo keywords of at most 40 characters, with letters, numbers, spaces or hyphens only.';});
  return errors;
 }
 export function insertCmsCheckpoint(steps:GuideStep[],index:number) {

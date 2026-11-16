@@ -18,7 +18,7 @@ function load(file, deps = {}, extra = {}) {
 }
 const visuals = load('lib/explore-visuals.ts');
 const matching = load('lib/explore-visual-matching.ts', { 'server-only': {}, './explore-visuals': visuals });
-const guide = load('lib/explore.ts', { './explore-visuals': visuals });
+const guide = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'), './explore-visuals': visuals });
 const copy = load('lib/learner-copy.ts');
 const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
 const reliability = load('lib/explore-reliability.ts');

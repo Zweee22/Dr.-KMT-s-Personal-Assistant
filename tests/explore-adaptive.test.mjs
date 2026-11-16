@@ -13,7 +13,7 @@ function load(file, deps = {}, extra = {}) {
 }
 const model = load('lib/explore-adaptive.ts');
 const visual = load('lib/explore-visuals.ts');
-const parsing = load('lib/explore.ts',{'./explore-visuals':visual});
+const parsing = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'),'./explore-visuals':visual});
 const savedServer = load('lib/explore-saved-server.ts',{'node:crypto':crypto,'./explore':parsing,'./explore-sources':load('lib/explore-sources.ts'),'./explore-visual-matching':load('lib/explore-visual-matching.ts',{'./explore-visuals':visual}),'./explore-saved':{MAX_SNAPSHOT_BYTES:262144}});
 
 const state = {scope:'a'.repeat(64),index:0,answer:'no',popup:true,help:false,complete:false,messages:[],updatedAt:Date.now()};

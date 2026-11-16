@@ -3,6 +3,7 @@ import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
+import CaregiverStepPhoto from './caregiver-step-photo';
 import StepListen from './step-listen';
 import { getLearnerCopy } from '@/lib/learner-copy';
 import { getExploreCopy } from '@/lib/explore-copy';
@@ -11,10 +12,11 @@ import type { SaveEnvelope } from '@/lib/explore-saved';
 import type { ReactNode } from 'react';
 
 type Config = { title?: string; scope: string; language: string; checkpoints: (AdaptiveCheckpoint & { visualId: string | null })[] };
-export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, caregiverHelp = false }: {
+export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, caregiverHelp = false, lessonPhotos = false }: {
  scope: string; active: boolean; onExit: () => void; language?: string | null; lesson?: ExploreResult; envelope?: SaveEnvelope;
  initialIndex?: number; initialFinished?: boolean; onProgress?: (index: number, finished: boolean) => void; controls?: ReactNode; preview?: boolean;
  /** Stage 2: show "Ask my caregiver" (admin switch features.caregiverHelp). */ caregiverHelp?: boolean;
+ /** Stage 3: the parent's own matching photo above the lesson image (features.lessonPhotos). */ lessonPhotos?: boolean;
 }) {
  // Review navigation is deliberately separate from persisted learning progress.
  const [review, setReview] = useState<'overview' | number | null>(null);
@@ -90,6 +92,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  <p className="adaptive-lesson-title">{config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်')}</p>
  <h2 tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</h2>
  {selected ? <>
+ {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={review as number} language={my ? 'my' : 'en'} />}
  <ExploreVisual media={selected.media} id={selected.visualId} language={config.language} />
  {lesson && lesson.sources.length > 0 && !lesson.steps[review as number].sourceIds.length && <p className="explore-note">{c.briefUnchecked}</p>}
  <h3>{t('If Yes','ဟုတ်ပါက')}</h3><p>{selected.yes}</p>
@@ -131,6 +134,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  {state.complete ? <><h2 tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</h2><p role="status">{lesson ? c.endNote : t('You confirmed you checked a suitable route.','သင့်လျော်သောလမ်းကြောင်းကို စစ်ပြီးကြောင်း အတည်ပြုထားပါသည်။')}</p><button type="button" onClick={() => setReview('overview')}>{t('Review','ပြန်ကြည့်ရန်')}</button></> : <>
  <div className="adaptive-progress"><p aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {config.checkpoints.length}</p><progress value={state.index+1} max={config.checkpoints.length} aria-label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} /></div>
  <h2 className="adaptive-question" id="howto-title" tabIndex={-1} ref={heading}>{checkpoint.question}</h2>
+ {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={state.index} language={my ? 'my' : 'en'} />}
  <ExploreVisual key={checkpoint.id} media={checkpoint.media} id={checkpoint.visualId} language={config.language} />
  {checkpoint.safetyNote && <p className="explore-safety">{checkpoint.safetyNote}</p>}
  {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <p className="explore-note">{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</p>}

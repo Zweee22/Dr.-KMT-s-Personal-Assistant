@@ -1,3 +1,4 @@
+import { cleanPhotoKeywords } from "./lesson-photo-match";
 import { visualActions, visualApplications, visualIntents, type VisualIntent, type VisualAction, type VisualApplication } from "./explore-visuals";
 export type ExploreDevice = "unknown" | "iphone" | "android";
 export type ExploreRequest = { task: string; device: ExploreDevice; country: string; clarification: string };
@@ -8,7 +9,9 @@ export function validLessonMedia(value: unknown): value is LessonMedia {
   const m = value as LessonMedia;
   return Object.keys(m).every(k => ["key","width","height","alt","attribution","reviewed"].includes(k)) && /^[a-f0-9-]{36}\.webp$/.test(m.key) && Number.isInteger(m.width) && m.width > 0 && m.width <= 2048 && Number.isInteger(m.height) && m.height > 0 && m.height <= 2048 && plain(m.alt,500) && plain(m.attribution,500) && typeof m.reviewed === "boolean";
 }
-export type GuideStep = { media?: LessonMedia; checkpoint?: AdaptiveStep; heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null };
+export type GuideStep = { media?: LessonMedia; checkpoint?: AdaptiveStep; heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null;
+  /** Optional words that help match the parent's own reference photo to this step (Stage 3). Never sent to the AI schema. */
+  photoKeywords?: string[] };
 export type GuideContent = { kind: "guide" | "clarification" | "unavailable"; title: string; notice: string; legacyNotice?: boolean; question: string; steps: GuideStep[] };
 export type ExploreSource = { id: string; label: string; url: string; checkedAt: string };
 export type ExploreResult = GuideContent & { sources: ExploreSource[] };
@@ -65,7 +68,9 @@ export function parseGuide(value: unknown, allowedSourceIds: readonly string[] =
     const action = validAction && validApplication ? step.action : "none";
     const application = validApplication ? step.application : "other";
     if (step.safetyNote !== undefined && !plain(step.safetyNote, 500, true)) return null;
-    steps.push({ ...(step.media ? { media: { ...step.media } } : {}), ...(adaptive ? { checkpoint: { version: 1 as const, noInstruction: step.checkpoint.noInstruction.trim(), completion: step.checkpoint.completion } } : {}), action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)] });
+    const photoKeywords = step.photoKeywords === undefined ? undefined : cleanPhotoKeywords(step.photoKeywords);
+    if (step.photoKeywords !== undefined && !photoKeywords) return null;
+    steps.push({ ...(step.media ? { media: { ...step.media } } : {}), ...(adaptive ? { checkpoint: { version: 1 as const, noInstruction: step.checkpoint.noInstruction.trim(), completion: step.checkpoint.completion } } : {}), action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)], ...(photoKeywords ? { photoKeywords } : {}) });
   }
   return { legacyNotice: v.legacyNotice === true || v.steps.some(step => typeof step.safetyNote !== "string"), kind: v.kind as GuideContent["kind"], title: v.title.trim(), notice: v.notice.trim(), question: v.question.trim(), steps };
 }

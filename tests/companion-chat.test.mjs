@@ -31,7 +31,7 @@ imageDeps['@/lib/learner-copy'] = load('lib/learner-copy.ts', {});
 imageDeps['@/lib/chat-limits'] = load('lib/chat-limits.ts', {});
 Object.assign(imageDeps, appSettingsDeps());
 imageDeps['@/lib/companion-request-origin'] = { isSameOriginCompanionRequest: request => request.headers.get('origin') !== 'https://attacker.example' };
-imageDeps['@/lib/explore'] = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts', {}) });
+imageDeps['@/lib/explore'] = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts', {}), './explore-visuals': load('lib/explore-visuals.ts', {}) });
 imageDeps['@/lib/explore-copy'] = load('lib/explore-copy.ts', { './learner-copy': imageDeps['@/lib/learner-copy'] });
 imageDeps['./explore'] = { default: 'explore' };
 imageDeps['./learner-home'] = { default: 'learner-home' };

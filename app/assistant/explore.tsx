@@ -5,14 +5,16 @@ import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explor
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
 import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
 import ExploreVisual from "./explore-visual";
+import CaregiverStepPhoto from "./caregiver-step-photo";
+import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
 import { readAdaptiveState, guideCheckpoints } from "@/lib/explore-adaptive";
 
-export default function Explore({ language, active, onHome, scope, caregiverHelp = false }: {
-  scope?: string; onHome: () => void; language?: string | null; active: boolean; caregiverHelp?: boolean;
+export default function Explore({ language, active, onHome, scope, caregiverHelp = false, lessonPhotos = false }: {
+  scope?: string; onHome: () => void; language?: string | null; active: boolean; caregiverHelp?: boolean; lessonPhotos?: boolean;
 }) {
   const c = getExploreCopy(language);
   const [task, setTask] = useState("");
@@ -166,12 +168,12 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
     {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
     <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
   </section>;
-  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<>
+  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<>
     <div className="explore-saved-controls"><button type="button" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button></div>
     {historical && <p className="explore-note">{c.historical}</p>}
     {savedMessage && <p role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
   </>} />;
-  if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} onExit={() => setAdaptive(false)} />;
+  if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} onExit={() => setAdaptive(false)} />;
   return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
     <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
     <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>
@@ -215,6 +217,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
         : <article lang={contentLanguage ?? undefined} className="explore-step" aria-labelledby="current-step-heading">
           <p className="explore-counter" aria-live="polite">{c.step} {index + 1} {c.of} {result.steps.length}</p>
           <h3 id="current-step-heading">{step.heading}</h3>
+          {lessonPhotos && saveEnvelope && <CaregiverStepPhoto envelope={saveEnvelope} step={index} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} />}
           <ExploreVisual key={`${index}:${step.visualId || "none"}`} media={step.media} id={step.visualId} language={contentLanguage ?? language} />
           <p className="explore-instruction">{step.instruction}</p>
           {step.safetyNote && <p className="explore-safety">{step.safetyNote}</p>}

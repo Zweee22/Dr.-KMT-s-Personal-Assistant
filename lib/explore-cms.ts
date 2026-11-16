@@ -1,6 +1,7 @@
 import 'server-only';
 import { parseGuide, type GuideContent, type ExploreResult } from './explore';
 import { savedSourceReferences } from './explore-sources';
+import { cleanPhotoKeywords } from './lesson-photo-match';
 import { exploreVisuals, visualActions, visualApplications, visualIntents } from './explore-visuals';
 import { eligibleExploreVisual, matchGeneratedExploreVisual, validExploreVisualId } from './explore-visual-matching';
 import { consequentialKind, applyExploreReliability } from './explore-reliability';
@@ -19,6 +20,8 @@ export function validateCmsLesson(value: unknown): { lesson?: CmsLesson; errors:
  if (!['en','my'].includes(v.language)) errors.push('Select English or Burmese.');
  if (typeof v.reviewDue !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.reviewDue) || (!Number.isFinite(Date.parse(v.reviewDue)) || new Date(v.reviewDue).toISOString().slice(0,10)!==v.reviewDue)) errors.push('Set a valid review-by date.');
  if (!Array.isArray(v.aliases) || v.aliases.length > 20 || !v.aliases.every(a=>typeof a==='string' && (!a.trim() || text(a,180)))) errors.push('Provide at most 20 plain-text exact matching requests.');
+ const rawSteps = Array.isArray(v.guide?.steps) ? v.guide.steps : [];
+ rawSteps.forEach((step,i)=>{ if (step && step.photoKeywords !== undefined && !cleanPhotoKeywords(step.photoKeywords)) errors.push(`Checkpoint ${i+1}: use up to 8 photo keywords of at most 40 characters, with letters, numbers, spaces or hyphens only.`); });
  const guide = parseGuide(v.guide, savedSourceReferences.map(s=>s.id));
  if (!guide || guide.kind !== 'guide' || !guide.steps.every(s=>s.checkpoint?.version === 1)) errors.push('Use 1–10 complete adaptive checkpoints with only the final checkpoint marked complete. No URLs, HTML or unknown documentation IDs.');
  if (guide) {

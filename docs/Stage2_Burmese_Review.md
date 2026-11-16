@@ -72,3 +72,10 @@ Generated from the source; edit the Burmese in the listed file, keeping the mean
 | body | Your caregiver replied. Open Care Companion to read it. | စောင့်ရှောက်သူက ပြန်စာ ပို့ထားပါသည်။ ဖတ်ရန် Care Companion ကို ဖွင့်ပါ။ | ☐ |
 
 Also reuse existing reviewed phrases where possible (e.g. the privacy line already used in AI Help).
+
+## Lesson photos (`app/assistant/caregiver-step-photo.tsx`, Stage 3)
+
+| Key | English | Burmese (draft) | Reviewed |
+|---|---|---|---|
+| label | Your photo | သင့်ဓာတ်ပုံ | ☐ |
+| note | Saved by your caregiver | သင့်စောင့်ရှောက်သူက သိမ်းထားပေးသည် | ☐ |

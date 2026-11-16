@@ -18,7 +18,7 @@ const library = JSON.parse(fs.readFileSync('data/care_companion_card_library.jso
 const images = JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8'));
 const catalog = load('lib/learning-catalog.ts', { '../data/care_companion_card_library.json': { default: library }, '../data/card-image-manifest.json': { default: images } });
 const copy = load('lib/learner-copy.ts');
-const explore = load('lib/explore.ts', { './explore-visuals': load('lib/explore-visuals.ts') });
+const explore = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'), './explore-visuals': load('lib/explore-visuals.ts') });
 const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
 const activities = load('lib/learning-activities.ts');
 function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
