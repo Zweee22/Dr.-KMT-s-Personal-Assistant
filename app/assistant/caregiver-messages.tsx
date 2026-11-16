@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import PushToggle from "@/app/push-toggle";
@@ -162,7 +163,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
   if (threads === null) {
     return error
       ? <section className="caregiver-messages"><p role="alert">{t.error}</p><button type="button" className="explore-secondary" onClick={() => void load()}>{t.retry}</button></section>
-      : <section className="caregiver-messages"><p role="status">{t.loading}</p></section>;
+      : <section className="caregiver-messages"><p role="status">{t.loading}</p><Skeleton variant="list" rows={3} decorative /></section>;
   }
 
   if (thread) {
@@ -194,7 +195,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
   return (
     <section className="caregiver-messages" aria-labelledby="caregiver-messages-title">
       <h2 id="caregiver-messages-title" tabIndex={-1}>{t.title}</h2>
-      <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} />
+      <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
       {error && <p role="alert">{t.error}</p>}
       {threads.length === 0 ? <p>{t.empty}</p> : (
         <ul className="caregiver-thread-list">

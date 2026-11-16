@@ -135,7 +135,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
             <h3 id="ask-caregiver-title">{t.sentTitle}</h3>
             <p role="status">{t.sent}</p>
             <p className="explore-safety">{t.emergency}</p>
-            <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} />
+            <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
             <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={close}>{t.close}</button></div>
           </>
         ) : (

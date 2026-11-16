@@ -7,6 +7,8 @@ import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explo
 import ExploreVisual from "./explore-visual";
 import CaregiverStepPhoto from "./caregiver-step-photo";
 import GenerationProgress from "./generation-progress";
+import ExploreNoResults from "./explore-no-results";
+import { Skeleton } from "@/app/ui/states/state-views";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
@@ -190,7 +192,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
       </form>
       <section className="explore-saved" aria-labelledby="saved-guides-heading">
         <h3 id="saved-guides-heading">{c.savedHeading}</h3>
-        {savedBusy ? <p role="status">{c.savedLoading}</p> : !savedList.length && !savedFailed ? <p>{c.savedEmpty}</p> : null}
+        {savedBusy ? <Skeleton variant="list" rows={2} label={c.savedLoading} /> : !savedList.length && !savedFailed ? <p>{c.savedEmpty}</p> : null}
         <>{savedFailed && <button type="button" onClick={() => setSavedReload(current => current + 1)}>{c.retry}</button>}</>
         <ul>{savedList.map(guide => <li key={guide.id}>
           <button type="button" disabled={savedBusy || busy} lang={guide.language} onClick={() => void updateSaved("open", guide.id)}>{guide.title}</button>
@@ -205,7 +207,8 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
       {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setAnswer(current => `${current} ${text}`.trim().slice(0, 1000))} />}
       <button type="submit" className="explore-primary" disabled={busy || !answer.trim()}>{c.continue}</button>
     </form>}
-    {result?.kind === "unavailable" && <><h3>{c.unavailable}</h3><p>{result.question}</p></>}
+    {result?.kind === "unavailable" && <><h3>{c.unavailable}</h3><p>{result.question}</p>
+      <ExploreNoResults task={task} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} onSearch={query => void generate(query)} onNewSearch={backToExplore} /></>}
     {savedMessage && <p role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
     {result?.kind === "guide" && step && <>
       <div className="explore-saved-controls">
@@ -228,6 +231,8 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
         </article>}
     </>}
     {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".explore-suggestions button")?.focus()); }} />}
-    {error && <div role="alert"><p>{error}</p><button type="button" className="explore-secondary" onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")}>{c.retry}</button></div>}
+    {error && <div role="alert"><p>{error}</p>{error === c.access
+      ? <a className="explore-primary" href="/companion">{c.reconnect}</a>
+      : <button type="button" className="explore-secondary" onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")}>{c.retry}</button>}</div>}
   </section>;
 }

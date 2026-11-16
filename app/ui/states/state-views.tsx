@@ -22,10 +22,10 @@ export function EmptyState({ title, reason, action, icon }: { title: string; rea
 }
 
 /** 2. Loading: the shape of what's coming, not a spinner. */
-export function Skeleton({ variant = 'list', rows = 3, label, language = 'en' }: { variant?: 'list' | 'card' | 'bubbles' | 'step' | 'form'; rows?: number; label?: string; language?: Lang }) {
+export function Skeleton({ variant = 'list', rows = 3, label, language = 'en', decorative = false }: { variant?: 'list' | 'card' | 'bubbles' | 'step' | 'form'; rows?: number; label?: string; language?: Lang; /** Visual only, when the screen already announces loading in words. */ decorative?: boolean }) {
   const items = Array.from({ length: rows });
-  return <div className="ui-skeleton" data-variant={variant} role="status" aria-busy="true">
-    <span className="ui-sr-only">{label ?? L[language].loading}</span>
+  return <div className="ui-skeleton" data-variant={variant} {...(decorative ? { 'aria-hidden': true } : { role: 'status', 'aria-busy': true })}>
+    {!decorative && <span className="ui-sr-only">{label ?? L[language].loading}</span>}
     {variant === 'step' ? <><div className="ui-bone ui-bone-title" /><div className="ui-bone ui-bone-media" /><div className="ui-bone ui-bone-line" /><div className="ui-bone ui-bone-actions" /></>
       : variant === 'bubbles' ? items.map((_, i) => <div key={i} className={`ui-bone ui-bone-bubble${i % 2 ? ' ui-bone-bubble-own' : ''}`} />)
         : variant === 'card' ? items.map((_, i) => <div key={i} className="ui-bone ui-bone-card" />)

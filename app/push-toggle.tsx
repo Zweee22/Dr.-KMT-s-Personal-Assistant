@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PermissionHelp } from "@/app/ui/states/permission-help";
 
 export type PushToggleText = {
   enable: string; disable: string; on: string; working: string; denied: string;
@@ -25,7 +26,7 @@ function activated(registration: ServiceWorkerRegistration): Promise<void> {
  * Turns push notifications on/off for this device. Permission is asked only from the button tap.
  * Renders nothing when push is switched off by the administrator or not configured.
  */
-export default function PushToggle({ scope, script, text, className = "" }: { scope: "/companion/" | "/dashboard/"; script: string; text: PushToggleText; className?: string }) {
+export default function PushToggle({ scope, script, text, className = "", language = "en" }: { scope: "/companion/" | "/dashboard/"; script: string; text: PushToggleText; className?: string; language?: "en" | "my" }) {
   const [publicKey, setPublicKey] = useState("");
   const [state, setState] = useState<"loading" | "off" | "on" | "working">("loading");
   const [message, setMessage] = useState("");
@@ -107,6 +108,7 @@ export default function PushToggle({ scope, script, text, className = "" }: { sc
         ? <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" onClick={() => void disable()}>{text.disable}</button>
         : <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" disabled={state === "working"} onClick={() => void enable()}>{state === "working" ? text.working : text.enable}</button>}
       <p role="status" aria-live="polite">{message}</p>
+      {message === text.denied && <PermissionHelp kind="notifications" language={language} />}
     </div>
   );
 }

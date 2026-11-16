@@ -98,7 +98,7 @@
 
 [data-parent-chat="true"] [data-conversation] { position: relative; overflow-anchor: none; }
 [data-parent-chat="true"] [data-history-ready="false"] [data-history-content] { visibility: hidden; }
-[data-parent-chat="true"] [data-history-loading] { position: absolute; inset: 1.25rem 1rem auto; text-align: center; }
+[data-parent-chat="true"] [data-history-loading] { position: absolute; inset: 1.25rem 1rem auto; }
 [data-parent-chat="true"] [data-history-pagination] { min-height: 3rem; flex-shrink: 0; text-align: center; }
 [data-parent-chat="true"] [data-history-pagination] button { min-height: 3rem; padding: 0.5rem 1rem; color: #115e59; text-decoration: underline; }
 [data-parent-chat="true"] [data-historical-photo] { height: 23rem; margin-bottom: 0.75rem; overflow: hidden; }

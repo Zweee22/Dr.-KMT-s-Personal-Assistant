@@ -90,3 +90,14 @@ test('offline banner appears only when offline and says what still works; permis
   assert.match(mic, /only while you hold the Speak button/); assert.match(mic, /iPhone/); assert.match(mic, /type your question instead/);
   assert.match(html(React.createElement(permission.PermissionHelp, { kind: 'notifications', language: 'my' })), /Allow Notifications/);
 });
+
+test('Explore no-result view fixes the typo, suggests next searches and offers a new search', () => {
+  const view = load('app/assistant/explore-no-results.tsx', { 'react/jsx-runtime': jsx, '@/lib/search-suggest': suggest }).default;
+  const searched = [];
+  const typo = html(React.createElement(view, { task: 'how to use googel maps', language: 'en', onSearch: q => searched.push(q), onNewSearch() {} }));
+  assert.match(typo, /Did you mean <\/span><button[^>]*>Use Google Maps<\/button>\?/);
+  assert.match(typo, /Or try one of these:/); assert.match(typo, />New search</);
+  assert.ok(!/Did you mean[\s\S]*Use Google Maps[\s\S]*Use Google Maps/.test(typo), 'the correction is not repeated in the next searches');
+  const plain = html(React.createElement(view, { task: 'bake bread', language: 'my', onSearch() {}, onNewSearch() {} }));
+  assert.ok(!plain.includes('ဆိုလိုသည်မှာ'), 'no guess when nothing is close'); assert.match(plain, /အသစ် ရှာမယ်/);
+});

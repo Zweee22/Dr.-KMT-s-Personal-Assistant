@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui/states/state-views";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getLearnerCopy } from "@/lib/learner-copy";
@@ -29,7 +30,7 @@ export default function ReferenceInformation({ kind, language, showMedications =
     <h2 id="reference-title" tabIndex={-1}>{kind === "health" ? labels.healthInformation : labels.homeInformation}</h2>
     <p className="learning-hint">{labels.savedReference}</p>
     {failed ? <div role="alert"><p>{labels.referenceError}</p><button type="button" className="learning-back" onClick={() => { setGroups(null); setFailed(false); setReload(value => value + 1); }}>{labels.referenceRetry}</button></div>
-      : groups === null ? <p role="status">{labels.referenceLoading}</p>
+      : groups === null ? <><p role="status">{labels.referenceLoading}</p><Skeleton variant="list" rows={4} decorative /></>
       : groups.length === 0 ? <p className="learning-hint">{labels.notRecorded}</p> : groups.map((group, index) => <section className="learning-reference-group" key={`${group.key}-${index}`} aria-labelledby={`reference-group-${index}`}>
         <h3 id={`reference-group-${index}`}>{referenceLabel(group.key, lang)}</h3>
         {group.entries.length === 0 ? <p className="learning-hint">{labels.notRecorded}</p> : group.entries.map((entry, entryIndex) => <dl key={entryIndex}>{entry.fields.map(field => <div key={field.key}>

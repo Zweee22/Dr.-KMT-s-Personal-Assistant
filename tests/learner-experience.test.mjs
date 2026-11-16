@@ -36,7 +36,7 @@ function experience({ history = [], draft = '', language } = {}) {
   const component = load('app/assistant/assistant-client.tsx', {
     '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } },
     react: h.react, './explore': { default: 'explore' }, '@/lib/explore': explore, '@/lib/explore-copy': exploreCopy, 'next/link': { default: 'a' }, '@/lib/companion-history-scroll': { restorePrependedScroll() {} },
-    '@/app/companion-logo': { default: 'logo' }, '@/lib/companion-image-client': { prepareCompanionChatImage: async value => value },
+    '@/app/companion-logo': { default: 'logo' }, '@/app/ui/states/offline': { OfflineBanner: () => null }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, '@/lib/companion-image-client': { prepareCompanionChatImage: async value => value },
     '@/lib/companion-image-limits': { IMAGE_PAYLOAD_BYTES: 2 * 1024 * 1024 }, '@/lib/chat-limits': { MAX_MESSAGE_CHARS: 4_000 }, './voice-input': { default: 'voice-input' }, './companion-logout': { default: 'options' },
     './learning-card-preview': { default: 'card-preview' }, './learner-home': { default: 'learner-home' }, './card-learning-game': { default: 'learning-explorer' }, './learning-reply': { default: 'learning-reply' }, './reference-information': { default: 'reference-information' }, '@/lib/learner-copy': copy,
   }, {

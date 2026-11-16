@@ -34,6 +34,8 @@ imageDeps['@/lib/chat-limits'] = load('lib/chat-limits.ts', {});
 Object.assign(imageDeps, appSettingsDeps());
 imageDeps['@/lib/companion-request-origin'] = { isSameOriginCompanionRequest: request => request.headers.get('origin') !== 'https://attacker.example' };
 imageDeps['@/lib/server-timing'] = serverTiming;
+imageDeps['@/app/ui/states/offline'] = { OfflineBanner: () => null };
+imageDeps['@/app/ui/states/state-views'] = { Skeleton: ({ label }) => label };
 imageDeps['@/lib/explore'] = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts', {}), './explore-visuals': load('lib/explore-visuals.ts', {}) });
 imageDeps['@/lib/explore-copy'] = load('lib/explore-copy.ts', { './learner-copy': imageDeps['@/lib/learner-copy'] });
 imageDeps['./explore'] = { default: 'explore' };

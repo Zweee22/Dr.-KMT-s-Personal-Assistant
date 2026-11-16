@@ -3,6 +3,7 @@ import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
+import { Skeleton } from '@/app/ui/states/state-views';
 import CaregiverStepPhoto from './caregiver-step-photo';
 import StepListen from './step-listen';
 import { getLearnerCopy } from '@/lib/learner-copy';
@@ -82,7 +83,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  } catch (e) { if (!abort.signal.aborted) setError(e instanceof Error && e.message === 'limit' ? t('Today’s AI limit has been reached. You can still return to the lesson.', 'ယနေ့ AI အသုံးပြုမှု ပြည့်နေပါပြီ။ သင်ခန်းစာသို့ ပြန်နိုင်ပါသည်။') : t('Help is unavailable. Please try again.', 'အကူအညီ မရသေးပါ။ ပြန်စမ်းပါ။')); }
  finally { if (controller.current === abort) { controller.current = null; setBusy(false); } }
  }
- if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="explore-guide adaptive-explore" lang={my ? 'my' : 'en'}><p role={error ? 'alert' : 'status'}>{error ? t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။') : t('Loading…','ဖွင့်နေသည်…')}</p><button onClick={() => exit(false)}>Explore</button></section>;
+ if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="explore-guide adaptive-explore" lang={my ? 'my' : 'en'}><p role={error ? 'alert' : 'status'}>{error ? t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။') : t('Loading…','ဖွင့်နေသည်…')}</p>{!error && <Skeleton variant="step" decorative />}{error && <p className="explore-note">{t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')}</p>}<div className="explore-progress-actions">{error && <button type="button" className="explore-primary" onClick={() => window.location.reload()}>{t('Try again','ပြန်ကြိုးစားမယ်')}</button>}<button type="button" onClick={() => exit(false)}>Explore</button></div></section>;
  const checkpoint = config.checkpoints[state.index];
  const explanation = state.answer ? checkpoint[state.answer] : ''
  const askProps = { language: (my ? 'my' : 'en') as 'en' | 'my', envelope, checkpointId: checkpoint.id, answer: state.answer, lessonTitle: config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်'), step: state.index + 1, stepCount: config.checkpoints.length, question: checkpoint.question };

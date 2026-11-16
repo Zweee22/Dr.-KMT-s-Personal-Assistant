@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 // One message for every failure on purpose (a guesser must not learn whether the profile is
 // already paired), so it names both likely causes in plain words.
 const ACCESS_ERROR = "We couldn't connect Care Companion. Please check the PIN. If the PIN is right, Care Companion may already be connected on another phone or tablet: ask your caregiver to set a new PIN.";
+// A failed request says nothing about the PIN, so it can be named honestly (and the PIN is kept).
+const CONNECTION_ERROR = "We couldn't reach Care Companion. This is a connection problem, not your PIN. Check Wi-Fi or mobile data, then tap Connect again.";
 
 export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
   const [pin, setPin] = useState("");
@@ -26,7 +28,7 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
     try {
       const response = await fetch(`/api/companion/${encodeURIComponent(pairingId)}/redeem`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }), cache: "no-store", credentials: "same-origin",
+        body: JSON.stringify({ pin }), cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(20_000),
       });
       if (response.status === 429) {
         setError("Too many tries. Please wait about 15 minutes, or ask your caregiver for help.");
@@ -40,7 +42,11 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
       } else {
         setError(ACCESS_ERROR);
       }
-    } catch { setError(ACCESS_ERROR); }
+    } catch {
+      setError(CONNECTION_ERROR);
+      pending.current = false; setIsSubmitting(false);
+      return;
+    }
     setPin("");
     setIsSubmitting(false);
     pending.current = false;

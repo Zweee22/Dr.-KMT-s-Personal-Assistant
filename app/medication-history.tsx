@@ -1,4 +1,5 @@
 'use client';
+import { Skeleton } from "@/app/ui/states/state-views";
 import { useEffect, useRef, useState } from 'react';
 import { medicationStatuses, reportTime, type MedicationDay, type MedicationOccurrence, type MedicationStatus } from '@/lib/medication-occurrences';
 const touch = 'min-h-12 rounded-xl border px-4 py-3 text-base disabled:opacity-50';
@@ -77,10 +78,10 @@ export default function MedicationHistory({ mode, profileId }: { mode: 'parent' 
     {day && selected !== day.date && <p role="status" className="mb-3">Tap Refresh medications to view {selected}. Currently showing {day.date}.</p>}
     {error && <p role="alert" className="my-3 rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
     {feedback && <p role="status" className="my-3 rounded-xl bg-green-50 p-4 text-green-900">{feedback}</p>}
-    {loading && <p role="status">Loading medications…</p>}
+    {loading && <><p role="status">Loading medications…</p><Skeleton variant="card" rows={2} decorative /></>}
     {day?.ambiguousCount ? <p role="alert" className="my-3 rounded-xl border p-4">Some schedules for this date cannot be determined safely after a schedule or timezone change. No dose was generated for those schedules. Ask your family member to review the schedule.</p> : null}
     {mode === 'caregiver' && reviews.length > 0 && <section className="my-5 rounded-xl border p-4"><h3 className="text-lg font-semibold">Daylight-saving time review</h3><p className="mt-2">These times do not exist on this date. Choose a valid time in the original timezone, or skip this occurrence. This does not report medication intake.</p>{reviews.map(o => <TimeReview key={o.id} occurrence={o} disabled={busy || selected !== day?.date} onReview={(decision,time) => void mutate(`/api/profiles/${encodeURIComponent(profileId ?? '')}/medication-time-reviews`, { occurrenceId: o.id, decision, time }, 'Time review saved.')} />)}</section>}
-    {day && !day.occurrences.length && <p className="my-4 text-lg">No medication doses are recorded for {day.date}.</p>}
+    {day && !day.occurrences.length && <p className="my-4 text-lg">No medication doses are recorded for {day.date}. {mode === 'caregiver' ? 'Add a schedule under Medications to start tracking doses.' : 'Your caregiver adds medicines in their app; they will appear here.'}</p>}
     <ul className="space-y-4">{day?.occurrences.map(o => {
       const blocked = o.requiresReview && (!o.resolution || o.resolution.decision === 'skip');
       return <li key={o.id} className="rounded-2xl border bg-white p-5 text-gray-900">

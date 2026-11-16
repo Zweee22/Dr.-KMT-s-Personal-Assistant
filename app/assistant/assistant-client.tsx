@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { restorePrependedScroll } from "@/lib/companion-history-scroll";
 import Link from "next/link";
 import { prepareCompanionChatImage } from "@/lib/companion-image-client";
+import { OfflineBanner } from "@/app/ui/states/offline";
+import { Skeleton } from "@/app/ui/states/state-views";
 import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import "./parent-chat.css";
 import VoiceInput from "./voice-input";
@@ -335,7 +337,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     const controller = new AbortController();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let preparing = true;
-    let dailyLimitReached = false;
+    let dailyLimitReached = false, signedOut = false;
     try {
       if (userMessage.length > maxMessageChars) throw new Error("Message too large.");
       if (selectedImage) formData.append("image", await prepareCompanionChatImage(selectedImage));
@@ -343,6 +345,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       preparing = false;
       timeout = setTimeout(() => controller.abort(), 120_000);
       const response = await fetch("/api/chat", { method: "POST", body: formData, signal: controller.signal });
+      if (response.status === 401 || response.status === 403) signedOut = true;
       if (response.status === 429 && response.headers.get("content-type")?.includes("application/json")) {
         const failure = await response.json();
         dailyLimitReached = failure.code === "daily_ai_limit";
@@ -366,9 +369,16 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       setImage(null);
       setPendingSend(null);
     } catch {
+      // Offline or signed out: the message certainly did not arrive, so offer a plain resend.
+      const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+      const notSent = preparing || signedOut || offline;
       if (mode === "caregiver") setMessage(userMessage);
-      else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: preparing ? "retry" : "uncertain" });
-      setError(dailyLimitReached
+      else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: notSent ? "retry" : "uncertain" });
+      setError(signedOut
+        ? "You were disconnected from Care Companion. This is not something you did. Your message is kept — reconnect, then send it again."
+        : offline
+        ? "You are offline, so your message was not sent. It is kept here — send it again when you are back online."
+        : dailyLimitReached
         ? "Care Companion has reached today’s message limit. Please come back tomorrow."
         : preparing
         ? "Could not prepare your message. Use a JPEG, PNG or WebP image up to 5 MB and try a shorter message."
@@ -411,6 +421,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
       {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
       {notice.enabled && notice.message && <p role="status" data-admin-notice className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">{notice.message}</p>}
+      {mode === "end-user" && <OfflineBanner language={lang === "my" ? "my" : "en"} stillWorks={lang === "my" ? "ကတ်ဂိမ်းများနှင့် မျက်နှာပြင်ပေါ်ရှိ သင်ခန်းစာကို ဆက်သုံးနိုင်ပါသည်။" : "Card games and the lesson on screen still work."} />}
       {mode === "end-user" && learnerView !== "explore" && learnerView !== "cards" && (
         <header className="learning-header">
           {learnerView === "home" && <><h1 className="learner-header-greeting">{labels.hello}, {profileName}!</h1><CompanionLogout iconOnly language={profileLanguage} /></>}
@@ -426,7 +437,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       {mode === "caregiver" && <><h1 className="text-3xl font-bold">Hello, {profileName}</h1><p className="mt-2 text-gray-600">How can I help you today?</p></>}
 
       <div ref={conversation} hidden={mode === "end-user" && learnerView !== "chat"} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label={mode === "end-user" ? labels.conversation : "Conversation"} aria-live={mode === "end-user" && learnerView !== "chat" ? "off" : "polite"} aria-relevant="additions">
-        {mode === "end-user" && <p role="status" data-history-loading>Loading conversation…</p>}
+        {mode === "end-user" && <div data-history-loading><Skeleton variant="bubbles" rows={3} label="Loading conversation…" /></div>}
         <div data-history-content className="contents">
         {mode === "end-user" && <div data-history-pagination>{nextCursor && <button type="button" onClick={() => void loadEarlier()} disabled={isLoadingEarlier}>{isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"}</button>}</div>}
         <div className="max-w-xl rounded-2xl bg-gray-100 p-4 text-gray-900">
@@ -485,7 +496,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           setError("Please check the conversation before sending your draft again.");
         }}>Keep text in input</button>}
       </section>}
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+      {error && <div role="alert" className="mt-4 text-sm text-red-700" data-chat-error><p>{error}</p>{error.startsWith("Could not load conversation") && <button type="button" className="mt-2 rounded-lg border px-4 py-2 font-semibold" onClick={() => window.location.reload()}>Try again</button>}{error.startsWith("You were disconnected") && mode === "end-user" && <a className="mt-2 inline-block rounded-lg border px-4 py-2 font-semibold" href="/companion">Reconnect</a>}</div>}
 
       {mode === "end-user" && <div data-latest-control hidden={learnerView !== "chat"}>
         <button ref={latestButton} type="button" hidden aria-label="Go to latest messages" onClick={() => {
