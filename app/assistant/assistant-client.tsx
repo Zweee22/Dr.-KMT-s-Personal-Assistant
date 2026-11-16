@@ -12,7 +12,7 @@ import { MAX_MESSAGE_CHARS } from "@/lib/chat-limits";
 import type { PublicSettings } from "@/lib/app-settings-schema";
 
 const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
-  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false },
+  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false, lessonPhotos: false },
   notice: { enabled: false, message: "", audience: "all" },
   maxMessageChars: MAX_MESSAGE_CHARS,
 };

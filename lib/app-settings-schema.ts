@@ -41,6 +41,8 @@ export type AppSettings = {
     caregiverHelp: boolean;
     /** Stage 2: phone/browser push notifications for help messages. */
     pushNotifications: boolean;
+    /** Stage 3: show the caregiver's matching reference photos inside Explore lesson steps. */
+    lessonPhotos: boolean;
   };
   notice: { enabled: boolean; message: string; audience: NoticeAudience };
   ai: { chat: AiRouteSettings; explore: AiRouteSettings; help: AiRouteSettings };
@@ -56,7 +58,7 @@ export type AppSettings = {
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false },
+  features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false, lessonPhotos: false },
   notice: { enabled: false, message: "", audience: "all" },
   ai: {
     chat: { model: "gpt-4.1", maxOutputTokens: 800, timeoutSeconds: 90 },

@@ -48,6 +48,7 @@ const FEATURES: { key: keyof AppSettings["features"]; title: string; hint: strin
   { key: "voiceInput", title: "Voice input", hint: "Speak-to-type for parents. Uses the daily transcription limit." },
   { key: "caregiverHelp", title: "Ask my caregiver", hint: "Parents can send their caregiver a help request from a lesson step; caregivers reply from the dashboard." },
   { key: "pushNotifications", title: "Push notifications", hint: "Phone/browser notifications for new help requests and replies (devices must opt in)." },
+  { key: "lessonPhotos", title: "Explore lessons: caregiver photos", hint: "Show the caregiver's matching reference photos (ticked \"Use in lessons\") inside lesson steps, above the lesson's own image." },
 ];
 const AI_ROUTES: { key: keyof AppSettings["ai"]; title: string; hint: string }[] = [
   { key: "chat", title: "Companion chat", hint: "Everyday conversation with parents and caregivers." },

@@ -18,7 +18,7 @@ test('built-in defaults are valid and reproduce the previously hard-coded behavi
   assert.equal(schema.validateAppSettings(d).ok, true);
   assert.deepEqual(clone(d.ai), { chat: { model: 'gpt-4.1', maxOutputTokens: 800, timeoutSeconds: 90 }, explore: { model: 'gpt-4.1', maxOutputTokens: 6500, timeoutSeconds: 55 }, help: { model: 'gpt-4.1', maxOutputTokens: 700, timeoutSeconds: 50 } });
   assert.deepEqual(clone(d.limits), { dailyAiMessagesPerProfile: 50, dailyTranscriptionsPerProfile: 20, dailyAiMessagesGlobal: 0, maxMessageChars: 4000 });
-  assert.deepEqual(clone(d.features), { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false }, 'existing features on, new Stage 2 features off');
+  assert.deepEqual(clone(d.features), { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false, lessonPhotos: false }, 'existing features on, new Stage 2/3 features off');
   assert.equal(d.notice.enabled, false);
 });
 

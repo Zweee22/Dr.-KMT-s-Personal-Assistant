@@ -17,6 +17,7 @@ type ReferencePhoto = {
   location: string | null;
   storage_path: string;
   created_at: string;
+  use_in_lessons: boolean;
   previewUrl: string | null;
 };
 
@@ -24,10 +25,11 @@ type PhotoForm = {
   name: string;
   description: string;
   location: string;
+  useInLessons: boolean;
 };
 
-const EMPTY_FORM: PhotoForm = { name: "", description: "", location: "" };
-const PHOTO_SELECT = "id, user_id, name, description, location, storage_path, created_at";
+const EMPTY_FORM: PhotoForm = { name: "", description: "", location: "", useInLessons: true };
+const PHOTO_SELECT = "id, user_id, name, description, location, storage_path, created_at, use_in_lessons";
 
 function validateImage(file: File): string | null {
   if (!ACCEPTED_TYPES.has(file.type)) return "Choose a JPEG, PNG, or WebP image.";
@@ -225,6 +227,7 @@ export default function ReferencePhotosSection({
         description: optional(form.description),
         location: optional(form.location),
         storage_path: path,
+        use_in_lessons: form.useInLessons,
       })
       .select("id")
       .single();
@@ -401,6 +404,26 @@ export default function ReferencePhotosSection({
 
   if (isLoading) return <p role="status" className="mt-5 text-sm text-gray-600">Loading reference photos…</p>;
 
+
+  async function toggleLessons(photo: ReferencePhoto) {
+    setBusyPhotoId(photo.id);
+    setError("");
+    setNotice("");
+    const next = !photo.use_in_lessons;
+    const { data: updated, error: updateError } = await supabase
+      .from("reference_photos")
+      .update({ use_in_lessons: next })
+      .eq("id", photo.id)
+      .eq("user_id", profileId)
+      .select("id")
+      .maybeSingle();
+    if (updateError || !updated) setError("Could not change this photo. Please try again.");
+    else {
+      setPhotos((current) => current.map((item) => (item.id === photo.id ? { ...item, use_in_lessons: next } : item)));
+      setNotice(next ? "This photo can now appear in lessons." : "This photo will no longer appear in lessons.");
+    }
+    setBusyPhotoId(null);
+  }
   return (
     <section className="mt-5 rounded-xl border p-5" aria-labelledby="reference-photos-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -431,6 +454,10 @@ export default function ReferencePhotosSection({
             <div className="sm:col-span-2">
               <Field label="Description" multiline value={form.description} onChange={(value) => setForm((current) => ({ ...current, description: value }))} />
             </div>
+            <label className="flex items-start gap-3 text-sm sm:col-span-2">
+              <input type="checkbox" checked={form.useInLessons} onChange={(event) => setForm((current) => ({ ...current, useInLessons: event.target.checked }))} className="mt-1 h-5 w-5" />
+              <span><strong>Use in lessons</strong><br /><span className="text-gray-600">When a lesson step is about this item, show this photo in that step. Use clear names such as &ldquo;Living room router&rdquo; so lessons can find it.</span></span>
+            </label>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="submit" disabled={isSaving || !selectedFile} className="rounded-lg bg-black px-4 py-2 text-sm text-white disabled:opacity-60">
@@ -458,6 +485,10 @@ export default function ReferencePhotosSection({
                 <h4 className="font-semibold">{photo.name}</h4>
                 {photo.description && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{photo.description}</p>}
                 {photo.location && <p className="mt-2 text-sm text-gray-600">Location: {photo.location}</p>}
+                <label className="mt-3 flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={photo.use_in_lessons} disabled={busyPhotoId !== null} onChange={() => void toggleLessons(photo)} className="h-5 w-5" />
+                  Use in lessons
+                </label>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
