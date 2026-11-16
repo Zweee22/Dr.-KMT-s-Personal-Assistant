@@ -7,6 +7,20 @@ export type PushToggleText = {
   unsupported: string; installFirst: string; failed: string;
 };
 
+/** Resolves when the registration has an active worker; rejects after 15 s so the UI never hangs. */
+function activated(registration: ServiceWorkerRegistration): Promise<void> {
+  if (registration.active) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const worker = registration.installing ?? registration.waiting;
+    if (!worker) { reject(new Error("no worker")); return; }
+    const timer = setTimeout(() => reject(new Error("timeout")), 15_000);
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "activated") { clearTimeout(timer); resolve(); }
+      else if (worker.state === "redundant") { clearTimeout(timer); reject(new Error("redundant")); }
+    });
+  });
+}
+
 /**
  * Turns push notifications on/off for this device. Permission is asked only from the button tap.
  * Renders nothing when push is switched off by the administrator or not configured.
@@ -49,7 +63,9 @@ export default function PushToggle({ scope, script, text, className = "" }: { sc
       const permission = await Notification.requestPermission();
       if (permission !== "granted") { setState("off"); setMessage(text.denied); return; }
       const registration = await navigator.serviceWorker.register(script, { scope });
-      await navigator.serviceWorker.ready;
+      // Wait for THIS registration to activate. (navigator.serviceWorker.ready only resolves for a
+      // worker controlling the current page, and /dashboard is outside the /dashboard/ scope.)
+      await activated(registration);
       const key = Uint8Array.from(atob(publicKey.replace(/-/g, "+").replace(/_/g, "/")), char => char.charCodeAt(0));
       let subscription = await registration.pushManager.getSubscription();
       const current = subscription?.options.applicationServerKey;
