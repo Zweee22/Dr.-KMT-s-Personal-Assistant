@@ -80,7 +80,7 @@ Phone/tablet/desktop walkthrough as an older adult and a caregiver: 6 high, 8 me
   - calm motion that honours "reduce motion"
 - **Fixes:** sharp packaging for the lesson-photo route.
 
-Record: `docs/acceptance/Performance_and_States_2026-11.md` (includes 3 open decisions: Vercel region, lossy Maps pictures, vision input size).
+Record: `docs/acceptance/Performance_and_States_2026-11.md` (owner decided: keep lossless Maps pictures and original-size vision input; Vercel region to be checked by the Vercel owner, free plan only).
 
 ### 17 November 2026 — Caregiver photo settings (branch `feature/photo-sharing`, not yet released)
 Caregivers can now:

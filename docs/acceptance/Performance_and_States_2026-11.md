@@ -54,11 +54,11 @@ Notes:
 - **"Did you mean…?" on Explore:** the AI returned a lesson rather than "can't help" for the test request, so this view is covered by unit tests (typo fix, next searches, new search).
 - **Full gate:** 422/422 tests, type check, lint, build (sharp traces verified), and `git diff --check`.
 
-## Open decisions and follow-ups
+## Decisions (owner, 17 November 2026) and follow-ups
 
-1. **Vercel function region (biggest remaining factor).** Functions should run next to the database (Supabase eu-west-1, Ireland → Vercel `dub1`). The Vercel team owner can check this under Project → Settings → Functions.
-2. **Maps lesson pictures, lossy WebP.** About 50 KB each instead of 0.8 MB, but it changes approved pixels slightly. This needs content approval.
-3. **AI vision input.** Sending a ~1536 px copy instead of the original would be faster. The original developer kept originals on purpose (a test states "large private originals stay intact for vision").
+1. **Vercel function region:** no code change. The owner will ask the Vercel team owner to check that functions run next to the database (Supabase eu-west-1 → Vercel `dub1`), provided it stays on the free plan.
+2. **Maps lesson pictures:** keep the lossless WebP (pixel-identical to the approved images). No lossy version.
+3. **AI vision input:** keep sending the original photo (the original developer's choice, so small labels stay readable).
 4. **Optional later work:**
    - Streaming chat replies.
    - Burmese text for the chat's status messages (English today).
