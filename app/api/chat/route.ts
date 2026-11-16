@@ -433,7 +433,7 @@ export const POST = withServerTiming(async function POST(request: Request) {
       tools: responseTools,
       instructions,
       input,
-    }, { signal: modelSignal }));
+    }, { signal: modelSignal, timeout: settings.ai.chat.timeoutSeconds * 1000 }));
 
     let referencePhotoSelectionCount = 0;
     let retrievedReferencePhoto: RetrievedReferencePhoto | null = null;
@@ -487,7 +487,7 @@ export const POST = withServerTiming(async function POST(request: Request) {
         tools: responseTools,
         instructions,
         input,
-      }, { signal: modelSignal }));
+      }, { signal: modelSignal, timeout: settings.ai.chat.timeoutSeconds * 1000 }));
     }
 
     const remainingToolCall = response.output.some((item) => item.type === "function_call");

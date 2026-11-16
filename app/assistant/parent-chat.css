@@ -414,3 +414,10 @@
 [data-parent-chat="true"] .caregiver-banner > span:first-child { font-size: 1.5rem; }
 [data-parent-chat="true"] .caregiver-banner > span:nth-child(2) { flex: 1; font-weight: 700; }
 [data-parent-chat="true"] .caregiver-banner strong { white-space: nowrap; color: #115e59; }
+
+/* Lesson generation progress: elapsed time against the usual time (never claims to finish). */
+[data-parent-chat="true"] .explore-progress { display: grid; gap: .6rem; margin-block: 1rem; }
+[data-parent-chat="true"] .explore-progress-track { height: .6rem; border-radius: 999px; background: #dfe9e4; overflow: hidden; }
+[data-parent-chat="true"] .explore-progress-track > span { display: block; height: 100%; border-radius: inherit; background: #1f6b4a; transition: width 1s linear; }
+[data-parent-chat="true"] .explore-progress-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+@media (prefers-reduced-motion: reduce) { [data-parent-chat="true"] .explore-progress-track > span { transition: none; } }

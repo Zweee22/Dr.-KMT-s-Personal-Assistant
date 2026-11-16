@@ -6,6 +6,7 @@ import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explo
 import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
 import ExploreVisual from "./explore-visual";
 import CaregiverStepPhoto from "./caregiver-step-photo";
+import GenerationProgress from "./generation-progress";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
@@ -226,7 +227,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
           <div className="explore-pagination"><button type="button" disabled={index === 0} onClick={() => move(index - 1)}>{c.previous}</button><button type="button" className="explore-primary" onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }}>{index === result.steps.length - 1 ? c.finish : c.next}</button></div>
         </article>}
     </>}
-    {busy && <div role="status"><p>{c.loading}</p><button type="button" className="explore-secondary" onClick={cancel}>{c.cancel}</button></div>}
+    {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".explore-suggestions button")?.focus()); }} />}
     {error && <div role="alert"><p>{error}</p><button type="button" className="explore-secondary" onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")}>{c.retry}</button></div>}
   </section>;
 }

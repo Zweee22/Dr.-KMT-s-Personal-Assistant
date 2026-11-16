@@ -41,6 +41,20 @@ test('guide boundary rejects invalid structure, invented source IDs, executable 
   assert.equal(guide.parseExploreRequest({ ...input, task: 'a'.repeat(1001) }), null);
 });
 
+test('official help pages are cached per server for hours; failures are never cached; injected fetchers bypass the cache', async () => {
+  let calls = 0, fail = true;
+  const page = async () => { calls++; if (fail) throw new Error('offline'); return new Response('<main><h1>Get directions</h1><p>iPhone destination Directions</p></main>', { headers: { 'content-type': 'text/html' } }); };
+  const cached = load('lib/explore-sources.ts', { 'server-only': {}, './explore-reliability': reliability }, { fetch: page });
+  assert.equal((await cached.retrieveExploreSources(input, new AbortController().signal)).length, 0, 'failure');
+  fail = false;
+  const first = await cached.retrieveExploreSources(input, new AbortController().signal);
+  const second = await cached.retrieveExploreSources(input, new AbortController().signal);
+  assert.equal(first.length, 1); assert.equal(calls, 2, 'the failed fetch was retried, the successful one reused');
+  assert.equal(second[0].checkedAt, first[0].checkedAt, 'checkedAt is the real time the page was fetched');
+  await cached.retrieveExploreSources(input, new AbortController().signal, (...args) => page(...args));
+  assert.equal(calls, 3, 'an explicitly injected fetcher always fetches');
+});
+
 test('source retrieval uses fixed device-specific URLs and withholds failures or irrelevant content', async () => {
   const seen = [];
   const good = async (url, options) => { seen.push({ url, options }); return new Response('<main><h1>Get directions</h1><script>private()</script><p>iPhone destination Directions</p></main>', { headers: { 'content-type': 'text/html' } }); };
@@ -120,7 +134,7 @@ function nodes(node) { return node && typeof node === 'object' ? [node, ...[node
 function ui({ language, replies = [result], scope } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+  const Component = load('app/assistant/explore.tsx', { './generation-progress': { default: 'generation-progress' }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
   const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onHelp: (...args) => help.push(args) })); };
@@ -179,7 +193,8 @@ test('cancellation and leaving Explore discard late responses and allow a fresh 
   submitSuggested(f, 'Use Google Maps');
   submitSuggested(f, 'Use Google Maps');
   assert.equal(f.requests.length, 1);
-  button(f.render(), 'Cancel').props.onClick();
+  // Cancel now lives in the progress component (elapsed time + lighter path).
+  f.render().find(node => node.type === 'generation-progress').props.onCancel();
   assert.equal(f.requests[0].options.signal.aborted, true);
   submitSuggested(f, 'Connect to Wi-Fi'); await tick();
   assert.ok(f.render().some(node => node.props.children === 'Open Maps'));

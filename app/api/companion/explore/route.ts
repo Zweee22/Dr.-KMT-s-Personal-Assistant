@@ -96,7 +96,8 @@ For Google Maps only, use enter-destination for activating the search field or e
 Tag visualIntent as open-app only for identifying/opening the named app; select-languages only for choosing the source/target languages in Google Translate text translation; view-text-translation only for viewing the written text-translation output. Use none for uncertain relevance, camera/photo/document/conversation modes, pronunciation-only steps, or all other unsupported intents (the Google Maps intents above remain available only for their stated purposes). Never tag an outcome as achieved by the learner. These tags select illustrative examples, not verified screenshots. Do not change instructions to fit an asset. Example controls/positions never establish exact app labels or source evidence.
 `,
       input: JSON.stringify({ ...input, evidence: evidenceForPrompt(evidence), documentationSourceIds: evidence.map(source => source.id), visualCapabilities: exploreVisualCapabilities(input.device), serverSafety: safety }),
-    }, { signal }));
+    // Per-request timeout follows the administrator setting (the client default is only a fallback).
+    }, { signal, timeout: settings.ai.explore.timeoutSeconds * 1000 }));
     if (response.status !== "completed") return json({ code: "generation" }, 502);
     let guide;
     try {
