@@ -1,6 +1,6 @@
 # Care Companion — Roadmap
 
-Last updated: 14 November 2026 (after Release 1). Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
+Last updated: 16 November 2026 (after Release 2). Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
 
 The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Companion chat, adaptive Explore lessons, Saved Guides, lesson CMS and caregiver User Management. **Don't rebuild them.** Each stage below ends with a written record in `docs/acceptance/`.
 
@@ -20,7 +20,7 @@ The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Compa
 | 0 | Baseline | **In progress** (DB access via Session pooler works; Vercel SHA `6592abb` live; backup location + Auth settings snapshot still open) | We know what's deployed, what's in the database and where the backup is |
 | 1 | Email, passwords & account lifecycle | **In progress** — forgot/change password **deployed 14 Nov** (`6592abb`); custom SMTP + lifecycle matrix pending | Real emails delivered; signup → confirm → approve, forgot/change password and blocked states all pass end to end |
 | 1.5 | Engineering foundation & hardening (from `docs/TAKEOVER_REVIEW.md`) | **In progress** — P0 fixes **deployed 14 Nov**; CI, formatter, README/.env.example, logging pending | P0 privacy/cost/security fixes shipped; CI gate on every PR; formatter, README/.env.example, logging in place |
-| 2 | Parent → caregiver help messages | **Built** (M1–M3 on `feature/caregiver-help`; migrations C + D live; localhost accepted; Release 2 + iPhone tests pending) | Durable two-way messages with exact lesson checkpoint context, isolated per household |
+| 2 | Parent → caregiver help messages | **Deployed 16 Nov** (Release 2, `efcfebe`); localhost accepted; real-iPhone tests + Burmese review pending | Durable two-way messages with exact lesson checkpoint context, isolated per household |
 | 3 | Personalized Explore | Not started | Lessons use only the right household's authorized data; global lessons stay free of personal data |
 | 4 | Yes/No intent question before lesson selection | Not started | Ambiguous requests are clarified first; curated lessons chosen before AI fallback |
 | 5 | Study release | Not started | Device/language/accessibility matrix passes; backup/restore and retention agreed |
@@ -61,6 +61,12 @@ Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and
 - **Verified after deploy:** Vercel "Deployment has completed"; owner tested chat on the live data — normal reply and a Reference Photo question (exercises the new local tool-round replay) both worked.
 - **How deploys work now:** the original developer's Vercel team owns the project; Vercel deploys only commits by team members. Claude prepares a release branch + PR; the original developer merges with **"Create a merge commit"**. "Deploy failed" emails for Claude's branches are expected (blocked previews).
 - **Open after release:** custom SMTP (emails still rate-limited); Vercel access for the owner (transfer or Shareable Link — the site is behind Vercel Authentication); remaining Stage 1.5 items.
+
+### 16 November 2026 — Release 2 (PR #2, merge commit `efcfebe`, deployed to Production)
+- **Shipped:** Stage 2 "Ask my caregiver" — parent help requests from a lesson step with frozen context, "Messages from my caregiver", caregiver Help requests tab + badge, optional Web Push both ways (no personal text on lock screens); admin switches `caregiverHelp`, `pushNotifications`; accessibility pass.
+- **Database:** `20261116120000_caregiver_help.sql` and `20261116150000_push_subscriptions.sql` applied and verified before the deploy (`docs/Stage2_Caregiver_Help.md`).
+- **Note:** both switches were already **on** in the shared settings (version 4, saved during localhost testing), so the feature went live for everyone on deploy.
+- **Open:** VAPID keys in Vercel (confirm via the caregiver notification button), real-iPhone acceptance (`docs/acceptance/Stage2_Help_Messages.md` rows 7–12), Burmese review.
 
 ## Open decisions (owner)
 - SMTP provider and sender domain (Stage 1)
