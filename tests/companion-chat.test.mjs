@@ -8,6 +8,7 @@ import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
 import { serverTiming } from './helpers/server-timing.mjs';
+import nodeCryptoModule from 'node:crypto';
 
 function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
@@ -77,7 +78,7 @@ function fixture(options = {}) {
     }
     return q;
   }
-  const session = { rpc: async () => ({ data: options.approved !== false, error: options.approvalError || null }), auth: { getUser: async () => ({ data: { user }, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
+  const session = { rpc: async () => ({ data: options.approved !== false, error: options.approvalError || null }), auth: { getUser: async () => ({ data: { user }, error: options.authError || null }), getClaims: async () => ({ data: user ? { claims: { sub: user.id, is_anonymous: user.is_anonymous } } : null, error: options.authError || null }) }, from: table => query(table), storage: { from: () => ({ download: async path => { events.push({ action: 'download', path }); return { data: new Blob([options.storageBytes || png], { type: options.storageMime || 'image/png' }), error: null }; } }) } };
   const admin = { from: table => query(table, true), rpc: async (name,args) => { events.push({ action: name === 'admit_companion_ai_message' ? 'admission' : 'rpc', name, args }); return { data: name === "admit_companion_ai_message" ? options.admissionData ?? !options.dailyLimit : !options.claimRevoked, error: (name === "admit_companion_ai_message" ? options.admissionError : options.rpcError) ? { message: 'PRIVATE RPC error' } : null }; } };
   const auth = load('lib/companion-authorization.ts', { 'server-only': {}, '@/lib/supabase/server': { createServerSupabaseClient: async () => session }, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin } });
   const context = load('lib/buildContext.ts', { './constitution': { constitution: 'Companion rules' } });
@@ -92,8 +93,8 @@ function fixture(options = {}) {
     return { id: 'response', output_text: options.reply || 'Safe reply', output: [] };
   } }; } }
   const photoHelper = load('lib/companion-reference-photo.ts', { 'server-only': {} });
-  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
-  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
+  const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-photo-cache': load('lib/companion-photo-cache.ts', { 'server-only': {}, 'node:crypto': nodeCryptoModule }), '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
+  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
   function post({ profileId, message = 'Question', image } = {}) {
     const body = new FormData(); body.append('message', message);
     if (profileId !== undefined) body.append('profileId', profileId);

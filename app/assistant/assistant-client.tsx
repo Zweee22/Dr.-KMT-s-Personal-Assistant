@@ -49,18 +49,31 @@ type AssistantClientProps = { profileName: string; profileLanguage?: string | nu
 );
 
 async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, suffix: string, update: (fn: (messages: ChatMessage[]) => ChatMessage[]) => void) {
-  for (const item of history) {
-    if (signal.aborted) break;
-    if (!item.id || !item.hasReferencePhoto || item.sender !== "assistant") continue;
+  const pending = history.filter(item => item.id && item.hasReferencePhoto && item.sender === "assistant");
+  const loadOne = async (item: ChatMessage) => {
+    if (signal.aborted) return;
     try {
-      const response = await fetch(`/api/chat/messages/${encodeURIComponent(item.id)}/reference-photo${suffix}`, { signal, cache: "no-store" });
+      const response = await fetch(`/api/chat/messages/${encodeURIComponent(item.id!)}/reference-photo${suffix}`, { signal, cache: "no-store" });
       if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw new Error("Unavailable photo");
       const photo = await response.json();
       if (!signal.aborted) update(current => current.map(message => message.id === item.id ? { ...message, referencePhoto: photo.referencePhoto, photoUnavailable: !photo.referencePhoto } : message));
     } catch {
       if (!signal.aborted) update(current => current.map(message => message.id === item.id ? { ...message, photoUnavailable: true } : message));
     }
-  }
+  };
+  // Three at a time instead of one after another (each photo is a separate server round trip).
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(3, pending.length) }, async () => {
+    while (next < pending.length && !signal.aborted) await loadOne(pending[next++]);
+  }));
+}
+
+// One object URL per selected file, reused across renders (a new URL per render leaked memory).
+const objectUrls = new WeakMap<Blob, string>();
+function objectUrl(file: Blob) {
+  let url = objectUrls.get(file);
+  if (!url) { url = URL.createObjectURL(file); objectUrls.set(file, url); }
+  return url;
 }
 
 export default function AssistantClient({ profileId, profileName, profileLanguage, mode, learnerProgressId, exploreScope, publicSettings = DEFAULT_PUBLIC_SETTINGS }: AssistantClientProps) {
@@ -433,7 +446,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
             ))}
             {msg.image && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={URL.createObjectURL(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />
+              <img src={objectUrl(msg.image)} alt="Uploaded" className="mb-2 max-w-xs rounded-2xl" />
             )}
             {mode === "end-user" && msg.hasReferencePhoto && !msg.referencePhoto && <div data-historical-photo><p>Saved reference photo</p><div role="status">{msg.photoUnavailable ? "Photo unavailable" : "Loading photo…"}</div></div>}
             {msg.referencePhoto && (
@@ -486,7 +499,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
         {mode === "end-user" && draftNotice && <p role="status" className="learning-draft-notice">{draftNotice}</p>}
         {image && <div className={mode === "end-user" ? "learning-selected-photo" : undefined}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={URL.createObjectURL(image)} alt={mode === "end-user" ? labels.selectedPhoto : "Selected"} className="max-w-xs rounded-2xl" />
+          <img src={objectUrl(image)} alt={mode === "end-user" ? labels.selectedPhoto : "Selected"} className="max-w-xs rounded-2xl" />
           {mode === "end-user" && <button type="button" onClick={() => { setImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>{labels.removePhoto}</button>}
         </div>}
         <div className="mt-8 flex items-center gap-3 rounded-2xl">

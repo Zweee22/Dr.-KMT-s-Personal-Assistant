@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { serverTiming } from './helpers/server-timing.mjs';
+import nodeCrypto from 'node:crypto';
 
 export function load(file, deps = {}, extra = {}) {
   const exports = {};
@@ -56,7 +57,7 @@ const PHOTO_ID = 'aaaaaaaa-0000-4000-8000-000000000001', HIDDEN_ID = 'aaaaaaaa-0
 const guide = { kind: 'guide', title: 'Connect to Wi-Fi', notice: '', sources: [], steps: wifiSteps.map(s => ({ ...s, checkpoint: { version: 1, noInstruction: 'Ask for help.' }, sourceIds: [] })) };
 const snapshot = { version: 1, id: 'lesson-1', language: 'en', generatedAt: '2026-11-16T00:00:00Z', device: 'iphone', guide };
 const rows = [
-  { id: PHOTO_ID, user_id: PROFILE, name: 'Living room router', description: null, location: 'Shelf', created_at: '2026-11-10', use_in_lessons: true },
+  { id: PHOTO_ID, user_id: PROFILE, name: 'Living room router', description: null, location: 'Shelf', created_at: '2026-11-10', use_in_lessons: true, storage_path: `${'profile-a'}/router.jpg` },
   { id: HIDDEN_ID, user_id: PROFILE, name: 'Bedroom router', description: null, location: null, created_at: '2026-11-15', use_in_lessons: false },
   { id: 'aaaaaaaa-0000-4000-8000-000000000003', user_id: OTHER, name: 'Other router', description: null, location: null, created_at: '2026-11-16', use_in_lessons: true },
 ];
@@ -89,9 +90,10 @@ function routeWorld({ feature = true, origin = true, mode = 'end-user', profile 
     '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'),
     '@/lib/learner-copy': { getLearnerCopy: () => ({ lang: 'en' }) },
     '@/lib/lesson-photo-match': match,
-    '@/lib/companion-image-server': { createCompanionDisplayImage: async () => 'data:image/webp;base64,AAAA' },
+    '@/lib/companion-image-server': { createCompanionDisplayWebp: async () => Buffer.from('WEBPDATA') },
+    '@/lib/companion-photo-cache': load('lib/companion-photo-cache.ts', { 'server-only': {}, 'node:crypto': nodeCrypto }),
     '@/lib/companion-image-limits': { IMAGE_PAYLOAD_BYTES: 4_000_000 },
-    '@/lib/companion-reference-photo': { loadCompanionReferencePhoto: async (_s, p, id) => { loaded.push(id); return { bytes: Buffer.from('x'), mime: 'image/jpeg', name: 'Living room router' }; } },
+    '@/lib/companion-reference-photo': { loadCompanionReferencePhoto: async (_s, p, id) => { loaded.push(id); return { bytes: Buffer.from('x'), mime: 'image/jpeg', name: 'Living room router', storagePath: 'profile-a/router.jpg' }; } },
   };
   return {
     loaded,
@@ -120,17 +122,24 @@ test('photo-matches rejects forged envelopes, other modes, cross-origin requests
   assert.equal(builtIn.status, 200, 'the built-in lesson needs no envelope');
 });
 
-test('the photo route serves only a ticked photo of this profile, display-sized and uncached', async () => {
+test('the photo route serves only a ticked photo of this profile as a re-checked, version-tagged WebP', async () => {
   const w = routeWorld();
   const ok = await get(w.photo, PHOTO_ID);
   assert.equal(ok.status, 200);
-  assert.equal(ok.headers.get('cache-control'), 'private, no-store');
+  assert.equal(ok.headers.get('content-type'), 'image/webp');
+  assert.equal(ok.headers.get('cache-control'), 'private, no-cache', 'browser must re-ask every time');
   assert.equal(ok.headers.get('x-content-type-options'), 'nosniff');
-  assert.deepEqual(await ok.json(), { photo: { dataUrl: 'data:image/webp;base64,AAAA', name: 'Living room router' } });
+  const tag = ok.headers.get('etag'); assert.match(tag, /^"rp-[\w-]{22}"$/);
+  assert.equal(Buffer.from(await ok.arrayBuffer()).toString(), 'WEBPDATA');
+  // Same version again: answered from the browser's copy (304), no storage read.
+  const again = await w.photo.GET(new Request(`http://localhost/api/companion/explore/photo/${PHOTO_ID}`, { headers: { 'if-none-match': tag } }), { params: Promise.resolve({ photoId: PHOTO_ID }) });
+  assert.equal(again.status, 304); assert.equal(again.headers.get('etag'), tag);
+  // A fresh browser: served from the server's memory copy, still no second storage read.
+  assert.equal((await get(w.photo, PHOTO_ID)).status, 200);
+  assert.deepEqual(w.loaded, [PHOTO_ID], 'storage read once; refused photos never read');
   assert.equal((await get(w.photo, HIDDEN_ID)).status, 404, 'unticked photo');
   assert.equal((await get(w.photo, 'aaaaaaaa-0000-4000-8000-000000000003')).status, 404, 'another profile');
   assert.equal((await get(w.photo, 'not-a-uuid')).status, 404);
-  assert.deepEqual(w.loaded, [PHOTO_ID], 'storage is never read for refused photos');
   assert.equal((await get(routeWorld({ mode: 'caregiver' }).photo, PHOTO_ID)).status, 404);
   assert.equal((await (await get(routeWorld({ feature: false }).photo, PHOTO_ID)).json()).code, 'feature_disabled');
 });

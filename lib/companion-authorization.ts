@@ -11,25 +11,34 @@ export type CompanionAccessMode = "caregiver" | "end-user";
 export async function resolveCompanionAccess(requestedProfileId: unknown = null, pairingId?: string) {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) return { ok: false as const, status: 401 };
-    const user = data.user;
+    // The project signs sessions with an asymmetric key (ES256), so getClaims() verifies the
+    // token locally instead of a round trip to the Auth server on every request. Authorization
+    // never rests on the token alone: the profile mapping, pairing and caregiver approval below
+    // are re-checked in the database on every call, so revoked parents and suspended caregivers
+    // are still refused immediately.
+    const { data, error } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (error || !claims || typeof claims.sub !== "string" || !claims.sub) return { ok: false as const, status: 401 };
+    const user = { id: claims.sub, is_anonymous: claims.is_anonymous };
     if (user.is_anonymous !== true && user.is_anonymous !== false) {
       return { ok: false as const, status: 403 };
     }
     const mode: CompanionAccessMode = user.is_anonymous ? "end-user" : "caregiver";
     let query = supabase.from("profiles")
       .select("id, caregiver_id, name, preferred_name, date_of_birth, gender, language, notes, timezone");
+    let approved: Promise<boolean> = Promise.resolve(true);
     if (mode === "caregiver") {
-      if (!(await isApprovedCaregiver(supabase))) return { ok: false as const, status: 403 };
       if (pairingId !== undefined || typeof requestedProfileId !== "string" || !requestedProfileId) {
         return { ok: false as const, status: 403 };
       }
+      approved = isApprovedCaregiver(supabase);
       query = query.eq("id", requestedProfileId).eq("caregiver_id", user.id);
     } else {
       query = query.eq("end_user_auth_id", user.id);
     }
-    const { data: profile, error: profileError } = await query.maybeSingle();
+    // Approval and the profile lookup are independent: run them together.
+    const [isApproved, { data: profile, error: profileError }] = await Promise.all([approved, query.maybeSingle()]);
+    if (!isApproved) return { ok: false as const, status: 403 };
     if (profileError) return { ok: false as const, status: 503 };
     if (!profile || (mode === "end-user" && requestedProfileId !== null
         && requestedProfileId !== undefined && requestedProfileId !== profile.id)) {

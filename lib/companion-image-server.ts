@@ -17,10 +17,17 @@ export async function validateCompanionImage(bytes: Buffer, mime: string, maxByt
   await image.stats();
 }
 
+/** Phone/tablet display copy as WebP bytes: ≤1024 px, quality 80. `validated` skips a repeat decode. */
+export async function createCompanionDisplayWebp(bytes: Buffer, mime: string, options: { validated?: boolean } = {}) {
+  if (!options.validated) await validateCompanionImage(bytes, mime);
+  return sharp(bytes, { limitInputPixels: IMAGE_MAX_PIXELS, failOn: "warning" })
+    .rotate().resize(1024, 1024, { fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+}
+
 /** Display copy only. Private originals remain unchanged for authorized vision. */
-export async function createCompanionDisplayImage(bytes: Buffer, mime: string) {
-  await validateCompanionImage(bytes, mime);
-  for (const size of [2048, 1536, 1024, 768, 512]) {
+export async function createCompanionDisplayImage(bytes: Buffer, mime: string, options: { validated?: boolean } = {}) {
+  if (!options.validated) await validateCompanionImage(bytes, mime);
+  for (const size of [1280, 1024, 768, 512]) {
     const output = await sharp(bytes, { limitInputPixels: IMAGE_MAX_PIXELS, failOn: "warning" })
       .rotate().resize(size, size, { fit: "inside", withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
     if (output.length <= TRANSPORT_IMAGE_BYTES) return `data:image/webp;base64,${output.toString("base64")}`;

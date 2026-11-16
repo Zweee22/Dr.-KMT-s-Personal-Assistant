@@ -59,14 +59,18 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
   useEffect(() => {
     let active = true;
     async function load() {
+      // Skip while the screen is hidden (tablet asleep, other app); check again when it returns.
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       try {
-        const response = await fetch("/api/companion/help", { cache: "no-store" });
+        const response = await fetch("/api/companion/help/unread", { cache: "no-store" });
         if (response.ok && active) setUnread(Number((await response.json()).unread) || 0);
       } catch { /* badge is optional */ }
     }
     void load();
     const timer = setInterval(() => void load(), 60_000);
-    return () => { active = false; clearInterval(timer); };
+    const onVisible = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, []);
   if (variant === "banner") {
     if (!unread) return null;

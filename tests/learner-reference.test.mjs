@@ -24,7 +24,7 @@ function fixture(options = {}) {
     emergency_contacts: [{ user_id: 'own', name: 'Sample contact', relationship: 'Family', phone: '456' }, { user_id: 'foreign', name: 'OTHER_PERSON_CONTACT' }],
   };
   const supabase = {
-    auth: { getUser: async () => ({ data: { user }, error: null }) },
+    auth: { getUser: async () => ({ data: { user }, error: null }), getClaims: async () => ({ data: user ? { claims: { sub: user.id, is_anonymous: user.is_anonymous } } : null, error: null }) },
     from(table) {
       const filters = []; let columns = '';
       const q = {

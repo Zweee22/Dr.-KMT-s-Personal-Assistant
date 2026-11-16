@@ -1,5 +1,6 @@
 import { measure, withServerTiming } from "@/lib/server-timing";
-import { createCompanionDisplayImage } from "@/lib/companion-image-server";
+import { createCompanionDisplayWebp } from "@/lib/companion-image-server";
+import { cachedDisplayCopy, photoVersionTag, rememberDisplayCopy } from "@/lib/companion-photo-cache";
 import { IMAGE_PAYLOAD_BYTES } from "@/lib/companion-image-limits";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { loadCompanionReferencePhoto } from "@/lib/companion-reference-photo";
@@ -19,9 +20,19 @@ export const GET = withServerTiming(async function GET(request: Request, context
       .eq("role", "assistant").maybeSingle();
     if (error || !message?.reference_photo_id) return unavailable();
     // The association is authoritative. Client photo IDs/paths never select an image.
-    const photo = await measure("storage", loadCompanionReferencePhoto(access.supabase, access.profile.id, message.reference_photo_id));
-    if (!photo) return unavailable();
-    const payload = { referencePhoto: { dataUrl: await measure("image", createCompanionDisplayImage(photo.bytes, photo.mime)), name: photo.name.slice(0, 1024) } };
+    const { data: row, error: rowError } = await access.supabase.from("reference_photos")
+      .select("name, storage_path").eq("id", message.reference_photo_id).eq("user_id", access.profile.id).maybeSingle();
+    if (rowError || !row || typeof row.storage_path !== "string") return unavailable();
+    let image = cachedDisplayCopy(photoVersionTag(message.reference_photo_id, row.storage_path));
+    let name = String(row.name ?? "");
+    if (!image) {
+      const photo = await measure("storage", loadCompanionReferencePhoto(access.supabase, access.profile.id, message.reference_photo_id));
+      if (!photo) return unavailable();
+      image = await measure("image", createCompanionDisplayWebp(photo.bytes, photo.mime, { validated: true }));
+      rememberDisplayCopy(photoVersionTag(message.reference_photo_id, photo.storagePath), image);
+      name = photo.name;
+    }
+    const payload = { referencePhoto: { dataUrl: `data:image/webp;base64,${image.toString("base64")}`, name: name.slice(0, 1024) } };
     if (Buffer.byteLength(JSON.stringify(payload)) > IMAGE_PAYLOAD_BYTES) return unavailable();
     return Response.json(payload, {
       headers: { "Cache-Control": "no-store" },

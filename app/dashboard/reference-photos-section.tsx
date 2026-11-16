@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import LessonPhotosSwitch from "./lesson-photos-switch";
+import { prepareReferencePhotoUpload } from "@/lib/companion-image-client";
 import { linkPhoto, refreshCopy, removeCopy, setLessonsForGroup, tidyGroup, type PhotoClient, type PhotoCopy, type ShareResult } from "@/lib/reference-photo-sharing";
 
 const BUCKET = "care-companion-reference-photos";
 const MAX_PHOTOS = 10;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const SIGNED_URL_SECONDS = 5 * 60;
+const SIGNED_URL_SECONDS = 30 * 60;
 const ACCEPTED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 type ReferencePhoto = {
@@ -157,17 +158,17 @@ export default function ReferencePhotosSection({
       copies = (found || []) as PhotoCopy[];
     }
     let displayWarning = false;
-    const withUrls = await Promise.all(rows.map(async (row): Promise<ReferencePhoto> => {
-      const photo = { ...row, sharedCopy: copies.find((copy) => !!row.share_group && copy.share_group === row.share_group) ?? null };
-      const { data: signed, error: signedError } = await supabase.storage
-        .from(BUCKET)
-        .createSignedUrl(photo.storage_path, SIGNED_URL_SECONDS);
-      if (signedError || !signed?.signedUrl) {
-        displayWarning = true;
-        return { ...photo, previewUrl: null };
-      }
-      return { ...photo, previewUrl: signed.signedUrl };
-    }));
+    // One request for all preview links (was one per photo); links last long enough to be reused.
+    const paths = rows.map((row) => row.storage_path);
+    const { data: signedList, error: signedError } = paths.length
+      ? await supabase.storage.from(BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS)
+      : { data: [], error: null };
+    const signedByPath = new Map((signedList ?? []).filter((item) => !item.error && item.signedUrl).map((item) => [item.path, item.signedUrl]));
+    const withUrls = rows.map((row): ReferencePhoto => {
+      const previewUrl = signedError ? null : signedByPath.get(row.storage_path) ?? null;
+      if (!previewUrl) displayWarning = true;
+      return { ...row, sharedCopy: copies.find((copy) => !!row.share_group && copy.share_group === row.share_group) ?? null, previewUrl };
+    });
     return { rows: withUrls, displayWarning };
   }, [otherProfileId, profileId, supabase]);
 
@@ -228,6 +229,8 @@ export default function ReferencePhotosSection({
     const fileError = validateImage(selectedFile);
     if (fileError) { setError(fileError); return; }
     setIsSaving(true);
+    // Shrink large phone photos before upload (falls back to the original on any problem).
+    const uploadFile = await prepareReferencePhotoUpload(selectedFile);
     setError("");
     setNotice("");
 
@@ -249,7 +252,7 @@ export default function ReferencePhotosSection({
       return;
     }
 
-    const path = newStoragePath(profileId, selectedFile);
+    const path = newStoragePath(profileId, uploadFile);
     const { data: photo, error: insertError } = await supabase
       .from("reference_photos")
       .insert({
@@ -272,7 +275,7 @@ export default function ReferencePhotosSection({
       return;
     }
 
-    const { error: uploadError } = await uploadImage(path, selectedFile);
+    const { error: uploadError } = await uploadImage(path, uploadFile);
     if (uploadError) {
       const { error: objectCleanupError } = await supabase.storage.from(BUCKET).remove([path]);
       if (objectCleanupError) {
@@ -351,9 +354,10 @@ export default function ReferencePhotosSection({
     setBusyPhotoId(null);
   };
 
-  const replacePhoto = async (photo: ReferencePhoto, file: File) => {
-    const fileError = validateImage(file);
+  const replacePhoto = async (photo: ReferencePhoto, chosenFile: File) => {
+    const fileError = validateImage(chosenFile);
     if (fileError) { setError(fileError); return; }
+    const file = await prepareReferencePhotoUpload(chosenFile);
     if (busyPhotoId) return;
     setBusyPhotoId(photo.id);
     setError("");

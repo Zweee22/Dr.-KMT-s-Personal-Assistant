@@ -23,8 +23,15 @@ test('real JPEG/PNG/WebP validation and oriented, transparent, bounded display d
     assert.ok(bytes.length <= limits.TRANSPORT_IMAGE_BYTES);
     assert.ok(Buffer.byteLength(JSON.stringify({ referencePhoto: { dataUrl: result, name: 'Saved' } })) < limits.IMAGE_PAYLOAD_BYTES);
     const info = await sharp(bytes).metadata();
-    assert.equal(info.width, 2048); assert.equal(info.height, 1024);
+    assert.equal(info.width, 1280); assert.equal(info.height, 640, 'phone/tablet display size (was 2048)');
     if (format !== 'jpeg') assert.equal(info.hasAlpha, true);
+    assert.deepEqual(source, copy);
+    // Lesson-photo copy: binary WebP, at most 1024 px, alpha kept, original untouched.
+    const webp = await server.createCompanionDisplayWebp(source, 'image/' + format);
+    const webpInfo = await sharp(webp).metadata();
+    assert.equal(webpInfo.format, 'webp'); assert.equal(webpInfo.width, 1024); assert.equal(webpInfo.height, 512);
+    if (format !== 'jpeg') assert.equal(webpInfo.hasAlpha, true);
+    assert.ok(webp.length < bytes.length, 'smaller than the chat display copy');
     assert.deepEqual(source, copy);
   }
   const oriented = await sharp({ create: { width: 90, height: 40, channels: 3, background: 'red' } }).jpeg().withMetadata({ orientation: 6 }).toBuffer();
@@ -75,4 +82,14 @@ test('browser fails closed on unsuccessful compression, decode failure, invalid 
   }
   for (const file of [new File([], 'empty', { type: 'image/png' }), new File(['x'], 'bad', { type: 'text/plain' }), new File([new Uint8Array(limits.ORIGINAL_IMAGE_BYTES + 1)], 'oversize', { type: 'image/png' })]) await assert.rejects(browser().prepareCompanionChatImage(file));
   const fallback = browser({ outputType: 'image/png' }); assert.equal((await fallback.prepareCompanionChatImage(large)).type, 'image/png');
+});
+
+test('learner copies of the approved Maps screens are pixel-identical to the reviewed PNG masters', async () => {
+  const sharp = (await import('sharp')).default;
+  for (const name of ['maps-destination-entry-v1', 'maps-route-overview-v1']) {
+    const master = await sharp(`public/explore-visuals/${name}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const display = await sharp(`public/explore-visuals/${name}.webp`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.deepEqual([display.info.width, display.info.height], [master.info.width, master.info.height]);
+    assert.ok(display.data.equals(master.data), `${name}: every pixel matches the approved image`);
+  }
 });

@@ -150,3 +150,8 @@ export async function readJsonBody(request: Request, limit: number): Promise<unk
     reader.releaseLock();
   }
 }
+
+/** Conversations with at least one caregiver reply after the parent's read marker (badge count). */
+export function countParentUnread(threads: { id: string; parent_read_at: string | null }[], caregiverReplies: { thread_id: string; created_at: string }[]): number {
+  return threads.filter(thread => caregiverReplies.some(reply => reply.thread_id === thread.id && (!thread.parent_read_at || reply.created_at > thread.parent_read_at))).length;
+}

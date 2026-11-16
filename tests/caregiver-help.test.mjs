@@ -184,3 +184,18 @@ test('unread badge counts only conversations of owned profiles', async () => {
   await w.routes.unread.GET();
   assert.deepEqual(clone(w.calls.find(c => c[1] === 'help_threads')[2]), [['profile_id', [PROFILE, 'profile-c']]]);
 });
+
+test('parent unread badge counts conversations with a caregiver reply after the parent last read', () => {
+  const threads = [
+    { id: 't1', parent_read_at: '2026-11-16T10:00:00Z' }, // replied after read → unread
+    { id: 't2', parent_read_at: '2026-11-16T12:00:00Z' }, // reply before read → read
+    { id: 't3', parent_read_at: null },                   // never read, has reply → unread
+    { id: 't4', parent_read_at: null },                   // no caregiver reply → not unread
+  ];
+  const replies = [
+    { thread_id: 't1', created_at: '2026-11-16T11:00:00Z' }, { thread_id: 't2', created_at: '2026-11-16T11:00:00Z' },
+    { thread_id: 't3', created_at: '2026-11-16T09:00:00Z' }, { thread_id: 'other', created_at: '2026-11-17T00:00:00Z' },
+  ];
+  assert.equal(helpThreads.countParentUnread(threads, replies), 2);
+  assert.equal(helpThreads.countParentUnread([], replies), 0);
+});

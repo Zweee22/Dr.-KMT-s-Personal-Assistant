@@ -558,6 +558,11 @@ test('approved Maps PNGs preserve candidate bytes, proportions, approval and loc
     assert.equal(bytes.subarray(1, 4).toString(), 'PNG');
     assert.equal(bytes.readUInt32BE(16), asset.width); assert.equal(bytes.readUInt32BE(20), asset.height);
     assert.equal(asset.width * 3, asset.height * 4); assert.equal(asset.kind, 'example-screen');
+    // Learners see a lossless WebP: smaller file, same size, under the reviewed folder.
+    const display = fs.readFileSync(`public${asset.displayPath}`);
+    assert.equal(asset.displayPath, asset.path.replace(/\.png$/, '.webp'));
+    assert.equal(display.subarray(0, 4).toString(), 'RIFF'); assert.equal(display.subarray(8, 12).toString(), 'WEBP');
+    assert.ok(display.length < bytes.length * 0.75, 'display copy is meaningfully smaller');
     assert.equal(asset.application, 'google-maps'); assert.equal(asset.device, 'any');
     assert.ok(asset.reviewedBy.includes('Owner approved')); assert.ok(asset.origin.includes('candidate-v'));
     for (const language of ['English', 'Burmese']) {

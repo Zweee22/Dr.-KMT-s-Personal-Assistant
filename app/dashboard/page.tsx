@@ -16,11 +16,12 @@ export default async function DashboardPage() {
     redirect("/");
   }
 
-  if (!(await isApprovedCaregiver(supabase))) {
+  // Independent checks run together (each is a database round trip).
+  const [approved, administrator, settings] = await Promise.all([isApprovedCaregiver(supabase), resolveExploreAdmin(), getAppSettings()]);
+  if (!approved) {
     return <CaregiverAccessStatus message={await caregiverAccessMessage(supabase)} />;
   }
 
-  const administrator=await resolveExploreAdmin();
-  const { notice, features } = toPublicSettings(await getAppSettings(), "caregivers");
+  const { notice, features } = toPublicSettings(settings, "caregivers");
   return <DashboardClient caregiverId={caregiverId} administrator={!!administrator} notice={notice.enabled ? notice.message : ""} caregiverHelp={features.caregiverHelp} />;
 }
