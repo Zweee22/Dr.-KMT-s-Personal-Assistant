@@ -11,6 +11,7 @@ import MedicationsSection from "./medications-section";
 import TimezoneSection from "./timezone-section";
 import CompanionAccessSection from "./companion-access-section";
 import ChangePassword from "./change-password";
+import HelpRequestsSection, { HelpRequestsBadge } from "./help-requests-section";
 
 type EndUserProfile = {
   id: string;
@@ -35,7 +36,7 @@ type AboutForm = {
   notes: string;
 };
 
-type DashboardSection = "about" | "health" | "home" | "photos" | "access" | "medications";
+type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications";
 
 const EMPTY_ABOUT_FORM: AboutForm = {
   name: "",
@@ -62,7 +63,7 @@ function profileToAboutForm(profile: EndUserProfile): AboutForm {
   };
 }
 
-export default function DashboardClient({ caregiverId, administrator = false, notice = "" }: { caregiverId: string; administrator?: boolean; notice?: string }) {
+export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false }: { caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean }) {
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
   const [profiles, setProfiles] = useState<EndUserProfile[]>([]);
@@ -290,7 +291,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
           <p className="text-sm font-medium uppercase tracking-wide text-gray-500">Care Companion</p>
           <h1 className="mt-1 text-2xl font-semibold">People</h1>
         </div>
-        <div className="flex flex-wrap items-center gap-3">{administrator && <Link href="/admin" className="rounded-lg border px-4 py-3 font-semibold">Administration</Link>}
+        <div className="flex flex-wrap items-center gap-3">{caregiverHelp && <HelpRequestsBadge onOpen={id => { const person = profiles.find(profile => profile.id === id); if (!person) return; setSelectedProfileId(id); setAboutForm(profileToAboutForm(person)); setIsCreateFormOpen(false); setError(""); setSaveMessage(""); setSection("help"); }} />}{administrator && <Link href="/admin" className="rounded-lg border px-4 py-3 font-semibold">Administration</Link>}
         <button onClick={logOut} type="button" className="rounded-lg border px-4 py-2 text-sm">
           Log out
         </button></div>
@@ -425,12 +426,13 @@ export default function DashboardClient({ caregiverId, administrator = false, no
               <nav aria-label="Manage selected person" className="mt-5 flex flex-wrap gap-2 border-b">
                 {([
                   ["about", "About"],
+                  ["help", "Help requests"],
                   ["health", "Health & Healthcare"],
                   ["medications", "Medications"],
                   ["home", "Home & Services"],
                   ["photos", "Reference Photos"],
                   ["access", "Companion Access"],
-                ] as const).map(([id, label]) => (
+                ] as const).filter(([id]) => id !== "help" || caregiverHelp).map(([id, label]) => (
                   <button
                     type="button"
                     key={id}
@@ -443,7 +445,9 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                 ))}
               </nav>
 
-              {section === "medications" ? (
+              {section === "help" && caregiverHelp ? (
+                <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={selectedProfile.preferred_name || selectedProfile.name || "your person"} />
+              ) : section === "medications" ? (
                 <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
               ) : section === "about" ? (
                 <>

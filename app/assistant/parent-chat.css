@@ -378,3 +378,27 @@
 .adaptive-overview { padding-inline-start: 1.5rem; }
 .adaptive-overview li { margin-block: .6rem; }
 .adaptive-overview button { width: 100%; min-height: 48px; text-align: start; white-space: normal; overflow-wrap: anywhere; padding: .75rem; }
+
+/* Stage 2: Ask my caregiver + Messages from my caregiver */
+.ask-caregiver form { display: flex; flex-direction: column; gap: .6rem; }
+.ask-caregiver textarea, .caregiver-messages textarea { width: 100%; min-height: 6rem; padding: .75rem; font: inherit; border: 1px solid #6b7f78; border-radius: .75rem; }
+.ask-caregiver-context { padding: .75rem 1rem; border-radius: .75rem; background: #f1f6f4; }
+.ask-caregiver-context p { margin: 0 0 .35rem; font-weight: 600; }
+.ask-caregiver-context ul { margin: 0; padding-left: 1.1rem; }
+.caregiver-messages { display: flex; flex-direction: column; gap: .9rem; }
+.caregiver-messages form { display: flex; flex-direction: column; gap: .5rem; }
+.caregiver-thread-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+.caregiver-thread-list button { width: 100%; min-height: 4.5rem; display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; padding: .85rem 1rem; text-align: left; font: inherit; background: #fff; border: 1px solid #b9c9c3; border-radius: .9rem; }
+.caregiver-thread-list button span { color: #47605a; }
+.caregiver-unread { color: #8a4b00; font-weight: 700; }
+.caregiver-bubble { background: #e9f5ef; border: 1px solid #b7dcc8; }
+.caregiver-bubble .adaptive-speaker { position: static; width: auto; height: auto; clip-path: none; font-weight: 700; color: #1d5b45; }
+.push-toggle { display: flex; flex-direction: column; gap: .4rem; }
+.push-toggle button { min-height: 3rem; padding: .6rem 1rem; font: inherit; font-weight: 600; color: #1d4f3e; background: #eef6f2; border: 1px solid #8fb5a5; border-radius: .8rem; }
+/* Large, clearly focusable targets for the Stage 2 controls (older adults, 200 % text). */
+[data-parent-chat="true"] .ask-caregiver button,
+[data-parent-chat="true"] .caregiver-messages button,
+[data-parent-chat="true"] .push-toggle button { min-height: 48px; }
+[data-parent-chat="true"] .caregiver-messages :focus-visible,
+[data-parent-chat="true"] .ask-caregiver :focus-visible { outline: 3px solid #125ea9; outline-offset: 3px; }
+.push-toggle p:empty { display: none; }

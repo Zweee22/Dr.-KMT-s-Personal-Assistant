@@ -11,8 +11,8 @@ import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
 import { readAdaptiveState, guideCheckpoints } from "@/lib/explore-adaptive";
 
-export default function Explore({ language, active, onHome, scope }: {
-  scope?: string; onHome: () => void; language?: string | null; active: boolean;
+export default function Explore({ language, active, onHome, scope, caregiverHelp = false }: {
+  scope?: string; onHome: () => void; language?: string | null; active: boolean; caregiverHelp?: boolean;
 }) {
   const c = getExploreCopy(language);
   const [task, setTask] = useState("");
@@ -166,12 +166,12 @@ export default function Explore({ language, active, onHome, scope }: {
     {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
     <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
   </section>;
-  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<>
+  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<>
     <div className="explore-saved-controls"><button type="button" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button></div>
     {historical && <p className="explore-note">{c.historical}</p>}
     {savedMessage && <p role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
   </>} />;
-  if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} onExit={() => setAdaptive(false)} />;
+  if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} onExit={() => setAdaptive(false)} />;
   return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
     <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
     <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>

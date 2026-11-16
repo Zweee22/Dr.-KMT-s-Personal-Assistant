@@ -1,4 +1,5 @@
 'use client';
+import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
@@ -10,9 +11,10 @@ import type { SaveEnvelope } from '@/lib/explore-saved';
 import type { ReactNode } from 'react';
 
 type Config = { title?: string; scope: string; language: string; checkpoints: (AdaptiveCheckpoint & { visualId: string | null })[] };
-export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false }: {
+export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, caregiverHelp = false }: {
  scope: string; active: boolean; onExit: () => void; language?: string | null; lesson?: ExploreResult; envelope?: SaveEnvelope;
  initialIndex?: number; initialFinished?: boolean; onProgress?: (index: number, finished: boolean) => void; controls?: ReactNode; preview?: boolean;
+ /** Stage 2: show "Ask my caregiver" (admin switch features.caregiverHelp). */ caregiverHelp?: boolean;
 }) {
  // Review navigation is deliberately separate from persisted learning progress.
  const [review, setReview] = useState<'overview' | number | null>(null);
@@ -80,7 +82,8 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  }
  if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="explore-guide adaptive-explore" lang={my ? 'my' : 'en'}><p role={error ? 'alert' : 'status'}>{error ? t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။') : t('Loading…','ဖွင့်နေသည်…')}</p><button onClick={() => exit(false)}>Explore</button></section>;
  const checkpoint = config.checkpoints[state.index];
- const explanation = state.answer ? checkpoint[state.answer] : '';
+ const explanation = state.answer ? checkpoint[state.answer] : ''
+ const askProps = { language: (my ? 'my' : 'en') as 'en' | 'my', envelope, checkpointId: checkpoint.id, answer: state.answer, lessonTitle: config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်'), step: state.index + 1, stepCount: config.checkpoints.length, question: checkpoint.question };
  if (review !== null) {
  const selected = typeof review === 'number' ? config.checkpoints[review] : null;
  return <section className="explore-guide adaptive-explore" lang={config.language}>
@@ -119,6 +122,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
    <button type="submit" className="explore-primary" aria-label={t('Send message','စာပို့ရန်')} disabled={busy || !text.trim()}>{t('Send','ပို့ရန်')}</button></div>
  </form>
  <p className="adaptive-privacy">{t('Do not send passwords, PINs or one-time codes.','စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။')}</p>
+ {caregiverHelp && !preview && <AskCaregiver {...askProps} className="adaptive-secondary-action" />}
  {state.messages.length > 0 && <button type="button" className="adaptive-secondary-action" disabled={busy} onClick={() => update({ messages: [] })}>{t('Start fresh help','အကူအညီစကားဝိုင်း အသစ်စရန်')}</button>}
  </> : <>
  <p className="adaptive-lesson-title">{config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်')}</p>
@@ -144,7 +148,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  <h3 id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</h3><p id="adaptive-explanation-text">{explanation}</p>
  {checkpoint.safetyNote && <p className="explore-safety">{checkpoint.safetyNote}</p>}
  <div className="adaptive-listen"><StepListen iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={active && state.popup && !state.help} /></div>
- <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button><button type="button" className="explore-secondary" disabled={preview} onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button></div>
+ <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button><button type="button" className="explore-secondary" disabled={preview} onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button>{caregiverHelp && !preview && <AskCaregiver {...askProps} onOpen={() => update({ popup: false })} />}</div>
  </dialog>
  </section>;
 }

@@ -1,6 +1,6 @@
 # Care Companion — Roadmap
 
-Last updated: 14 November 2026. Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
+Last updated: 14 November 2026 (after Release 1). Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
 
 The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Companion chat, adaptive Explore lessons, Saved Guides, lesson CMS and caregiver User Management. **Don't rebuild them.** Each stage below ends with a written record in `docs/acceptance/`.
 
@@ -17,10 +17,10 @@ The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Compa
 
 | # | Stage | Status | Exit gate |
 |---|---|---|---|
-| 0 | Baseline | **In progress** | We know what's deployed, what's in the database and where the backup is |
-| 1 | Email, passwords & account lifecycle | **In progress** (code done on `stage1/auth-passwords`; email delivery + live tests pending) | Real emails delivered; signup → confirm → approve, forgot/change password and blocked states all pass end to end |
-| 1.5 | Engineering foundation & hardening (from `docs/TAKEOVER_REVIEW.md`) | Not started | P0 privacy/cost/security fixes shipped; CI gate on every PR; formatter, README/.env.example, logging in place |
-| 2 | Parent → caregiver help messages | Not started | Durable two-way messages with exact lesson checkpoint context, isolated per household |
+| 0 | Baseline | **In progress** (DB access via Session pooler works; Vercel SHA `6592abb` live; backup location + Auth settings snapshot still open) | We know what's deployed, what's in the database and where the backup is |
+| 1 | Email, passwords & account lifecycle | **In progress** — forgot/change password **deployed 14 Nov** (`6592abb`); custom SMTP + lifecycle matrix pending | Real emails delivered; signup → confirm → approve, forgot/change password and blocked states all pass end to end |
+| 1.5 | Engineering foundation & hardening (from `docs/TAKEOVER_REVIEW.md`) | **In progress** — P0 fixes **deployed 14 Nov**; CI, formatter, README/.env.example, logging pending | P0 privacy/cost/security fixes shipped; CI gate on every PR; formatter, README/.env.example, logging in place |
+| 2 | Parent → caregiver help messages | **Built** (M1–M3 on `feature/caregiver-help`; migrations C + D live; localhost accepted; Release 2 + iPhone tests pending) | Durable two-way messages with exact lesson checkpoint context, isolated per household |
 | 3 | Personalized Explore | Not started | Lessons use only the right household's authorized data; global lessons stay free of personal data |
 | 4 | Yes/No intent question before lesson selection | Not started | Ambiguous requests are clarified first; curated lessons chosen before AI fallback |
 | 5 | Study release | Not started | Device/language/accessibility matrix passes; backup/restore and retention agreed |
@@ -52,6 +52,15 @@ Task → one short Yes/No intent question → confirmed intent → curated lesso
 
 ### Stage 5 — Study release (handover §9, §13)
 Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and** restore exercised; consent, AI disclosure, retention and erasure agreed; release checklist signed off.
+
+## Release log
+
+### 14 November 2026 — Release 1 (PR #1, merge commit `6592abb`, deployed to Production)
+- **Shipped:** P0 security/privacy/cost fixes (chat `store:false`, message/history caps, same-origin + size checks on chat and PIN routes, global security headers); forgot/change password + invalid-link page; admin dashboard redesign; admin Settings (features, notice, AI models, usage limits, editable persona with locked safety rules, version history).
+- **Database:** `20261114120000_app_settings.sql` and `20261114130000_configurable_usage_limits.sql` applied and verified before the deploy (`docs/Admin_Settings.md`).
+- **Verified after deploy:** Vercel "Deployment has completed"; owner tested chat on the live data — normal reply and a Reference Photo question (exercises the new local tool-round replay) both worked.
+- **How deploys work now:** the original developer's Vercel team owns the project; Vercel deploys only commits by team members. Claude prepares a release branch + PR; the original developer merges with **"Create a merge commit"**. "Deploy failed" emails for Claude's branches are expected (blocked previews).
+- **Open after release:** custom SMTP (emails still rate-limited); Vercel access for the owner (transfer or Shareable Link — the site is behind Vercel Authentication); remaining Stage 1.5 items.
 
 ## Open decisions (owner)
 - SMTP provider and sender domain (Stage 1)
