@@ -4,12 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
-function fixture({failure=false,missing=false,existing=false,mode='login'}={}) {
- const states=[mode,'fixture','fixture','','',false],effects=[],calls=[];let i=0,notify,resolveSession;
+function fixture({failure=false,missing=false,existing=false,mode='login',search='',errorMessage='Invalid credentials',password='fixture'}={}) {
+ const states=[mode,'fixture',password,'','',false],effects=[],calls=[];let i=0,notify,resolveSession;
  const session={access_token:'fixture-token',user:{id:'fixture'}};
- const auth={getSession:()=>new Promise(resolve=>{resolveSession=resolve;}),onAuthStateChange:fn=>{notify=fn;return {data:{subscription:{unsubscribe(){}}}};},signInWithPassword:async()=>{notify('SIGNED_IN',session);return {data:{session:missing?null:session},error:failure?new Error('Invalid credentials'):null};}};
+ const auth={getSession:()=>new Promise(resolve=>{resolveSession=resolve;}),onAuthStateChange:fn=>{notify=fn;return {data:{subscription:{unsubscribe(){}}}};},signInWithPassword:async()=>{notify('SIGNED_IN',session);return {data:{session:missing?null:session},error:failure?new Error(errorMessage):null};},signUp:async()=>{calls.push(['signUp']);return {data:{session:null},error:null};}};
  const exports={};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>({'react/jsx-runtime':jsx,react:{useState:()=>{const n=i++;return[states[n],value=>states[n]=value];},useRef:initial=>({current:initial}),useEffect:fn=>effects.push(fn)},'next/navigation':{useRouter:()=>({replace:path=>calls.push(['router',path]),refresh:()=>calls.push(['refresh'])})},'@/lib/supabase/client':{createBrowserSupabaseClient:()=>({auth})},'next/link':{default:'a'}}[name]),Error,window:{location:{replace:path=>calls.push(['full',path])}}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>({'react/jsx-runtime':jsx,react:{useState:()=>{const n=i++;return[states[n],value=>states[n]=value];},useRef:initial=>({current:initial}),useEffect:fn=>effects.push(fn)},'next/navigation':{useRouter:()=>({replace:path=>calls.push(['router',path]),refresh:()=>calls.push(['refresh'])})},'@/lib/supabase/client':{createBrowserSupabaseClient:()=>({auth})},'next/link':{default:'a'},'@/lib/session-draft':{safeNextPath:value=>typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')?value:'/dashboard'}}[name]),decodeURIComponent,Error,window:{location:{search,replace:path=>calls.push(['full',path])}}});
  const tree=exports.default();effects[0]();
  const nodes=node=>node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];
  if(existing)resolveSession({data:{session}});
@@ -30,4 +30,26 @@ test('login mode offers a Forgot password link to the self-service recovery page
  const links=f=>f.nodes(f.tree).filter(n=>n.type==='a'&&n.props.href==='/auth/forgot-password');
  assert.equal(links(fixture()).length,1);
  assert.equal(links(fixture({mode:'signup'})).length,0);
+});
+
+test('sign-in returns to a same-site ?next= path only; problems are explained in plain words', async () => {
+  const back = fixture({ search: '?next=%2Fadmin%2Fsettings' }); await back.submit();
+  assert.deepEqual(back.calls, [['full', '/admin/settings']]);
+  const evil = fixture({ search: '?next=https%3A%2F%2Fevil.example' }); await evil.submit();
+  assert.deepEqual(evil.calls, [['full', '/dashboard']]);
+  const wrong = fixture({ failure: true, errorMessage: 'Invalid login credentials' }); await wrong.submit();
+  assert.match(wrong.states[4], /don't match/);
+  const unconfirmed = fixture({ failure: true, errorMessage: 'Email not confirmed' }); await unconfirmed.submit();
+  assert.match(unconfirmed.states[4], /confirm your email first/);
+  const raw = fixture({ failure: true, errorMessage: 'duplicate key value violates constraint' }); await raw.submit();
+  assert.ok(!raw.states[4].includes('duplicate key'), 'never shows raw server text');
+});
+
+test('sign-up checks the password length inline before contacting the server', async () => {
+  const short = fixture({ mode: 'signup', password: 'abc' }); await short.submit();
+  assert.equal(short.states[4], 'Use a password of at least 8 characters.');
+  assert.ok(!short.calls.some(call => call[0] === 'signUp'), 'no request for an invalid password');
+  const ok = fixture({ mode: 'signup', password: 'long enough pass' }); await ok.submit();
+  assert.ok(ok.calls.some(call => call[0] === 'signUp'));
+  assert.match(ok.states[3], /confirmation email/);
 });

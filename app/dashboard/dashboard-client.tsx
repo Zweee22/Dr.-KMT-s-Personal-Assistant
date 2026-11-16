@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -321,7 +322,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
           </div>
 
           {isLoading ? (
-            <p role="status" className="mt-4 text-sm text-gray-600">Loading people…</p>
+            <div className="mt-4"><p role="status" className="text-sm text-gray-600">Loading people…</p><Skeleton variant="list" rows={2} decorative /></div>
           ) : profileLoadFailed ? (
             <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>
           ) : (

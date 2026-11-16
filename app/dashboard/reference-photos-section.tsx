@@ -1,4 +1,5 @@
 "use client";
+import { EmptyState, Skeleton } from "@/app/ui/states/state-views";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -452,7 +453,7 @@ export default function ReferencePhotosSection({
     setNotice("");
   };
 
-  if (isLoading) return <p role="status" className="mt-5 text-sm text-gray-600">Loading reference photos…</p>;
+  if (isLoading) return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading reference photos…</p><Skeleton variant="card" rows={2} decorative /></div>;
 
 
   async function toggleLessons(photo: ReferencePhoto) {
@@ -542,7 +543,11 @@ export default function ReferencePhotosSection({
       )}
 
       {photos.length === 0 ? (
-        <p className="mt-5 text-sm text-gray-600">No reference photos have been added.</p>
+        error ? null : <div className="mt-5"><EmptyState
+          title={`No photos for ${profileName} yet`}
+          reason="Photos of things at home — like the Wi-Fi router or the TV remote — let lessons and chat show their own devices instead of generic pictures."
+          action={isAdding ? undefined : { label: "Add the first photo", onClick: () => { setIsAdding(true); setError(""); setNotice(""); } }}
+        /></div>
       ) : (
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {photos.map((photo) => (

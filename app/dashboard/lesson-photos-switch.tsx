@@ -8,6 +8,7 @@ export default function LessonPhotosSwitch({ caregiverId, profileId, name }: { c
   const [value, setValue] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const failed = message.startsWith("The setting could not be saved");
 
   useEffect(() => {
     let live = true;
@@ -32,7 +33,7 @@ export default function LessonPhotosSwitch({ caregiverId, profileId, name }: { c
         <input type="checkbox" checked={value} disabled={busy} onChange={(event) => void toggle(event.target.checked)} className="mt-1 h-5 w-5" />
         <span><strong>Show these photos in {name}&apos;s lessons</strong><br /><span className="text-gray-600">When on, a lesson step about an item in a photo (for example the router) shows {name}&apos;s own photo. Turn off if extra pictures are confusing.</span></span>
       </label>
-      {message && <p role="status" className="mt-2 text-sm text-green-800">{message}</p>}
+      {message && <p role={failed ? "alert" : "status"} className={`mt-2 text-sm ${failed ? "text-red-700" : "text-green-800"}`}>{message}</p>}
     </div>
   );
 }

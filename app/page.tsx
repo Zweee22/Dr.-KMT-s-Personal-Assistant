@@ -4,6 +4,26 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { safeNextPath } from "@/lib/session-draft";
+
+/** Where to go after sign-in: a same-site `?next=` path (e.g. after a session expired), else the dashboard. */
+function returnPath() {
+  const match = /[?&]next=([^&]*)/.exec(typeof window !== "undefined" ? window.location.search ?? "" : "");
+  try { return safeNextPath(match ? decodeURIComponent(match[1]) : null); } catch { return "/dashboard"; }
+}
+const PASSWORD_HINT = "Use a password of at least 8 characters.";
+/** Plain-language sign-in problems: what happened, and how to fix it (never raw server text). */
+function signInProblem(problem: unknown, mode: "login" | "signup") {
+  const text = problem instanceof Error ? problem.message.toLowerCase() : "";
+  const status = typeof problem === "object" && problem && "status" in problem ? Number((problem as { status?: number }).status) : 0;
+  if (problem instanceof TypeError || text.includes("failed to fetch") || text.includes("network")) return "We couldn't reach the server. This is a connection problem — check your internet and try again.";
+  if (status === 429 || text.includes("rate limit") || text.includes("too many")) return "Too many attempts in a short time. Please wait a few minutes, then try again.";
+  if (text.includes("email not confirmed")) return "Please confirm your email first: open the email we sent you (check the spam folder too), tap the link, then log in.";
+  if (text.includes("invalid login credentials")) return "That email and password don't match. Check for typing mistakes, or use “Forgot password?” to set a new one.";
+  if (text.includes("already registered") || text.includes("already exists")) return "An account with this email already exists. Log in instead, or use “Forgot password?” on the Log in tab.";
+  if (text.includes("password")) return PASSWORD_HINT;
+  return mode === "signup" ? "We couldn't create the account right now. This is likely on our side — please try again in a moment." : "We couldn't log you in right now. This is likely on our side — please try again in a moment.";
+}
 
 export default function Home() {
   const router = useRouter();
@@ -24,7 +44,7 @@ export default function Home() {
     const restoreSession = () => {
       if (!mounted || submitting.current || navigating.current) return;
       navigating.current = true;
-      router.replace("/dashboard");
+      router.replace(returnPath());
     };
 
     void supabase.auth.getSession().then(({ data }) => {
@@ -54,6 +74,7 @@ export default function Home() {
     const supabase = createBrowserSupabaseClient();
 
     try {
+      if (mode === "signup" && password.length < 8) throw new Error(PASSWORD_HINT);
       if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
           email,
@@ -67,10 +88,10 @@ export default function Home() {
 
         if (data.session) {
           navigating.current = true;
-          router.replace("/dashboard");
+          router.replace(returnPath());
           router.refresh();
         } else {
-          setMessage("Account created. Confirm your email, then log in. Caregiver access requires administrator approval.");
+          setMessage("Account created. Next: open the confirmation email we sent (check spam too) and tap the link, then log in. An administrator then approves new caregiver accounts — you'll see the status after you log in.");
         }
       } else {
         const { data, error: authError } = await supabase.auth.signInWithPassword({
@@ -83,14 +104,10 @@ export default function Home() {
           throw new Error("Authentication failed. Please try again.");
         }
         navigating.current = true;
-        window.location.replace("/dashboard");
+        window.location.replace(returnPath());
       }
     } catch (authError) {
-      setError(
-        authError instanceof Error
-          ? authError.message
-          : "Authentication failed. Please try again.",
-      );
+      setError(authError instanceof Error && authError.message === PASSWORD_HINT ? PASSWORD_HINT : signInProblem(authError, mode));
     } finally {
       submitting.current = false;
       setIsLoading(false);
@@ -147,19 +164,24 @@ export default function Home() {
               type="password"
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               required
+              minLength={mode === "signup" ? 8 : undefined}
+              aria-invalid={error === PASSWORD_HINT ? true : undefined}
+              aria-describedby={error === PASSWORD_HINT ? "password-error" : mode === "signup" ? "password-hint" : undefined}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className="rounded-lg border p-3 text-base font-normal"
             />
           </label>
 
+          {mode === "signup" && error !== PASSWORD_HINT && <p id="password-hint" className="-mt-2 text-sm text-gray-600">At least 8 characters.</p>}
+          {error === PASSWORD_HINT && <p id="password-error" role="alert" className="ui-field-error -mt-2">{PASSWORD_HINT}</p>}
           {mode === "login" && (
             <Link href="/auth/forgot-password" className="-mt-2 self-start p-1 text-sm underline">
               Forgot password?
             </Link>
           )}
 
-          {error &&<p role="alert" className="text-sm text-red-700">{error}</p>}
+          {error && error !== PASSWORD_HINT && <p role="alert" className="text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="text-sm text-green-800">{message}</p>}
 
           <button

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { UnsavedChangesGuard } from "@/app/ui/states/unsaved-guard";
+import { Skeleton } from "@/app/ui/states/state-views";
 import {
   AI_RANGES,
   ANSWER_LENGTHS,
@@ -126,8 +128,8 @@ export default function SettingsEditor() {
     };
   }, [reload]);
 
-  if (loading && !draft) return <p role="status">Loading settings…</p>;
-  if (!data || !draft) return <div className="admin-alert" data-tone="danger" role="alert">{error || "Unable to load settings."}</div>;
+  if (loading && !draft) return <div><p role="status">Loading settings…</p><Skeleton variant="form" rows={5} decorative /></div>;
+  if (!data || !draft) return <div className="admin-alert" data-tone="danger" role="alert"><p>{error || "Unable to load settings."} Nothing was changed.</p><p><button type="button" className="admin-primary" onClick={() => window.location.reload()}>Try again</button></p></div>;
 
   const update = (change: (next: AppSettings) => void) => {
     const next = structuredClone(draft);
@@ -454,10 +456,12 @@ export default function SettingsEditor() {
         )}
       </div>
 
+      <UnsavedChangesGuard active={unsaved.length > 0} />
       {error && (
         <div className="admin-alert" data-tone="danger" role="alert">
           {error}
           {fieldErrors.length > 0 && <ul>{fieldErrors.map(item => <li key={item}>{item}</li>)}</ul>}
+          {error.includes("changed by someone else") && <p><button type="button" className="admin-primary" onClick={() => window.location.reload()}>Reload the latest settings</button> Your unsaved edits will be lost; note them first if needed.</p>}
         </div>
       )}
       {message && <div className="admin-alert" data-tone="ok" role="status">{message}</div>}

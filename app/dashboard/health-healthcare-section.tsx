@@ -1,4 +1,5 @@
 "use client";
+import { ErrorState, Skeleton } from "@/app/ui/states/state-views";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
@@ -514,7 +515,12 @@ export default function HealthHealthcareSection({
   );
 
   if (isLoading) {
-    return <p role="status" className="mt-5 text-sm text-gray-600">Loading health and healthcare details…</p>;
+    return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading health and healthcare details…</p><Skeleton variant="form" rows={4} decorative /></div>;
+  }
+
+  // Never show empty forms after a failed load: saving them could overwrite real details.
+  if (error === "Could not load health and healthcare details. Please try again.") {
+    return <div className="mt-5"><ErrorState cause="ours" title="Could not load health and healthcare details" fix="Nothing was changed and saved details are safe. Please try again." onRetry={() => window.location.reload()} /></div>;
   }
 
   return (
