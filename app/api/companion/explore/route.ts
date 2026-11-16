@@ -1,3 +1,4 @@
+import { measure, withServerTiming } from "@/lib/server-timing";
 import { selectPublishedLesson } from '@/lib/explore-published';
 import { selectCuratedLesson } from '@/lib/explore-curated';
 import { issueSavedGuide } from "@/lib/explore-saved-server";
@@ -17,12 +18,12 @@ const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY, timeout: 45_000,
 function json(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
-export async function POST(request: Request) {
+export const POST = withServerTiming(async function POST(request: Request) {
   if (!isSameOriginCompanionRequest(request)) return json({ code: "origin" }, 403);
   const settings = await getAppSettings();
   if (!settings.features.explore) return json({ code: "feature_disabled" }, 503);
   try {
-    const access = await resolveCompanionAccess();
+    const access = await measure("auth", resolveCompanionAccess());
     if (!access.ok || access.mode !== "end-user") return json({ code: "access" }, 403);
     if (!request.headers.get("content-type")?.includes("application/json") || !request.body) return json({ code: "input" }, 400);
     const reader = request.body.getReader(); const chunks: Uint8Array[] = []; let size = 0;
@@ -63,9 +64,9 @@ export async function POST(request: Request) {
     const locationQuestion = serviceLocationQuestion(input, guideLanguage);
     if (locationQuestion) return json({ kind: "clarification", title: lang === "my" ? "စီးမည့်နေရာ" : "Your ride location", notice: "", question: locationQuestion, steps: [], sources: [] });
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(settings.ai.explore.timeoutSeconds * 1000)]);
-    const evidence = await retrieveExploreSources(input, signal);
+    const evidence = await measure("sources", retrieveExploreSources(input, signal));
     const safety = consequentialSafeguards(`${input.task} ${input.clarification}`, guideLanguage);
-    const response = await openai.responses.create({
+    const response = await measure("ai", openai.responses.create({
       model: settings.ai.explore.model, store: false, max_output_tokens: settings.ai.explore.maxOutputTokens,
       text: { format: { type: "json_schema", name: "practical_guide", strict: true, schema: guideSchemaForSources(evidence.map(source => source.id)) } },
       instructions: `Explore supports digital inclusion and digital/financial literacy for older adults: practical digital skills, smartphone and internet use, digital services, online transactions, scam awareness and financial literacy, including unfamiliar future topics. The six MVP examples are not a topic allowlist. Every learner is a beginner by default unless their request establishes a starting point; they need not ask for beginner guidance. Generate in ${lang === "my" ? "Burmese" : "English"}. This scope applies only to Explore, not ordinary companion conversation. For out-of-domain tasks return kind=unavailable with no steps and a brief, respectful response in question; suggest the general companion or an appropriate source where useful. Do not generate physical household, appliance or gardening tutorials.
@@ -95,7 +96,7 @@ For Google Maps only, use enter-destination for activating the search field or e
 Tag visualIntent as open-app only for identifying/opening the named app; select-languages only for choosing the source/target languages in Google Translate text translation; view-text-translation only for viewing the written text-translation output. Use none for uncertain relevance, camera/photo/document/conversation modes, pronunciation-only steps, or all other unsupported intents (the Google Maps intents above remain available only for their stated purposes). Never tag an outcome as achieved by the learner. These tags select illustrative examples, not verified screenshots. Do not change instructions to fit an asset. Example controls/positions never establish exact app labels or source evidence.
 `,
       input: JSON.stringify({ ...input, evidence: evidenceForPrompt(evidence), documentationSourceIds: evidence.map(source => source.id), visualCapabilities: exploreVisualCapabilities(input.device), serverSafety: safety }),
-    }, { signal });
+    }, { signal }));
     if (response.status !== "completed") return json({ code: "generation" }, 502);
     let guide;
     try {
@@ -116,4 +117,4 @@ Tag visualIntent as open-app only for identifying/opening the named app; select-
     const result = { ...guide, steps, sources };
     return json({ ...result, ...(guide.kind === "guide" ? { saveEnvelope: issueSavedGuide(result, access.profile.id, lang === "my" ? "my" : "en", input.device) } : {}) });
   } catch { return json({ code: "unavailable" }, 503); }
-}
+});

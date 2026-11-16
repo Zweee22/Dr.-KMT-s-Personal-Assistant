@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
+import { serverTiming } from './helpers/server-timing.mjs';
 
 export function load(file, deps = {}, extra = {}) {
   const exports = {};
@@ -77,6 +78,7 @@ function routeWorld({ feature = true, origin = true, mode = 'end-user', profile 
   };
   const loaded = [];
   const deps = {
+    '@/lib/server-timing': serverTiming,
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => ({ ok: true, mode, profile: { id: profile, language: 'English' }, supabase }) },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => origin },
     '@/lib/app-settings': appSettingsFake({ features: { lessonPhotos: feature } }),

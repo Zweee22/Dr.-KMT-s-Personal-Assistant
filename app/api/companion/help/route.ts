@@ -1,3 +1,4 @@
+import { withServerTiming } from "@/lib/server-timing";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { helpJson, requireHelpParent } from "@/lib/help-access";
@@ -10,7 +11,7 @@ import { notifyHelpMessage } from "@/lib/help-notify";
 export const runtime = "nodejs";
 
 /** The parent's own conversations (profile comes from the verified pairing, never the client). */
-export async function GET() {
+export const GET = withServerTiming(async function GET() {
   const parent = await requireHelpParent();
   if ("response" in parent) return parent.response;
   try {
@@ -27,10 +28,10 @@ export async function GET() {
   } catch {
     return helpJson({ error: "Messages are unavailable right now." }, 503);
   }
-}
+});
 
 /** Start a help request at a lesson step. */
-export async function POST(request: Request) {
+export const POST = withServerTiming(async function POST(request: Request) {
   if (!isSameOriginCompanionRequest(request)) return helpJson({ error: "Invalid request origin." }, 403);
   const parent = await requireHelpParent();
   if ("response" in parent) return parent.response;
@@ -52,4 +53,4 @@ export async function POST(request: Request) {
   } catch {
     return helpJson({ error: "Messages are unavailable right now. Please try again." }, 503);
   }
-}
+});

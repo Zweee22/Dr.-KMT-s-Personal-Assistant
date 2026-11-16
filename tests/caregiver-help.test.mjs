@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { appSettingsFake } from './helpers/app-settings-fake.mjs';
+import { serverTiming } from './helpers/server-timing.mjs';
 
 function load(file, deps = {}, extra = {}) {
   const exports = {};
@@ -98,6 +99,7 @@ function world({ feature = true, origin = true, parentAccess = true, approved = 
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => origin },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => privileged },
     '@/lib/help-access': access,
+    '@/lib/server-timing': serverTiming,
     '@/lib/help-threads': helpThreads,
     '@/lib/help-notify': { notifyHelpMessage: n => notifications.push(n) },
   };

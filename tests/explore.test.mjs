@@ -8,6 +8,7 @@ import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+import { serverTiming } from './helpers/server-timing.mjs';
 const settingsDeps = appSettingsDeps();
 
 function load(file, deps = {}, extra = {}) {
@@ -74,6 +75,7 @@ function endpoint(options = {}) {
     '@/lib/explore-reliability': reliability,
     '@/lib/explore-saved-server': { issueSavedGuide: () => ({ snapshot: { language: 'en' }, signature: 'test' }) },
     openai: { default: class { responses = { create: async (args) => { events.push('model'); calls.push(args); if (options.modelError) throw new Error('PRIVATE'); return options.response ?? { status: 'completed', output_text: JSON.stringify(options.rawContent ?? adaptiveFixture(options.content ?? content)) }; } }; } },
+    '@/lib/server-timing': serverTiming,
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => { events.push('auth'); return options.access ?? { ok: true, mode: 'end-user', profile: { id: 'owned', language: options.language, notes: 'PRIVATE' }, user: { id: 'learner' } }; } },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => options.origin !== false },
     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, params) => { events.push('admit'); assert.equal(name, 'admit_companion_ai_message'); assert.equal(params.p_profile_id, 'owned'); return { data: options.admit ?? true, error: options.admissionError }; } }) },
