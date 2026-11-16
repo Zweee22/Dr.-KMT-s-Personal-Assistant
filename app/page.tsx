@@ -164,7 +164,6 @@ export default function Home() {
               type="password"
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
               required
-              minLength={mode === "signup" ? 8 : undefined}
               aria-invalid={error === PASSWORD_HINT ? true : undefined}
               aria-describedby={error === PASSWORD_HINT ? "password-error" : mode === "signup" ? "password-hint" : undefined}
               value={password}

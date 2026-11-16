@@ -71,6 +71,17 @@ Real iPhone/PWA/Android, English/Burmese, 200% text, screen reader; backup **and
 ### 16 November 2026 — Usability review
 Phone/tablet/desktop walkthrough as an older adult and a caregiver: 6 high, 8 medium, 9 low findings — `docs/UX_Review_2026-11-16.md` (report with screenshots linked there). Suggested next: fix H1–H6 as a small "UX polish" release before the study.
 
+### 17 November 2026 — Speed pass and screen states (branch `perf/speed-and-states`, not yet released)
+- **Measurements and timing:** routes now report `Server-Timing`; before/after numbers are recorded.
+- **Images and caching:** lesson photos are cached WebP images; browser caching for static files; uploads are shrunk in the browser.
+- **Speed:** local sign-in token checks; help pages cached; the administrator's AI timeouts are respected; lesson generation shows honest progress.
+- **A shared state kit for every screen:**
+  - empty, skeleton, error (whose fault and how to fix), offline, slow, no result (typo fix), permission help, saved drafts / return path, inline field errors, success
+  - calm motion that honours "reduce motion"
+- **Fixes:** sharp packaging for the lesson-photo route.
+
+Record: `docs/acceptance/Performance_and_States_2026-11.md` (includes 3 open decisions: Vercel region, lossy Maps pictures, vision input size).
+
 ### 17 November 2026 — Caregiver photo settings (branch `feature/photo-sharing`, not yet released)
 Caregivers can now:
 - Share a reference photo with both of their people (linked copies, kept in sync).
