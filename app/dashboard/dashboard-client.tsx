@@ -494,6 +494,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                   caregiverId={caregiverId}
                   profileId={selectedProfile.id}
                   profileName={selectedProfile.preferred_name || selectedProfile.name}
+                  otherProfile={(() => { const other = profiles.find((profile) => profile.id !== selectedProfile.id); return other ? { id: other.id, name: other.preferred_name || other.name } : undefined; })()}
                 />
               ) : (
                 <CompanionAccessSection

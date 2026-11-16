@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import LessonPhotosSwitch from "./lesson-photos-switch";
+import { linkPhoto, refreshCopy, removeCopy, setLessonsForGroup, tidyGroup, type PhotoClient, type PhotoCopy, type ShareResult } from "@/lib/reference-photo-sharing";
 
 const BUCKET = "care-companion-reference-photos";
 const MAX_PHOTOS = 10;
@@ -19,6 +20,9 @@ type ReferencePhoto = {
   storage_path: string;
   created_at: string;
   use_in_lessons: boolean;
+  share_group: string | null;
+  /** The other person's linked copy, when this photo is shared (Migration H). */
+  sharedCopy: PhotoCopy | null;
   previewUrl: string | null;
 };
 
@@ -27,10 +31,11 @@ type PhotoForm = {
   description: string;
   location: string;
   useInLessons: boolean;
+  shareWithOther: boolean;
 };
 
-const EMPTY_FORM: PhotoForm = { name: "", description: "", location: "", useInLessons: true };
-const PHOTO_SELECT = "id, user_id, name, description, location, storage_path, created_at, use_in_lessons";
+const EMPTY_FORM: PhotoForm = { name: "", description: "", location: "", useInLessons: true, shareWithOther: false };
+const PHOTO_SELECT = "id, user_id, name, description, location, storage_path, created_at, use_in_lessons, share_group";
 
 function validateImage(file: File): string | null {
   if (!ACCEPTED_TYPES.has(file.type)) return "Choose a JPEG, PNG, or WebP image.";
@@ -46,6 +51,13 @@ function fileExtension(type: string) {
 
 function newStoragePath(profileId: string, file: File) {
   return `${profileId}/${crypto.randomUUID()}.${fileExtension(file.type)}`;
+}
+
+function shareProblem(result: ShareResult, name: string) {
+  if (result.ok) return "";
+  if (result.reason === "limit") return `${name} already has the maximum of 10 reference photos, so this photo could not be shared.`;
+  if (result.reason === "cleanup") return `Sharing with ${name} failed and an unfinished copy may remain. Please refresh and check ${name}'s photos.`;
+  return `This photo could not be shared with ${name}. Please try again.`;
 }
 
 function optional(value: string) {
@@ -82,12 +94,16 @@ export default function ReferencePhotosSection({
   caregiverId,
   profileId,
   profileName = "this person",
+  otherProfile,
 }: {
   caregiverId: string;
   profileId: string;
   profileName?: string;
+  /** The caregiver's other person, if any — enables sharing a photo with both. */
+  otherProfile?: { id: string; name: string };
 }) {
   const supabase = createBrowserSupabaseClient();
+  const otherProfileId = otherProfile?.id;
   const [photos, setPhotos] = useState<ReferencePhoto[]>([]);
   const [form, setForm] = useState<PhotoForm>(EMPTY_FORM);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -128,9 +144,21 @@ export default function ReferencePhotosSection({
       .order("created_at", { ascending: true });
     if (listError) return { rows: null, displayWarning: false };
 
-    const rows = (data || []) as Omit<ReferencePhoto, "previewUrl">[];
+    const rows = (data || []) as Omit<ReferencePhoto, "previewUrl" | "sharedCopy">[];
+    const groups = [...new Set(rows.map((photo) => photo.share_group).filter((group): group is string => !!group))];
+    let copies: PhotoCopy[] = [];
+    if (otherProfileId && groups.length) {
+      const { data: found, error: copiesError } = await supabase
+        .from("reference_photos")
+        .select("id, user_id, storage_path, share_group")
+        .eq("user_id", otherProfileId)
+        .in("share_group", groups);
+      if (copiesError) return { rows: null, displayWarning: false };
+      copies = (found || []) as PhotoCopy[];
+    }
     let displayWarning = false;
-    const withUrls = await Promise.all(rows.map(async (photo): Promise<ReferencePhoto> => {
+    const withUrls = await Promise.all(rows.map(async (row): Promise<ReferencePhoto> => {
+      const photo = { ...row, sharedCopy: copies.find((copy) => !!row.share_group && copy.share_group === row.share_group) ?? null };
       const { data: signed, error: signedError } = await supabase.storage
         .from(BUCKET)
         .createSignedUrl(photo.storage_path, SIGNED_URL_SECONDS);
@@ -141,7 +169,7 @@ export default function ReferencePhotosSection({
       return { ...photo, previewUrl: signed.signedUrl };
     }));
     return { rows: withUrls, displayWarning };
-  }, [profileId, supabase]);
+  }, [otherProfileId, profileId, supabase]);
 
   const refreshPhotos = useCallback(async (showLoading = false) => {
     if (showLoading) setIsLoading(true);
@@ -269,17 +297,28 @@ export default function ReferencePhotosSection({
       return;
     }
 
+    let shareMessage = "";
+    if (form.shareWithOther && otherProfile) {
+      const shared = await linkPhoto(supabase as unknown as PhotoClient, {
+        id: photo.id, user_id: profileId, name: form.name.trim(), description: optional(form.description), location: optional(form.location),
+        storage_path: path, use_in_lessons: form.useInLessons, share_group: null,
+      }, otherProfile.id);
+      shareMessage = shared.ok ? ` It is also shown for ${otherProfile.name}.` : "";
+      if (!shared.ok) setError(shareProblem(shared, otherProfile.name));
+    }
     setForm(EMPTY_FORM);
     setSelectedFile(null);
     setIsAdding(false);
-    setNotice("Photo added.");
+    setNotice(`Photo added.${shareMessage}`);
     await refreshPhotos();
     setIsSaving(false);
   };
 
   const removePhoto = async (photo: ReferencePhoto) => {
     if (busyPhotoId) return;
-    if (!window.confirm(`Remove “${photo.name}” and its image?`)) return;
+    if (!window.confirm(photo.sharedCopy && otherProfile
+      ? `Remove “${photo.name}” for ${profileName}? ${otherProfile.name} keeps their copy.`
+      : `Remove “${photo.name}” and its image?`)) return;
     setBusyPhotoId(photo.id);
     setError("");
     setNotice("");
@@ -306,6 +345,7 @@ export default function ReferencePhotosSection({
       return;
     }
 
+    await tidyGroup(supabase as unknown as PhotoClient, photo.share_group);
     setNotice("Photo removed.");
     await refreshPhotos();
     setBusyPhotoId(null);
@@ -380,10 +420,13 @@ export default function ReferencePhotosSection({
     }
 
     const { error: oldObjectError } = await supabase.storage.from(BUCKET).remove([oldPath]);
+    const copyUpdated = !photo.sharedCopy || await refreshCopy(supabase as unknown as PhotoClient, replacementPath, photo.sharedCopy);
     if (oldObjectError) {
       setError("The photo was replaced, but the old image could not be removed from storage. Please retry cleanup.");
+    } else if (!copyUpdated) {
+      setError(`The photo was replaced for ${profileName}, but ${otherProfile?.name ?? "the other person"}'s copy still shows the old image. Please try again.`);
     } else {
-      setNotice("Photo replaced.");
+      setNotice(photo.sharedCopy ? `Photo replaced for ${profileName} and ${otherProfile?.name ?? "the other person"}.` : "Photo replaced.");
     }
     await refreshPhotos();
     setBusyPhotoId(null);
@@ -413,18 +456,32 @@ export default function ReferencePhotosSection({
     setError("");
     setNotice("");
     const next = !photo.use_in_lessons;
-    const { data: updated, error: updateError } = await supabase
-      .from("reference_photos")
-      .update({ use_in_lessons: next })
-      .eq("id", photo.id)
-      .eq("user_id", profileId)
-      .select("id")
-      .maybeSingle();
-    if (updateError || !updated) setError("Could not change this photo. Please try again.");
+    const updated = await setLessonsForGroup(supabase as unknown as PhotoClient, photo, next);
+    if (!updated) setError("Could not change this photo. Please try again.");
     else {
       setPhotos((current) => current.map((item) => (item.id === photo.id ? { ...item, use_in_lessons: next } : item)));
       setNotice(next ? "This photo can now appear in lessons." : "This photo will no longer appear in lessons.");
     }
+    setBusyPhotoId(null);
+  }
+
+  async function toggleShare(photo: ReferencePhoto) {
+    if (!otherProfile || busyPhotoId) return;
+    setBusyPhotoId(photo.id);
+    setError("");
+    setNotice("");
+    const client = supabase as unknown as PhotoClient;
+    if (photo.sharedCopy) {
+      const removed = await removeCopy(client, photo.sharedCopy);
+      if (removed) await tidyGroup(client, photo.share_group);
+      if (removed) setNotice(`This photo is no longer shown for ${otherProfile.name}.`);
+      else setError(`Could not stop sharing with ${otherProfile.name}. Please try again.`);
+    } else {
+      const shared = await linkPhoto(client, photo, otherProfile.id);
+      if (shared.ok) setNotice(`This photo is now also shown for ${otherProfile.name}.`);
+      else setError(shareProblem(shared, otherProfile.name));
+    }
+    await refreshPhotos();
     setBusyPhotoId(null);
   }
   return (
@@ -459,6 +516,13 @@ export default function ReferencePhotosSection({
             <div className="sm:col-span-2">
               <Field label="Description" multiline value={form.description} onChange={(value) => setForm((current) => ({ ...current, description: value }))} />
             </div>
+            {otherProfile && (
+              <fieldset className="sm:col-span-2">
+                <legend className="text-sm font-medium">Show this photo for</legend>
+                <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={!form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: false }))} className="h-5 w-5" />{profileName} only</label>
+                <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: true }))} className="h-5 w-5 shrink-0" /><span>Both {profileName} and {otherProfile.name} <span className="text-gray-600">(for things they share, like the home router)</span></span></label>
+              </fieldset>
+            )}
             <label className="flex items-start gap-3 text-sm sm:col-span-2">
               <input type="checkbox" checked={form.useInLessons} onChange={(event) => setForm((current) => ({ ...current, useInLessons: event.target.checked }))} className="mt-1 h-5 w-5" />
               <span><strong>Use in lessons</strong><br /><span className="text-gray-600">When a lesson step is about this item, show this photo in that step. Use clear names such as &ldquo;Living room router&rdquo; so lessons can find it.</span></span>
@@ -494,6 +558,12 @@ export default function ReferencePhotosSection({
                   <input type="checkbox" checked={photo.use_in_lessons} disabled={busyPhotoId !== null} onChange={() => void toggleLessons(photo)} className="h-5 w-5" />
                   Use in lessons
                 </label>
+                {otherProfile && (
+                  <label className="mt-2 flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={!!photo.sharedCopy} disabled={busyPhotoId !== null} onChange={() => void toggleShare(photo)} className="h-5 w-5" />
+                    Also show for {otherProfile.name}
+                  </label>
+                )}
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
