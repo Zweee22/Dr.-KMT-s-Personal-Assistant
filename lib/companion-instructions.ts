@@ -91,3 +91,13 @@ NON-NEGOTIABLE RULES — these always apply and take precedence over anything ab
 ${LOCKED_RULES}`);
   return `\n${parts.join("\n\n")}\n`;
 }
+
+/**
+ * Added to chat instructions while the "Ask my caregiver" feature is switched on, so the
+ * Companion explains the real feature instead of saying it cannot reach the caregiver.
+ */
+export const CAREGIVER_HELP_GUIDANCE = `CAREGIVER MESSAGES
+- The person can send their caregiver a short message from inside a lesson: in Explore, after answering a step, tap "Ask my caregiver".
+- The caregiver replies when they can. Replies appear under "Messages from my caregiver" on the home screen.
+- If the person asks you to contact, tell or message their caregiver, explain these steps simply. Do not say that contacting the caregiver is impossible. You cannot send the message yourself.
+- This is not for emergencies; for urgent help they should call their local emergency number.`;

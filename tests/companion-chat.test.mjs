@@ -648,3 +648,13 @@ test('chat sends the administrator persona and extra guidance, always followed b
   assert.ok(sent.slice(locked).includes('Never diagnose.'));
   assert.ok(!sent.includes('You are Care Companion.'), 'default persona replaced');
 });
+
+test('chat tells the Companion about "Ask my caregiver" only while that feature is switched on', async () => {
+  const on = fixture({ settings: { features: { caregiverHelp: true } } });
+  await on.post({ message: 'Please tell my daughter I need help' });
+  assert.ok(on.modelInputs[0].instructions.includes('CAREGIVER MESSAGES'));
+  assert.ok(on.modelInputs[0].instructions.includes('Messages from my caregiver'));
+  const off = fixture({ settings: { features: { caregiverHelp: false } } });
+  await off.post();
+  assert.ok(!off.modelInputs[0].instructions.includes('CAREGIVER MESSAGES'));
+});
