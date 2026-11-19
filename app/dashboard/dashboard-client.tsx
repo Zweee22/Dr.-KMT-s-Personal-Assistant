@@ -355,7 +355,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-bold text-muted">End User {index + 1}</span>
                         <span className="block truncate text-lg font-bold">{profile.preferred_name || profile.name}</span>
-                        {profile.preferred_name && <span className="block truncate text-sm text-muted">{profile.name}</span>}
+                        {profile.preferred_name && profile.preferred_name.trim() !== profile.name.trim() && <span className="block truncate text-sm text-muted">{profile.name}</span>}
                       </span>
                       <Icon name="chevronRight" size={20} className="cc-person-chevron" />
                     </button>
