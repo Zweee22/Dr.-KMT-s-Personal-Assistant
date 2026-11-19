@@ -13,7 +13,7 @@ export default async function AdministrationLayout({ children }: { children: Rea
         <main className="lesson-cms">
           <h1>Administrator access required</h1>
           <p>This area is only for Care Companion administrators. If you are a caregiver, your own pages are on the dashboard. If you think you should have access, sign in with your administrator account.</p>
-          <p className="cms-row-actions"><Link href="/dashboard">Go to my dashboard</Link> <Link href="/?next=%2Fadmin">Sign in as administrator</Link></p>
+          <p className="cms-row-actions"><Link href="/dashboard" className="cc-btn cc-btn-primary">Go to my dashboard</Link> <Link href="/?next=%2Fadmin" className="cc-btn">Sign in as administrator</Link></p>
         </main>
       </div>
     );

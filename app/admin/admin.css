@@ -1,20 +1,20 @@
 /* Administration dashboard shell. Scoped to .admin-shell; existing .lesson-cms page styles keep working inside it. */
 .admin-shell {
-  --admin-bg: #f4f6f5;
-  --admin-surface: #ffffff;
-  --admin-border: #dde5e2;
-  --admin-text: #172c38;
-  --admin-muted: #556970;
-  --admin-accent: #195e59;
-  --admin-accent-strong: #124843;
-  --admin-accent-soft: #e6f1ef;
-  --admin-warn: #7a4e00;
-  --admin-warn-soft: #fff4d9;
-  --admin-danger: #962222;
-  --admin-danger-soft: #fdecec;
-  --admin-ok: #1d6b3a;
-  --admin-ok-soft: #e5f4ea;
-  --admin-radius: 0.85rem;
+  --admin-bg: var(--cc-bg);
+  --admin-surface: var(--cc-surface);
+  --admin-border: var(--cc-line);
+  --admin-text: var(--cc-ink);
+  --admin-muted: var(--cc-muted);
+  --admin-accent: var(--cc-primary);
+  --admin-accent-strong: var(--cc-primary-strong);
+  --admin-accent-soft: var(--cc-primary-soft);
+  --admin-warn: var(--cc-warn);
+  --admin-warn-soft: var(--cc-warn-soft);
+  --admin-danger: var(--cc-danger);
+  --admin-danger-soft: var(--cc-danger-soft);
+  --admin-ok: var(--cc-ok);
+  --admin-ok-soft: var(--cc-ok-soft);
+  --admin-radius: var(--cc-radius-lg);
   display: grid;
   grid-template-columns: 15.5rem minmax(0, 1fr);
   min-height: 100dvh;
@@ -55,7 +55,7 @@
 .admin-nav a[aria-current="page"] .admin-nav-icon { background: var(--admin-surface); }
 .admin-sidebar-footer { margin-top: auto; padding: 0 0.6rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.88rem; color: var(--admin-muted); overflow-wrap: anywhere; }
 .admin-sidebar-footer a { color: var(--admin-accent); font-weight: 600; }
-.admin-shell :focus-visible { outline: 3px solid #125ea9; outline-offset: 2px; }
+.admin-shell :focus-visible { outline: 3px solid var(--cc-ring); outline-offset: 2px; }
 
 /* Main area */
 .admin-main { min-width: 0; }
@@ -82,9 +82,9 @@ a.admin-section-link:hover { border-color: var(--admin-accent); }
 
 /* Pills */
 .admin-pill { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700; background: var(--admin-bg); color: var(--admin-muted); border: 1px solid var(--admin-border); white-space: nowrap; }
-.admin-pill[data-tone="ok"] { background: var(--admin-ok-soft); color: var(--admin-ok); border-color: #b9dcc5; }
-.admin-pill[data-tone="warn"] { background: var(--admin-warn-soft); color: var(--admin-warn); border-color: #ecd59b; }
-.admin-pill[data-tone="danger"] { background: var(--admin-danger-soft); color: var(--admin-danger); border-color: #e8b8b8; }
+.admin-pill[data-tone="ok"] { background: var(--admin-ok-soft); color: var(--admin-ok); border-color: var(--cc-ok-line); }
+.admin-pill[data-tone="warn"] { background: var(--admin-warn-soft); color: var(--admin-warn); border-color: var(--cc-warn-line); }
+.admin-pill[data-tone="danger"] { background: var(--admin-danger-soft); color: var(--admin-danger); border-color: var(--cc-danger-line); }
 
 /* Tabs */
 .admin-tabs { display: flex; gap: 0.25rem; overflow-x: auto; border-bottom: 1px solid var(--admin-border); margin-bottom: 1.25rem; scrollbar-width: thin; }
@@ -100,11 +100,11 @@ a.admin-section-link:hover { border-color: var(--admin-accent); }
 .admin-switch-row span.admin-hint { display: block; font-size: 0.9rem; color: var(--admin-muted); }
 .admin-shell button.admin-switch {
   position: relative; flex-shrink: 0; width: 3.25rem; min-height: 0; height: 1.85rem; padding: 0;
-  border-radius: 999px; border: 1px solid #8fa3a9; background: #cfd9d6; transition: background 0.15s;
+  border-radius: 999px; border: 1px solid var(--cc-field); background: var(--cc-line); transition: background 0.15s;
 }
 .admin-shell button.admin-switch::after {
   content: ""; position: absolute; top: 0.18rem; left: 0.2rem; width: 1.4rem; height: 1.4rem; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.15s;
+  background: var(--cc-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.25); transition: transform 0.15s;
 }
 .admin-shell button.admin-switch[aria-checked="true"] { background: var(--admin-accent); border-color: var(--admin-accent); }
 .admin-shell button.admin-switch[aria-checked="true"]::after { transform: translateX(1.35rem); }
@@ -133,11 +133,11 @@ a.admin-section-link:hover { border-color: var(--admin-accent); }
   margin: 1.5rem -0.25rem 0; padding: 0.85rem 1rem; border: 1px solid var(--admin-border); border-radius: var(--admin-radius);
   background: rgb(255 255 255 / 0.96); backdrop-filter: blur(6px); box-shadow: 0 -4px 18px rgb(23 44 56 / 0.08);
 }
-.admin-savebar[data-dirty="true"] { border-color: #ecd59b; }
+.admin-savebar[data-dirty="true"] { border-color: var(--cc-warn-line); }
 .admin-savebar .admin-savebar-status { flex: 1 1 12rem; font-weight: 600; }
 .admin-shell .admin-savebar input { flex: 2 1 16rem; width: auto; margin: 0; }
 .admin-shell .admin-savebar label { margin: 0; flex: 2 1 16rem; }
-.admin-shell .admin-primary { color: #fff; background: var(--admin-accent); border-color: var(--admin-accent); }
+.admin-shell .admin-primary { color: var(--cc-surface); background: var(--admin-accent); border-color: var(--admin-accent); }
 .admin-shell .admin-primary:hover:not(:disabled) { background: var(--admin-accent-strong); }
 .admin-alert { padding: 0.75rem 1rem; border-radius: 0.6rem; margin: 0.75rem 0; }
 .admin-alert[data-tone="danger"] { background: var(--admin-danger-soft); color: var(--admin-danger); }
@@ -153,3 +153,36 @@ a.admin-section-link:hover { border-color: var(--admin-accent); }
   .admin-nav a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--admin-accent); }
   .admin-sidebar-footer { margin: 0 0 0 auto; flex-direction: row; white-space: nowrap; }
 }
+
+/* ===== "Warm & calm" refinements (design-system/care-companion/MASTER.md) ===== */
+.admin-brand { flex-direction: row; align-items: center; gap: .6rem; }
+.admin-brand-mark { width: 2.25rem; height: 2.25rem; flex-shrink: 0; color: var(--cc-primary); }
+.admin-brand-text { display: flex; flex-direction: column; }
+.admin-nav a { transition: background-color var(--cc-dur-fast) var(--cc-ease-out), color var(--cc-dur-fast), transform var(--cc-dur-press) var(--cc-ease-out); }
+.admin-nav a:active { transform: scale(.98); }
+.admin-nav-icon { color: var(--admin-accent); }
+.admin-nav a[aria-current="page"] .admin-nav-icon { background: var(--admin-accent); color: var(--cc-on-primary); }
+.admin-sidebar-footer a { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; }
+.admin-card { box-shadow: var(--cc-shadow-sm); }
+.admin-stat { transition: transform var(--cc-dur-fast) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out), border-color var(--cc-dur-fast); }
+@media (hover: hover) and (pointer: fine) { a.admin-stat:hover, a.admin-section-link:hover { transform: translateY(-2px); box-shadow: var(--cc-shadow); } }
+.admin-stats > *, .admin-sections > * { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.admin-stats > :nth-child(2), .admin-sections > :nth-child(2) { animation-delay: 40ms; }
+.admin-stats > :nth-child(3), .admin-sections > :nth-child(3) { animation-delay: 80ms; }
+.admin-stats > :nth-child(n + 4), .admin-sections > :nth-child(n + 4) { animation-delay: 120ms; }
+.admin-shell .lesson-cms.admin-content { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.admin-shell button.admin-switch, .admin-shell button.admin-switch::after { transition-duration: var(--cc-dur-base); transition-timing-function: var(--cc-ease-out); }
+.admin-pill, .admin-stat-label { font-size: .875rem; }
+.admin-tab-badge { font-size: .8125rem; }
+@media (max-width: 900px) { .admin-nav a { min-height: 44px; } }
+/* Denied page (outside the admin shell) */
+.administration-shell:not(.admin-shell) > .lesson-cms { max-width: 40rem; margin-top: 10vh; border: 1px solid var(--cc-line); border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow-sm); }
+.administration-shell .cms-row-actions .cc-btn { text-decoration: none; }
+/* Switches stay slim visually but get a 44px-tall invisible tap area. */
+.admin-shell button.admin-switch { z-index: 1; }
+.admin-shell button.admin-switch::before { content: ""; position: absolute; inset: -9px -4px; border-radius: 999px; }
+.admin-shell .lesson-cms h1, .administration-shell .lesson-cms h1 { font-weight: 700; letter-spacing: -.01em; }
+.admin-shell .lesson-cms h2, .administration-shell .lesson-cms h2 { font-weight: 700; }
+@media (max-width: 640px) { .administration-shell:not(.admin-shell) > .lesson-cms { width: auto; margin-inline: 1rem; } }
+/* On phones the save bar only follows you when there is something unsaved. */
+@media (max-width: 640px) { .admin-savebar:not([data-dirty="true"]) { position: static; box-shadow: none; } }
