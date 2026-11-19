@@ -551,3 +551,8 @@
 [data-parent-chat="true"] .caregiver-bubble { background: var(--cc-ok-soft); border-color: var(--cc-ok-line); }
 [data-parent-chat="true"] .push-toggle button { border-radius: var(--cc-radius); border: 1.5px solid var(--cc-field); background: var(--cc-surface); color: var(--cc-primary); }
 [data-parent-chat="true"] [role="alert"]:not(.cc-alert):not(.ui-state):not(.ui-field-error) { color: var(--cc-danger); }
+/* Large text: controls keep their shape and nothing is pushed off-screen. */
+[data-parent-chat="true"] > .learning-header { align-items: flex-start; }
+[data-parent-chat="true"] .learner-icon-button { align-self: flex-start; }
+[data-parent-chat="true"] .caregiver-banner { flex-wrap: wrap; }
+[data-parent-chat="true"] .caregiver-banner > span:nth-child(2) { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
