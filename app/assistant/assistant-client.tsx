@@ -19,6 +19,7 @@ const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   maxMessageChars: MAX_MESSAGE_CHARS,
 };
 import CompanionLogout from "./companion-logout";
+import Icon from "@/app/ui/icons";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
 import { readAdaptiveState } from "@/lib/explore-adaptive";
@@ -433,7 +434,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} onHome={goHome} onPrepareQuestion={prepareCardQuestion} /></div>}
       {mode === "end-user" && learnerView === "messages" && features.caregiverHelp && <div className="learning-surface" data-learning-surface><CaregiverMessages language={lang === "my" ? "my" : "en"} /></div>}
       {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} showMedications={features.medications} /></div>}
-      {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true">?</span>{labels.ask}</button></div>}
+      {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true"><Icon name="message" size={22} /></span>{labels.ask}</button></div>}
       {mode === "caregiver" && <><h1 className="cc-title text-3xl">Hello, {profileName}</h1><p className="mt-2 text-muted">How can I help you today?</p></>}
 
       <div ref={conversation} hidden={mode === "end-user" && learnerView !== "chat"} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label={mode === "end-user" ? labels.conversation : "Conversation"} aria-live={mode === "end-user" && learnerView !== "chat" ? "off" : "polite"} aria-relevant="additions">
@@ -503,7 +504,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           const viewport = conversation.current;
           if (!viewport) return;
           viewport.scrollTo({ top: viewport.scrollHeight, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        }}>↓ Latest messages</button>
+        }}><Icon name="arrowDown" size={20} />Latest messages</button>
       </div>}
       <div data-composer hidden={mode === "end-user" && learnerView !== "chat"} className="mt-8 rounded-card border border-line bg-surface p-3 shadow-raised">
         {mode === "end-user" && <label htmlFor="learner-question" className="learning-composer-label">{labels.question}</label>}
@@ -538,8 +539,8 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
             className="min-h-11 flex-1 rounded-control px-3 text-lg placeholder:text-muted"
           />
           )}
-          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className="text-2xl" data-learner-photo aria-label={mode === "end-user" ? labels.photo : "Attach image"} title={mode === "end-user" ? labels.photo : "Choose or take a photo"} onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg><span>{labels.photo}</span></> : "📷"}</button>
-          {mode === "end-user" ? (features.voiceInput ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : null) : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
+          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className={mode === "end-user" ? undefined : "cc-btn cc-btn-ghost px-3"} data-learner-photo aria-label={mode === "end-user" ? labels.photo : "Attach image"} title={mode === "end-user" ? labels.photo : "Choose or take a photo"} onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <><Icon name="camera" size={26} /><span>{labels.photo}</span></> : <Icon name="camera" />}</button>
+          {mode === "end-user" ? (features.voiceInput ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : null) : <button type="button" className="cc-btn cc-btn-ghost px-3" aria-label="Audio input"><Icon name="mic" /></button>}
           <button
             type="button"
             disabled={isLoading || isLoadingHistory || (mode === "end-user" && Boolean(pendingSend))}

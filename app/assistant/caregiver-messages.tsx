@@ -3,6 +3,7 @@ import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import PushToggle from "@/app/push-toggle";
+import Icon from "@/app/ui/icons";
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
 type Thread = {
@@ -77,17 +78,17 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
     if (!unread) return null;
     return (
       <button type="button" onClick={onOpen} className="caregiver-banner" data-caregiver-messages-banner>
-        <span aria-hidden="true">✉</span>
+        <span aria-hidden="true" className="caregiver-banner-icon"><Icon name="mail" size={26} /></span>
         <span>{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</span>
-        <strong>{t.open} →</strong>
+        <strong>{t.open} <Icon name="arrowRight" size={20} /></strong>
       </button>
     );
   }
   return (
-    <button type="button" onClick={onOpen} data-caregiver-messages-tile>
-      <span aria-hidden="true" className="learning-action-icon">✉</span>
+    <button type="button" onClick={onOpen} data-caregiver-messages-tile data-tone="teal">
+      <span aria-hidden="true" className="learning-action-icon"><Icon name="mail" size={28} /></span>
       <span><strong>{t.tile}</strong>{unread > 0 && <span className="caregiver-unread"> · {unread} {t.newReplies}</span>}</span>
-      <span aria-hidden="true">→</span>
+      <span aria-hidden="true" className="learning-action-arrow"><Icon name="chevronRight" size={24} /></span>
     </button>
   );
 }

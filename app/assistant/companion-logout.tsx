@@ -60,25 +60,25 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
         // an internal Safari tap; outside taps are handled by pointerdown.
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node) && menu.current) menu.current.open = false;
       }}>
-        <summary ref={opener} aria-label={optionsLabel || "Care Companion options"} className="flex min-h-12 min-w-12 cursor-pointer list-none items-center justify-center rounded-lg text-3xl text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+        <summary ref={opener} aria-label={optionsLabel || "Care Companion options"} className="flex min-h-12 min-w-12 cursor-pointer list-none items-center justify-center rounded-lg text-3xl text-muted focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
           {!optionsLabel && <span aria-hidden="true">⋯</span>}{optionsLabel && <span className="learning-options-label">{optionsLabel}</span>}
         </summary>
-        <div className="absolute right-0 top-full mt-1 min-w-40 rounded-xl border bg-white p-2 text-gray-900 shadow-lg">
-          {showMedications && <Link href="/companion/medications" className="flex min-h-12 items-center rounded-lg px-4 py-3 text-base">{medicationsLabel}</Link>}
-          <button type="button" className="min-h-12 w-full rounded-lg px-4 py-3 text-left text-base focus-visible:outline-2" onClick={() => {
+        <div className="cc-rise absolute right-0 top-full z-40 mt-1 min-w-48 rounded-card border border-line bg-surface p-2 text-ink shadow-raised">
+          {showMedications && <Link href="/companion/medications" className="flex min-h-12 items-center rounded-control px-4 py-3 text-lg hover:bg-surface-2">{medicationsLabel}</Link>}
+          <button type="button" className="min-h-12 w-full rounded-control px-4 py-3 text-left text-lg hover:bg-surface-2 focus-visible:outline-2" onClick={() => {
             if (menu.current) menu.current.open = false;
             setError("");
             dialog.current?.showModal();
           }}>Log out</button>
         </div>
       </details>}
-      <dialog ref={dialog} aria-labelledby="logout-title" aria-describedby="logout-detail" className="m-auto max-w-sm rounded-2xl bg-white p-6 text-gray-900 backdrop:bg-black/40" onCancel={event => { event.preventDefault(); if (!busy) cancel(); }}>
+      <dialog ref={dialog} aria-labelledby="logout-title" aria-describedby="logout-detail" className="m-auto max-w-sm rounded-card bg-surface p-6 text-ink shadow-raised backdrop:bg-black/40" onCancel={event => { event.preventDefault(); if (!busy) cancel(); }}>
         <h2 id="logout-title" className="text-xl font-semibold">{copy.title}</h2>
         <p id="logout-detail" className="mt-3">{copy.detail}</p>
-        {error && <p role="alert" className="mt-3 text-red-700">{my ? copy.error : error}</p>}
-        <div className="mt-5 flex justify-end gap-3">
-          <button type="button" disabled={busy} className="rounded-lg border px-4 py-2" onClick={cancel}>{copy.cancel}</button>
-          <button type="button" disabled={busy} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60" onClick={() => void logout()}>{busy ? copy.busy : copy.out}</button>
+        {error && <p role="alert" className="cc-alert cc-alert-danger mt-3">{my ? copy.error : error}</p>}
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+          <button type="button" disabled={busy} className="cc-btn min-h-12 px-5" onClick={cancel}>{copy.cancel}</button>
+          <button type="button" disabled={busy} className="cc-btn cc-btn-primary min-h-12 px-5" onClick={() => void logout()}>{busy ? copy.busy : copy.out}</button>
         </div>
       </dialog>
     </>
