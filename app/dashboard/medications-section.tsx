@@ -66,40 +66,40 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
       void mutate({ action: 'create', requestId: creation.current.id, ...values });
     }
   }
-  return <section className="mt-5 rounded-xl border p-5">
-    <h3 className="text-lg font-semibold">Medications</h3>
+  return <section className="mt-5 cc-card">
+    <h3 className="cc-subtitle">Medications</h3>
     <p className="mt-2">Parent timezone: <strong>{timezone}</strong></p>
-    <p className="mt-2 text-sm text-gray-600">Enter the schedule provided by your parent’s healthcare professional. This section does not give medical advice or send reminders. Changes, pauses, resumptions and archives start on the next parent-local day; today’s schedule stays unchanged.</p>
-    <p className="mt-2 text-sm text-gray-600">Times affected by daylight-saving gaps require review in the medication reports section below.</p>
-    {error && <p role="alert" className="mt-4 text-red-700">{error}</p>}
-    {success && <p role="status" className="mt-4 text-green-800">{success}</p>}
+    <p className="mt-2 cc-help">Enter the schedule provided by your parent’s healthcare professional. This section does not give medical advice or send reminders. Changes, pauses, resumptions and archives start on the next parent-local day; today’s schedule stays unchanged.</p>
+    <p className="mt-2 cc-help">Times affected by daylight-saving gaps require review in the medication reports section below.</p>
+    {error && <p role="alert" className="mt-4 cc-alert cc-alert-danger">{error}</p>}
+    {success && <p role="status" className="mt-4 cc-alert cc-alert-ok">{success}</p>}
     {loading ? <div className="mt-4"><p role="status">Loading medications…</p><Skeleton variant="card" rows={2} decorative /></div> : <>
-      <button type="button" disabled={busy} className="mt-4 rounded-lg border px-4 py-3" onClick={() => { setError(''); void reload().catch(() => setError('Could not reload medications. Please try again.')); }}>Reload medications</button>
+      <button type="button" disabled={busy} className="mt-4 cc-btn" onClick={() => { setError(''); void reload().catch(() => setError('Could not reload medications. Please try again.')); }}>Reload medications</button>
       {!schedules.length && <p className="mt-4">No medication schedules yet.</p>}
       <ul className="mt-4 space-y-3">{schedules.map(schedule => {
         const shown = schedule.current ?? schedule.latest;
-        return <li key={schedule.id} className="rounded-xl border p-4">
+        return <li key={schedule.id} className="cc-panel">
           <h4 className="font-semibold">{shown.medication_name} — {shown.local_time.slice(0,5)}</h4>
           <p>{shown.weekdays.length === 7 ? 'Daily' : shown.weekdays.map(day => days[day-1]).join(', ')} · {shown.state} · {shown.timezone_snapshot}</p>
           {shown.instructions && <p className="mt-2 whitespace-pre-wrap">{shown.instructions}</p>}
           {schedule.upcoming && <p className="mt-2 text-sm">Upcoming: {schedule.upcoming.medication_name}, {schedule.upcoming.local_time.slice(0,5)}, {schedule.upcoming.weekdays.map(day => days[day-1]).join(', ')}, {schedule.upcoming.state}, {schedule.upcoming.timezone_snapshot}. Effective {effectiveLabel(schedule.upcoming)} ({schedule.upcoming.timezone_snapshot}).</p>}
           {schedule.latest.state !== 'archived' && <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className="rounded-lg border px-4 py-3" onClick={() => { const v = schedule.latest; setEditing(schedule); setName(v.medication_name); setInstructions(v.instructions); setTimes([v.local_time.slice(0,5)]); setWeekdays(v.weekdays); setSuccess(''); setError(''); }}>Edit dose</button>
-            <button type="button" disabled={busy} className="rounded-lg border px-4 py-3" onClick={() => void mutate({ action: schedule.latest.state === 'paused' ? 'resume' : 'pause', scheduleId: schedule.id, expectedVersion: schedule.latest.version })}>{schedule.latest.state === 'paused' ? 'Resume' : 'Pause'}</button>
-            <button type="button" disabled={busy} className="rounded-lg border px-4 py-3" onClick={() => { if (window.confirm('Archive this dose schedule from the next parent-local day? Its history will be kept.')) void mutate({ action: 'archive', scheduleId: schedule.id, expectedVersion: schedule.latest.version }); }}>Archive</button>
+            <button type="button" disabled={busy} className="cc-btn" onClick={() => { const v = schedule.latest; setEditing(schedule); setName(v.medication_name); setInstructions(v.instructions); setTimes([v.local_time.slice(0,5)]); setWeekdays(v.weekdays); setSuccess(''); setError(''); }}>Edit dose</button>
+            <button type="button" disabled={busy} className="cc-btn" onClick={() => void mutate({ action: schedule.latest.state === 'paused' ? 'resume' : 'pause', scheduleId: schedule.id, expectedVersion: schedule.latest.version })}>{schedule.latest.state === 'paused' ? 'Resume' : 'Pause'}</button>
+            <button type="button" disabled={busy} className="cc-btn" onClick={() => { if (window.confirm('Archive this dose schedule from the next parent-local day? Its history will be kept.')) void mutate({ action: 'archive', scheduleId: schedule.id, expectedVersion: schedule.latest.version }); }}>Archive</button>
           </div>}
         </li>;
       })}</ul>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <h4 className="font-semibold">{editing ? 'Edit one dose schedule' : 'Add medication'}</h4>
-        <label className="flex flex-col gap-1">Medication name<input required maxLength={200} value={name} disabled={busy} onChange={event => setName(event.target.value)} className="rounded-lg border p-3" /></label>
-        <label className="flex flex-col gap-1">Dosage / instructions (optional)<textarea maxLength={2000} value={instructions} disabled={busy} onChange={event => setInstructions(event.target.value)} className="rounded-lg border p-3" /></label>
-        <fieldset disabled={busy} className="space-y-2"><legend>Dose times ({timezone})</legend>{times.map((time,index) => <div key={index} className="flex gap-2"><input type="time" required aria-label={`Dose time ${index+1}`} value={time} onChange={event => setTimes(current => current.map((value,i) => i === index ? event.target.value : value))} className="rounded-lg border p-3" />{times.length > 1 && <button type="button" aria-label={`Remove dose time ${index+1}`} onClick={() => setTimes(current => current.filter((_,i) => i !== index))} className="rounded-lg border px-4">Remove</button>}</div>)}{!editing && times.length < 8 && <button type="button" className="rounded-lg border px-4 py-3" onClick={() => setTimes(current => [...current,''])}>Add dose time</button>}</fieldset>
-        <fieldset disabled={busy}><legend>Weekdays</legend><button type="button" className="my-2 rounded-lg border px-4 py-3" onClick={() => setWeekdays([1,2,3,4,5,6,7])}>Every day</button><div className="flex flex-wrap gap-3">{days.map((day,index) => <label key={day} className="flex items-center gap-2 py-2"><input type="checkbox" checked={weekdays.includes(index+1)} onChange={event => setWeekdays(current => event.target.checked ? [...current,index+1].sort() : current.filter(value => value !== index+1))} />{day}</label>)}</div></fieldset>
-        <button type="submit" disabled={busy || weekdays.length === 0} className="rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">{busy ? 'Saving…' : editing ? 'Save change for next day' : 'Create schedule'}</button>
-        {editing && <button type="button" disabled={busy} onClick={reset} className="ml-3 rounded-lg border px-4 py-3">Cancel edit</button>}
+        <label className="cc-label">Medication name<input required maxLength={200} value={name} disabled={busy} onChange={event => setName(event.target.value)} className="cc-field" /></label>
+        <label className="cc-label"><span>Dosage / instructions <span className="cc-optional">(optional)</span></span><textarea maxLength={2000} value={instructions} disabled={busy} onChange={event => setInstructions(event.target.value)} className="cc-field" /></label>
+        <fieldset disabled={busy} className="space-y-2"><legend className="mb-1 font-bold">Dose times ({timezone})</legend>{times.map((time,index) => <div key={index} className="flex gap-2"><input type="time" required aria-label={`Dose time ${index+1}`} value={time} onChange={event => setTimes(current => current.map((value,i) => i === index ? event.target.value : value))} className="cc-field w-auto" />{times.length > 1 && <button type="button" aria-label={`Remove dose time ${index+1}`} onClick={() => setTimes(current => current.filter((_,i) => i !== index))} className="cc-btn cc-btn-danger">Remove</button>}</div>)}{!editing && times.length < 8 && <button type="button" className="cc-btn" onClick={() => setTimes(current => [...current,''])}>Add dose time</button>}</fieldset>
+        <fieldset disabled={busy}><legend className="font-bold">Weekdays</legend><button type="button" className="my-2 cc-btn" onClick={() => setWeekdays([1,2,3,4,5,6,7])}>Every day</button><div className="flex flex-wrap gap-3">{days.map((day,index) => <label key={day} className="cc-check"><input type="checkbox" checked={weekdays.includes(index+1)} onChange={event => setWeekdays(current => event.target.checked ? [...current,index+1].sort() : current.filter(value => value !== index+1))} />{day}</label>)}</div></fieldset>
+        <button type="submit" disabled={busy || weekdays.length === 0} className="cc-btn cc-btn-primary">{busy ? 'Saving…' : editing ? 'Save change for next day' : 'Create schedule'}</button>
+        {editing && <button type="button" disabled={busy} onClick={reset} className="ml-3 cc-btn">Cancel edit</button>}
       </form>
     </>}
-    <div className="mt-8 border-t pt-6"><MedicationHistory key={profileId} mode="caregiver" profileId={profileId} /></div>
+    <div className="mt-8 border-t border-line pt-6"><MedicationHistory key={profileId} mode="caregiver" profileId={profileId} /></div>
   </section>;
 }

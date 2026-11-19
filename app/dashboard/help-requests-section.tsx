@@ -39,7 +39,7 @@ export function HelpRequestsBadge({ onOpen }: { onOpen: (profileId: string) => v
   const first = Object.keys(state.byProfile)[0];
   return (
     <button type="button" data-help-badge onClick={() => first && onOpen(first)}
-      className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950">
+      className="cc-btn cc-btn-accent">
       Help requests ({state.unread})
     </button>
   );
@@ -127,31 +127,31 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
   }
 
   if (threads === null) {
-    return <section className="mt-5 rounded-xl border p-5">{error ? <p role="alert" className="text-red-700">{error}</p> : <p role="status">Loading help requests…</p>}</section>;
+    return <section className="mt-5 cc-card">{error ? <p role="alert" className="cc-alert cc-alert-danger">{error}</p> : <p role="status">Loading help requests…</p>}</section>;
   }
 
   if (thread) {
     const c = thread.context;
     return (
-      <section className="mt-5 rounded-xl border p-5" aria-labelledby="help-thread-title">
-        <button type="button" className="text-sm underline" onClick={() => setOpenId(null)}>← All help requests</button>
+      <section className="mt-5 cc-card" aria-labelledby="help-thread-title">
+        <button type="button" className="cc-link cc-link-target" onClick={() => setOpenId(null)}>← All help requests</button>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 id="help-thread-title" className="text-lg font-semibold">{c.lessonTitle}</h3>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${thread.status === "open" ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-900"}`}>
+          <h3 id="help-thread-title" className="cc-subtitle">{c.lessonTitle}</h3>
+          <span className="cc-pill" data-tone={thread.status === "open" ? "warn" : "ok"}>
             {thread.status === "open" ? "Open" : "Resolved"}
           </span>
         </div>
-        <div className="mt-3 rounded-lg bg-gray-50 p-4 text-sm" data-help-context>
+        <div className="mt-3 cc-panel text-sm" data-help-context>
           <p className="font-semibold">Where {personName} was</p>
           <p className="mt-1">Step {c.step} of {c.stepCount}: {c.question}</p>
           {c.answer && <p className="mt-1">They answered: <strong>{c.answer === "yes" ? "Yes" : "No"}</strong></p>}
-          {c.shownInstruction && <p className="mt-1 text-gray-700">Instruction shown: “{c.shownInstruction}”</p>}
-          {c.device !== "unknown" && <p className="mt-1 text-gray-700">Device: {c.device === "iphone" ? "iPhone" : "Android"}</p>}
+          {c.shownInstruction && <p className="mt-1 text-muted">Instruction shown: “{c.shownInstruction}”</p>}
+          {c.device !== "unknown" && <p className="mt-1 text-muted">Device: {c.device === "iphone" ? "iPhone" : "Android"}</p>}
         </div>
         <ol className="mt-4 flex flex-col gap-3" aria-label="Conversation">
           {thread.messages.map(message => (
-            <li key={message.id} className={`max-w-[85%] rounded-xl p-3 ${message.from === "parent" ? "self-start bg-gray-100" : "self-end bg-emerald-50"}`}>
-              <p className="text-xs font-semibold text-gray-600">{message.from === "parent" ? personName : "You"} · {when(message.createdAt)}</p>
+            <li key={message.id} className={`max-w-[85%] rounded-2xl border p-3 ${message.from === "parent" ? "self-start border-line bg-surface-2" : "self-end border-primary-soft bg-primary-soft"}`}>
+              <p className="text-sm font-semibold text-muted">{message.from === "parent" ? personName : "You"} · {when(message.createdAt)}</p>
               <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
             </li>
           ))}
@@ -159,13 +159,13 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
         <form className="mt-4 flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void reply(); }}>
           <label htmlFor="help-reply" className="text-sm font-medium">Your reply</label>
           <textarea id="help-reply" rows={3} maxLength={1000} value={text} disabled={busy} onChange={event => setText(event.target.value)}
-            className="rounded-lg border p-3" placeholder="Short, simple steps work best." />
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            className="cc-field" placeholder="Short, simple steps work best." />
+          {error && <p role="alert" className="cc-alert cc-alert-danger">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={busy || !text.trim()} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60">{busy ? "Sending…" : "Send reply"}</button>
+            <button type="submit" disabled={busy || !text.trim()} className="cc-btn cc-btn-primary">{busy ? "Sending…" : "Send reply"}</button>
             {thread.status === "open"
-              ? <button type="button" disabled={busy} onClick={() => void setStatus("resolved")} className="rounded-lg border px-4 py-2">Mark resolved</button>
-              : <button type="button" disabled={busy} onClick={() => void setStatus("open")} className="rounded-lg border px-4 py-2">Reopen</button>}
+              ? <button type="button" disabled={busy} onClick={() => void setStatus("resolved")} className="cc-btn">Mark resolved</button>
+              : <button type="button" disabled={busy} onClick={() => void setStatus("open")} className="cc-btn">Reopen</button>}
           </div>
         </form>
       </section>
@@ -174,22 +174,22 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
 
   const ordered = [...threads].sort((a, b) => Number(b.unread) - Number(a.unread) || Number(a.status === "resolved") - Number(b.status === "resolved"));
   return (
-    <section className="mt-5 rounded-xl border p-5" aria-labelledby="help-list-title">
-      <h3 id="help-list-title" className="text-lg font-semibold">Help requests from {personName}</h3>
-      <p className="mt-1 text-sm text-gray-600">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</p>
+    <section className="mt-5 cc-card" aria-labelledby="help-list-title">
+      <h3 id="help-list-title" className="cc-subtitle">Help requests from {personName}</h3>
+      <p className="mt-1 cc-help">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</p>
       <PushToggle scope="/dashboard/" script="/dashboard/sw.js" text={CAREGIVER_PUSH_TEXT} className="mt-3 text-sm" />
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-      {ordered.length === 0 ? <p className="mt-4 text-gray-600">No help requests yet.</p> : (
+      {error && <p role="alert" className="mt-2 cc-alert cc-alert-danger">{error}</p>}
+      {ordered.length === 0 ? <p className="mt-4 text-muted">No help requests yet.</p> : (
         <ul className="mt-4 flex flex-col gap-2">
           {ordered.map(item => (
             <li key={item.id}>
-              <button type="button" onClick={() => void open(item)} className={`w-full rounded-lg border p-3 text-left ${item.unread ? "border-amber-400 bg-amber-50" : ""}`}>
+              <button type="button" onClick={() => void open(item)} className={`cc-pressable w-full rounded-control border p-3 text-left ${item.unread ? "border-accent bg-accent-soft" : "border-line bg-surface hover:border-field"}`}>
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <strong>{item.context.lessonTitle}</strong>
-                  <span className="text-xs text-gray-600">{item.unread ? "New · " : ""}{item.status === "resolved" ? "Resolved · " : ""}{when(item.lastMessageAt)}</span>
+                  <span className="text-sm text-muted">{item.unread ? "New · " : ""}{item.status === "resolved" ? "Resolved · " : ""}{when(item.lastMessageAt)}</span>
                 </span>
-                <span className="mt-1 block text-sm text-gray-700">Step {item.context.step}: {item.context.question}</span>
-                <span className="mt-1 block truncate text-sm text-gray-600">“{item.messages.at(-1)?.body ?? ""}”</span>
+                <span className="mt-1 block text-sm text-muted">Step {item.context.step}: {item.context.question}</span>
+                <span className="mt-1 block truncate cc-help">“{item.messages.at(-1)?.body ?? ""}”</span>
               </button>
             </li>
           ))}

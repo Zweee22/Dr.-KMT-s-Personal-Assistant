@@ -7,6 +7,9 @@ const atkinson = Atkinson_Hyperlegible_Next({
   variable: "--font-atkinson",
   subsets: ["latin", "latin-ext"],
   display: "swap",
+  // Next has no fallback metrics for this newer family; use a close system fallback instead of guessing.
+  adjustFontFallback: false,
+  fallback: ["Arial", "system-ui", "sans-serif"],
 });
 
 // Burmese text falls through to this font (Atkinson has no Myanmar letters). Not preloaded:

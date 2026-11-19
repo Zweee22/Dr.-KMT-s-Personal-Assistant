@@ -28,12 +28,12 @@ export default function LessonPhotosSwitch({ caregiverId, profileId, name }: { c
 
   if (value === null) return null;
   return (
-    <div className="mt-4 rounded-lg border bg-gray-50 p-4">
+    <div className="mt-4 cc-panel">
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" checked={value} disabled={busy} onChange={(event) => void toggle(event.target.checked)} className="mt-1 h-5 w-5" />
-        <span><strong>Show these photos in {name}&apos;s lessons</strong><br /><span className="text-gray-600">When on, a lesson step about an item in a photo (for example the router) shows {name}&apos;s own photo. Turn off if extra pictures are confusing.</span></span>
+        <span><strong>Show these photos in {name}&apos;s lessons</strong><br /><span className="text-muted">When on, a lesson step about an item in a photo (for example the router) shows {name}&apos;s own photo. Turn off if extra pictures are confusing.</span></span>
       </label>
-      {message && <p role={failed ? "alert" : "status"} className={`mt-2 text-sm ${failed ? "text-red-700" : "text-green-800"}`}>{message}</p>}
+      {message && <p role={failed ? "alert" : "status"} className={`mt-2 cc-alert ${failed ? "cc-alert-danger" : "cc-alert-ok"}`}>{message}</p>}
     </div>
   );
 }

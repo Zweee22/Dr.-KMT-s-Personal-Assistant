@@ -29,16 +29,16 @@ export default function TimezoneSection({ profileId, timezone, onSaved }: { prof
   }
   const options = timezoneOptions();
   const listId = `timezones-${profileId}`;
-  return <form onSubmit={save} className="mt-5 rounded-xl border p-5">
-    <h3 className="text-base font-semibold">Local timezone</h3>
+  return <form onSubmit={save} className="mt-5 cc-card">
+    <h3 className="cc-subtitle">Local timezone</h3>
     <p className="mt-2 text-sm">Currently: {timezoneLabel(timezone)} — {timezone}</p>
-    <label className="mt-4 flex flex-col gap-1 text-sm font-medium">Parent’s timezone
-      <input list={listId} value={value} onChange={event => setValue(event.target.value)} disabled={saving} className="rounded-lg border p-3 text-base font-normal" autoComplete="off" />
+    <label className="mt-4 cc-label">Parent’s timezone
+      <input list={listId} value={value} onChange={event => setValue(event.target.value)} disabled={saving} className="cc-field" autoComplete="off" />
     </label>
     <datalist id={listId}>{options.map(zone => <option key={zone} value={zone} label={timezoneLabel(zone)} />)}</datalist>
-    <p className="mt-2 text-sm text-gray-600">Type a city or timezone to find a suggestion. The chat clock changes immediately. Medication schedules retain their historical timezones; future versions change no earlier than the next midnight in the previous timezone. Daylight-saving gaps will require review before reminders are enabled.</p>
-    {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-    {feedback && <p role="status" className="mt-3 text-sm text-green-800">{feedback}</p>}
-    <button type="submit" disabled={saving} className="mt-4 rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">{saving ? "Saving…" : "Save timezone"}</button>
+    <p className="mt-2 cc-help">Type a city or timezone to find a suggestion. The chat clock changes immediately. Medication schedules retain their historical timezones; future versions change no earlier than the next midnight in the previous timezone. Daylight-saving gaps will require review before reminders are enabled.</p>
+    {error && <p role="alert" className="mt-3 cc-alert cc-alert-danger">{error}</p>}
+    {feedback && <p role="status" className="mt-3 cc-alert cc-alert-ok">{feedback}</p>}
+    <button type="submit" disabled={saving} className="mt-4 cc-btn cc-btn-primary">{saving ? "Saving…" : "Save timezone"}</button>
   </form>;
 }

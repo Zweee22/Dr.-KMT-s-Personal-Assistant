@@ -48,11 +48,11 @@ export default function CompanionPairingQr({ pairingUrl, disabled }: { pairingUr
         className="h-auto max-w-full"
       />
       <QRCodeCanvas ref={canvas} value={pairingUrl} size={1024} level="Q" marginSize={4} bgColor="#ffffff" fgColor="#000000" className="hidden" aria-hidden="true" />
-      <p className="text-sm text-gray-600">Scan this QR code to open Care Companion. The PIN is still required to connect.</p>
-      <button type="button" onClick={() => void download()} disabled={disabled} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-60">
+      <p className="cc-help">Scan this QR code to open Care Companion. The PIN is still required to connect.</p>
+      <button type="button" onClick={() => void download()} disabled={disabled} className="cc-btn">
         Download QR (PNG)
       </button>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="cc-alert cc-alert-danger">{error}</p>}
     </div>
   );
 }

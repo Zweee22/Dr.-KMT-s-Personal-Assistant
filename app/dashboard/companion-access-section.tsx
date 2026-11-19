@@ -151,21 +151,21 @@ export default function CompanionAccessSection({ profileId }: Props) {
   };
 
   return (
-    <section className="mt-5 rounded-xl border p-5" aria-labelledby="companion-access-heading">
-      <h3 id="companion-access-heading" className="text-base font-semibold">Companion access</h3>
-      <p className="mt-2 text-sm text-gray-600">
+    <section className="mt-5 cc-card" aria-labelledby="companion-access-heading">
+      <h3 id="companion-access-heading" className="cc-subtitle">Companion access</h3>
+      <p className="mt-2 cc-help">
         Set a PIN, then share this person’s Companion link. They will need the PIN to pair their device;
         the link alone does not grant access. Give the PIN to them privately.
         Their PIN is not shown again; if it is forgotten, set a new one.
       </p>
 
-      {message && <p role="status" className="mt-4 text-sm text-green-800">{message}</p>}
+      {message && <p role="status" className="mt-4 cc-alert cc-alert-ok">{message}</p>}
       {isLoading ? (
-        <p role="status" className="mt-4 text-sm text-gray-600">Checking access…</p>
+        <p role="status" className="mt-4 cc-help">Checking access…</p>
       ) : statusError ? (
         <div className="mt-4 space-y-3">
-          <p role="alert" className="text-sm text-red-700">{statusError}</p>
-          <button type="button" onClick={() => void loadStatus()} className="rounded-lg border px-4 py-2 text-sm">
+          <p role="alert" className="cc-alert cc-alert-danger">{statusError}</p>
+          <button type="button" onClick={() => void loadStatus()} className="cc-btn">
             Try again
           </button>
         </div>
@@ -173,27 +173,27 @@ export default function CompanionAccessSection({ profileId }: Props) {
         <>
           {hasAccessCode && (
             <div className="mt-4 space-y-3">
-              <p className="font-medium text-green-800">Companion access is configured.</p>
-              <label className="flex flex-col gap-1 text-sm font-medium">
+              <p className="cc-pill" data-tone="ok">Companion access is configured.</p>
+              <label className="cc-label">
                 Companion pairing link
                 <input
                   type="text"
                   readOnly
                   value={pairingUrl}
                   onFocus={(event) => event.currentTarget.select()}
-                  className="w-full rounded-lg border p-3 text-sm font-normal"
+                  className="cc-field"
                 />
               </label>
-              <button type="button" onClick={() => void copyLink()} disabled={isSaving || isRevoking} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-60">
+              <button type="button" onClick={() => void copyLink()} disabled={isSaving || isRevoking} className="cc-btn">
                 Copy link
               </button>
-              {copyMessage && <p role="status" className="text-sm text-gray-600">{copyMessage}</p>}
+              {copyMessage && <p role="status" className="cc-help">{copyMessage}</p>}
               <CompanionPairingQr key={pairingUrl} pairingUrl={pairingUrl} disabled={isSaving || isRevoking} />
-              <p className="text-sm text-gray-600">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</p>
+              <p className="cc-help">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</p>
             </div>
           )}
           <form onSubmit={savePin} className="mt-5 max-w-md space-y-4">
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="cc-label">
               {hasAccessCode ? "New PIN" : "Choose a PIN"}
               <input
                 type="password"
@@ -205,10 +205,10 @@ export default function CompanionAccessSection({ profileId }: Props) {
                 required
                 value={pin}
                 onChange={(event) => setPin(event.target.value)}
-                className="rounded-lg border p-3 text-base font-normal"
+                className="cc-field"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
+            <label className="cc-label">
               Confirm PIN
               <input
                 type="password"
@@ -220,11 +220,11 @@ export default function CompanionAccessSection({ profileId }: Props) {
                 required
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
-                className="rounded-lg border p-3 text-base font-normal"
+                className="cc-field"
               />
             </label>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            <button type="submit" disabled={isSaving || isRevoking} className="rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">
+            {error && <p role="alert" className="cc-alert cc-alert-danger">{error}</p>}
+            <button type="submit" disabled={isSaving || isRevoking} className="cc-btn cc-btn-primary">
               {isSaving ? "Saving…" : hasAccessCode ? "Set new PIN" : "Save PIN"}
             </button>
           </form>
@@ -235,16 +235,16 @@ export default function CompanionAccessSection({ profileId }: Props) {
                 <div className="space-y-3">
                   <p className="text-sm">This immediately removes this person’s Companion access. Continue?</p>
                   <div className="flex gap-3">
-                    <button type="button" onClick={() => setIsConfirmingRevoke(false)} className="rounded-lg border px-4 py-2 text-sm">
+                    <button type="button" onClick={() => setIsConfirmingRevoke(false)} className="cc-btn">
                       Cancel
                     </button>
-                    <button type="button" onClick={() => void revokeAccess()} disabled={isSaving || isRevoking} className="rounded-lg bg-red-700 px-4 py-2 text-sm text-white disabled:opacity-60">
+                    <button type="button" onClick={() => void revokeAccess()} disabled={isSaving || isRevoking} className="cc-btn cc-btn-danger-solid">
                       {isRevoking ? "Revoking…" : "Revoke access"}
                     </button>
                   </div>
                 </div>
               ) : (
-                <button type="button" onClick={() => setIsConfirmingRevoke(true)} disabled={isSaving || isRevoking} className="rounded-lg border border-red-700 px-4 py-2 text-sm text-red-700 disabled:opacity-60">
+                <button type="button" onClick={() => setIsConfirmingRevoke(true)} disabled={isSaving || isRevoking} className="cc-btn cc-btn-danger">
                   Revoke access
                 </button>
               )}

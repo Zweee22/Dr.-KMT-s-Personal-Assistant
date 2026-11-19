@@ -119,8 +119,8 @@ function Field({
   const className = "w-full rounded-lg border p-3 text-base font-normal";
 
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {label}{!required && <span className="font-normal text-gray-500">(optional)</span>}
+    <label className="cc-label">
+      {label}{!required && <span className="cc-optional">(optional)</span>}
       {multiline ? (
         <textarea
           rows={rows}
@@ -469,7 +469,7 @@ export default function HealthHealthcareSection({
       type="button"
       onClick={() => void removeHealthcareContact(contact)}
       disabled={isSavingContact}
-      className="text-sm text-red-700 underline disabled:opacity-60"
+      className="cc-btn cc-btn-danger"
     >
       Remove
     </button>
@@ -493,7 +493,7 @@ export default function HealthHealthcareSection({
           if (kind === "specialist") setSpecialistEditor(null);
         }
       }}
-      className="mt-4 rounded-lg bg-gray-50 p-4"
+      className="mt-4 cc-panel"
     >
       <h4 className="font-medium">{title}</h4>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -504,18 +504,18 @@ export default function HealthHealthcareSection({
         <Field label="Address" value={form.address} onChange={(value) => setForm((current) => ({ ...current, address: value }))} />
         {kind !== "family_doctor" && <Field label="Notes" value={form.notes} multiline onChange={(value) => setForm((current) => ({ ...current, notes: value }))} />}
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-3 cc-alert cc-alert-danger">{error}</p>}
       <div className="mt-4 flex gap-3">
-        <button type="submit" disabled={isSavingContact} className="rounded-lg bg-black px-4 py-2 text-sm text-white disabled:opacity-60">
+        <button type="submit" disabled={isSavingContact} className="cc-btn cc-btn-primary">
           {isSavingContact ? "Saving…" : "Save"}
         </button>
-        {onCancel && <button type="button" onClick={onCancel} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>}
+        {onCancel && <button type="button" onClick={onCancel} className="cc-btn">Cancel</button>}
       </div>
     </form>
   );
 
   if (isLoading) {
-    return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading health and healthcare details…</p><Skeleton variant="form" rows={4} decorative /></div>;
+    return <div className="mt-5"><p role="status" className="cc-help">Loading health and healthcare details…</p><Skeleton variant="form" rows={4} decorative /></div>;
   }
 
   // Never show empty forms after a failed load: saving them could overwrite real details.
@@ -525,12 +525,12 @@ export default function HealthHealthcareSection({
 
   return (
     <div className="mt-5 space-y-5">
-      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="cc-alert cc-alert-danger">{error}</p>}
 
-      <form onSubmit={saveMedical} className="rounded-xl border p-5">
+      <form onSubmit={saveMedical} className="cc-card">
         <div>
           <h3 className="font-semibold">Medical information</h3>
-          <p className="mt-1 text-sm text-gray-600">Keep important health details together.</p>
+          <p className="mt-1 cc-help">Keep important health details together.</p>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <Field label="Health conditions" value={medical.conditions} multiline onChange={(value) => setMedical((current) => ({ ...current, conditions: value }))} />
@@ -538,31 +538,31 @@ export default function HealthHealthcareSection({
           <Field label="Allergies" value={medical.allergies} multiline onChange={(value) => setMedical((current) => ({ ...current, allergies: value }))} />
           <Field label="Important medical notes" value={medical.medical_notes} multiline onChange={(value) => setMedical((current) => ({ ...current, medical_notes: value }))} />
         </div>
-        {!hasMedicalRow && <p className="mt-3 text-sm text-gray-600">No medical information has been saved yet.</p>}
-        {isMedicalSaved && <p role="status" className="mt-3 text-sm text-green-800">Medical information saved.</p>}
-        <button type="submit" disabled={isSavingMedical} className="mt-4 rounded-lg bg-black px-4 py-2 text-sm text-white disabled:opacity-60">
+        {!hasMedicalRow && <p className="mt-3 cc-help">No medical information has been saved yet.</p>}
+        {isMedicalSaved && <p role="status" className="mt-3 cc-alert cc-alert-ok">Medical information saved.</p>}
+        <button type="submit" disabled={isSavingMedical} className="mt-4 cc-btn cc-btn-primary">
           {isSavingMedical ? "Saving…" : "Save medical information"}
         </button>
       </form>
 
-      <section className="rounded-xl border p-5">
+      <section className="cc-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold">Family doctor</h3>
-            <p className="mt-1 text-sm text-gray-600">Add one main doctor for this person.</p>
+            <p className="mt-1 cc-help">Add one main doctor for this person.</p>
           </div>
           {!editingDoctor && !familyDoctor && (
-            <button type="button" onClick={() => { setDoctorForm(EMPTY_CONTACT); setEditingDoctor(true); }} className="rounded-lg border px-3 py-2 text-sm">Add family doctor</button>
+            <button type="button" onClick={() => { setDoctorForm(EMPTY_CONTACT); setEditingDoctor(true); }} className="cc-btn">Add family doctor</button>
           )}
         </div>
         {familyDoctor && !editingDoctor && (
-          <div className="mt-4 rounded-lg bg-gray-50 p-4">
+          <div className="mt-4 cc-panel">
             <h4 className="font-medium">{familyDoctor.name}</h4>
-            {familyDoctor.organization_name && <p className="mt-1 text-sm text-gray-600">{familyDoctor.organization_name}</p>}
-            {familyDoctor.phone && <p className="mt-1 text-sm text-gray-600">{familyDoctor.phone}</p>}
-            {familyDoctor.address && <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{familyDoctor.address}</p>}
+            {familyDoctor.organization_name && <p className="mt-1 cc-help">{familyDoctor.organization_name}</p>}
+            {familyDoctor.phone && <p className="mt-1 cc-help">{familyDoctor.phone}</p>}
+            {familyDoctor.address && <p className="mt-1 whitespace-pre-line cc-help">{familyDoctor.address}</p>}
             <div className="mt-3 flex gap-4">
-              <button type="button" onClick={() => editContact(familyDoctor)} className="text-sm underline">Edit</button>
+              <button type="button" onClick={() => editContact(familyDoctor)} className="cc-link cc-link-target">Edit</button>
               {removeContactButton(familyDoctor)}
             </div>
           </div>
@@ -570,29 +570,29 @@ export default function HealthHealthcareSection({
         {editingDoctor && contactForm(familyDoctor ? "Edit family doctor" : "Add family doctor", doctorForm, setDoctorForm, "family_doctor", familyDoctor?.id, () => setEditingDoctor(false))}
       </section>
 
-      <section className="rounded-xl border p-5">
+      <section className="cc-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold">Specialists & clinics</h3>
-            <p className="mt-1 text-sm text-gray-600">Add specialists or clinics involved in their care.</p>
+            <p className="mt-1 cc-help">Add specialists or clinics involved in their care.</p>
           </div>
-          {specialistEditor === null && <button type="button" onClick={() => { setSpecialistForm(EMPTY_CONTACT); setSpecialistEditor("new"); }} className="rounded-lg border px-3 py-2 text-sm">Add specialist</button>}
+          {specialistEditor === null && <button type="button" onClick={() => { setSpecialistForm(EMPTY_CONTACT); setSpecialistEditor("new"); }} className="cc-btn">Add specialist</button>}
         </div>
         <div className="mt-4 space-y-3">
           {specialists.map((contact) => (
-            <article key={contact.id} className="rounded-lg bg-gray-50 p-4">
+            <article key={contact.id} className="cc-panel">
               {specialistEditor === contact.id ? (
                 contactForm("Edit specialist", specialistForm, setSpecialistForm, "specialist", contact.id, () => setSpecialistEditor(null))
               ) : (
                 <>
                   <h4 className="font-medium">{contact.name}</h4>
-                  {contact.specialty && <p className="mt-1 text-sm text-gray-600">{contact.specialty}</p>}
-                  {contact.organization_name && <p className="mt-1 text-sm text-gray-600">{contact.organization_name}</p>}
-                  {contact.phone && <p className="mt-1 text-sm text-gray-600">{contact.phone}</p>}
-                  {contact.address && <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{contact.address}</p>}
+                  {contact.specialty && <p className="mt-1 cc-help">{contact.specialty}</p>}
+                  {contact.organization_name && <p className="mt-1 cc-help">{contact.organization_name}</p>}
+                  {contact.phone && <p className="mt-1 cc-help">{contact.phone}</p>}
+                  {contact.address && <p className="mt-1 whitespace-pre-line cc-help">{contact.address}</p>}
                   {contact.notes && <p className="mt-2 whitespace-pre-line text-sm">{contact.notes}</p>}
                   <div className="mt-3 flex gap-4">
-                    <button type="button" onClick={() => editContact(contact)} className="text-sm underline">Edit</button>
+                    <button type="button" onClick={() => editContact(contact)} className="cc-link cc-link-target">Edit</button>
                     {removeContactButton(contact)}
                   </div>
                 </>
@@ -600,26 +600,26 @@ export default function HealthHealthcareSection({
             </article>
           ))}
           {specialistEditor === "new" && contactForm("Add specialist", specialistForm, setSpecialistForm, "specialist", undefined, () => setSpecialistEditor(null))}
-          {specialists.length === 0 && specialistEditor !== "new" && <p className="text-sm text-gray-600">No specialists added yet.</p>}
+          {specialists.length === 0 && specialistEditor !== "new" && <p className="cc-help">No specialists added yet.</p>}
         </div>
       </section>
 
-      <section className="rounded-xl border p-5">
+      <section className="cc-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold">Pharmacy</h3>
-            <p className="mt-1 text-sm text-gray-600">Add one pharmacy for this person.</p>
+            <p className="mt-1 cc-help">Add one pharmacy for this person.</p>
           </div>
-          {!editingPharmacy && !pharmacy && <button type="button" onClick={() => { setPharmacyForm(EMPTY_CONTACT); setEditingPharmacy(true); }} className="rounded-lg border px-3 py-2 text-sm">Add pharmacy</button>}
+          {!editingPharmacy && !pharmacy && <button type="button" onClick={() => { setPharmacyForm(EMPTY_CONTACT); setEditingPharmacy(true); }} className="cc-btn">Add pharmacy</button>}
         </div>
         {pharmacy && !editingPharmacy && (
-          <div className="mt-4 rounded-lg bg-gray-50 p-4">
+          <div className="mt-4 cc-panel">
             <h4 className="font-medium">{pharmacy.name}</h4>
-            {pharmacy.phone && <p className="mt-1 text-sm text-gray-600">{pharmacy.phone}</p>}
-            {pharmacy.address && <p className="mt-1 whitespace-pre-line text-sm text-gray-600">{pharmacy.address}</p>}
+            {pharmacy.phone && <p className="mt-1 cc-help">{pharmacy.phone}</p>}
+            {pharmacy.address && <p className="mt-1 whitespace-pre-line cc-help">{pharmacy.address}</p>}
             {pharmacy.notes && <p className="mt-2 whitespace-pre-line text-sm">{pharmacy.notes}</p>}
             <div className="mt-3 flex gap-4">
-              <button type="button" onClick={() => editContact(pharmacy)} className="text-sm underline">Edit</button>
+              <button type="button" onClick={() => editContact(pharmacy)} className="cc-link cc-link-target">Edit</button>
               {removeContactButton(pharmacy)}
             </div>
           </div>
@@ -627,17 +627,17 @@ export default function HealthHealthcareSection({
         {editingPharmacy && contactForm(pharmacy ? "Edit pharmacy" : "Add pharmacy", pharmacyForm, setPharmacyForm, "pharmacy", pharmacy?.id, () => setEditingPharmacy(false))}
       </section>
 
-      <section className="rounded-xl border p-5">
+      <section className="cc-card">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-semibold">Emergency contacts</h3>
-            <p className="mt-1 text-sm text-gray-600">Add people to contact in an emergency.</p>
+            <p className="mt-1 cc-help">Add people to contact in an emergency.</p>
           </div>
-          {emergencyEditor === null && <button type="button" onClick={() => { setEmergencyForm(EMPTY_EMERGENCY); setEmergencyEditor("new"); }} className="rounded-lg border px-3 py-2 text-sm">Add emergency contact</button>}
+          {emergencyEditor === null && <button type="button" onClick={() => { setEmergencyForm(EMPTY_EMERGENCY); setEmergencyEditor("new"); }} className="cc-btn">Add emergency contact</button>}
         </div>
         <div className="mt-4 space-y-3">
           {emergencyContacts.map((contact) => (
-            <article key={contact.id} className="rounded-lg bg-gray-50 p-4">
+            <article key={contact.id} className="cc-panel">
               {emergencyEditor === contact.id ? (
                 <form onSubmit={saveEmergencyContact} className="space-y-3">
                   <h4 className="font-medium">Edit emergency contact</h4>
@@ -656,7 +656,7 @@ export default function HealthHealthcareSection({
             </article>
           ))}
           {emergencyEditor === "new" && (
-            <form onSubmit={saveEmergencyContact} className="rounded-lg bg-gray-50 p-4">
+            <form onSubmit={saveEmergencyContact} className="cc-panel">
               <h4 className="font-medium">Add emergency contact</h4>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <Field label="Name" value={emergencyForm.name} required onChange={(value) => setEmergencyForm((current) => ({ ...current, name: value }))} />
@@ -668,7 +668,7 @@ export default function HealthHealthcareSection({
               <EmergencyFormActions isSaving={isSavingEmergency} onCancel={() => setEmergencyEditor(null)} />
             </form>
           )}
-          {emergencyContacts.length === 0 && emergencyEditor !== "new" && <p className="text-sm text-gray-600">No emergency contacts added yet.</p>}
+          {emergencyContacts.length === 0 && emergencyEditor !== "new" && <p className="cc-help">No emergency contacts added yet.</p>}
         </div>
       </section>
     </div>
@@ -678,8 +678,8 @@ export default function HealthHealthcareSection({
 function EmergencyFormActions({ isSaving, onCancel }: { isSaving: boolean; onCancel: () => void }) {
   return (
     <div className="mt-4 flex gap-3">
-      <button type="submit" disabled={isSaving} className="rounded-lg bg-black px-4 py-2 text-sm text-white disabled:opacity-60">{isSaving ? "Saving…" : "Save"}</button>
-      <button type="button" onClick={onCancel} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
+      <button type="submit" disabled={isSaving} className="cc-btn cc-btn-primary">{isSaving ? "Saving…" : "Save"}</button>
+      <button type="button" onClick={onCancel} className="cc-btn">Cancel</button>
     </div>
   );
 }
@@ -697,11 +697,11 @@ function EmergencyContactCard({
   return (
     <>
       <h4 className="font-medium">{contact.name}</h4>
-      {details.map((detail) => <p key={detail} className="mt-1 text-sm text-gray-600">{detail}</p>)}
+      {details.map((detail) => <p key={detail} className="mt-1 cc-help">{detail}</p>)}
       {contact.notes && <p className="mt-2 whitespace-pre-line text-sm">{contact.notes}</p>}
       <div className="mt-3 flex gap-4">
-        <button type="button" onClick={onEdit} className="text-sm underline">Edit</button>
-        <button type="button" onClick={onRemove} className="text-sm text-red-700 underline">Remove</button>
+        <button type="button" onClick={onEdit} className="cc-link cc-link-target">Edit</button>
+        <button type="button" onClick={onRemove} className="cc-btn cc-btn-danger">Remove</button>
       </div>
     </>
   );

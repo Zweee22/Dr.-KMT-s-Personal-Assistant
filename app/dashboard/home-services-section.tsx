@@ -226,56 +226,56 @@ export default function HomeServicesSection({
   };
 
   const input = (field: keyof HomeServicesForm, type = "text") => (
-    <label key={field} className="flex flex-col gap-1 text-sm font-medium">
-      {LABELS[field]} <span className="font-normal text-gray-500">(optional)</span>
+    <label key={field} className="cc-label">
+      {LABELS[field]} <span className="cc-optional">(optional)</span>
       <input
         type={type}
         value={form[field]}
         onChange={(event) => setField(field, event.target.value)}
-        className="w-full rounded-lg border p-3 text-base font-normal"
+        className="cc-field"
       />
     </label>
   );
 
   const textarea = (field: keyof HomeServicesForm) => (
-    <label key={field} className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-      {LABELS[field]} <span className="font-normal text-gray-500">(optional)</span>
+    <label key={field} className="cc-label sm:col-span-2">
+      {LABELS[field]} <span className="cc-optional">(optional)</span>
       <textarea
         rows={3}
         value={form[field]}
         onChange={(event) => setField(field, event.target.value)}
-        className="w-full rounded-lg border p-3 text-base font-normal"
+        className="cc-field"
       />
     </label>
   );
 
   const saveButton = (section: Section, label: string) => (
     <div className="mt-5 flex flex-wrap items-center gap-3">
-      <button type="submit" disabled={savingSection !== null} className="rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">
+      <button type="submit" disabled={savingSection !== null} className="cc-btn cc-btn-primary">
         {savingSection === section ? "Saving…" : `Save ${label}`}
       </button>
-      {savedSection === section && <p role="status" className="text-sm text-green-800">Changes saved.</p>}
+      {savedSection === section && <p role="status" className="cc-alert cc-alert-ok">Changes saved.</p>}
     </div>
   );
 
-  if (isLoading) return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading home and services…</p><Skeleton variant="form" rows={4} decorative /></div>;
+  if (isLoading) return <div className="mt-5"><p role="status" className="cc-help">Loading home and services…</p><Skeleton variant="form" rows={4} decorative /></div>;
 
   return (
     <div className="mt-5 space-y-5">
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="cc-alert cc-alert-danger">{error}</p>}
       {loadingFailed ? null : (
         <>
-          <form onSubmit={(event) => void saveSection("home", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Home Information</h3>
-            <p className="mt-2 text-sm text-gray-600">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
-            <p className="mt-2 text-sm text-gray-600">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</p>
+          <form onSubmit={(event) => void saveSection("home", event)} className="cc-card">
+            <h3 className="cc-subtitle">Home Information</h3>
+            <p className="mt-2 cc-help">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
+            <p className="mt-2 cc-help">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {input("home_address")}
               {input("home_type")}
               {input("floor")}
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Elevator <span className="font-normal text-gray-500">(optional)</span>
-                <select value={form.has_elevator} onChange={(event) => setField("has_elevator", event.target.value as HomeServicesForm["has_elevator"])} className="w-full rounded-lg border p-3 text-base font-normal">
+              <label className="cc-label">
+                Elevator <span className="cc-optional">(optional)</span>
+                <select value={form.has_elevator} onChange={(event) => setField("has_elevator", event.target.value as HomeServicesForm["has_elevator"])} className="cc-field">
                   <option value="">Not specified</option>
                   <option value="yes">Yes</option>
                   <option value="no">No</option>
@@ -286,9 +286,9 @@ export default function HomeServicesSection({
             {saveButton("home", "home details")}
           </form>
 
-          <form onSubmit={(event) => void saveSection("internet", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Internet / Wi-Fi</h3>
-            <p className="mt-2 text-sm text-gray-600">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
+          <form onSubmit={(event) => void saveSection("internet", event)} className="cc-card">
+            <h3 className="cc-subtitle">Internet / Wi-Fi</h3>
+            <p className="mt-2 cc-help">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               {input("internet_provider")}
               {input("internet_service_phone", "tel")}
@@ -297,13 +297,13 @@ export default function HomeServicesSection({
             {saveButton("internet", "internet details")}
           </form>
 
-          <form onSubmit={(event) => void saveSection("utilities", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Utilities</h3>
+          <form onSubmit={(event) => void saveSection("utilities", event)} className="cc-card">
+            <h3 className="cc-subtitle">Utilities</h3>
             <div className="mt-4 space-y-5">
               {(["Electricity", "Gas", "Water"] as const).map((utility) => {
                 const prefix = utility.toLowerCase() as "electricity" | "gas" | "water";
                 return (
-                  <fieldset key={utility} className="rounded-lg border p-4">
+                  <fieldset key={utility} className="cc-panel">
                     <legend className="px-1 text-sm font-semibold">{utility}</legend>
                     <div className="grid gap-4 sm:grid-cols-2">
                       {input(`${prefix}_provider`)}

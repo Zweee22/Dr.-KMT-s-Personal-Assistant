@@ -81,8 +81,8 @@ function Field({
 }) {
   const controlClass = "w-full rounded-lg border p-3 text-base font-normal";
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {label}{required ? "" : <span className="font-normal text-gray-500">(optional)</span>}
+    <label className="cc-label">
+      {label}{required ? "" : <span className="cc-optional">(optional)</span>}
       {multiline ? (
         <textarea rows={3} value={value} onChange={(event) => onChange(event.target.value)} className={controlClass} />
       ) : (
@@ -453,7 +453,7 @@ export default function ReferencePhotosSection({
     setNotice("");
   };
 
-  if (isLoading) return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading reference photos…</p><Skeleton variant="card" rows={2} decorative /></div>;
+  if (isLoading) return <div className="mt-5"><p role="status" className="cc-help">Loading reference photos…</p><Skeleton variant="card" rows={2} decorative /></div>;
 
 
   async function toggleLessons(photo: ReferencePhoto) {
@@ -490,14 +490,14 @@ export default function ReferencePhotosSection({
     setBusyPhotoId(null);
   }
   return (
-    <section className="mt-5 rounded-xl border p-5" aria-labelledby="reference-photos-heading">
+    <section className="mt-5 cc-card" aria-labelledby="reference-photos-heading">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 id="reference-photos-heading" className="text-base font-semibold">Reference Photos</h3>
-          <p className="mt-1 text-sm text-gray-600">{photos.length} / {MAX_PHOTOS} photos</p>
+          <h3 id="reference-photos-heading" className="cc-subtitle">Reference Photos</h3>
+          <p className="mt-1 cc-help">{photos.length} / {MAX_PHOTOS} photos</p>
         </div>
         {photos.length < MAX_PHOTOS && !isAdding && (
-          <button type="button" onClick={() => { setIsAdding(true); setError(""); setNotice(""); }} className="rounded-lg border px-3 py-2 text-sm">
+          <button type="button" onClick={() => { setIsAdding(true); setError(""); setNotice(""); }} className="cc-btn">
             Add photo
           </button>
         )}
@@ -505,16 +505,16 @@ export default function ReferencePhotosSection({
 
       <LessonPhotosSwitch caregiverId={caregiverId} profileId={profileId} name={profileName} />
 
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="mt-4 text-sm text-green-800">{notice}</p>}
+      {error && <p role="alert" className="mt-4 cc-alert cc-alert-danger">{error}</p>}
+      {notice && <p role="status" className="mt-4 cc-alert cc-alert-ok">{notice}</p>}
 
       {isAdding && photos.length < MAX_PHOTOS && (
-        <form onSubmit={(event) => void addPhoto(event)} className="mt-5 rounded-lg bg-gray-50 p-4">
+        <form onSubmit={(event) => void addPhoto(event)} className="mt-5 cc-panel">
           <h4 className="font-semibold">Add a reference photo</h4>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-              Photo <span className="font-normal text-gray-500">(JPEG, PNG, or WebP; up to 5 MB)</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={onAddFileChange} className="rounded-lg border bg-white p-3 text-sm" />
+            <label className="cc-label sm:col-span-2">
+              Photo <span className="cc-optional">(JPEG, PNG, or WebP; up to 5 MB)</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={onAddFileChange} className="cc-panel" />
             </label>
             <Field label="Name" required value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
             <Field label="Location" value={form.location} onChange={(value) => setForm((current) => ({ ...current, location: value }))} />
@@ -525,19 +525,19 @@ export default function ReferencePhotosSection({
               <fieldset className="sm:col-span-2">
                 <legend className="text-sm font-medium">Show this photo for</legend>
                 <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={!form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: false }))} className="h-5 w-5" />{profileName} only</label>
-                <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: true }))} className="h-5 w-5 shrink-0" /><span>Both {profileName} and {otherProfile.name} <span className="text-gray-600">(for things they share, like the home router)</span></span></label>
+                <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: true }))} className="h-5 w-5 shrink-0" /><span>Both {profileName} and {otherProfile.name} <span className="text-muted">(for things they share, like the home router)</span></span></label>
               </fieldset>
             )}
             <label className="flex items-start gap-3 text-sm sm:col-span-2">
               <input type="checkbox" checked={form.useInLessons} onChange={(event) => setForm((current) => ({ ...current, useInLessons: event.target.checked }))} className="mt-1 h-5 w-5" />
-              <span><strong>Use in lessons</strong><br /><span className="text-gray-600">When a lesson step is about this item, show this photo in that step. Use clear names such as &ldquo;Living room router&rdquo; so lessons can find it.</span></span>
+              <span><strong>Use in lessons</strong><br /><span className="text-muted">When a lesson step is about this item, show this photo in that step. Use clear names such as &ldquo;Living room router&rdquo; so lessons can find it.</span></span>
             </label>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="submit" disabled={isSaving || !selectedFile} className="rounded-lg bg-black px-4 py-2 text-sm text-white disabled:opacity-60">
+            <button type="submit" disabled={isSaving || !selectedFile} className="cc-btn cc-btn-primary">
               {isSaving ? "Adding…" : "Save photo"}
             </button>
-            <button type="button" disabled={isSaving} onClick={cancelAdd} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-60">Cancel</button>
+            <button type="button" disabled={isSaving} onClick={cancelAdd} className="cc-btn">Cancel</button>
           </div>
         </form>
       )}
@@ -551,18 +551,18 @@ export default function ReferencePhotosSection({
       ) : (
         <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {photos.map((photo) => (
-            <li key={photo.id} className="overflow-hidden rounded-xl border">
+            <li key={photo.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
               {photo.previewUrl ? (
                 // Signed URLs are short-lived and kept only in component state.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo.previewUrl} alt={photo.name} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/3] w-full bg-gray-100 object-cover" />
+                <img src={photo.previewUrl} alt={photo.name} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/3] w-full bg-surface-2 object-cover" />
               ) : (
-                <div className="flex aspect-[4/3] items-center justify-center bg-gray-100 text-sm text-gray-600">Image unavailable</div>
+                <div className="flex aspect-[4/3] items-center justify-center bg-surface-2 cc-help">Image unavailable</div>
               )}
               <div className="p-4">
                 <h4 className="font-semibold">{photo.name}</h4>
-                {photo.description && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700">{photo.description}</p>}
-                {photo.location && <p className="mt-2 text-sm text-gray-600">Location: {photo.location}</p>}
+                {photo.description && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{photo.description}</p>}
+                {photo.location && <p className="mt-2 cc-help">Location: {photo.location}</p>}
                 <label className="mt-3 flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={photo.use_in_lessons} disabled={busyPhotoId !== null} onChange={() => void toggleLessons(photo)} className="h-5 w-5" />
                   Use in lessons
@@ -584,11 +584,11 @@ export default function ReferencePhotosSection({
                         replaceInputRef.current.click();
                       }
                     }}
-                    className="rounded-lg border px-3 py-2 text-sm disabled:opacity-60"
+                    className="cc-btn"
                   >
                     {busyPhotoId === photo.id ? "Working…" : "Replace photo"}
                   </button>
-                  <button type="button" disabled={busyPhotoId !== null} onClick={() => void removePhoto(photo)} className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700 disabled:opacity-60">
+                  <button type="button" disabled={busyPhotoId !== null} onClick={() => void removePhoto(photo)} className="cc-btn cc-btn-danger">
                     Remove
                   </button>
                 </div>
