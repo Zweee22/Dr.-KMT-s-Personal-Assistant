@@ -5,6 +5,8 @@ import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import AssistantClient from "@/app/assistant/assistant-client";
 import InstallInstructions from "../install-instructions";
 import CompanionPinForm from "./pin-form";
+import CaregiverSignedIn from "./caregiver-signed-in";
+import { hasPermanentSession } from "@/lib/companion-session-kind";
 import { getAppSettings } from "@/lib/app-settings";
 import { toPublicSettings } from "@/lib/app-settings-schema";
 
@@ -25,11 +27,13 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
     return <AssistantClient publicSettings={publicSettings} key={exploreSessionScope(access.profile.id, access.user.id)} exploreScope={exploreSessionScope(access.profile.id, access.user.id)} learnerProgressId={createHash("sha256").update(`card-game-v1:${access.profile.id}`).digest("hex")} mode="end-user" profileLanguage={access.profile.language} profileName={access.profile.preferred_name || access.profile.name || "there"} />;
   }
 
+  // A caregiver login on this browser makes every PIN fail; explain that instead (guidance only).
+  const caregiverHere = !access.ok && access.status === 403 && await hasPermanentSession();
   return (
     <main className="cc-entry">
       <section className="cc-card cc-entry-card cc-page" aria-labelledby="companion-heading">
-        <CompanionPinForm pairingId={pairingId} />
-        <InstallInstructions />
+        {caregiverHere ? <CaregiverSignedIn /> : <><CompanionPinForm pairingId={pairingId} />
+        <InstallInstructions /></>}
       </section>
     </main>
   );

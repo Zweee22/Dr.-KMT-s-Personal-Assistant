@@ -121,11 +121,27 @@ test('verified identity controls resolution; anonymous supplied IDs never select
   assert.equal((await caregiver.auth.resolveCompanionAccess(null, 'pair-a')).ok, false);
 });
 
+test('a caregiver login on the pairing page gets an explanation instead of a PIN form that cannot work', async () => {
+  const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : [];
+  const Pin = () => null;
+  for (const [status, permanent, expected] of [[403, true, 'caregiver-signed-in'], [403, false, Pin], [401, true, Pin]]) {
+    let asked = false;
+    const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash },
+      '@/lib/companion-authorization': { resolveCompanionAccess: async () => ({ ok: false, status }) }, '@/app/assistant/assistant-client': { default: () => null },
+      './pin-form': { default: Pin }, './caregiver-signed-in': { default: 'caregiver-signed-in' }, '../install-instructions': { default: 'install' },
+      '@/lib/companion-session-kind': { hasPermanentSession: async () => { asked = true; return permanent; } } });
+    const tree = nodes(await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) }));
+    assert.ok(tree.some(n => n.type === expected), `status ${status}, permanent ${permanent}`);
+    assert.equal(tree.some(n => n.type === (expected === Pin ? 'caregiver-signed-in' : Pin)), false);
+    if (status === 401) assert.equal(asked, false, 'no session: no extra lookup');
+  }
+});
+
 test('parent rendering requires the exact active pairing row and exposes no internal identity props', async () => {
   const f = fixture();
   assert.equal((await f.auth.resolveCompanionAccess(null, 'pair-b')).ok, false);
   const Chat = () => null, Pin = () => null;
-  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
+  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin }, './caregiver-signed-in': { default: 'caregiver-signed-in' }, '@/lib/companion-session-kind': { hasPermanentSession: async () => false } });
   const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
   assert.equal(result.type, Chat);
   assert.deepEqual(Object.keys(result.props).sort(), ['exploreScope','learnerProgressId','mode','profileLanguage','profileName','publicSettings']);
