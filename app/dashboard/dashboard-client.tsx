@@ -427,12 +427,6 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                     <p className="cc-eyebrow">Selected person</p>
                     <h3 className="cc-title mt-1 truncate">{selectedProfile.preferred_name || selectedProfile.name}</h3>
                   </div>
-                  <Link
-                    href={`/assistant?profileId=${encodeURIComponent(selectedProfile.id)}`}
-                    className="cc-btn cc-btn-primary w-full sm:w-auto"
-                  >
-                    <Icon name="message" size={20} />Open Companion
-                  </Link>
                 </div>
 
                 <nav aria-label="Manage selected person" className="cc-tabs mt-5">
