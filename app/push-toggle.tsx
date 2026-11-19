@@ -105,8 +105,8 @@ export default function PushToggle({ scope, script, text, className = "", langua
   return (
     <div className={`push-toggle ${className}`} data-push-toggle>
       {state === "on"
-        ? <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" onClick={() => void disable()}>{text.disable}</button>
-        : <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" disabled={state === "working"} onClick={() => void enable()}>{state === "working" ? text.working : text.enable}</button>}
+        ? <button type="button" className="cc-btn min-h-12" onClick={() => void disable()}>{text.disable}</button>
+        : <button type="button" className="cc-btn min-h-12" disabled={state === "working"} onClick={() => void enable()}>{state === "working" ? text.working : text.enable}</button>}
       <p role="status" aria-live="polite">{message}</p>
       {message === text.denied && <PermissionHelp kind="notifications" language={language} />}
     </div>
