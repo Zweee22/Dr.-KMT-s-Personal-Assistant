@@ -1,0 +1,219 @@
+/* Care Companion design system: "Warm & calm".
+   Source of truth: design-system/care-companion/MASTER.md. Change tokens here, not hex values in components.
+   Every text/background pair below was checked at WCAG AA (4.5:1) or better. */
+
+:root {
+  color-scheme: light;
+
+  /* Colour: surfaces */
+  --cc-bg: #f7f1e6;            /* warm cream page */
+  --cc-surface: #ffffff;       /* cards */
+  --cc-surface-2: #fbf8f2;     /* quiet panels inside cards */
+  --cc-ink: #1f2a2e;           /* main text: 13:1 on cream */
+  --cc-muted: #55616a;         /* secondary text: 5.6:1 on cream */
+  --cc-line: #e4dccd;          /* decorative dividers */
+  --cc-field: #8c8273;         /* input / control borders: 3.8:1 */
+
+  /* Colour: brand */
+  --cc-primary: #0f5e59;       /* deep teal: white text 7.6:1 */
+  --cc-primary-strong: #0b4a46;
+  --cc-primary-soft: #e3efec;
+  --cc-on-primary: #ffffff;
+  --cc-accent: #b45309;        /* amber highlight */
+  --cc-accent-ink: #92400e;
+  --cc-accent-soft: #fdf0dc;
+
+  /* Colour: meaning (always paired with an icon or words) */
+  --cc-danger: #9f1239;  --cc-danger-soft: #fff1f3;  --cc-danger-line: #f4c2cc;
+  --cc-ok: #166534;      --cc-ok-soft: #ecf7ef;      --cc-ok-line: #b9e0c4;
+  --cc-warn: #854d0e;    --cc-warn-soft: #fef6dc;    --cc-warn-line: #f1d98f;
+  --cc-info: #1d4f7a;    --cc-info-soft: #e4f0f8;    --cc-info-line: #b8d3e8;
+
+  /* Parent home tiles: one gentle tint per area */
+  --cc-tile-teal: #e3efec;  --cc-tile-teal-ink: #0f5e59;
+  --cc-tile-amber: #fdf0dc; --cc-tile-amber-ink: #92400e;
+  --cc-tile-rose: #fbe9ec;  --cc-tile-rose-ink: #9f1239;
+  --cc-tile-sky: #e4f0f8;   --cc-tile-sky-ink: #1d4f7a;
+
+  --cc-ring: #0f5e59;
+
+  /* Type */
+  --cc-font: var(--font-atkinson), var(--font-myanmar), "Myanmar Text", ui-sans-serif, system-ui, sans-serif;
+
+  /* Shape, depth, layers */
+  --cc-radius-sm: 10px;
+  --cc-radius: 14px;
+  --cc-radius-lg: 20px;
+  --cc-shadow-sm: 0 1px 2px rgb(31 42 46 / 6%), 0 1px 1px rgb(31 42 46 / 4%);
+  --cc-shadow: 0 6px 18px -8px rgb(31 42 46 / 22%), 0 2px 4px rgb(31 42 46 / 5%);
+  --cc-z-sticky: 20;
+  --cc-z-overlay: 40;
+  --cc-z-dialog: 50;
+
+  /* Motion: enter with --ease-out, leave faster with --ease-in */
+  --cc-dur-press: 100ms;
+  --cc-dur-fast: 160ms;
+  --cc-dur-base: 240ms;
+  --cc-dur-slow: 360ms;
+  --cc-ease-out: cubic-bezier(.2, .7, .2, 1);
+  --cc-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --cc-ease-pop: cubic-bezier(.34, 1.25, .64, 1);
+}
+
+/* Tailwind names for the tokens: bg-canvas, bg-surface, text-ink, text-muted, bg-primary, border-line… */
+@theme inline {
+  --color-canvas: var(--cc-bg);
+  --color-surface: var(--cc-surface);
+  --color-surface-2: var(--cc-surface-2);
+  --color-ink: var(--cc-ink);
+  --color-muted: var(--cc-muted);
+  --color-line: var(--cc-line);
+  --color-field: var(--cc-field);
+  --color-primary: var(--cc-primary);
+  --color-primary-strong: var(--cc-primary-strong);
+  --color-primary-soft: var(--cc-primary-soft);
+  --color-on-primary: var(--cc-on-primary);
+  --color-accent: var(--cc-accent);
+  --color-accent-ink: var(--cc-accent-ink);
+  --color-accent-soft: var(--cc-accent-soft);
+  --color-danger: var(--cc-danger);
+  --color-danger-soft: var(--cc-danger-soft);
+  --color-ok: var(--cc-ok);
+  --color-ok-soft: var(--cc-ok-soft);
+  --color-warn: var(--cc-warn);
+  --color-warn-soft: var(--cc-warn-soft);
+  --color-info: var(--cc-info);
+  --color-info-soft: var(--cc-info-soft);
+  --font-sans: var(--cc-font);
+  --radius-card: var(--cc-radius-lg);
+  --radius-control: var(--cc-radius);
+  --shadow-card: var(--cc-shadow-sm);
+  --shadow-raised: var(--cc-shadow);
+}
+
+@layer base {
+  html { background: var(--cc-bg); }
+  body { font-family: var(--cc-font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  ::selection { background: var(--cc-primary-soft); color: var(--cc-ink); }
+
+  /* One focus ring everywhere (feature stylesheets may tune the colour). */
+  :focus-visible { outline: 3px solid var(--cc-ring); outline-offset: 3px; }
+
+  /* Tailwind 4 resets buttons to the arrow cursor; clickable things should look clickable. */
+  button:not(:disabled), [role="button"], summary, label[for], select { cursor: pointer; }
+  button, [role="button"], summary, a, label, input, select, textarea { touch-action: manipulation; }
+
+  /* 44px minimum targets on caregiver and admin screens. In a layer, so explicit utilities still win. */
+  .light-app-shell :where(button, select, summary, [role="button"],
+    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"])) {
+    min-height: 2.75rem;
+  }
+}
+
+@layer components {
+  /* Cards and panels */
+  .cc-card { background: var(--cc-surface); border: 1px solid var(--cc-line); border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow-sm); padding: 1.25rem; }
+  @media (min-width: 768px) { .cc-card { padding: 1.5rem; } }
+  .cc-panel { background: var(--cc-surface-2); border: 1px solid var(--cc-line); border-radius: var(--cc-radius); padding: 1rem; }
+  .cc-eyebrow { font-size: .875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--cc-muted); }
+  .cc-title { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--cc-ink); text-wrap: balance; }
+  .cc-subtitle { font-size: 1.125rem; font-weight: 700; line-height: 1.35; color: var(--cc-ink); }
+  .cc-help { font-size: .9375rem; line-height: 1.5; color: var(--cc-muted); }
+
+  /* Buttons: one primary per screen; the rest are quiet. */
+  .cc-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 2.75rem; padding: .625rem 1.1rem;
+    border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius);
+    background: var(--cc-surface); color: var(--cc-ink);
+    font: inherit; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none;
+    transition: transform var(--cc-dur-press) var(--cc-ease-out), background-color var(--cc-dur-fast) var(--cc-ease-out),
+      border-color var(--cc-dur-fast) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out), color var(--cc-dur-fast);
+  }
+  .cc-btn:hover:not(:disabled) { background: var(--cc-surface-2); border-color: var(--cc-ink); }
+  .cc-btn:active:not(:disabled) { transform: scale(.97); }
+  .cc-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .cc-btn svg { flex-shrink: 0; }
+  .cc-btn-primary { background: var(--cc-primary); border-color: var(--cc-primary); color: var(--cc-on-primary); box-shadow: 0 1px 2px rgb(15 94 89 / 25%); }
+  .cc-btn-primary:hover:not(:disabled) { background: var(--cc-primary-strong); border-color: var(--cc-primary-strong); color: var(--cc-on-primary); }
+  .cc-btn-danger { border-color: var(--cc-danger-line); color: var(--cc-danger); }
+  .cc-btn-danger:hover:not(:disabled) { background: var(--cc-danger-soft); border-color: var(--cc-danger); }
+  .cc-btn-ghost { border-color: transparent; background: transparent; color: var(--cc-primary); }
+  .cc-btn-ghost:hover:not(:disabled) { background: var(--cc-primary-soft); border-color: transparent; }
+  .cc-btn-block { width: 100%; }
+  .cc-link { color: var(--cc-primary); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .cc-link:hover { color: var(--cc-primary-strong); text-decoration-thickness: 2.5px; }
+  .cc-link-target { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+  /* Form fields */
+  .cc-label { display: flex; flex-direction: column; gap: .375rem; font-size: 1rem; font-weight: 700; color: var(--cc-ink); }
+  .cc-optional { font-weight: 400; color: var(--cc-muted); }
+  .cc-field {
+    width: 100%; min-height: 2.75rem; padding: .625rem .875rem;
+    border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius);
+    background: var(--cc-surface); color: var(--cc-ink); font: inherit; font-size: 1rem; font-weight: 400;
+    transition: border-color var(--cc-dur-fast) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out);
+  }
+  .cc-field:hover:not(:disabled) { border-color: var(--cc-ink); }
+  .cc-field:focus-visible { border-color: var(--cc-primary); outline-offset: 1px; }
+  .cc-field::placeholder { color: var(--cc-muted); opacity: 1; }
+  .cc-field:disabled { background: var(--cc-surface-2); opacity: .7; }
+  textarea.cc-field { min-height: 6rem; line-height: 1.5; }
+
+  /* Status pills and alerts: tone + words, never colour alone */
+  .cc-pill { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .75rem; border-radius: 999px; border: 1px solid var(--cc-line); background: var(--cc-surface-2); color: var(--cc-ink); font-size: .875rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+  .cc-pill[data-tone="ok"] { background: var(--cc-ok-soft); border-color: var(--cc-ok-line); color: var(--cc-ok); }
+  .cc-pill[data-tone="warn"] { background: var(--cc-warn-soft); border-color: var(--cc-warn-line); color: var(--cc-warn); }
+  .cc-pill[data-tone="danger"] { background: var(--cc-danger-soft); border-color: var(--cc-danger-line); color: var(--cc-danger); }
+  .cc-pill[data-tone="info"] { background: var(--cc-info-soft); border-color: var(--cc-info-line); color: var(--cc-info); }
+  .cc-alert { display: flex; gap: .625rem; align-items: flex-start; padding: .75rem 1rem; border-radius: var(--cc-radius); border: 1px solid var(--cc-line); background: var(--cc-surface-2); color: var(--cc-ink); line-height: 1.5; animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+  .cc-alert > svg { flex-shrink: 0; margin-top: .125rem; }
+  .cc-alert[data-tone="ok"] { background: var(--cc-ok-soft); border-color: var(--cc-ok-line); color: var(--cc-ok); }
+  .cc-alert[data-tone="warn"] { background: var(--cc-warn-soft); border-color: var(--cc-warn-line); color: var(--cc-warn); }
+  .cc-alert[data-tone="danger"] { background: var(--cc-danger-soft); border-color: var(--cc-danger-line); color: var(--cc-danger); }
+  .cc-alert[data-tone="info"] { background: var(--cc-info-soft); border-color: var(--cc-info-line); color: var(--cc-info); }
+
+  /* Initial avatar for people */
+  .cc-avatar { display: inline-grid; place-items: center; flex-shrink: 0; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--cc-primary-soft); color: var(--cc-primary-strong); font-weight: 700; font-size: 1.125rem; }
+
+  /* Brand lockup */
+  .cc-brand { display: inline-flex; align-items: center; gap: .625rem; color: var(--cc-ink); font-weight: 700; text-decoration: none; }
+  .cc-brand svg { width: 2.25rem; height: 2.25rem; }
+}
+
+/* ===== Motion: each animation explains a change; reduced motion turns it all off (globals.css). ===== */
+@keyframes cc-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes cc-enter-forward { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes cc-enter-back { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes cc-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cc-pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
+
+.cc-page { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-fade-in { animation: cc-fade var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-rise { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-pop { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+.cc-stagger > * { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-stagger > :nth-child(2) { animation-delay: 40ms; }
+.cc-stagger > :nth-child(3) { animation-delay: 80ms; }
+.cc-stagger > :nth-child(4) { animation-delay: 120ms; }
+.cc-stagger > :nth-child(5) { animation-delay: 160ms; }
+.cc-stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+.cc-pressable { transition: transform var(--cc-dur-press) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out), background-color var(--cc-dur-fast) var(--cc-ease-out), border-color var(--cc-dur-fast) var(--cc-ease-out); }
+.cc-pressable:active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .cc-lift:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--cc-shadow); }
+}
+
+/* Native dialogs open with a gentle scale + fade and close a little faster. Older browsers simply don't animate. */
+dialog {
+  transition: opacity var(--cc-dur-base) var(--cc-ease-out), transform var(--cc-dur-base) var(--cc-ease-out),
+    overlay var(--cc-dur-base) allow-discrete, display var(--cc-dur-base) allow-discrete;
+}
+dialog:not([open]) { opacity: 0; transform: scale(.96); transition-duration: var(--cc-dur-fast); transition-timing-function: var(--cc-ease-in); }
+dialog::backdrop { transition: opacity var(--cc-dur-base) var(--cc-ease-out), overlay var(--cc-dur-base) allow-discrete, display var(--cc-dur-base) allow-discrete; }
+dialog:not([open])::backdrop { opacity: 0; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: scale(.96); }
+  dialog[open]::backdrop { opacity: 0; }
+}

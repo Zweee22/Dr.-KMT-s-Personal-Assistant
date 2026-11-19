@@ -75,16 +75,17 @@ test('all admin routes share a full-width caregiver-sized responsive container',
 
 test('admin layout wraps short and long content in one light viewport surface in either authentication state',async()=>{
  const css=fs.readFileSync('app/globals.css','utf8');const shell=css.match(/\.light-app-shell\s*\{([^}]+)\}/)[1];
- for(const rule of [/--background:\s*#fff/,/background:\s*var\(--background\)/,/width:\s*100%/,/min-width:\s*0/,/min-height:\s*100vh/,/min-height:\s*100dvh/,/flex:\s*1 0 auto/,/color-scheme:\s*light/])assert.match(shell,rule);
+ for(const rule of [/--background:\s*#f7f1e6/,/background:\s*var\(--background\)/,/width:\s*100%/,/min-width:\s*0/,/min-height:\s*100vh/,/min-height:\s*100dvh/,/flex:\s*1 0 auto/,/color-scheme:\s*light/])assert.match(shell,rule);
  assert.doesNotMatch(shell,/(?:^|;)\s*(?:height|max-height):/);assert.doesNotMatch(shell,/100vw|position:\s*fixed|overflow:\s*hidden/);
  for(const allowed of [false,true])for(const content of ['Short page','Long form '.repeat(300)]){const Layout=load('app/admin/layout.tsx',{'react/jsx-runtime':jsx,'next/link':{default:'a'},'./admin-nav':{default:()=>null},'@/lib/explore-admin':{resolveExploreAdmin:async()=>allowed?{}:null}}).default;const markup=renderToStaticMarkup(await Layout({children:content}));assert.ok(markup.startsWith(allowed?'<div class="administration-shell light-app-shell admin-shell">':'<div class="administration-shell light-app-shell"><main class="lesson-cms">'));if(allowed)assert.ok(markup.includes('<main class="lesson-cms admin-content">'+content));assert.equal(markup.includes(content),allowed);}
 
 });
 test('caregiver dashboard and administration share an explicit light theme without changing parent routes',()=>{
- const css=fs.readFileSync('app/globals.css','utf8'),surface=css.match(/\.light-app-shell\s*\{([^}]+)\}/)[1];assert.match(surface,/--background:\s*#ffffff/);assert.match(surface,/--foreground:\s*#171717/);assert.match(surface,/color-scheme:\s*light/);assert.match(surface,/min-height:\s*100dvh/);assert.doesNotMatch(surface,/@media|prefers-color-scheme/);
+ const css=fs.readFileSync('app/globals.css','utf8'),surface=css.match(/\.light-app-shell\s*\{([^}]+)\}/)[1];assert.match(surface,/--background:\s*#f7f1e6/);assert.match(surface,/--foreground:\s*#1f2a2e/);assert.match(surface,/color-scheme:\s*light/);assert.match(surface,/min-height:\s*100dvh/);assert.doesNotMatch(surface,/@media|prefers-color-scheme/);
  const Layout=load('app/dashboard/layout.tsx',{'react/jsx-runtime':jsx}).default;for(const child of ['Short dashboard','Long caregiver form '.repeat(200)]){const html=renderToStaticMarkup(Layout({children:child}));assert.ok(html.startsWith('<div class="light-app-shell">'));assert.ok(html.includes(child));}
- assert.ok(fs.readFileSync('app/admin/layout.tsx','utf8').includes('administration-shell light-app-shell'));assert.ok(css.includes('@media (prefers-color-scheme: dark)'));
+ assert.ok(fs.readFileSync('app/admin/layout.tsx','utf8').includes('administration-shell light-app-shell'));// Light-only design: a dark system setting must not darken the page behind white cards (unreadable text).
+ assert.doesNotMatch(css,/prefers-color-scheme:\s*dark/);assert.match(css.match(/:root\s*\{([^}]+)\}/)[1],/color-scheme:\s*light/);
  const visit=directory=>fs.readdirSync(directory,{withFileTypes:true}).forEach(entry=>{const file=`${directory}/${entry.name}`;if(entry.isDirectory())visit(file);else if(/\.tsx$/.test(file))assert.equal(fs.readFileSync(file,'utf8').includes('light-app-shell'),false,file);});visit('app/companion');
  // Contrast of the shared foreground on its light surface exceeds WCAG AA.
- const luminance=hex=>{const channels=hex.match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;};assert.ok((luminance('ffffff')+.05)/(luminance('171717')+.05)>4.5);
+ const luminance=hex=>{const channels=hex.match(/../g).map(c=>parseInt(c,16)/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4);return channels[0]*.2126+channels[1]*.7152+channels[2]*.0722;};assert.ok((luminance('f7f1e6')+.05)/(luminance('1f2a2e')+.05)>4.5);
 });

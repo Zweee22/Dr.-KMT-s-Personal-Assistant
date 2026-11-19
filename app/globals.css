@@ -1,35 +1,30 @@
 @import "tailwindcss";
+@import "./ui/theme.css";
 
+/* "Warm & calm" is a light-only design. A dark system setting used to turn these
+   pages near-black while cards stayed white, leaving pale text on white (unreadable). */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f1e6;
+  --foreground: #1f2a2e;
+  color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--cc-font);
 }
 
-/* Shared, deliberately light surface for caregiver and administration routes.
-   The parent-facing companion theme remains independent. */
+/* Shared light surface for caregiver and administration routes (cream page, white cards).
+   The parent-facing companion theme keeps its own scoped stylesheet. */
 .light-app-shell {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f7f1e6;
+  --foreground: #1f2a2e;
   color-scheme: light;
   flex: 1 0 auto;
   width: 100%;
@@ -40,40 +35,43 @@ body {
   color: var(--foreground);
 }
 
-/* ===== Shared screen states (app/ui/states) + calm motion ===== */
+/* ===== Shared screen states (app/ui/states) on the design tokens (app/ui/theme.css) ===== */
 :root {
-  --motion-fast: 150ms;
-  --motion: 220ms;
-  --ease-out: cubic-bezier(.2, .7, .2, 1);
-  --ui-radius: .9rem;
-  --ui-ok: #166534; --ui-ok-bg: #effaf3;
-  --ui-danger: #9f1239; --ui-danger-bg: #fff1f3;
-  --ui-warn: #854d0e; --ui-warn-bg: #fefce8;
-  --ui-muted: #4b5563; --ui-line: #d7dfe0; --ui-bone: #e6ecea;
+  --motion-fast: var(--cc-dur-fast);
+  --motion: var(--cc-dur-base);
+  --ease-out: var(--cc-ease-out);
+  --ui-radius: var(--cc-radius);
+  --ui-ok: var(--cc-ok); --ui-ok-bg: var(--cc-ok-soft);
+  --ui-danger: var(--cc-danger); --ui-danger-bg: var(--cc-danger-soft);
+  --ui-warn: var(--cc-warn); --ui-warn-bg: var(--cc-warn-soft);
+  --ui-muted: var(--cc-muted); --ui-line: var(--cc-line); --ui-bone: #ece4d6;
 }
 .ui-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.ui-state { display: grid; gap: .5rem; padding: 1rem 1.1rem; border: 1px solid var(--ui-line); border-radius: var(--ui-radius); background: #fff; animation: ui-enter var(--motion) var(--ease-out); }
+.ui-state { display: grid; gap: .5rem; padding: 1.1rem 1.25rem; border: 1px solid var(--ui-line); border-radius: var(--cc-radius-lg); background: var(--cc-surface); box-shadow: var(--cc-shadow-sm); animation: ui-enter var(--motion) var(--ease-out); }
 .ui-state-title { margin: 0; font-weight: 700; font-size: 1.05em; }
 .ui-state-body, .ui-state-next { margin: 0; color: var(--ui-muted); line-height: 1.5; }
 .ui-state-next { color: inherit; }
 .ui-state-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .25rem; }
-.ui-state-icon { font-size: 1.6rem; }
-.ui-empty { text-align: center; justify-items: center; border-style: dashed; }
-.ui-error { border-color: #fecdd3; background: var(--ui-danger-bg); }
+.ui-state-icon { font-size: 1.6rem; color: var(--cc-primary); }
+.ui-empty { text-align: center; justify-items: center; border-style: dashed; box-shadow: none; background: var(--cc-surface-2); }
+.ui-error { border-color: var(--cc-danger-line); background: var(--ui-danger-bg); }
 .ui-error .ui-state-title { color: var(--ui-danger); }
-.ui-success { border-color: #bbf7d0; background: var(--ui-ok-bg); }
+.ui-success { border-color: var(--cc-ok-line); background: var(--ui-ok-bg); }
 .ui-success .ui-state-title { color: var(--ui-ok); }
-.ui-permission { border-color: #fde68a; background: var(--ui-warn-bg); }
+.ui-success .ui-state-icon { color: var(--ui-ok); animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+.ui-permission { border-color: var(--cc-warn-line); background: var(--ui-warn-bg); }
 .ui-permission-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; line-height: 1.45; }
-.ui-button { min-height: 2.75rem; padding: .55rem 1rem; border: 1px solid #9ca3af; border-radius: .7rem; background: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: background var(--motion-fast), transform var(--motion-fast); }
-.ui-button:active { transform: scale(.98); }
-.ui-button-primary { border-color: #111827; background: #111827; color: #fff; }
-.ui-field-error { margin: .3rem 0 0; color: var(--ui-danger); font-size: .9rem; font-weight: 600; animation: ui-enter var(--motion-fast) var(--ease-out); }
+.ui-button { min-height: 2.75rem; padding: .6rem 1.1rem; border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius); background: var(--cc-surface); color: var(--cc-ink); font: inherit; font-weight: 700; cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast), transform var(--cc-dur-press) var(--cc-ease-out); }
+.ui-button:hover { border-color: var(--cc-ink); background: var(--cc-surface-2); }
+.ui-button:active { transform: scale(.97); }
+.ui-button-primary { border-color: var(--cc-primary); background: var(--cc-primary); color: var(--cc-on-primary); }
+.ui-button-primary:hover { border-color: var(--cc-primary-strong); background: var(--cc-primary-strong); }
+.ui-field-error { margin: .3rem 0 0; color: var(--ui-danger); font-size: .9375rem; font-weight: 700; animation: ui-enter var(--motion-fast) var(--ease-out); }
 [aria-invalid="true"] { border-color: var(--ui-danger) !important; box-shadow: 0 0 0 1px var(--ui-danger); }
-.ui-offline { position: sticky; top: 0; z-index: 30; padding: .7rem 1rem; background: #1f2937; color: #fff; line-height: 1.45; animation: ui-enter var(--motion) var(--ease-out); }
+.ui-offline { position: sticky; top: 0; z-index: 30; padding: .7rem 1rem; background: var(--cc-ink); color: #fff; line-height: 1.45; animation: ui-enter var(--motion) var(--ease-out); }
 /* Skeletons: the shape of what is coming. */
 .ui-skeleton { display: grid; gap: .75rem; padding: .25rem 0; }
-.ui-bone { border-radius: .6rem; background: linear-gradient(90deg, var(--ui-bone) 0%, #f4f7f6 50%, var(--ui-bone) 100%); background-size: 200% 100%; animation: ui-shimmer 1.4s ease-in-out infinite; }
+.ui-bone { border-radius: .6rem; background: linear-gradient(90deg, var(--ui-bone) 0%, #f7f2e9 50%, var(--ui-bone) 100%); background-size: 200% 100%; animation: ui-shimmer 1.4s ease-in-out infinite; }
 .ui-bone-row { display: flex; align-items: center; gap: .75rem; }
 .ui-bone-avatar { flex: none; width: 2.5rem; height: 2.5rem; border-radius: 999px; }
 .ui-bone-line { flex: 1; height: 1rem; }
@@ -88,7 +86,7 @@ body {
 .ui-bone-input { height: 2.75rem; }
 @keyframes ui-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes ui-enter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-/* One switch for everyone who asks their device to reduce motion. */
+/* One switch for everyone who asks their device to reduce motion (also cancels stagger delays). */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 }
