@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/session-draft";
+import AuthShell from "@/app/ui/auth-shell";
+import PasswordInput from "@/app/ui/password-input";
 
 /** Where to go after sign-in: a same-site `?next=` path (e.g. after a session expired), else the dashboard. */
 function returnPath() {
@@ -121,81 +123,67 @@ export default function Home() {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-8">
-      <section className="w-full max-w-sm rounded-2xl border bg-white p-8 shadow-sm">
-        <h1 className="text-3xl font-bold">Care Companion</h1>
-        <p className="mt-2 text-gray-600">Caregiver account</p>
+    <AuthShell>
+      <p className="cc-eyebrow">Caregiver account</p>
+      <h1 className="mt-1">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
+      <p className="mt-2 text-muted">
+        {mode === "signup" ? "Set up Care Companion for someone you look after." : "Log in to look after your people in Care Companion."}
+      </p>
 
-        <div className="mt-6 grid grid-cols-2 rounded-lg bg-gray-100 p-1">
-          <button
-            type="button"
-            onClick={() => changeMode("login")}
-            aria-pressed={mode === "login"}
-            className={`rounded-md p-2 ${mode === "login" ? "bg-white shadow-sm" : "text-gray-600"}`}
-          >
-            Log in
-          </button>
-          <button
-            type="button"
-            onClick={() => changeMode("signup")}
-            aria-pressed={mode === "signup"}
-            className={`rounded-md p-2 ${mode === "signup" ? "bg-white shadow-sm" : "text-gray-600"}`}
-          >
-            Create account
-          </button>
-        </div>
+      <div className="cc-segmented mt-6" data-active={mode === "signup" ? "1" : "0"}>
+        <button type="button" onClick={() => changeMode("login")} aria-pressed={mode === "login"}>
+          Log in
+        </button>
+        <button type="button" onClick={() => changeMode("signup")} aria-pressed={mode === "signup"}>
+          Create account
+        </button>
+      </div>
 
-        <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="rounded-lg border p-3 text-base font-normal"
-            />
-          </label>
+      <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
+        <label className="cc-label">
+          Email
+          <input
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            className="cc-field cc-field-lg"
+          />
+        </label>
 
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Password
-            <input
-              type="password"
-              autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              required
-              aria-invalid={error === PASSWORD_HINT ? true : undefined}
-              aria-describedby={error === PASSWORD_HINT ? "password-error" : mode === "signup" ? "password-hint" : undefined}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="rounded-lg border p-3 text-base font-normal"
-            />
-          </label>
-
-          {mode === "signup" && error !== PASSWORD_HINT && <p id="password-hint" className="-mt-2 text-sm text-gray-600">At least 8 characters.</p>}
-          {error === PASSWORD_HINT && <p id="password-error" role="alert" className="ui-field-error -mt-2">{PASSWORD_HINT}</p>}
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="caregiver-password" className="cc-label">Password</label>
+          <PasswordInput
+            id="caregiver-password"
+            autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            required
+            aria-invalid={error === PASSWORD_HINT ? true : undefined}
+            aria-describedby={error === PASSWORD_HINT ? "password-error" : mode === "signup" ? "password-hint" : undefined}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            className="cc-field cc-field-lg"
+          />
+          {mode === "signup" && error !== PASSWORD_HINT && <p id="password-hint" className="cc-help">At least 8 characters.</p>}
+          {error === PASSWORD_HINT && <p id="password-error" role="alert" className="ui-field-error">{PASSWORD_HINT}</p>}
           {mode === "login" && (
-            <Link href="/auth/forgot-password" className="-mt-2 self-start p-1 text-sm underline">
+            <Link href="/auth/forgot-password" className="cc-link cc-link-target self-start">
               Forgot password?
             </Link>
           )}
+        </div>
 
-          {error && error !== PASSWORD_HINT && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {message && <p role="status" className="text-sm text-green-800">{message}</p>}
+        {error && error !== PASSWORD_HINT && <p role="alert" className="cc-alert" data-tone="danger">{error}</p>}
+        {message && <p role="status" className="cc-alert" data-tone="ok">{message}</p>}
 
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="rounded-lg bg-black p-3 text-white disabled:opacity-60"
-          >
-            {isLoading
-              ? "Please wait…"
-              : mode === "signup"
-                ? "Create caregiver account"
-                : "Log in"}
-          </button>
-        </form>
-      </section>
-    </main>
+        <button type="submit" disabled={isLoading} className="cc-btn cc-btn-primary cc-btn-block cc-field-lg">
+          {isLoading
+            ? "Please wait…"
+            : mode === "signup"
+              ? "Create caregiver account"
+              : "Log in"}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

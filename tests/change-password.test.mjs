@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { uiDeps } from './helpers/ui-fakes.mjs';
 
 const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : [];
 
@@ -17,7 +18,7 @@ function screen({ user = { email: 'carer@example.invalid', is_anonymous: false }
     updateUser: async value => { calls.push(['update', value]); return { error: updateError }; },
   };
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/dashboard/change-password.tsx', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => ({ react, 'react/jsx-runtime': jsx, '@/lib/supabase/client': { createBrowserSupabaseClient: () => ({ auth }) } })[name] });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/dashboard/change-password.tsx', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => ({ ...uiDeps, react, 'react/jsx-runtime': jsx, '@/lib/supabase/client': { createBrowserSupabaseClient: () => ({ auth }) } })[name] });
   const render = () => { cursor = 0; return nodes(exports.default()); };
   const fill = (current, next, confirmation) => { values[0] = current; values[1] = next; values[2] = confirmation; };
   const submit = async () => { await render().find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); return render(); };

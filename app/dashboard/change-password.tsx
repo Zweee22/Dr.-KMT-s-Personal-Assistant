@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import PasswordInput from "@/app/ui/password-input";
 
 const MIN_LENGTH = 8;
 
@@ -62,29 +63,29 @@ export default function ChangePassword() {
     }
   }
 
-  const field = (label: string, value: string, set: (value: string) => void, autoComplete: string) => (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      {label}
-      <input
-        type="password"
+  const field = (label: string, value: string, set: (value: string) => void, autoComplete: string, id: string) => (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="cc-label">{label}</label>
+      <PasswordInput
+        id={id}
         required
         autoComplete={autoComplete}
         disabled={busy}
         value={value}
         onChange={(event) => set(event.target.value)}
-        className="rounded-lg border p-3 text-base font-normal"
+        className="cc-field cc-field-lg"
       />
-    </label>
+    </div>
   );
 
   return (
-    <form onSubmit={submit} className="mt-4 flex max-w-sm flex-col gap-4">
-      {field("Current password", current, setCurrent, "current-password")}
-      {field("New password", next, setNext, "new-password")}
-      {field("Confirm new password", confirmation, setConfirmation, "new-password")}
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {message && <p role="status" className="text-sm text-green-800">{message}</p>}
-      <button type="submit" disabled={busy} className="rounded-lg border p-3 font-semibold disabled:opacity-60">
+    <form onSubmit={submit} className="mt-4 flex max-w-md flex-col gap-4">
+      {field("Current password", current, setCurrent, "current-password", "account-current-password")}
+      {field("New password", next, setNext, "new-password", "account-new-password")}
+      {field("Confirm new password", confirmation, setConfirmation, "new-password", "account-confirm-password")}
+      {error && <p role="alert" className="cc-alert" data-tone="danger">{error}</p>}
+      {message && <p role="status" className="cc-alert" data-tone="ok">{message}</p>}
+      <button type="submit" disabled={busy} className="cc-btn cc-btn-primary self-start">
         {busy ? "Please wait…" : "Change password"}
       </button>
     </form>

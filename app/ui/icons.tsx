@@ -50,7 +50,8 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 
-export function Icon({ name, size = 24, className, label }: { name: IconName; size?: number; className?: string; label?: string }) {
+// Default export on purpose: components import it as `import Icon from "@/app/ui/icons"`.
+export default function Icon({ name, size = 24, className, label }: { name: IconName; size?: number; className?: string; label?: string }) {
   return (
     <svg
       className={className}
@@ -69,3 +70,5 @@ export function Icon({ name, size = 24, className, label }: { name: IconName; si
     </svg>
   );
 }
+
+export { Icon };

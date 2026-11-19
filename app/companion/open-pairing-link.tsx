@@ -29,10 +29,10 @@ export default function OpenPairingLink() {
     setError("");
     window.location.replace(url.pathname);
   }
-  return <form onSubmit={open} className="mt-6 space-y-3">
-    <label htmlFor="pairing-link" className="block text-lg font-medium">Your family member’s pairing link</label>
-    <input id="pairing-link" name="link" type="text" required autoCapitalize="none" autoCorrect="off" autoComplete="off" aria-describedby={error ? "link-error" : undefined} className="w-full rounded-xl border border-stone-400 p-3 text-lg" />
-    {error && <p id="link-error" role="alert" className="text-lg text-red-800">{error}</p>}
-    <button className="min-h-12 w-full rounded-xl bg-teal-800 px-4 py-3 text-lg font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2" type="submit">Open pairing link</button>
+  return <form onSubmit={open} className="mt-6 flex flex-col gap-3">
+    <label htmlFor="pairing-link" className="text-lg font-bold">Your family member’s pairing link</label>
+    <input id="pairing-link" name="link" type="text" required autoCapitalize="none" autoCorrect="off" autoComplete="off" aria-describedby={error ? "link-error" : undefined} className="cc-field min-h-14 text-lg" />
+    {error && <p id="link-error" role="alert" className="cc-alert text-lg" data-tone="danger">{error}</p>}
+    <button className="cc-btn cc-btn-primary cc-btn-block min-h-14 text-lg" type="submit">Open pairing link</button>
   </form>;
 }

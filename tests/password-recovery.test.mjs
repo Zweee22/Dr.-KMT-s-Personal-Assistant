@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { uiDeps } from './helpers/ui-fakes.mjs';
 
 function load(file, deps = {}, extra = {}) {
   const exports = {};
@@ -94,7 +95,7 @@ test('email confirmation callback sends failed or missing codes to the link-inva
     const response = await route.GET({ url, nextUrl: new URL(url) });
     assert.equal(new URL(response.location).pathname, expected);
   }
-  const page = load('app/auth/link-invalid/page.tsx', { 'next/link': { default: 'a' }, 'react/jsx-runtime': jsx }).default();
+  const page = load('app/auth/link-invalid/page.tsx', { ...uiDeps, 'next/link': { default: 'a' }, 'react/jsx-runtime': jsx }).default();
   const hrefs = JSON.stringify(page);
   assert.ok(hrefs.includes('/auth/forgot-password'));
 });

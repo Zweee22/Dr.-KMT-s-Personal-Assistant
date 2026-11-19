@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import CompanionLogo from "@/app/companion-logo";
 import InstallInstructions from "./install-instructions";
 import OpenPairingLink from "./open-pairing-link";
 
@@ -21,12 +22,13 @@ export default async function CompanionLaunch() {
   }
   // Keep redirect outside the catch: Next.js uses a thrown redirect signal.
   if (destination) redirect(destination);
-  return <main className="flex flex-1 items-center justify-center bg-[#f7f1e6] px-5 py-8 text-stone-900">
-    <section className="w-full max-w-md rounded-3xl bg-white p-6" aria-labelledby="launch-heading">
-      <h1 id="launch-heading" className="mt-3 text-center text-2xl font-semibold">Connect</h1>
-      <p className="mt-5 text-lg leading-relaxed">Paste the pairing link your family member gave you, then enter your PIN.</p>
+  return <main className="cc-entry">
+    <section className="cc-card cc-entry-card cc-page" aria-labelledby="launch-heading">
+      <span className="cc-entry-mark"><CompanionLogo /></span>
+      <h1 id="launch-heading" className="cc-entry-title">Connect</h1>
+      <p className="mt-4 text-center text-lg leading-relaxed text-muted">Paste the pairing link your family member gave you, then enter your PIN.</p>
       <OpenPairingLink />
-      <p className="mt-4 text-lg leading-relaxed">If you cannot connect, ask your family member to help you.</p>
+      <p className="cc-panel mt-5 text-lg leading-relaxed">If you cannot connect, ask your family member to help you.</p>
       <InstallInstructions />
     </section>
   </main>;
