@@ -32,7 +32,7 @@ test('methodology establishes understanding before recognition and skips explici
   const prompt = compose(defaults(), 'EXISTING GENERATOR RULES');
   const stages = ['- Understand:', '- Recognize:', '- Act:', '- Verify:'].map(s => prompt.indexOf(s));
   assert.ok(stages.every((position, i) => position >= 0 && (!i || position > stages[i - 1])));
-  for (const rule of ['not four required headings or four checkpoints per action', 'check essential prerequisite knowledge that has not already been established', 'Do not invent knowledge or previous progress', 'conflicts or is ambiguous', 'caregiver or authorized network owner', 'no extra fields or prose outside JSON']) assert.ok(prompt.includes(rule), rule);
+  for (const rule of ['not four required headings or four checkpoints per action', 'check essential prerequisite knowledge that has not already been established', 'Do not invent knowledge or previous progress', 'conflicts or is ambiguous', 'Never solicit credentials', 'no extra fields or prose outside JSON']) assert.ok(prompt.includes(rule), rule);
 });
 
 test('generation does not mutate settings or compose conversational Help instructions', () => {

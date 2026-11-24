@@ -12,6 +12,7 @@ function transpile(file, deps) {
 export const instructions = transpile('lib/companion-instructions.ts', {});
 export const schema = transpile('lib/app-settings-schema.ts', { './companion-instructions': instructions });
 export const aiBehavior = transpile('lib/ai-behavior.ts', { './companion-instructions': instructions });
+export const clarification = transpile('lib/explore-clarification.ts', {});
 export const exploreGeneration = transpile('lib/explore-generation-instructions.ts', {});
 export const defaults = () => JSON.parse(JSON.stringify(schema.DEFAULT_APP_SETTINGS));
 
@@ -30,4 +31,4 @@ export function appSettingsFake(patch = {}) {
 }
 
 /** Both module ids a route or page may import. */
-export const appSettingsDeps = (patch) => ({ '@/lib/app-settings': appSettingsFake(patch), '@/lib/app-settings-schema': schema, './companion-instructions': instructions, '@/lib/companion-instructions': instructions, '@/lib/ai-behavior': aiBehavior, '@/lib/explore-generation-instructions': exploreGeneration });
+export const appSettingsDeps = (patch) => ({ '@/lib/app-settings': appSettingsFake(patch), '@/lib/app-settings-schema': schema, './companion-instructions': instructions, '@/lib/companion-instructions': instructions, '@/lib/ai-behavior': aiBehavior, '@/lib/explore-generation-instructions': exploreGeneration, '@/lib/explore-clarification': clarification });

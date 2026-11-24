@@ -7,6 +7,7 @@ import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { getAppSettings } from "@/lib/app-settings";
+import { clarificationAnswers, hasClarificationTurns } from "@/lib/explore-clarification";
 import { composeExploreGenerationInstructions } from "@/lib/explore-generation-instructions";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { guideSchemaForSources, parseExploreRequest, parseGuide, visualMetadataIssues } from "@/lib/explore";
@@ -40,16 +41,22 @@ export const POST = withServerTiming(async function POST(request: Request) {
     try { input = parseExploreRequest(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
     catch { return json({ code: "input" }, 400); }
     if (!input) return json({ code: "input" }, 400);
+    // Only learner answers enter lexical heuristics; model questions/alternatives are not facts.
+    const routingInput = { ...input, clarification: clarificationAnswers(input.clarification) };
     // Explicit learner answers can supply the device after a clarification round.
     if (input.device === "unknown") {
-      const details = `${input.task} ${input.clarification}`;
+      const details = `${routingInput.task} ${routingInput.clarification}`;
       const iphone = /\b(?:iphone|ipad|ios)\b/i.test(details);
       const android = /\bandroid\b/i.test(details);
       if (iphone !== android) input.device = iphone ? "iphone" : "android";
     }
+    routingInput.device = input.device;
     const { lang } = getLearnerCopy(access.profile.language);
     const guideLanguage = lang === "my" ? "my" : "en";
-    const curated = await selectPublishedLesson(input, guideLanguage, access.supabase) ?? selectCuratedLesson(input, guideLanguage);
+    // An original-task alias cannot settle what a contextual No means. Continue the
+    // existing single-call AI conversation for paired rounds instead of discarding them.
+    const curated = hasClarificationTurns(input.clarification) ? null
+      : await selectPublishedLesson(routingInput, guideLanguage, access.supabase) ?? selectCuratedLesson(routingInput, guideLanguage);
     if (curated) {
       const ids = [...new Set(curated.guide.steps.flatMap(step => step.sourceIds))];
       const parsed = parseGuide(curated.guide, savedSourceReferences.map(source => source.id));
@@ -62,11 +69,25 @@ export const POST = withServerTiming(async function POST(request: Request) {
     const admission = await createPrivilegedSupabaseClient().rpc("admit_companion_ai_message", { p_profile_id: access.profile.id, p_auth_user_id: access.user.id });
     if (admission.error || typeof admission.data !== "boolean") return json({ code: "unavailable" }, 503);
     if (!admission.data) return json({ code: "daily_ai_limit" }, 429);
-    const locationQuestion = serviceLocationQuestion(input, guideLanguage);
+    const locationQuestion = serviceLocationQuestion(routingInput, guideLanguage);
     if (locationQuestion) return json({ kind: "clarification", title: lang === "my" ? "စီးမည့်နေရာ" : "Your ride location", notice: "", question: locationQuestion, steps: [], sources: [] });
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(settings.ai.explore.timeoutSeconds * 1000)]);
-    const evidence = await measure("sources", retrieveExploreSources(input, signal));
-    const safety = consequentialSafeguards(`${input.task} ${input.clarification}`, guideLanguage);
+    const evidence = await measure("sources", retrieveExploreSources(routingInput, signal));
+    const safety = consequentialSafeguards(`${routingInput.task} ${routingInput.clarification}`, guideLanguage);
+    // Reuse Help's opt-in and the parent's RLS-scoped household fields, only for relevant tasks.
+    let homeInternet: { provider?: string; wifiNetworkName?: string } | null = null;
+    const learnerSituation = `${routingInput.task} ${routingInput.clarification}`;
+    const explicitHomeContext = /\b(?:at (?:my )?home|my home|at my house)\b|အိမ်.*(?:ဝိုင်ဖိုင်|အင်တာနက်|ကွန်ရက်)/iu.test(learnerSituation)
+      && !/\b(?:not|away from|outside)\s+(?:at\s+)?(?:my\s+)?(?:home|house)\b/iu.test(learnerSituation);
+    if (settings.behavior.help.knowledge.homeInternet && explicitHomeContext
+      && /\b(?:wi[\s-]?fi|wireless|internet|network|router|hotspot)\b|ဝိုင်ဖိုင်|အင်တာနက်|ကွန်ရက်/iu.test(learnerSituation)) {
+      try {
+        const home = await access.supabase.from("home_services").select("internet_provider, wifi_network_name").eq("user_id", access.profile.id).maybeSingle();
+        const provider = typeof home.data?.internet_provider === "string" ? home.data.internet_provider.trim().slice(0, 120) : "";
+        const wifiNetworkName = typeof home.data?.wifi_network_name === "string" ? home.data.wifi_network_name.trim().slice(0, 120) : "";
+        if (!home.error && (provider || wifiNetworkName)) homeInternet = { ...(provider ? { provider } : {}), ...(wifiNetworkName ? { wifiNetworkName } : {}) };
+      } catch { /* Missing household context must not prevent generic guidance or imply known facts. */ }
+    }
     const response = await measure("ai", openai.responses.create({
       model: settings.ai.explore.model, store: false, max_output_tokens: settings.ai.explore.maxOutputTokens,
       text: { format: { type: "json_schema", name: "practical_guide", strict: true, schema: guideSchemaForSources(evidence.map(source => source.id)) } },
@@ -96,7 +117,7 @@ Tag each step with action=tap, swipe, type, search, go-back or none, and applica
 For Google Maps only, use enter-destination for activating the search field or entering a destination query, get-directions for opening Directions, select-travel-mode for choosing transport mode, and review-route for reviewing displayed route options. review-route may also support a mixed review-and-start step when reviewing the route is genuinely part of its instruction; the picture does not show the Start button. Use start-navigation for starting/following navigation alone, with no matching image. Destination result selection, permissions, OS settings, location access and safety-only steps use none. The reviewed route illustration can support Directions, mode selection and route review: it shows TWO SEPARATE before/after states, never simultaneously. Do not imply those controls are on the same screen or use the illustration as evidence of exact positions, the learner’s actual route, or navigation starting. The six intents are semantic actions, not a fixed sequence; do not add or repeat steps to obtain a picture.
 Tag visualIntent as open-app only for identifying/opening the named app; select-languages only for choosing the source/target languages in Google Translate text translation; view-text-translation only for viewing the written text-translation output. Use none for uncertain relevance, camera/photo/document/conversation modes, pronunciation-only steps, or all other unsupported intents (the Google Maps intents above remain available only for their stated purposes). Never tag an outcome as achieved by the learner. These tags select illustrative examples, not verified screenshots. Do not change instructions to fit an asset. Example controls/positions never establish exact app labels or source evidence.
 `),
-      input: JSON.stringify({ ...input, evidence: evidenceForPrompt(evidence), documentationSourceIds: evidence.map(source => source.id), visualCapabilities: exploreVisualCapabilities(input.device), serverSafety: safety }),
+      input: JSON.stringify({ ...input, ...(homeInternet ? { homeInternet } : {}), evidence: evidenceForPrompt(evidence), documentationSourceIds: evidence.map(source => source.id), visualCapabilities: exploreVisualCapabilities(input.device), serverSafety: safety }),
     // Per-request timeout follows the administrator setting (the client default is only a fallback).
     }, { signal, timeout: settings.ai.explore.timeoutSeconds * 1000 }));
     if (response.status !== "completed") return json({ code: "generation" }, 502);
@@ -109,7 +130,7 @@ Tag visualIntent as open-app only for identifying/opening the named app; select-
     }
     catch { return json({ code: "generation" }, 502); }
     if (!guide || (guide.kind === "guide" && !guide.steps.every(step => step.checkpoint?.version === 1))) return json({ code: "generation" }, 502);
-    guide = applyExploreReliability(guide, input, guideLanguage);
+    guide = applyExploreReliability(guide, routingInput, guideLanguage);
     guide = { ...guide, steps: guide.steps.map(step => ({ ...step, sourceIds: applicableSourceIds(step.sourceIds, input.device, step.application) })) };
     const used = new Set(guide.steps.flatMap(step => step.sourceIds));
     const sources = evidence.filter(source => used.has(source.id)).map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt }));

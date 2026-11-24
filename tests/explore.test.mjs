@@ -168,7 +168,8 @@ test('clarification retains original task and previous answers; failures retain 
   tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
   tree = f.render(); tree.find(node => node.props.id === 'explore-answer').props.onChange({ target: { value: 'Bangkok' } });
   tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
-  const sent = JSON.parse(f.requests[2].options.body); assert.equal(sent.task, 'How do I book a Grab taxi?'); assert.ok(sent.clarification.includes('iPhone')); assert.ok(sent.clarification.includes('Bangkok')); assert.ok(!sent.clarification.includes('Android')); // Prompt alternatives must not masquerade as learner device answers.
+  const sent = JSON.parse(f.requests[2].options.body); assert.equal(sent.task, 'How do I book a Grab taxi?'); assert.ok(sent.clarification.includes('iPhone')); assert.ok(sent.clarification.includes('Bangkok')); assert.ok(sent.clarification.includes('Android')); // Questions are retained as context, not interpreted as device facts.
+  assert.equal(settingsDeps['@/lib/explore-clarification'].clarificationAnswers(sent.clarification), 'iPhone\nBangkok');
   const error = ui({ replies: [new Error('Offline'), result] }); submitSuggested(error, 'Use Google Maps'); await tick();
   tree = error.render(); assert.ok(tree.some(node => node.props.role === 'alert')); assert.equal(tree.find(node => node.props.id === 'explore-task').props.value, 'How do I use Google Maps?');
   button(tree, 'Try again').props.onClick(); await tick(); assert.ok(error.render().some(node => node.props.children === 'Open Maps'));
@@ -1258,9 +1259,144 @@ test('unknown and already-known Wi-Fi requests receive prerequisite-aware teachi
     const payload = JSON.parse(f.calls[0].input);
     assert.equal(payload.task, scenario.task);
     assert.equal(payload.clarification, scenario.clarification);
-    for (const rule of ['Understand → Recognize → Act → Verify', 'check essential prerequisite knowledge', 'Explain unfamiliar concepts', 'Avoid checklist-style questions', 'Do not ask again for knowledge, facts or actions already explicitly established', 'first ask whether the learner knows which network to use', 'skip that knowledge question', 'short observable or prerequisite-knowledge Yes/No question']) {
+    for (const rule of ['Understand → Recognize → Act → Verify', 'check essential prerequisite knowledge', 'Explain unfamiliar concepts', 'Avoid checklist-style questions', 'Do not ask again for knowledge, facts or actions already explicitly established', 'First determine whether the learner', 'Do not repeat already-answered questions', 'short observable or prerequisite-knowledge Yes/No question']) {
       assert.ok(prompt.includes(rule), rule);
     }
     assert.equal(f.calls.length, 1, 'no additional planning model call');
   }
+});
+
+test('clarification UI preserves contextual Yes/No rounds, retry payloads and voice input, then clears for a new task', async () => {
+  const q1 = { kind: 'clarification', title: 'One detail', notice: '', question: 'Is this for your home network?', steps: [], sources: [] };
+  const q2 = { ...q1, question: 'Have you connected before?' };
+  const q3 = { ...q1, question: 'Which phone are you using?' };
+  const f = ui({ replies: [q1, q2, new Error('offline'), q3, result, q1] });
+  submitSuggested(f, 'Connect to Wi-Fi'); await tick();
+  const answer = async value => {
+    let tree = f.render(); tree.find(n => n.props.id === 'explore-answer').props.onChange({ target: { value } });
+    tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  };
+  await answer('Yes'); await answer('No');
+  const failed = JSON.parse(f.requests[2].options.body);
+  assert.deepEqual(JSON.parse(failed.clarification).turns, [{ question: q1.question, answer: 'Yes' }, { question: q2.question, answer: 'No' }]);
+  button(f.render(), 'Try again').props.onClick(); await tick();
+  assert.equal(f.requests[3].options.body, f.requests[2].options.body, 'retry does not duplicate the pending turn');
+  let tree = f.render(); tree.find(n => n.type === 'voice').props.onTranscript('iPhone');
+  tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  const turns = JSON.parse(JSON.parse(f.requests[4].options.body).clarification).turns;
+  assert.equal(turns.length, 3); assert.equal(turns[2].question, q3.question); assert.equal(turns[2].answer, 'iPhone');
+  button(f.render(), 'Back to Explore').props.onClick();
+  submitSuggested(f, 'Use Google Maps'); await tick();
+  const next = JSON.parse(f.requests[5].options.body);
+  assert.equal(next.task, 'How do I use Google Maps?'); assert.equal(next.clarification, '');
+  assert.equal(f.render().find(n => n.props.id === 'explore-answer').props.value, '');
+});
+
+test('UI declines overflowing clarification history before requesting another response', async () => {
+  const q = { kind: 'clarification', title: 'One detail', notice: '', question: 'Which situation applies?', steps: [], sources: [] };
+  const f = ui({ replies: [q] }); submitSuggested(f, 'Connect to Wi-Fi'); await tick();
+  let tree = f.render(); tree.find(n => n.props.id === 'explore-answer').props.onChange({ target: { value: 'a'.repeat(1000) } });
+  tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  assert.equal(f.requests.length, 1); assert.ok(f.render().some(n => n.props.role === 'alert'));
+});
+
+test('question wording and bare Yes/No never establish device, location, source or curated-routing facts', async () => {
+  const { appendClarification } = settingsDeps['@/lib/explore-clarification'];
+  const history = appendClarification('', 'Are you using Android in Bangkok with Google Maps?', 'No');
+  let routing, retrieval;
+  const q = { kind: 'clarification', title: 'One detail', notice: '', question: 'What would you like to do?', steps: [] };
+  const f = endpoint({ sources: [], content: q, inspectInput: value => { retrieval = value; }, deps: {
+    '@/lib/explore-published': { selectPublishedLesson: async value => { routing = value; return null; } },
+  } });
+  assert.equal((await f.post({ ...input, task: 'Help me use my phone', device: 'unknown', clarification: history })).status, 200);
+  assert.equal(routing, undefined, 'paired history cannot be decided by a lexical reviewed match');
+  assert.equal(retrieval.device, 'unknown'); assert.equal(retrieval.clarification, '');
+  assert.equal(JSON.parse(f.calls[0].input).clarification, history, 'the model still sees the paired question and No answer');
+  const ride = endpoint();
+  const response = await ride.post({ ...input, task: 'Book a ride', device: 'unknown', clarification: history });
+  assert.equal((await response.json()).kind, 'clarification');
+  assert.equal(ride.calls.length, 0, 'a city in the question does not bypass the existing missing-location safeguard');
+});
+
+test('the existing AI response path supports general clarification and direct guides across practical tasks in both languages', async () => {
+  const tasks = [
+    ['Help me connect to Wi-Fi', 'Is this a network you have permission to use?', 'Connect my Android phone to my home Wi-Fi; I know its name and have the settings open.'],
+    ['Help me use navigation', 'Do you want walking directions?', 'Show walking directions to the library in Google Maps; it is already open.'],
+    ['Help me translate something', 'Do you want to translate written text?', 'Translate written English text to Burmese using Google Translate.'],
+    ['Help me book a ride in Yangon', 'Will you be travelling now?', 'Book a ride in Yangon from my confirmed pickup to my chosen destination.'],
+  ];
+  for (const language of ['English', 'Burmese']) for (const [task, question, clearTask] of tasks) {
+    const clarification = { kind: 'clarification', title: 'One detail', notice: '', question, steps: [] };
+    const f = endpoint({ language, sources: [], content: clarification });
+    const body = { ...input, task, device: 'unknown', clarification: '' };
+    const response = await f.post(body); assert.equal(response.status, 200);
+    const returned = await response.json(); assert.equal(returned.kind, 'clarification'); assert.equal(returned.steps.length, 0); assert.equal(returned.saveEnvelope, undefined);
+    const prompt = f.calls[0].instructions;
+    for (const rule of ['STAGE 1 — INTENT CLARIFICATION', 'missing information would materially change', 'one short question', 'actual previous question–answer pairs', 'Avoid unnecessary clarification', 'STAGE 2 — LEARNING GUIDE']) assert.ok(prompt.includes(rule), rule);
+    assert.ok(prompt.indexOf('STAGE 1') < prompt.indexOf('STAGE 2'));
+    const clear = endpoint({ language, sources: [], content: { ...content, steps: content.steps.map(s => ({ ...s, sourceIds: [] })) } });
+    assert.equal((await clear.post({ ...body, task: clearTask, country: 'Myanmar' })).status, 200);
+    assert.equal(clear.calls.length, 1, 'no additional classifier/planner request');
+    assert.equal(JSON.parse(clear.calls[0].input).task, clearTask);
+  }
+});
+
+test('household context is opt-in, relevant to an explicit home-internet situation and scoped to the authenticated profile', async () => {
+  const queries = [];
+  const access = { ok: true, mode: 'end-user', profile: { id: 'owned', language: 'en' }, user: { id: 'learner' }, supabase: {
+    from(table) { queries.push(['table', table]); return {
+      select(columns) { queries.push(['select', columns]); return this; },
+      eq(column, id) { queries.push(['scope', column, id]); return this; },
+      async maybeSingle() { return { data: { internet_provider: 'Provider', wifi_network_name: 'FamilyNet', password: 'NEVER-SEND' }, error: null }; },
+    }; },
+  } };
+  const enabled = { '@/lib/app-settings': appSettingsFake({ behavior: { help: { knowledge: { homeInternet: true } } } }) };
+  const f = endpoint({ access, deps: enabled, sources: [], content: { kind: 'clarification', title: 'One detail', notice: '', question: 'Is this the network you intend to use?', steps: [] } });
+  assert.equal((await f.post({ ...input, task: 'Connect to my home Wi-Fi', device: 'unknown', profileId: 'foreign' })).status, 200);
+  assert.deepEqual(queries, [['table', 'home_services'], ['select', 'internet_provider, wifi_network_name'], ['scope', 'user_id', 'owned']]);
+  assert.deepEqual(JSON.parse(f.calls[0].input).homeInternet, { provider: 'Provider', wifiNetworkName: 'FamilyNet' });
+  assert.ok(!f.calls[0].input.includes('NEVER-SEND'));
+  assert.ok(f.calls[0].instructions.includes('it does not confirm current location, intended network, network availability or prior connection'));
+  for (const task of ['Help me use Google Translate', 'Connect to Wi-Fi', 'I am not at home; connect to Wi-Fi']) {
+    queries.length = 0;
+    const next = endpoint({ access, deps: enabled, sources: [], content: { kind: 'clarification', title: 'One detail', notice: '', question: 'What do you need?', steps: [] } });
+    assert.equal((await next.post({ ...input, task })).status, 200);
+    assert.equal(queries.length, 0); assert.equal(JSON.parse(next.calls[0].input).homeInternet, undefined);
+  }
+  queries.length = 0;
+  const disabled = endpoint({ access, sources: [], content: { kind: 'clarification', title: 'One detail', notice: '', question: 'What do you need?', steps: [] } });
+  await disabled.post({ ...input, task: 'Connect to my home Wi-Fi' }); assert.equal(queries.length, 0);
+});
+
+test('household read failures and foreign/denied access never add context or bypass normal quota and authorization', async () => {
+  const deps = { '@/lib/app-settings': appSettingsFake({ behavior: { help: { knowledge: { homeInternet: true } } } }) };
+  let reads = 0;
+  const access = { ok: true, mode: 'end-user', profile: { id: 'owned', language: 'en' }, user: { id: 'learner' }, supabase: {
+    from() { reads++; return { select() { return this; }, eq() { return this; }, async maybeSingle() { return { data: null, error: { message: 'private' } }; } }; },
+  } };
+  const content = { kind: 'clarification', title: 'One detail', notice: '', question: 'What do you want to achieve?', steps: [] };
+  const f = endpoint({ deps, access, sources: [], content });
+  assert.equal((await f.post({ ...input, task: 'Connect to my home Wi-Fi' })).status, 200);
+  assert.equal(reads, 1); assert.equal(JSON.parse(f.calls[0].input).homeInternet, undefined);
+  reads = 0;
+  for (const options of [{ access: { ok: false } }, { access: { ...access, mode: 'caregiver' } }, { access, admit: false }]) {
+    const denied = endpoint({ deps, ...options });
+    const response = await denied.post({ ...input, task: 'Connect to my home Wi-Fi' });
+    assert.ok([403, 429].includes(response.status)); assert.equal(denied.calls.length, 0);
+  }
+  assert.equal(reads, 0, 'household data is not read before authorization and admission');
+});
+
+test('paired answers are interpreted by the existing AI path instead of an original-task curated alias', async () => {
+  const clarification = settingsDeps['@/lib/explore-clarification'].appendClarification('', 'Do you want walking directions?', 'No');
+  let publishedLookups = 0;
+  const nextQuestion = { kind: 'clarification', title: 'One detail', notice: '', question: 'Would you like public transport directions?', steps: [] };
+  const f = endpoint({ useCurated: true, sources: [], content: nextQuestion, deps: {
+    '@/lib/explore-published': { selectPublishedLesson: async () => { publishedLookups++; throw Error('original-task alias must not settle this answer'); } },
+  } });
+  const response = await f.post({ ...input, task: 'How do I use Google Maps?', clarification });
+  assert.equal(response.status, 200); assert.equal((await response.json()).question, nextQuestion.question);
+  assert.equal(f.calls.length, 1); assert.equal(publishedLookups, 0);
+  assert.equal(JSON.parse(f.calls[0].input).clarification, clarification);
+  assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
 });

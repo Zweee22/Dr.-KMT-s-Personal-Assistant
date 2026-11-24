@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
+import { appendClarification } from "@/lib/explore-clarification";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
@@ -44,8 +45,10 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
   function cancel() { request.current?.abort(); request.current = null; setBusy(false); }
   async function generate(nextTask = task, clarification = "") {
     if (request.current || savedRequest.current || !nextTask.trim()) return;
-    const combined = clarification ? `${clarifications}\n${clarification}`.trim() : "";
-    if (combined.length > 1000) { setError(c.input); return; }
+    const continuing = result?.kind === "clarification" && nextTask === task && Boolean(clarification.trim());
+    const combined = continuing ? appendClarification(clarifications, result.question, clarification) : "";
+    if (combined === null) { setError(c.input); return; }
+    if (!continuing) { setClarifications(""); setAnswer(""); }
     const controller = new AbortController(); request.current = controller;
     clearActiveGuide();
     setTask(nextTask); setBusy(true); setError("");
@@ -131,6 +134,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
   }
   function backToExplore() {
     clearActiveGuide();
+    setClarifications(""); setAnswer("");
     setResult(null); setIndex(0); setFinished(false); setSavedId(null); setSaveEnvelope(null); setHistorical(false); setSavedMessage(""); setError(""); focus();
   }
   const [resumeChecked, setResumeChecked] = useState(false);
