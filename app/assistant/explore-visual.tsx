@@ -24,7 +24,7 @@ export default function ExploreVisual({ id, language, media }: { media?: LessonM
     <img src={asset.displayPath ?? asset.path} width={asset.width} height={asset.height} alt={description} decoding="async" onError={() => setFailed(true)} />
     </div>
     {(asset.category === "interface" || asset.category === "outcome") && <figcaption className="explore-note">{c.exampleScreen}</figcaption>}
-    {asset.category === "recognition" && asset.kind === "illustration" && <figcaption className="explore-note">{c.illustrativeIcon}</figcaption>}
+    {asset.category === "recognition" && asset.kind === "illustration" && asset.caption && <figcaption className="explore-note">{asset.caption[lang === "my" ? "my" : "en"]}</figcaption>}
     {asset.kind !== "illustration" && asset.kind !== "example-screen" && <figcaption className="explore-note">{asset.attribution}</figcaption>}
   </figure>;
 }

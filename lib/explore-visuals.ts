@@ -5,9 +5,11 @@ export type VisualApplication = typeof visualApplications[number];
 export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation", "enter-destination", "get-directions", "select-travel-mode", "review-route", "start-navigation", "recognize-settings", "recognize-wifi", "recognize-camera", "recognize-qr-code", "recognize-search-control", "recognize-keyboard", "recognize-speaker", "recognize-location", "recognize-power", "recognize-bluetooth"] as const;
 export type VisualIntent = typeof visualIntents[number];
 export type VisualAsset = {
+  /** Optional caption belongs to this asset, never to every illustration of its category. */
+  caption?: { en: string; my: string };
   conceptTerms?: readonly string[]; relatedTerms?: readonly string[];
   id: string; category: "action" | "recognition" | "interface" | "outcome"; visualIntent?: Exclude<VisualIntent, "none">; compatibleActions?: readonly VisualAction[]; compatibleIntents?: readonly Exclude<VisualIntent, "none">[]; kind: "illustration" | "app-icon" | "screenshot" | "example-screen"; path: string;
-  /** Smaller, pixel-identical copy shown to learners (lossless WebP); `path` stays the reviewed master. */
+  /** Optional optimized copy or revisioned display URL; `path` stays the reviewed master. */
   displayPath?: string;
   width: number; height: number; action: VisualAction;
   application: VisualApplication | "any"; device: "iphone" | "android" | "any";
@@ -45,6 +47,7 @@ const actionVisuals: readonly VisualAsset[] = (["tap", "swipe", "type", "search"
 // Reference-led original vector examples. No copied Google logo or screenshot pixels.
 const translateExamples: readonly VisualAsset[] = [
   { id: "translate-recognition-v1", category: "recognition", visualIntent: "open-app", compatibleActions: ["none", "tap"], kind: "illustration", path: "/explore-visuals/translate-recognition-v1.svg", width: 320, height: 220, action: "none",
+    caption: { en: "Illustrative icon — look for the app named Google Translate.", my: "ဤသည် နမူနာအိုင်ကွန်ဖြစ်သည်။ Google Translate ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။" },
     description: { en: "Illustrative translation icon with two overlapping speech bubbles. It is not the Google Translate app icon; look for the app named Google Translate.", my: "ဘာသာပြန်ခြင်းကို ကိုယ်စားပြုသော စကားပြောပုံနှစ်ခုဖြစ်သည်။ Google Translate အက်ပ်အိုင်ကွန်အမှန် မဟုတ်ပါ။ Google Translate ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။" } },
   { id: "translate-languages-v1", category: "interface", visualIntent: "select-languages", compatibleActions: ["tap", "none"], kind: "example-screen", path: "/explore-visuals/translate-languages-v1.svg", width: 640, height: 430, action: "tap",
     description: { en: "Example language-selection screen: the language you translate from is on one side and the language you translate into is on the other. These are illustrative positions, not exact buttons.", my: "ဘာသာစကားရွေးချယ်ခြင်း နမူနာပုံဖြစ်သည်။ မူရင်းဘာသာစကားနှင့် ပြန်ဆိုလိုသော ဘာသာစကားကို ပြထားသည်။ ခလုတ်နေရာအတိအကျ မဟုတ်ပါ။" } },
@@ -105,7 +108,7 @@ const conceptVisuals: readonly VisualAsset[] = commonConcepts.map(item => ({
   id: `concept-${item.concept}-v1`, category: "recognition", kind: "illustration",
   visualIntent: `recognize-${item.concept}` as Exclude<VisualIntent, "none">,
   conceptTerms: item.terms, relatedTerms: item.related, compatibleActions: item.concept === "keyboard" ? ["none", "tap", "type"] : item.concept === "search-control" ? ["none", "tap", "search"] : ["none", "tap"],
-  path: `/explore-visuals/concept-${item.concept}-v1.svg`, width: 320, height: 180, action: "none",
+  path: `/explore-visuals/concept-${item.concept}-v1.svg`, displayPath: `/explore-visuals/concept-${item.concept}-v1.svg?rev=2`, width: 320, height: 180, action: "none",
   application: "any", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
   status: "active", permission: "established", origin: "Original Care Companion SVG geometry; no external pixels or copied interface artwork.",
   reuseBasis: "Project-original conceptual teaching symbols; not official app icons or screenshots.", attribution: "Care Companion conceptual symbol",

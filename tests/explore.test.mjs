@@ -1458,3 +1458,21 @@ test('exact published CMS aliases reach the authorized route before built-ins or
   assert.equal(next.calls.length, 1);
  }
 });
+
+test('all common concept illustrations have no inherited app caption or embedded label and keep localized alt text', () => {
+ const concepts = visuals.exploreVisuals.filter(asset => asset.conceptTerms);
+ assert.equal(concepts.length, 10);
+ for (const asset of concepts) {
+  const svg = fs.readFileSync(`public${asset.path}`, 'utf8');
+  assert.ok(!svg.includes('Concept symbol'), asset.id);
+  assert.ok(!/<text\b/i.test(svg), asset.id);
+  assert.ok(svg.includes('<title') && svg.includes('<desc'), asset.id);
+  for (const language of ['English', 'Burmese']) {
+   const tree = visualFixture(asset.id, language).render();
+   assert.ok(!tree.some(node => node.type === 'figcaption'), `${asset.id}: ${language}`);
+   assert.equal(tree.find(node => node.type === 'img').props.alt, asset.description[language === 'Burmese' ? 'my' : 'en']);
+   const url = new URL(tree.find(node => node.type === 'img').props.src, 'https://example.test');
+   assert.equal(url.pathname, asset.path); assert.ok(url.search, 'changed SVG display gets a fresh cache key');
+  }
+ }
+});
