@@ -23,24 +23,24 @@ const wifiSteps = [
   { heading: 'Is your home network in the list?', instruction: 'Choose the network name written on your router.' },
 ];
 
-test('a router photo matches Wi-Fi steps by derived words and synonyms; unrelated photos do not', () => {
+test('a router photo matches an explicit router instruction, not Wi-Fi controls', () => {
   const result = clone(match.matchStepPhotos(wifiSteps, [router, kettle]));
-  assert.deepEqual(result.map(r => [r.step, r.photoId]), [[1, 'p-router'], [2, 'p-router']]);
+  assert.deepEqual(result.map(r => [r.step, r.photoId]), [[2, 'p-router']]);
   assert.equal(result[0].name, 'Living room router');
   assert.equal(match.matchStepPhotos([{ heading: 'Boil water', instruction: 'Fill the kettle.' }], [router, remote]).length, 0);
 });
 
-test('explicit step keywords decide the match and outweigh derived words', () => {
-  const steps = [{ heading: 'Turn it on', instruction: 'Press the power button.', photoKeywords: ['remote control'] }];
+test('explicit step keywords narrow an instructional object without introducing unrelated objects', () => {
+  const steps = [{ heading: 'Turn it on', instruction: 'Press the power button on the remote control.', photoKeywords: ['remote control'] }];
   assert.deepEqual(clone(match.matchStepPhotos(steps, [router, remote, kettle])).map(r => r.photoId), ['p-remote']);
   const none = [{ heading: 'Can you find Wi-Fi?', instruction: 'Tap Wi-Fi.', photoKeywords: ['kettle'] }];
-  assert.deepEqual(clone(match.matchStepPhotos(none, [router, kettle])).map(r => r.photoId), ['p-kettle'], 'keywords override words in the text');
+  assert.deepEqual(clone(match.matchStepPhotos(none, [router, kettle])).map(r => r.photoId), [], 'keywords cannot introduce an unrelated object');
 });
 
 test('one photo per step; equal scores pick the most recent photo; Burmese keywords match', () => {
   const routerOld = { ...router, id: 'old', createdAt: '2026-01-01' }, routerNew = { ...router, id: 'new', createdAt: '2026-11-15' };
-  assert.deepEqual(clone(match.matchStepPhotos([wifiSteps[1]], [routerOld, routerNew])).map(r => r.photoId), ['new']);
-  const burmese = { id: 'p-my', name: 'ဝိုင်ဖိုင် ရောက်တာ', location: 'ဧည့်ခန်း', description: null };
+  assert.deepEqual(clone(match.matchStepPhotos([wifiSteps[2]], [routerOld, routerNew])).map(r => r.photoId), ['new']);
+  const burmese = { id: 'p-my', name: 'ဝိုင်ဖိုင် ဆက်တင် မျက်နှာပြင်', location: 'ဧည့်ခန်း', description: null };
   assert.deepEqual(clone(match.matchStepPhotos([{ heading: 'Wi-Fi ကို ရှာပါ', instruction: 'ဝိုင်ဖိုင် ကို နှိပ်ပါ။' }], [burmese])).map(r => r.photoId), ['p-my']);
 });
 
@@ -108,7 +108,7 @@ test('photo-matches returns only ticked photos of this profile for a signed less
   const response = await routeWorld().matches.POST(post({ envelope: { snapshot, signature: 'valid' } }));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual((await response.json()).matches.map(m => [m.step, m.photoId]), [[1, PHOTO_ID], [2, PHOTO_ID]]);
+  assert.deepEqual((await response.json()).matches.map(m => [m.step, m.photoId]), [[2, PHOTO_ID]]);
 });
 
 test('photo-matches rejects forged envelopes, other modes, cross-origin requests and the switched-off feature', async () => {
@@ -151,4 +151,24 @@ test("the caregiver's per-person switch keeps photos out of that person's lesson
   assert.equal((await response.json()).matches.length, 0);
   assert.equal((await get(off.photo, PHOTO_ID)).status, 404);
   assert.deepEqual(off.loaded, [], 'storage is never read when the switch is off');
+});
+
+test('phone-control checkpoints reject household background objects, room mentions and unrelated keywords', () => {
+ const household = { ...router, name: 'Wi-Fi router', description: 'Connect to Wi-Fi through phone Settings', location: 'Next to the Settings tutorial and television' };
+ const screen = { id: 'settings-screen', name: 'Phone Settings screen', description: null, location: null };
+ const step = { heading: 'Can you locate the phone Settings app?', instruction: 'Find Settings to configure your Wi-Fi router.', photoKeywords: ['router'] };
+ assert.equal(match.matchStepPhotos([step], [household]).length, 0);
+ assert.equal(match.matchStepPhotos([{ ...step, photoKeywords: undefined }], [household, screen])[0].photoId, screen.id);
+ assert.equal(match.matchStepPhotos([{ heading: 'Find the TV remote', instruction: 'Pick up the remote.' }], [router]).length, 0, 'nearby TV is not photo identity');
+ assert.equal(match.matchStepPhotos([{ heading: 'Wait in the living room', instruction: 'Stay in the living room.' }], [{ ...kettle, name: 'Living room kettle' }]).length, 0);
+ assert.equal(match.matchStepPhotos([{ heading: 'Check the router label', instruction: 'Find the label on your router.' }], [household])[0].photoId, household.id);
+});
+
+test('No-branch background objects do not influence question-photo matching', async () => {
+ const isolated = structuredClone(snapshot);
+ isolated.guide.steps = [{ heading: 'Can you locate Settings?', instruction: 'Open Settings.', checkpoint: { noInstruction: 'Ask your caregiver to check the router.' } }];
+ const w = routeWorld();
+ // The fake verifier accepts this synthetic envelope; the production route uses signed content.
+ const response = await w.matches.POST(post({ envelope: { snapshot: isolated, signature: 'valid' } }));
+ assert.equal(response.status, 200); assert.deepEqual((await response.json()).matches, []);
 });

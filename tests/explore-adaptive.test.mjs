@@ -230,3 +230,22 @@ test('AI Help uses the administrator persona and rules, and shares the name or h
  assert.equal(sent2.preferredName,undefined);assert.deepEqual(sent2.homeInternet,{provider:'MyNet',wifiNetworkName:'HomeNet-5G'});
  assert.ok(call2.instructions.startsWith('\nYou are Test Helper. Reply in English.'));assert.ok(call2.instructions.trim().endsWith('- Rule A.'));
 });
+
+test('popups render only their own registered illustration; legacy lessons do not copy the question image', async () => {
+ for (const legacy of [false, true]) {
+  const lesson = dynamicLesson(1); lesson.steps[0].visualId = 'concept-settings-v1';
+  if (!legacy) lesson.steps[0].popupVisuals = {
+   yes: { action: 'none', application: 'other', visualIntent: 'recognize-wifi', visualId: 'concept-wifi-v1' },
+   no: { action: 'none', application: 'other', visualIntent: 'recognize-camera', visualId: 'concept-camera-v1' },
+  };
+  assert.equal(model.guideCheckpoints(lesson)[0].popupVisuals, undefined, 'Help context does not receive presentation-only popup metadata');
+  const envelope = savedServer.issueSavedGuide(lesson, 'owned', 'en', 'unknown');
+  const v = viewer(new Map(), 'en', { lesson, envelope }); v.render(); await tick(); let tree = v.render();
+  for (const answer of ['Yes', 'No']) {
+   button(tree, answer).props.onClick(); tree = v.render();
+   const popup = tree.find(n => n.type === 'dialog'); const images = nodes(popup).filter(n => n.type === 'visual');
+   assert.deepEqual(images.map(n => n.props.id), legacy ? [] : [answer === 'Yes' ? 'concept-wifi-v1' : 'concept-camera-v1']);
+  }
+  assert.equal(v.requests.length, 0);
+ }
+});

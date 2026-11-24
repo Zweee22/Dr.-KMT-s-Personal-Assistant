@@ -204,3 +204,20 @@ test('uploaded immutable media references survive signing, saving and historical
  const changed=structuredClone(persisted);changed.snapshot.guide.steps[0].media.key=later.key;assert.equal(saved.verifySavedGuide(changed,'owned'),null);
  const invalid=structuredClone(persisted.snapshot);invalid.guide.steps[0].media.key='https://untrusted/image.png';assert.equal(saved.parseSavedSnapshot(invalid),null);
 });
+
+test('older signed snapshots stay valid while optional popup references are checked independently', () => {
+ const old = envelope(); assert.ok(saved.verifySavedGuide(old, 'owned'));
+ assert.equal(saved.parseSavedSnapshot(old.snapshot).guide.steps[0].popupVisuals, undefined);
+ const lesson = structuredClone(content);
+ lesson.steps[0] = { ...lesson.steps[0], heading: 'Find Settings', instruction: 'Find Wi-Fi in Settings.', checkpoint: { version: 1, noInstruction: 'Find the Camera app.', completion: true }, popupVisuals: {
+  yes: { action: 'none', application: 'other', visualIntent: 'recognize-wifi', visualId: 'concept-wifi-v1' },
+  no: { action: 'none', application: 'other', visualIntent: 'recognize-camera', visualId: 'concept-settings-v1' },
+ } };
+ const e = saved.issueSavedGuide(lesson, 'owned', 'en', 'unknown');
+ assert.ok(saved.verifySavedGuide(e, 'owned'));
+ const parsed = saved.parseSavedSnapshot(e.snapshot);
+ assert.equal(parsed.guide.steps[0].popupVisuals.yes.visualId, 'concept-wifi-v1');
+ assert.equal(parsed.guide.steps[0].popupVisuals.no.visualId, null);
+ const changed = structuredClone(e); changed.snapshot.guide.steps[0].popupVisuals.yes.visualId = 'concept-power-v1';
+ assert.equal(saved.verifySavedGuide(changed, 'owned'), null);
+});

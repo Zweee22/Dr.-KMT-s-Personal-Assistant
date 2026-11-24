@@ -27,14 +27,14 @@ export const POST = withServerTiming(async function POST(request: Request) {
     let steps: MatchStep[];
     if (body.builtIn === "google-maps") {
       const language = getLearnerCopy(access.profile.language).lang === "my" ? "my" : "en";
-      steps = adaptiveCheckpoints(language).map(c => ({ heading: c.question, instruction: `${c.yes} ${c.no}` }));
+      steps = adaptiveCheckpoints(language).map(c => ({ heading: c.question, instruction: c.yes }));
     } else {
       const snapshot = verifySavedGuide(body.envelope, access.profile.id);
       const raw = snapshot?.guide?.steps;
       if (!snapshot || !Array.isArray(raw)) return json({ code: "input" }, 400);
       steps = raw.map(step => ({
         heading: typeof step.heading === "string" ? step.heading : "",
-        instruction: `${typeof step.instruction === "string" ? step.instruction : ""} ${typeof step.checkpoint?.noInstruction === "string" ? step.checkpoint.noInstruction : ""}`,
+        instruction: typeof step.instruction === "string" ? step.instruction : "",
         photoKeywords: cleanPhotoKeywords((step as { photoKeywords?: unknown }).photoKeywords),
       }));
     }

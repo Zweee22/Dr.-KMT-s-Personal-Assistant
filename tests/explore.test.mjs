@@ -1400,3 +1400,27 @@ test('paired answers are interpreted by the existing AI path instead of an origi
   assert.equal(JSON.parse(f.calls[0].input).clarification, clarification);
   assert.deepEqual(f.events, ['auth', 'admit', 'sources', 'model']);
 });
+
+test('generation selects independent question/Yes/No concepts in one call and ignores model-supplied IDs', async () => {
+ const tags = intent => ({ action: 'none', application: 'other', visualIntent: intent, visualId: 'https://untrusted.test/image' });
+ const step = { heading: 'Can you find Settings?', instruction: 'Find the Wi-Fi symbol in Settings.', sourceIds: [], safetyNote: '', action: 'none', application: 'other', visualIntent: 'recognize-settings', checkpoint: { version: 1, noInstruction: 'Find the Camera app by name.', completion: true }, popupVisuals: { yes: tags('recognize-wifi'), no: tags('recognize-camera') } };
+ const f = endpoint({ sources: [], content: { kind: 'guide', title: 'Find controls', question: '', notice: '', steps: [step] }, deps: { '@/lib/explore-saved-server': { issueSavedGuide: result => ({ snapshot: { guide: result, language: 'en' }, signature: 'test' }) } } });
+ const response = await f.post({ ...input, task: 'Explain phone settings and camera controls', device: 'unknown' });
+ assert.equal(response.status, 200); const body = await response.json();
+ assert.equal(f.calls.length, 1);
+ assert.equal(body.steps[0].visualId, 'concept-settings-v1');
+ assert.equal(body.steps[0].popupVisuals.yes.visualId, 'concept-wifi-v1');
+ assert.equal(body.steps[0].popupVisuals.no.visualId, 'concept-camera-v1');
+ assert.equal(body.saveEnvelope.snapshot.guide.steps[0].popupVisuals.no.visualId, 'concept-camera-v1');
+ const parsed = guide.parseGuide(body); assert.equal(parsed.steps[0].popupVisuals.yes.visualId, 'concept-wifi-v1');
+ const schema = f.calls[0].text.format.schema.properties.steps.items;
+ assert.ok(schema.required.includes('popupVisuals')); assert.equal(schema.additionalProperties, false);
+ const branch = schema.properties.popupVisuals.anyOf.find(item => item.type === 'object').properties.yes;
+ assert.deepEqual(Array.from(branch.required), ['action', 'application', 'visualIntent']); assert.equal(branch.additionalProperties, false);
+ assert.ok(!('visualId' in branch.properties)); assert.ok(!('media' in schema.properties));
+ // Incorrectly copied question tags cannot introduce its image into an unrelated branch.
+ step.checkpoint.noInstruction = 'Ask your caregiver for help.';
+ const g = endpoint({ sources: [], content: { kind: 'guide', title: 'Find controls', question: '', notice: '', steps: [step] } });
+ const next = await (await g.post({ ...input, task: 'Help with my phone', device: 'unknown' })).json();
+ assert.equal(next.steps[0].popupVisuals.no.visualId, null);
+});

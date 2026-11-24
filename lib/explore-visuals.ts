@@ -2,9 +2,10 @@ export const visualActions = ["tap", "swipe", "type", "search", "go-back", "none
 export type VisualAction = typeof visualActions[number];
 export const visualApplications = ["google-maps", "grab", "google-translate", "other"] as const;
 export type VisualApplication = typeof visualApplications[number];
-export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation", "enter-destination", "get-directions", "select-travel-mode", "review-route", "start-navigation"] as const;
+export const visualIntents = ["none", "open-app", "select-languages", "view-text-translation", "enter-destination", "get-directions", "select-travel-mode", "review-route", "start-navigation", "recognize-settings", "recognize-wifi", "recognize-camera", "recognize-qr-code", "recognize-search-control", "recognize-keyboard", "recognize-speaker", "recognize-location", "recognize-power", "recognize-bluetooth"] as const;
 export type VisualIntent = typeof visualIntents[number];
 export type VisualAsset = {
+  conceptTerms?: readonly string[]; relatedTerms?: readonly string[];
   id: string; category: "action" | "recognition" | "interface" | "outcome"; visualIntent?: Exclude<VisualIntent, "none">; compatibleActions?: readonly VisualAction[]; compatibleIntents?: readonly Exclude<VisualIntent, "none">[]; kind: "illustration" | "app-icon" | "screenshot" | "example-screen"; path: string;
   /** Smaller, pixel-identical copy shown to learners (lossless WebP); `path` stays the reviewed master. */
   displayPath?: string;
@@ -19,8 +20,9 @@ export type VisualAsset = {
 // Shared by server selection, saved-reference checks and the client reader so
 // an approved secondary intent cannot be silently discarded during rendering.
 export function isExploreVisualCompatible(asset: VisualAsset, action: VisualAction, application: VisualApplication, intent?: VisualIntent): boolean {
+  if (asset.conceptTerms && !visualApplications.includes(application)) return false;
   const semantics = asset.visualIntent
-    ? asset.application !== 'any' && (asset.visualIntent === intent || (intent !== undefined && intent !== 'none' && !!asset.compatibleIntents?.includes(intent))) && !!asset.compatibleActions?.includes(action)
+    ? (asset.application !== 'any' || !!asset.conceptTerms?.length) && (asset.visualIntent === intent || (intent !== undefined && intent !== 'none' && !!asset.compatibleIntents?.includes(intent))) && !!asset.compatibleActions?.includes(action)
     : action !== 'none' && asset.action === action;
   return semantics && (asset.application === 'any' || asset.application === application);
 }
@@ -86,7 +88,38 @@ const officialMapsIcon: VisualAsset = {
   reviewedBy: "Official product-page provenance and educational-use guidance review; not individual written permission", reviewedOn: "2026-11-06", reviewDue: "2027-02-06",
   description: { en: "Official Google Maps multicolored pin artwork. Look for the app named Google Maps; installed icon designs may differ by version.", my: "Google Maps ၏ တရားဝင် ရောင်စုံနေရာပြအမှတ်အသား ဖြစ်သည်။ Google Maps ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။ ဗားရှင်းအလိုက် အိုင်ကွန်ပုံစံ ကွာခြားနိုင်သည်။" },
 };
-export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon, ...mapsExamples, officialMapsIcon];
+// Original conceptual symbols: deliberately no phone frames, interface positions or branded app icons.
+const commonConcepts = [
+  { concept: "settings", label: "Settings", my: "ဆက်တင်", terms: ["settings", "gear", "ဆက်တင်"], related: ["wifi", "wi-fi", "bluetooth", "sound", "camera"] },
+  { concept: "wifi", label: "Wi-Fi", my: "ဝိုင်ဖိုင်", terms: ["wifi", "wi-fi", "wireless", "ဝိုင်ဖိုင်"], related: ["network", "internet", "router"] },
+  { concept: "camera", label: "Camera", my: "ကင်မရာ", terms: ["camera", "ကင်မရာ"], related: ["photo", "picture", "qr", "scan"] },
+  { concept: "qr-code", label: "QR code", my: "QR ကုဒ်", terms: ["qr", "qr code", "QR ကုဒ်"], related: ["scan", "camera"] },
+  { concept: "search-control", label: "Search", my: "ရှာဖွေရန်", terms: ["search", "magnifying glass", "ရှာဖွေ"], related: ["find", "lookup"] },
+  { concept: "keyboard", label: "Keyboard", my: "ကီးဘုတ်", terms: ["keyboard", "ကီးဘုတ်"], related: ["type", "enter", "text", "wifi", "wi-fi"] },
+  { concept: "speaker", label: "Speaker / sound", my: "အသံ", terms: ["speaker", "volume", "sound", "အသံ"], related: ["hear", "listen"] },
+  { concept: "location", label: "Location", my: "တည်နေရာ", terms: ["location", "တည်နေရာ"], related: ["maps", "directions", "navigation", "ride"] },
+  { concept: "power", label: "Power", my: "ပါဝါ", terms: ["power", "ပါဝါ"], related: ["turn on", "turn off", "restart"] },
+  { concept: "bluetooth", label: "Bluetooth", my: "ဘလူးတုသ်", terms: ["bluetooth", "ဘလူးတုသ်"], related: ["pair", "speaker", "headphones"] }
+] as const;
+const conceptVisuals: readonly VisualAsset[] = commonConcepts.map(item => ({
+  id: `concept-${item.concept}-v1`, category: "recognition", kind: "illustration",
+  visualIntent: `recognize-${item.concept}` as Exclude<VisualIntent, "none">,
+  conceptTerms: item.terms, relatedTerms: item.related, compatibleActions: item.concept === "keyboard" ? ["none", "tap", "type"] : item.concept === "search-control" ? ["none", "tap", "search"] : ["none", "tap"],
+  path: `/explore-visuals/concept-${item.concept}-v1.svg`, width: 320, height: 180, action: "none",
+  application: "any", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
+  status: "active", permission: "established", origin: "Original Care Companion SVG geometry; no external pixels or copied interface artwork.",
+  reuseBasis: "Project-original conceptual teaching symbols; not official app icons or screenshots.", attribution: "Care Companion conceptual symbol",
+  reviewedBy: "Implementation review: original geometry, conceptual labeling and no device-interface claims; learner comprehension review pending",
+  reviewedOn: "2026-11-24", reviewDue: "2027-02-24",
+  description: { en: `${item.label} concept symbol. Not an exact app icon, button or screenshot; appearance and position vary.`, my: `${item.my} ကို ကိုယ်စားပြုသော နမူနာသင်္ကေတဖြစ်သည်။ အက်ပ်အိုင်ကွန်၊ ခလုတ် သို့မဟုတ် မျက်နှာပြင်အမှန် မဟုတ်ပါ။ ပုံစံနှင့် နေရာ ကွာနိုင်သည်။` },
+}));
+export function mentionsVisualConcept(text: string, terms: readonly string[]): boolean {
+  const normalized = text.toLowerCase().replace(/[’‘]/g, "'");
+  return terms.some(term => /^[a-z -]+$/.test(term)
+    ? (` ${normalized.replace(/[^a-z-]+/g, " ")} `).includes(` ${term} `)
+    : normalized.includes(term.toLowerCase()));
+}
+export const exploreVisuals: readonly VisualAsset[] = [...actionVisuals, ...translateExamples, officialTranslateIcon, ...mapsExamples, officialMapsIcon, ...conceptVisuals];
 export function getExploreVisual(id: unknown): VisualAsset | null {
   if (typeof id !== "string") return null;
   return exploreVisuals.find(asset => asset.id === id && asset.status === "active" && asset.permission === "established" && asset.reviewedOn <= new Date().toISOString().slice(0, 10) && asset.reviewDue >= new Date().toISOString().slice(0, 10)) ?? null;

@@ -33,7 +33,10 @@ export function parseSavedSnapshot(value: unknown): SavedSnapshot | null {
   if (!guide || guide.kind !== "guide") return null;
   return { version: 1, ...(s.curated ? { curated: { id: s.curated.id, version: s.curated.version, startingPoint: s.curated.startingPoint } } : {}), id: s.id, language: s.language, generatedAt: s.generatedAt, device: s.device,
     guide: { ...guide, sources: s.guide.sources.map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt })),
-      steps: guide.steps.map((step, index) => ({ ...step, visualId: validExploreVisualId(s.guide.steps[index].visualId, step.action ?? "none", { application: step.application ?? "other", device: s.device, visualIntent: step.visualIntent }) })) } };
+      steps: guide.steps.map((step, index) => ({ ...step, ...(step.popupVisuals ? { popupVisuals: Object.fromEntries((["yes", "no"] as const).map(branch => {
+        const tag = step.popupVisuals![branch];
+        return [branch, { ...tag, visualId: validExploreVisualId(tag.visualId, tag.action, { application: tag.application, device: s.device, visualIntent: tag.visualIntent, surface: "popup", instruction: branch === "yes" ? step.instruction : step.checkpoint?.noInstruction ?? "" }) }];
+      })) as NonNullable<typeof step.popupVisuals> } : {}), visualId: validExploreVisualId(s.guide.steps[index].visualId, step.action ?? "none", { application: step.application ?? "other", device: s.device, visualIntent: step.visualIntent, instruction: `${step.heading} ${step.instruction}` }) })) } };
 }
 export function verifySavedGuide(value: unknown, profile: string): SavedSnapshot | null {
   if (!value || typeof value !== "object") return null;

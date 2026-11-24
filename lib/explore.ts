@@ -1,5 +1,5 @@
 import { cleanPhotoKeywords } from "./lesson-photo-match";
-import { visualActions, visualApplications, visualIntents, type VisualIntent, type VisualAction, type VisualApplication } from "./explore-visuals";
+import { visualActions, visualApplications, visualIntents, getExploreVisual, isExploreVisualCompatible, mentionsVisualConcept, type VisualIntent, type VisualAction, type VisualApplication } from "./explore-visuals";
 export type ExploreDevice = "unknown" | "iphone" | "android";
 export type ExploreRequest = { task: string; device: ExploreDevice; country: string; clarification: string };
 export type AdaptiveStep = { version: 1; noInstruction: string; completion: boolean };
@@ -9,12 +9,35 @@ export function validLessonMedia(value: unknown): value is LessonMedia {
   const m = value as LessonMedia;
   return Object.keys(m).every(k => ["key","width","height","alt","attribution","reviewed"].includes(k)) && /^[a-f0-9-]{36}\.webp$/.test(m.key) && Number.isInteger(m.width) && m.width > 0 && m.width <= 2048 && Number.isInteger(m.height) && m.height > 0 && m.height <= 2048 && plain(m.alt,500) && plain(m.attribution,500) && typeof m.reviewed === "boolean";
 }
-export type GuideStep = { media?: LessonMedia; checkpoint?: AdaptiveStep; heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null;
+export type PopupVisual = { action: VisualAction; application: VisualApplication; visualIntent: VisualIntent; visualId?: string | null };
+export type PopupVisuals = { yes: PopupVisual; no: PopupVisual };
+export type GuideStep = { popupVisuals?: PopupVisuals; media?: LessonMedia; checkpoint?: AdaptiveStep; heading: string; instruction: string; sourceIds: string[]; safetyNote?: string; action?: VisualAction; visualIntent?: VisualIntent; application?: VisualApplication; visualId?: string | null;
   /** Optional words that help match the parent's own reference photo to this step (Stage 3). Never sent to the AI schema. */
   photoKeywords?: string[] };
 export type GuideContent = { kind: "guide" | "clarification" | "unavailable"; title: string; notice: string; legacyNotice?: boolean; question: string; steps: GuideStep[] };
 export type ExploreSource = { id: string; label: string; url: string; checkedAt: string };
 export type ExploreResult = GuideContent & { sources: ExploreSource[] };
+
+const visualTagSchema = { type: "object", additionalProperties: false,
+  properties: { action: { type: "string", enum: visualActions }, application: { type: "string", enum: visualApplications }, visualIntent: { type: "string", enum: visualIntents } },
+  required: ["action", "application", "visualIntent"] } as const;
+const popupVisualSchema = { anyOf: [{ type: "null" }, { type: "object", additionalProperties: false,
+  properties: { yes: visualTagSchema, no: visualTagSchema }, required: ["yes", "no"] }] } as const;
+/** Unavailable/malformed visual metadata degrades to text, never invalidates old lesson text. */
+export function parsePopupVisuals(value: unknown, yes: string, no: string): PopupVisuals | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const parsed = {} as PopupVisuals;
+  for (const branch of ["yes", "no"] as const) {
+    const tag = (value as Record<string, PopupVisual>)[branch];
+    if (!tag || !visualActions.includes(tag.action) || !visualApplications.includes(tag.application) || !visualIntents.includes(tag.visualIntent)) return undefined;
+    const asset = getExploreVisual(tag.visualId);
+    const text = branch === "yes" ? yes : no;
+    parsed[branch] = { action: tag.action, application: tag.application, visualIntent: tag.visualIntent,
+      visualId: asset && isExploreVisualCompatible(asset, tag.action, tag.application, tag.visualIntent)
+        && (!asset.conceptTerms || mentionsVisualConcept(text, asset.conceptTerms)) ? asset.id : null };
+  }
+  return parsed;
+}
 
 export const guideSchema = {
   type: "object", additionalProperties: false,
@@ -22,8 +45,8 @@ export const guideSchema = {
     kind: { type: "string", enum: ["guide", "clarification", "unavailable"] },
     title: { type: "string" }, notice: { type: "string" }, question: { type: "string" },
     steps: { type: "array", items: { type: "object", additionalProperties: false,
-      properties: { checkpoint: { type: "object", additionalProperties: false, properties: { version: { type: "integer", enum: [1] }, noInstruction: { type: "string" }, completion: { type: "boolean" } }, required: ["version", "noInstruction", "completion"] }, safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: visualApplications }, visualIntent: { type: "string", enum: visualIntents } },
-      required: ["checkpoint", "heading", "instruction", "sourceIds", "action", "application", "safetyNote", "visualIntent"] } },
+      properties: { popupVisuals: popupVisualSchema, checkpoint: { type: "object", additionalProperties: false, properties: { version: { type: "integer", enum: [1] }, noInstruction: { type: "string" }, completion: { type: "boolean" } }, required: ["version", "noInstruction", "completion"] }, safetyNote: { type: "string" }, heading: { type: "string" }, instruction: { type: "string" }, sourceIds: { type: "array", items: { type: "string" } }, action: { type: "string", enum: visualActions }, application: { type: "string", enum: visualApplications }, visualIntent: { type: "string", enum: visualIntents } },
+      required: ["popupVisuals", "checkpoint", "heading", "instruction", "sourceIds", "action", "application", "safetyNote", "visualIntent"] } },
   }, required: ["kind", "title", "notice", "question", "steps"],
 } as const;
 
@@ -70,7 +93,8 @@ export function parseGuide(value: unknown, allowedSourceIds: readonly string[] =
     if (step.safetyNote !== undefined && !plain(step.safetyNote, 500, true)) return null;
     const photoKeywords = step.photoKeywords === undefined ? undefined : cleanPhotoKeywords(step.photoKeywords);
     if (step.photoKeywords !== undefined && !photoKeywords) return null;
-    steps.push({ ...(step.media ? { media: { ...step.media } } : {}), ...(adaptive ? { checkpoint: { version: 1 as const, noInstruction: step.checkpoint.noInstruction.trim(), completion: step.checkpoint.completion } } : {}), action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)], ...(photoKeywords ? { photoKeywords } : {}) });
+    const popupVisuals = parsePopupVisuals(step.popupVisuals, step.instruction, step.checkpoint?.noInstruction ?? "");
+    steps.push({ ...(popupVisuals ? { popupVisuals } : {}), ...(step.media ? { media: { ...step.media } } : {}), ...(adaptive ? { checkpoint: { version: 1 as const, noInstruction: step.checkpoint.noInstruction.trim(), completion: step.checkpoint.completion } } : {}), action, application, visualIntent: validAction && validApplication && visualIntents.includes(step.visualIntent) ? step.visualIntent : "none", safetyNote: step.safetyNote?.trim() || "", heading: step.heading.trim(), instruction: step.instruction.trim(), sourceIds: [...new Set<string>(step.sourceIds)], ...(photoKeywords ? { photoKeywords } : {}) });
   }
   return { legacyNotice: v.legacyNotice === true || v.steps.some(step => typeof step.safetyNote !== "string"), kind: v.kind as GuideContent["kind"], title: v.title.trim(), notice: v.notice.trim(), question: v.question.trim(), steps };
 }

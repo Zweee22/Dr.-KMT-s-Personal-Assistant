@@ -34,7 +34,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  useEffect(() => {
  const abort = new AbortController();
  if (lesson && envelope) {
-   const checkpoints = guideCheckpoints(lesson);
+   const checkpoints = guideCheckpoints(lesson, true);
    const stored = preview ? null : readAdaptiveState(scope);
    const restored = stored?.lessonId === envelope.snapshot.id && checkpoints && stored.index < checkpoints.length && (!stored.complete || stored.index === checkpoints.length - 1) ? stored : null;
    if (checkpoints) queueMicrotask(() => { if (!abort.signal.aborted) {
@@ -151,6 +151,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  {error && <p role="alert">{error}</p>}
  <dialog className="adaptive-explanation" ref={dialog} aria-labelledby="adaptive-explanation-title" aria-describedby="adaptive-explanation-text" onCancel={e => { e.preventDefault(); update({ popup: false }); }}>
  <h3 id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</h3><p id="adaptive-explanation-text">{explanation}</p>
+ {state.popup && state.answer && checkpoint.popupVisuals?.[state.answer]?.visualId && <ExploreVisual key={`${checkpoint.id}:${state.answer}`} id={checkpoint.popupVisuals[state.answer].visualId} language={config.language} />}
  {checkpoint.safetyNote && <p className="explore-safety">{checkpoint.safetyNote}</p>}
  <div className="adaptive-listen"><StepListen iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={active && state.popup && !state.help} /></div>
  <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button><button type="button" className="explore-secondary" disabled={preview} onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button>{caregiverHelp && !preview && <AskCaregiver {...askProps} onOpen={() => update({ popup: false })} />}</div>

@@ -1,6 +1,6 @@
-import type { LessonMedia, ExploreResult } from "./explore";
+import type { LessonMedia, ExploreResult, PopupVisuals } from "./explore";
 import type { VisualAction, VisualIntent } from './explore-visuals';
-export type AdaptiveCheckpoint = { media?: LessonMedia; id: string; question: string; yes: string; no: string; action: VisualAction; intent: VisualIntent; safetyNote?: string; visualId?: string | null };
+export type AdaptiveCheckpoint = { popupVisuals?: PopupVisuals; media?: LessonMedia; id: string; question: string; yes: string; no: string; action: VisualAction; intent: VisualIntent; safetyNote?: string; visualId?: string | null };
 const en = [
  ['recognize','Do you see Google Maps on your phone?','Tap Google Maps to open it.','Look for the multicolored map-pin icon. If it is missing, find Google Maps in your official App Store or Google Play. Return here when it is available.','tap','open-app'],
  ['open','Is Google Maps open?','You are ready to find the search field.','Tap Google Maps. If a permission question appears, read it first. Location access helps when starting from your current location; you can also enter a starting place manually.','none','none'],
@@ -69,8 +69,8 @@ export function isAdaptiveMapsTask(task: string): boolean {
    || /\b(?:get|walk|drive|travel|find\s+my\s+way)\s+to\b/.test(text);
 }
 
-export function guideCheckpoints(guide: ExploreResult): AdaptiveCheckpoint[] | null {
+export function guideCheckpoints(guide: ExploreResult, includePopupVisuals = false): AdaptiveCheckpoint[] | null {
  if (guide.kind !== 'guide' || !guide.steps.length || !guide.steps.every(s => s.checkpoint?.version === 1)) return null;
  return guide.steps.map((step, index) => ({ id: `step-${index}`, question: step.heading, yes: step.instruction, no: step.checkpoint!.noInstruction,
-   action: step.action ?? 'none', intent: step.visualIntent ?? 'none', media: step.media, safetyNote: step.safetyNote, visualId: step.visualId }));
+   ...(includePopupVisuals && step.popupVisuals ? { popupVisuals: step.popupVisuals } : {}), action: step.action ?? 'none', intent: step.visualIntent ?? 'none', media: step.media, safetyNote: step.safetyNote, visualId: step.visualId }));
 }
