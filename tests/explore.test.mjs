@@ -1424,3 +1424,37 @@ test('generation selects independent question/Yes/No concepts in one call and ig
  const next = await (await g.post({ ...input, task: 'Help with my phone', device: 'unknown' })).json();
  assert.equal(next.steps[0].popupVisuals.no.visualId, null);
 });
+
+test('exact published CMS aliases reach the authorized route before built-ins or AI, preserving provenance and paired clarification', async () => {
+ const cms = load('lib/explore-cms.ts', { './explore': guide, './explore-sources': sourceModule, './lesson-photo-match': load('lib/lesson-photo-match.ts'), './explore-visuals': visuals, './explore-visual-matching': matching, './explore-reliability': reliability });
+ const published = load('lib/explore-published.ts', { './explore-cms': cms, './explore-curated': curated, './explore-cms-format': load('lib/explore-cms-format.ts') });
+ const mapAliases = ['How do I use Google Maps?', "What's a Google Maps?", 'How do I get to somewhere?'];
+ for (const [topic, aliases, id] of [['google-maps', mapAliases, 'custom-maps'], ['google-translate', ['How do I use Google Translate?'], 'custom-translate']]) {
+  const definition = curated.curatedLessons.find(item => item.id === (topic === 'google-maps' ? 'google-maps-directions' : 'google-translate-text'));
+  const content = { id, topic, language: 'en', version: 7, reviewDue: '2027-02-09', aliases, guide: { ...structuredClone(definition.guide), title: `CMS ${id}` } };
+  let reads = 0;
+  const db = { from(table) { reads++; assert.equal(table, 'explore_lesson_editions');
+   const q = { select() { return q; }, eq(key, value) { assert.equal(key, 'language'); assert.equal(value, 'en'); return q; }, order() { return q; }, range() { return q; }, abortSignal() { return q; }, then(resolve) { return Promise.resolve(resolve({ data: [{ lesson_id: id, language: 'en', version: 7, content, published_at: '2026-11-24T00:00:00Z' }], error: null })); } }; return q;
+  } };
+  const access = { ok: true, mode: 'end-user', profile: { id: 'owned', language: 'en' }, user: { id: 'learner' }, supabase: db };
+  let provenance;
+  const deps = { '@/lib/explore-published': published, '@/lib/explore-saved-server': { issueSavedGuide(result, profile, language, device, selected) {
+   assert.equal(profile, 'owned'); assert.equal(language, 'en'); assert.equal(device, 'iphone'); provenance = selected;
+   return { snapshot: { guide: result, curated: selected, language, device }, signature: 'test' };
+  } } };
+  for (const task of aliases) {
+   const f = endpoint({ access, deps, useCurated: true, admit: false });
+   const response = await f.post({ ...input, task }); assert.equal(response.status, 200);
+   const result = await response.json(); assert.equal(result.title, `CMS ${id}`);
+   assert.equal(provenance.id, id); assert.equal(provenance.version, 7); assert.equal(provenance.startingPoint, 'beginning');
+   assert.equal(result.saveEnvelope.snapshot.curated.id, id); assert.equal(f.calls.length, 0);
+   assert.deepEqual(f.events, ['auth'], 'CMS guide never consumes AI quota or retrieves/generates content');
+  }
+  reads = 0;
+  const clarification = settingsDeps['@/lib/explore-clarification'].appendClarification('', 'Is this the guide you want?', 'No');
+  const next = endpoint({ access, deps, useCurated: true, sources: [], content: { ...content.guide, steps: content.guide.steps.map(step => ({ ...step, sourceIds: [] })) } });
+  assert.equal((await next.post({ ...input, task: aliases[0], clarification })).status, 200);
+  assert.equal(reads, 0, 'paired clarification still bypasses lexical alias selection');
+  assert.equal(next.calls.length, 1);
+ }
+});

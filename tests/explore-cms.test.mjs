@@ -12,7 +12,7 @@ const format=load('lib/explore-cms-format.ts');
 const registry=load('lib/explore-curated.ts',Object.fromEntries(['google-maps-directions','google-translate-text'].map(id=>[`../content/explore/${id}.en.v2.json`,{default:JSON.parse(fs.readFileSync(`content/explore/${id}.en.v2.json`,'utf8'))}])));
 const published=load('lib/explore-published.ts',{'./explore-cms':cms,'./explore-curated':registry,'./explore-cms-format':format});
 const lesson=()=>({id:'google-translate-text',topic:'google-translate',language:'en',version:2,aliases:['How do I translate a short text?'],reviewDue:'2027-02-09',guide:JSON.parse(fs.readFileSync('content/explore/google-translate-text.en.v2.json','utf8'))});
-function database(){const drafts=new Map(),editions=[],calls=[];return {drafts,editions,calls,from(table){assert.ok(['explore_lesson_drafts','explore_lesson_editions'].includes(table));let filters=[],mode='read',values,single=false,limit=100,offset=0;const q={select(){return q;},eq(k,v){filters.push([k,v]);return q;},order(){return q;},limit(n){limit=n;return q;},range(from,to){offset=from;limit=to-from+1;return q;},abortSignal(){return q;},maybeSingle(){single=true;return q;},insert(v){mode='insert';values=v;return q;},update(v){mode='update';values=v;return q;},delete(){mode='delete';return q;},then(resolve){calls.push([table,mode]);let data=table.endsWith('drafts')?[...drafts.values()]:[...editions].sort((a,b)=>b.version-a.version);data=data.filter(r=>filters.every(([k,v])=>r[k]===v));let error=null;
+function database(){const drafts=new Map(),editions=[],calls=[];return {drafts,editions,calls,from(table){assert.ok(['explore_lesson_drafts','explore_lesson_editions'].includes(table));let filters=[],mode='read',values,single=false,limit=100,offset=0;const ordering=[];const q={select(){return q;},eq(k,v){filters.push([k,v]);return q;},order(key,{ascending=true}={}){ordering.push([key,ascending]);return q;},limit(n){limit=n;return q;},range(from,to){offset=from;limit=to-from+1;return q;},abortSignal(){return q;},maybeSingle(){single=true;return q;},insert(v){mode='insert';values=v;return q;},update(v){mode='update';values=v;return q;},delete(){mode='delete';return q;},then(resolve){calls.push([table,mode]);let data=table.endsWith('drafts')?[...drafts.values()]:[...editions].sort((a,b)=>{for(const [key,ascending] of ordering){const order=a[key]<b[key]?-1:a[key]>b[key]?1:0;if(order)return ascending?order:-order;}return 0;});data=data.filter(r=>filters.every(([k,v])=>r[k]===v));let error=null;
  if(mode==='insert'){const key=values.lesson_id+values.language;if(drafts.has(key))error={};else{drafts.set(key,structuredClone(values));data=[values];}}
  if(mode==='update'||mode==='delete'){data.forEach(r=>mode==='delete'?drafts.delete(r.lesson_id+r.language):Object.assign(r,structuredClone(values)));}
  return Promise.resolve(resolve({data:single?data[0]??null:data.slice(offset,offset+limit),error}));}};return q;},async rpc(name,args){calls.push([name,args]);assert.equal(name,'publish_explore_lesson');const d=drafts.get(args.p_id+args.p_language);if(!d||d.revision!==args.p_revision)return {error:{}};const version=Math.max(2,...editions.map(e=>e.version))+1;editions.push({lesson_id:d.lesson_id,language:d.language,version,content:{...structuredClone(d.content),version},published_at:new Date().toISOString()});return {data:version};}};}
@@ -46,7 +46,7 @@ test('learner selection ignores drafts, accepts only valid published language/ve
  const db=database(),input={task:'How do I translate a short text?',device:'unknown',country:'',clarification:''};db.drafts.set('draft',{content:lesson()});assert.equal(await published.selectPublishedLesson(input,'en',db),null);
  db.editions.push({lesson_id:'google-translate-text',language:'en',version:3,content:lesson(),published_at:new Date().toISOString()});let picked=await published.selectPublishedLesson(input,'en',db);assert.equal(picked.provenance.version,3);assert.equal(picked.guide.steps.length,6);
  assert.equal(await published.selectPublishedLesson({...input,task:'How do I share live location in Google Maps?'},'en',db),null);assert.equal(await published.selectPublishedLesson(input,'my',db),null);
- db.editions.push({lesson_id:'unrelated-lesson',language:'en',version:99,content:{...lesson(),id:'unrelated-lesson',aliases:['How do I use Google Translate?']},published_at:new Date().toISOString()});const protectedMatch=await published.selectPublishedLesson({...input,task:'How do I use Google Translate?'},'en',db);assert.equal(protectedMatch.provenance.id,'google-translate-text');
+ db.editions.push({lesson_id:'unrelated-lesson',language:'en',version:99,content:{...lesson(),id:'unrelated-lesson',aliases:['How do I use Google Translate?']},published_at:new Date().toISOString()});const exactMatch=await published.selectPublishedLesson({...input,task:'How do I use Google Translate?'},'en',db);assert.equal(exactMatch.provenance.id,'unrelated-lesson');
  assert.ok(db.calls.every(([table])=>table==='explore_lesson_editions'));assert.equal(registry.selectCuratedLesson({...input,task:'How do I use Google Translate?'},'en').provenance.version,2);
 });
 test('CMS migration grants no role self-assignment or direct edition writes and guards publishing/immutability',()=>{
@@ -124,4 +124,111 @@ test('optional photo keywords: old JSON unchanged, valid keywords kept through v
     const value = lesson(); value.guide.steps[1].photoKeywords = bad;
     assert.ok(cms.validateCmsLesson(value).errors.some(e => e.startsWith('Checkpoint 2: use up to 8 photo keywords')), JSON.stringify(bad).slice(0, 40));
   }
+});
+
+const selectionInput = task => ({ task, device: 'unknown', country: '', clarification: '' });
+function publishedEdition(id, aliases, { topic = 'google-maps', language = 'en', version = 3 } = {}) {
+ const content = { ...lesson(), id, topic, language, version, aliases,
+  guide: { ...JSON.parse(fs.readFileSync(`content/explore/${topic === 'google-maps' ? 'google-maps-directions' : 'google-translate-text'}.en.v2.json`, 'utf8')), title: `CMS ${id}` } };
+ return { lesson_id: id, language, version, content, published_at: new Date().toISOString() };
+}
+test('all three reported Maps aliases select the exact CMS lesson even when a built-in matches', async () => {
+ const db = database();
+ const aliases = ['How do I use Google Maps?', "What's a Google Maps?", 'How do I get to somewhere?'];
+ db.editions.push(publishedEdition('custom-maps', aliases));
+ const before = JSON.stringify(db.editions);
+ for (const task of aliases) {
+  const selected = await published.selectPublishedLesson(selectionInput(task), 'en', db);
+  assert.equal(selected?.provenance.id, 'custom-maps', task);
+  assert.equal(selected.provenance.version, 3); assert.equal(selected.provenance.startingPoint, 'beginning');
+  assert.equal(selected.guide.title, 'CMS custom-maps');
+ }
+ assert.equal(JSON.stringify(db.editions), before, 'selection never edits published content');
+});
+
+test('Translate exact aliases outrank a same-ID CMS override and built-in routing', async () => {
+ const db = database(), task = 'How do I use Google Translate?';
+ db.editions.push(publishedEdition('google-translate-text', ['Another translation request'], { topic: 'google-translate', version: 9 }));
+ db.editions.push(publishedEdition('z-custom-translate', [task], { topic: 'google-translate', version: 4 }));
+ const selected = await published.selectPublishedLesson(selectionInput(`  HOW DO I USE GOOGLE TRANSLATE?\t`), 'en', db);
+ assert.equal(selected.provenance.id, 'z-custom-translate'); assert.equal(selected.provenance.version, 4);
+ assert.equal(selected.guide.title, 'CMS z-custom-translate');
+});
+
+test('a later-page exact CMS alias wins over an earlier same-ID override', async () => {
+ const db = database(), task = 'How do I use Google Maps?';
+ db.editions.push(publishedEdition('google-maps-directions', ['A different request']));
+ for (let i = 0; i < 105; i++) db.editions.push(publishedEdition(`middle-${i}`, [`Unrelated ${i}`]));
+ db.editions.push(publishedEdition('z-exact-maps', [task]));
+ const selected = await published.selectPublishedLesson(selectionInput(task), 'en', db);
+ assert.equal(selected.provenance.id, 'z-exact-maps'); assert.equal(db.calls.length, 2);
+});
+
+test('conflicting exact aliases choose ascending lesson ID, then only the latest edition, regardless of insertion order', async () => {
+ const task = 'How do I use Google Maps?';
+ const editions = [publishedEdition('z-maps', [task], { version: 99 }), publishedEdition('a-maps', [task], { version: 2 }), publishedEdition('a-maps', [task], { version: 3 })];
+ for (const rows of [editions, [...editions].reverse()]) {
+  const db = database(); db.editions.push(...structuredClone(rows));
+  const selected = await published.selectPublishedLesson(selectionInput(task), 'en', db);
+  assert.equal(selected.provenance.id, 'a-maps'); assert.equal(selected.provenance.version, 3);
+ }
+});
+
+test('latest editions cannot revive removed historical aliases or fall back to an older invalidated edition', async () => {
+ const task = 'How do I use Google Maps?';
+ for (const change of [{ aliases: ['A replacement alias'] }, { reviewDue: '2026-01-01' }, { guide: { kind: 'guide', steps: [] } }]) {
+  const db = database(), old = publishedEdition('custom-maps', [task], { version: 1 });
+  const latest = publishedEdition('custom-maps', [task], { version: 2 }); Object.assign(latest.content, change);
+  db.editions.push(old, latest);
+  assert.equal(await published.selectPublishedLesson(selectionInput(task), 'en', db), null);
+  assert.equal(registry.selectCuratedLesson(selectionInput(task), 'en').provenance.id, 'google-maps-directions');
+ }
+});
+
+test('exact aliases retain language, review, structural validity, identity and media-review gates', async () => {
+ const task = 'How do I use Google Maps?';
+ const unreviewed = { key: '12345678-1234-1234-1234-123456789abc.webp', width: 640, height: 480, alt: 'Example', attribution: 'Original', reviewed: false };
+ for (const invalid of [
+  row => { row.content.language = 'my'; }, row => { row.content.id = 'different-id'; },
+  row => { row.content.reviewDue = '2026-01-01'; }, row => { row.content.guide.steps[0].media = unreviewed; },
+  row => { row.content.guide.steps[0].instruction = '<script>unsafe</script>'; },
+ ]) {
+  const db = database(), row = publishedEdition('custom-maps', [task]); invalid(row); db.editions.push(row);
+  assert.equal(await published.selectPublishedLesson(selectionInput(task), 'en', db), null);
+ }
+ const db = database(); db.editions.push(publishedEdition('custom-maps', [task]));
+ assert.equal(await published.selectPublishedLesson(selectionInput(task), 'my', db), null);
+ db.editions.push(publishedEdition('custom-maps-my', [task], { language: 'my' }));
+ assert.equal((await published.selectPublishedLesson(selectionInput(task), 'my', db)).provenance.id, 'custom-maps-my');
+});
+
+test('nonmatching requests keep same-ID CMS overrides, built-in fallbacks and the AI boundary', async () => {
+ for (const [task, topic, builtInId] of [['How do I use Google Maps?', 'google-maps', 'google-maps-directions'], ['How do I use Google Translate?', 'google-translate', 'google-translate-text']]) {
+  const input = selectionInput(task), db = database();
+  db.editions.push(publishedEdition('unrelated-custom', ['An unrelated request'], { topic }));
+  assert.equal(await published.selectPublishedLesson(input, 'en', db), null);
+  assert.equal(registry.selectCuratedLesson(input, 'en').provenance.id, builtInId);
+  db.editions.push(publishedEdition(builtInId, ['Another nonmatching alias'], { topic, version: 8 }));
+  const override = await published.selectPublishedLesson(input, 'en', db);
+  assert.equal(override.provenance.id, builtInId); assert.equal(override.provenance.version, 8);
+ }
+ const db = database(); db.editions.push(publishedEdition('custom-maps', ['How do I use Google Maps?']));
+ for (const task of ['How do I change Google Maps settings?', 'Help me use my phone', 'How do I use Google Maps? Extra context']) {
+  assert.equal(await published.selectPublishedLesson(selectionInput(task), 'en', db), null);
+  assert.equal(registry.selectCuratedLesson(selectionInput(task), 'en'), null);
+ }
+ const offline = { from() { throw new Error('CMS unavailable'); } };
+ assert.equal(await published.selectPublishedLesson(selectionInput('How do I use Google Maps?'), 'en', offline), null);
+});
+
+test('checkpoint skipping is retained only for the corresponding built-in lesson identity', async () => {
+ const task = 'Find directions in Google Maps; I already have Google Maps open';
+ const input = selectionInput(task), db = database();
+ assert.equal(registry.selectCuratedLesson(input, 'en').provenance.startingPoint, 'app-open');
+ db.editions.push(publishedEdition('google-maps-directions', ['Other request']));
+ const same = await published.selectPublishedLesson(input, 'en', db);
+ assert.equal(same.provenance.startingPoint, 'app-open'); assert.equal(same.guide.steps.length, 8);
+ db.editions.push(publishedEdition('custom-maps', [task]));
+ const custom = await published.selectPublishedLesson(input, 'en', db);
+ assert.equal(custom.provenance.startingPoint, 'beginning'); assert.equal(custom.guide.steps.length, 9);
 });

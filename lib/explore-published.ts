@@ -1,11 +1,13 @@
 import { normalizeCmsAlias } from './explore-cms-format';
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ExploreRequest } from './explore';
+import type { ExploreRequest, ExploreResult } from './explore';
+import type { CuratedProvenance } from './explore-saved';
 import { materializeCmsLesson, validateCmsLesson } from './explore-cms';
 import { selectCuratedLesson } from './explore-curated';
 export async function selectPublishedLesson(input:ExploreRequest,language:'en'|'my',supabase:SupabaseClient) {
  const builtIn=selectCuratedLesson(input,language);
+ let fallback: {guide:ExploreResult;provenance:CuratedProvenance}|null=null;
  try {
   const seen=new Set<string>();const deadline=AbortSignal.timeout(3000);
   for(let offset=0;;offset+=100){
@@ -16,15 +18,21 @@ export async function selectPublishedLesson(input:ExploreRequest,language:'en'|'
    const checked=validateCmsLesson(row.content);const lesson=checked.lesson;
    if(!lesson||lesson.guide.steps.some(s=>s.media&&!s.media.reviewed)||lesson.id!==row.lesson_id||lesson.language!==language||lesson.reviewDue<new Date().toISOString().slice(0,10))continue;
    const exact=lesson.aliases.some(a=>normalizeCmsAlias(a)===normalizeCmsAlias(input.task));
-   if(builtIn ? builtIn.provenance.id!==lesson.id : !exact)continue;
+   const sameBuiltIn=builtIn?.provenance.id===lesson.id;
+   if(!exact&&!sameBuiltIn)continue;
    const guide=materializeCmsLesson(lesson);
-   const startingPoint=builtIn?.provenance.startingPoint??'beginning';
+   // Never apply a different built-in lesson's checkpoint-skipping assumptions.
+   const startingPoint=sameBuiltIn&&builtIn ? builtIn.provenance.startingPoint : 'beginning';
    if(startingPoint==='app-open'&&guide.steps[0].visualIntent==='open-app')guide.steps=guide.steps.slice(1);
    if(!guide.steps.length)continue;
-   return {guide,provenance:{id:lesson.id,version:row.version,startingPoint}};
+   const selected={guide,provenance:{id:lesson.id,version:row.version,startingPoint}};
+   // Query order makes conflicting exact aliases deterministic: ascending lesson ID,
+   // latest edition only. Keep the same-ID override until every page has been searched.
+   if(exact)return selected;
+   fallback=selected;
   }
   if((rows.data?.length??0)<100)break;
   }
  } catch {return null;}
- return null;
+ return fallback;
 }
