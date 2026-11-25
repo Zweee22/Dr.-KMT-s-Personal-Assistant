@@ -14,4 +14,6 @@ export const uiDeps = {
   '@/app/companion-logo': { default: 'companion-logo' },
   // The companion shell is a plain element: tests read its props (title, back, onSelect, onAsk) and walk its children.
   './companion-shell': { default: 'companion-shell' },
+  // The parent's chat is its own component (tested in tests/learner-chat.test.mjs); the client tests read its props.
+  './learner-chat': { default: 'learner-chat' },
 };

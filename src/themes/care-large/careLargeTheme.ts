@@ -59,6 +59,8 @@ export const careLargeTheme = defineTheme({
     "layout-content": { base: { backgroundColor: "var(--color-background-body)" } },
     "app-shell-sidenav": { base: { backgroundColor: "#EFE7DA" } },
     "app-shell-header": { base: { backgroundColor: "#EFE7DA" } },
+    // The parent's own chat messages: a soft teal tint, so they are told apart from replies by colour as well as side.
+    "chat-message-bubble": { "sender:user": { backgroundColor: "var(--color-accent-muted)" } },
   },
   // Neutral's touch rule (phones and tablets) sets a 16px base, which would undo the 18px above on
   // the devices parents actually use. Same condition and ratio as Neutral's rule, with our 18px base.

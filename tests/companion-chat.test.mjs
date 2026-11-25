@@ -240,7 +240,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
   for (const mode of ['end-user','caregiver']) {
     const calls = [], effects = [];
     let state = 0;
-    const states = ['Question', [], false, false, null, ''];
+    const states = ['Question', [], false, false, null, '', null, false, null, mode === 'end-user' ? 'chat' : 'home']; // message … learnerView
     let draft = states[0];
     const react = { useState: initial => { const i = state++; return [i in states ? states[i] : initial, value => { if (i === 0) draft = typeof value === 'function' ? value(draft) : value; }]; }, useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
     const client = load('app/assistant/assistant-client.tsx', { ...uiDeps, react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
@@ -256,21 +256,22 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     assert.equal(nodes.some(n => n.props?.['data-parent-chat'] === 'true'), mode === 'end-user');
     assert.equal(nodes.some(n => n.type === 'main'), mode === 'caregiver');
     if (mode === 'caregiver') assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
-    else assert.equal(nodes.find(n => n.type === 'textarea').props.id, 'learner-question');
-    assert.equal(nodes.some(n => n.type === 'voice-control'), mode === 'end-user');
+    else assert.equal(nodes.find(n => n.type === 'learner-chat').props.labels.question, 'Your question'); // the parent's chat is its own component
+    const learnerChat = nodes.find(n => n.type === 'learner-chat');
+    assert.equal(learnerChat?.props.voice?.type === 'voice-control', mode === 'end-user');
     assert.equal(nodes.some(n => n.type === 'companion-logo'), false);
-    assert.ok(nodes.some(n => n.props?.['data-conversation'] !== undefined));
+    assert.ok(mode === 'end-user' ? Boolean(learnerChat) : nodes.some(n => n.props?.['data-conversation'] !== undefined));
 
     effects.forEach(effect => effect());
-    nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
-    nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick();
+    const send = () => (mode === 'caregiver' ? nodes.find(n => n.type === 'button' && n.props.children === 'Send').props.onClick() : learnerChat.props.onSend());
+    send(); send();
     await new Promise(resolve => setTimeout(resolve, 0));
     assert.equal(calls.filter(c => c.options?.method === 'POST').length, 1);
     assert.equal(calls[0].url, mode === 'caregiver' ? '/api/chat?profileId=profile-a' : '/api/chat');
     const form = calls.find(c => c.options?.method === 'POST').options.body;
     assert.equal(form.get('profileId'), mode === 'caregiver' ? 'profile-a' : null);
     assert.equal(form.get('message'), 'Question');
-    if (mode === 'end-user') { draft = 'Existing typed words'; nodes.find(n => n.type === 'voice-control').props.onTranscript('spoken words'); assert.equal(draft, 'Existing typed words spoken words'); assert.equal(calls.filter(c => c.options?.method === 'POST').length, 1); }
+    if (mode === 'end-user') { draft = 'Existing typed words'; learnerChat.props.voice.props.onTranscript('spoken words'); assert.equal(draft, 'Existing typed words spoken words'); assert.equal(calls.filter(c => c.options?.method === 'POST').length, 1); }
   }
 });
 
@@ -345,16 +346,16 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       s = r = e = 0; pending = [];
       const tree = client.default({ mode: 'end-user', profileName: 'Test' });
       function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
-      const nodes = elements(tree); nodes.find(n => n.props?.['data-conversation'] !== undefined).props.ref.current = viewport; pending.forEach(fn => fn()); return nodes;
+      const nodes = elements(tree); const chat = nodes.find(n => n.type === 'learner-chat'); if (chat) chat.props.rootRef.current = { querySelector: () => viewport }; // the Astryx chat layout's scroll box
+      pending.forEach(fn => fn()); return nodes;
     };
     render(); await new Promise(resolve => setTimeout(resolve, 0));
     const home = render(); home.find(node => node.type === 'companion-shell').props.onAsk();
     const nodes = render(); assert.equal(viewport.scrollTop, 900); assert.equal(scrolls, 0);
     assert.equal(typeof nodes.find(n => n.type === 'companion-shell').props.back.onClick, 'function'); // the chat has a back arrow
     if (!empty) {
-      const photo = nodes.find(n => n.type === 'img' && n.props.onLoad);
-      viewport.scrollTop = 20; photo.props.onLoad(); assert.equal(viewport.scrollTop, 20);
-      listeners.wheel(); viewport.scrollTop = 20; photo.props.onLoad(); assert.equal(viewport.scrollTop, 20);
+      // After the first positioning the client never drags the reader back down (the chat layout owns following new messages).
+      viewport.scrollTop = 20;
       states[1] = [...states[1], { sender: 'assistant', text: 'New reply' }]; render(); assert.equal(viewport.scrollTop, 20);
     } else {
       states[1] = [{ sender: 'assistant', text: 'First reply' }]; render(); assert.equal(scrolls, 0);
@@ -449,50 +450,41 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   react.useLayoutEffect=react.useEffect;
   const client=load('app/assistant/assistant-client.tsx', { ...uiDeps,react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,window:{addEventListener(){},removeEventListener(){}},fetch:async url=>{calls.push(url);return Response.json(url.includes('before=')?{messages:[{id:'older',sender:'user',text:'Older'}],nextCursor:null}:{messages:[{id:messageId,sender:'assistant',text:'Latest'}],nextCursor:messageId});}});
   function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
-  function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;pending.forEach(fn=>fn());return tree;}
-  let tree=render();assert.equal(tree.find(n=>n.props?.['data-conversation']!==undefined).props['data-history-ready'],'false');
+  function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));const chat=tree.find(n=>n.type==='learner-chat');if(chat)chat.props.rootRef.current={querySelector:()=>viewport};pending.forEach(fn=>fn());return tree;}
+  let tree=render();assert.equal(tree.find(n=>n.type==='companion-shell').props.current,'home');
   await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node => node.type === 'companion-shell').props.onAsk();tree=render();assert.equal(viewport.scrollTop,400);
   viewport.scrollTop=30;
-  const button=tree.find(n=>n.type==='button'&&n.props.children==='View earlier messages');button.props.onClick();button.props.onClick();
+  const chat=tree.find(n=>n.type==='learner-chat');chat.props.onLoadEarlier();chat.props.onLoadEarlier();
   await new Promise(resolve=>setTimeout(resolve,0));viewport.scrollHeight=650;render();
   assert.equal(viewport.scrollTop,280);assert.equal(calls.filter(url=>url.includes('before=')).length,1);
   assert.equal(states[1][0].id,'older');assert.equal(states[1][1].id,messageId);
 });
 
-test('parent Latest messages reacts to scroll, photos and keyboard geometry without forcing scroll; respects reduced motion', () => {
-  for (const reduced of [false,true]) {
-    const effects=[], listeners={}, windowEvents={}, keyboardEvents={}, resizeCallbacks=[], scrolls=[];
-    let state=0;
-    const initial=['',[],false,false,null,'',null,false,null,'chat'];
-    const react={useState:()=>[initial[state++],()=>{}],useRef:value=>({current:value}),useEffect:fn=>effects.push(fn),useLayoutEffect:fn=>effects.push(fn)};
-    const client=load('app/assistant/assistant-client.tsx', { ...uiDeps,react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,
-      ResizeObserver:class {constructor(fn){resizeCallbacks.push(fn);}observe(){}disconnect(){}},
-      window:{addEventListener:(event,fn)=>windowEvents[event]=fn,removeEventListener(){},matchMedia:()=>({matches:reduced}),visualViewport:{scale:1,height:600,offsetTop:0,addEventListener:(event,fn)=>{(keyboardEvents[event]??=[]).push(fn);},removeEventListener(){}}},fetch:()=>new Promise(()=>{}),
-    });
-    function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
-    const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));
-    const viewport={scrollHeight:1200,clientHeight:400,scrollTop:0,setAttribute(){},addEventListener:(event,fn)=>listeners[event]=fn,removeEventListener(){},querySelectorAll:()=>[],scrollTo:options=>scrolls.push(options)};
-    tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;
-    const button=tree.find(n=>n.type==='button'&&n.props['aria-label']==='Go to latest messages');const domButton={hidden:true};button.props.ref.current=domButton;
-    effects.forEach(fn=>fn());assert.equal(domButton.hidden,true);
-    viewport.scrollTop=500;listeners.scroll();assert.equal(domButton.hidden,false);assert.equal(scrolls.length,0);
-    viewport.scrollTop=600;listeners.scroll();assert.equal(domButton.hidden,true);
-    viewport.scrollHeight=1500;listeners.load();assert.equal(domButton.hidden,false);
-    viewport.scrollTop=1000;resizeCallbacks.forEach(fn=>fn());assert.equal(domButton.hidden,true);
-    viewport.clientHeight=200;keyboardEvents.resize.forEach(fn=>fn());assert.equal(domButton.hidden,false);assert.equal(scrolls.length,0);
-    button.props.onClick();assert.equal(scrolls[0].top,1500);assert.equal(scrolls[0].behavior,reduced?'auto':'smooth');
-    viewport.scrollTop=1300;listeners.scroll();assert.equal(domButton.hidden,true);
-    assert.ok(tree.find(n=>n.props?.['data-latest-control']!==undefined));
-  }
+// The "scroll to latest" button, geometry observers and keyboard handling of the parent chat now belong to the Astryx
+// ChatLayout (docs/Companion_Layout.md, L3). They were checked in a real browser: the button appears when scrolled up and
+// returns to the newest message, and a simulated 300px keyboard keeps Send above it. The client keeps none of that code:
+test('the client keeps no latest-button or geometry-observer code for the parent chat', () => {
+  const ui = fs.readFileSync('app/assistant/assistant-client.tsx', 'utf8');
+  assert.ok(!/data-latest-control|latestButton|ResizeObserver/.test(ui));
 });
 
 function optimisticFixture(fetchImpl, prepare = async value => value, runtime = {}) {
-  const states = ['Hello', [], false, false, null, ''], refs = []; let stateIndex = 0, refIndex = 0;
+  const states = ['Hello', [], false, false, null, '', null, false, null, 'chat'], refs = []; let stateIndex = 0, refIndex = 0; // message … learnerView ('chat')
   const react = { useState: initial => { const i = stateIndex++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; }, useRef: initial => { const i = refIndex++; return refs[i] ??= { current: initial }; }, useEffect() {}, useLayoutEffect() {} };
   const component = load('app/assistant/assistant-client.tsx', { ...uiDeps, react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout' }, './voice-input': { default: 'voice' }, '@/lib/companion-image-client': { prepareCompanionChatImage: prepare } }, { AbortController, fetch: fetchImpl, ...runtime });
   function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
   const render = () => { stateIndex = refIndex = 0; return nodes(component.default({ mode: 'end-user', profileName: 'Test' })); };
-  return { states, render, button: label => render().find(n => n.type === 'button' && n.props.children === label) };
+  const chat = () => render().find(n => n.type === 'learner-chat');
+  // The visible buttons live in LearnerChat (tests/learner-chat.test.mjs); the client hands it one action per button.
+  const button = label => {
+    const c = chat(), pending = c.props.pendingSend, needsAction = pending && pending.status !== 'sending';
+    if (label === 'Send') return { props: { onClick: c.props.onSend } };
+    if (label === 'Retry message') return needsAction && pending.status === 'retry' ? { props: { onClick: c.props.onRetryOrCheck } } : undefined;
+    if (label === 'Check conversation') return needsAction && pending.status !== 'retry' ? { props: { onClick: c.props.onRetryOrCheck } } : undefined;
+    if (label === 'Keep text in input') return needsAction && ['checked', 'retry'].includes(pending.status) ? { props: { onClick: c.props.onKeepText } } : undefined;
+    return undefined;
+  };
+  return { states, render, chat, button };
 }
 
 test('parent message appears before response, clears draft, blocks double submissions and adds only one reply', async () => {
@@ -501,7 +493,7 @@ test('parent message appears before response, clears draft, blocks double submis
  const f = optimisticFixture(async () => { posts++; return waiting; });
  f.button('Send').props.onClick(); f.button('Send').props.onClick();
  assert.equal(f.states[0], ''); assert.equal(f.states[1].length, 1); assert.equal(f.states[1][0].text, 'Hello');
- assert.ok(f.render().some(n => n.props?.role === 'status' && n.props.children === 'Care Companion is replying…'));
+ assert.ok(f.chat().props.isLoading && f.chat().props.pendingSend.status === 'sending'); // LearnerChat shows "Care Companion is replying…"
  await new Promise(done => setTimeout(done, 0)); assert.equal(posts, 1);
  resolve(Response.json({ reply: 'Reply' })); await new Promise(done => setTimeout(done, 0));
  assert.deepEqual(Array.from(f.states[1], m => m.sender), ['user', 'assistant']);
@@ -518,7 +510,7 @@ test('uncertain result checks authoritative IDs without another POST and preserv
  await f.button('Check conversation').props.onClick(); await new Promise(done => setTimeout(done, 0));
  assert.equal(posts, 1); assert.equal(gets, 1); assert.equal(f.states[1].length, 2);
  assert.equal(f.states[1].filter(m => m.text === 'Hello').length, 1);
- assert.ok(f.render().some(n => n.props?.children === 'Your saved draft (delivery not confirmed):'));
+ assert.equal(f.chat().props.pendingSend.status, 'checked'); // LearnerChat shows "Your saved draft (delivery not confirmed):"
  f.button('Keep text in input').props.onClick(); assert.equal(f.states[0], 'Hello'); assert.equal(posts, 1);
 });
 
@@ -603,7 +595,7 @@ test('live card preview survives the existing end-user message delivery flow', a
   f.button('Send').props.onClick();
   await new Promise(done => setTimeout(done, 0));
   assert.equal(f.states[1].at(-1).cardPreviews[0].id, 'clubs-10');
-  assert.ok(f.render().some(node => node.type === 'learning-card-preview' && node.props.card.id === 'clubs-10'));
+  assert.equal(f.chat().props.messages.at(-1).cardPreviews[0].id, 'clubs-10'); // LearnerChat renders it (tests/learner-chat.test.mjs)
 });
 
 

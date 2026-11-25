@@ -543,6 +543,11 @@ export const careLargeTheme = {
       "base": {
         "backgroundColor": "#EFE7DA"
       }
+    },
+    "chat-message-bubble": {
+      "sender:user": {
+        "backgroundColor": "var(--color-accent-muted)"
+      }
     }
   },
   __onDark: {

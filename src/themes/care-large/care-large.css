@@ -643,6 +643,10 @@
     background-color: #EFE7DA;
   }
 
+  .astryx-chat-message-bubble[data-sender="user"] {
+    background-color: var(--color-accent-muted);
+  }
+
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
 
   .astryx-heading[data-color="primary"] { color: var(--color-text-primary); }

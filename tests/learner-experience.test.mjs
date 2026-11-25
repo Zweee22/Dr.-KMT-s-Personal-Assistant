@@ -54,13 +54,15 @@ function experience({ history = [], draft = '', language } = {}) {
 
 // The companion shell (a plain element in tests) owns navigation, the back arrow and the Ask button.
 const shellOf = tree => tree.find(node => node.type === 'companion-shell');
+// The parent's chat is its own component; the client passes it everything through props.
+const chatOf = tree => tree.find(node => node.type === 'learner-chat');
 const viewOf = tree => tree.find(node => node.props?.['data-learner-view'] !== undefined).props['data-learner-view'];
 
 test('Learning Home opens for new and returning learners without automatically sending anything', async () => {
   for (const history of [[], [{ id: 'saved', sender: 'user', text: 'Earlier question' }]]) {
     const f = experience({ history }), initial = f.render();
     assert.equal(viewOf(initial), 'home');
-    assert.equal(initial.find(node => node.props?.['data-conversation'] !== undefined).props.hidden, true);
+    assert.equal(chatOf(initial), undefined, 'the chat opens only when asked for');
     assert.equal(initial.find(node => node.type === 'learner-home').props.name, 'Daw Mya');
     const effects = [...f.effects]; effects.forEach(fn => fn()); await new Promise(resolve => setTimeout(resolve, 0));
     const tree = f.render(); assert.ok(tree.some(node => node.type === 'learner-home'));
@@ -80,17 +82,17 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
   const explorer = f.render().find(node => node.type === 'learning-explorer');
   explorer.props.onPrepareQuestion(catalog.catalogCards.find(card => card.id === 'clubs-10'));
   let tree = f.render();
-  assert.ok(tree.find(node => node.type === 'textarea').props.value.includes('Keep my question\n\nPlease explain clubs 10.'));
+  assert.ok(chatOf(tree).props.message.includes('Keep my question\n\nPlease explain clubs 10.'));
   assert.equal(f.requests.length, 0);
-  assert.ok(tree.some(node => node.props?.role === 'status' && String(node.props.children).includes('existing draft')));
+  assert.ok(chatOf(tree).props.draftNotice.includes('existing draft'));
   shellOf(tree).props.back.onClick(); // the chat's back arrow returns to the game
   assert.equal(f.states[0], 'Keep my question\n\nPlease explain clubs 10.');
   assert.equal(viewOf(f.render()), 'cards');
   assert.equal(typeof f.render().find(node => node.type === 'learning-explorer').props.onPrepareQuestion, 'function');
   tree = f.render(); shellOf(tree).props.onAsk();
-  tree = f.render(); tree.find(node => node.type === 'textarea').props.onChange({ target: { value: 'Can we talk about cooking instead?\nI have a question.' } });
-  tree = f.render(); assert.equal(tree.find(node => node.type === 'textarea').props.onKeyDown, undefined);
-  tree.find(node => node.type === 'button' && node.props.children === 'Send').props.onClick();
+  tree = f.render(); chatOf(tree).props.onMessageChange('Can we talk about cooking instead?\nI have a question.');
+  tree = f.render(); assert.equal(chatOf(tree).props.message, 'Can we talk about cooking instead?\nI have a question.');
+  chatOf(tree).props.onSend();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.equal(f.requests.length, 1);
   assert.equal(f.requests[0].options.body.get('message'), 'Can we talk about cooking instead?\nI have a question.');
@@ -106,7 +108,7 @@ test('Home has four described destinations and a separate Ask action', () => {
   assert.ok(!html.includes('Continue Learning'));
   const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
   let tree = f.render();
-  assert.equal(tree.find(node => node.props?.['data-composer'] !== undefined).props.hidden, true);
+  assert.equal(chatOf(tree), undefined);
   assert.equal(shellOf(tree).props.showAsk, true);
   tree.find(node => node.type === 'learner-home').props.onHealth();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'health');
@@ -115,7 +117,7 @@ test('Home has four described destinations and a separate Ask action', () => {
   tree = f.render(); tree.find(node => node.type === 'learner-home').props.onHousehold();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'home');
   shellOf(tree).props.onAsk();
-  tree = f.render(); assert.equal(tree.find(node => node.props?.['data-conversation'] !== undefined).props.hidden, false);
+  tree = f.render(); assert.equal(JSON.stringify(chatOf(tree).props.messages.map(m => m.text)), JSON.stringify(['Earlier conversation']));
   assert.equal(f.states[1][0].text, 'Earlier conversation');
   assert.equal(f.requests.length, 0);
 });
@@ -187,7 +189,7 @@ test('Floating Ask a Question opens the existing conversation and returns to the
   const view = tree.find(node => node.type === 'explore'); assert.equal(view.props.active, true);
   shellOf(tree).props.onAsk();
   tree = f.render(); assert.equal(viewOf(tree), 'chat');
-  assert.equal(tree.find(node => node.type === 'textarea').props.value, 'Keep this draft');
+  assert.equal(chatOf(tree).props.message, 'Keep this draft');
   assert.equal(f.requests.length, 0); assert.equal(f.states[1][0].id, 'saved');
   shellOf(tree).props.back.onClick();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'explore').props.active, true);

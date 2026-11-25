@@ -80,7 +80,8 @@ const FAKES = {
   Token: props => h('span', passthrough(props), props.label),
   TopNav: props => h('header', null, props.heading, props.startContent, props.children, props.centerContent, props.endContent),
   // The chat composer: the input, voice (sendActions) and the send button as plain elements.
-  ChatComposer: props => h('div', null, props.input, props.sendActions, props.sendButton),
+  ChatLayout: props => h('div', null, props.children, props.composer),
+  ChatComposer: props => h('div', null, props.drawer, props.headerActions, props.input, props.sendActions, props.sendButton),
   ChatComposerInput: props => h('textarea', { id: props.id, placeholder: props.placeholder, value: props.value ?? '', disabled: props.isDisabled, 'aria-label': props.label, 'data-max-rows': props.maxRows, onChange: e => props.onChange?.(e.target.value) }),
   Layout: props => h('div', null, props.header, props.content, props.footer),
   AppShell: props => h('div', null, props.topNav, props.sideNav, h('main', null, props.children)),

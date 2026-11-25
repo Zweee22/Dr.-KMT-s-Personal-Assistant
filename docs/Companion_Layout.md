@@ -51,9 +51,10 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 | L2a Games (grid tiles, back arrow from `CompanionBack`) | done | (this commit) |
 | L2b Messages (two panes), My Health, My Home | done | (this commit) |
 | L2c Explore ask screen and lesson steps | done | (this commit) |
-| L3–L5 | to do | |
+| L3 Chat on the AI Chat template | done | (this commit) |
+| L4–L5 | to do | |
 
-L2 (all inner screens from their templates) is complete; next is L3, the chat.
+L2 (all inner screens from their templates) and L3 (the chat) are complete; next is L4, deleting the legacy files.
 
 ### L1 notes
 
@@ -127,3 +128,14 @@ Run after L2, on the local preview with fake server data (the real components), 
 - **Adaptive lesson (seeded in sessionStorage with a fake lesson):** the shell shows the lesson title and "Leave lesson" arrow; no in-page duplicate; "Yes" opens the help popup; "Leave lesson" returns to the ask screen and clears the saved lesson. A lesson restored on page load shows the back arrow, not the menu button, until you leave it.
 - **Not checked:** the admin lesson preview (needs the full CMS server flow; its code path is unchanged except that it keeps its own "Leave lesson" button), a real iPhone/iPad keyboard, Burmese rendering, and the real signed-in app (needs a real parent PIN on the shared live database).
 - **Seen in the dev log, not caused by L1/L2:** on the real session `GET /api/companion/help` and `/help/unread` return 503 ("Messages are unavailable right now", a database read error in the Stage 2 help tables on this local setup). No API or database file was changed.
+
+### L3 notes (chat on the Astryx AI Chat template)
+
+- **Decision (owner, 25 Nov 2026):** the full template (`ChatLayout`) rather than the template's parts on our own scroll box.
+- **New `app/assistant/learner-chat.tsx`** (the parent's chat only; the caregiver's chat keeps its markup): `ChatLayout` (scroll box, "scroll to latest" button, keyboard) + `ChatMessageList` / `ChatMessage` / `ChatMessageBubble` + `ChatComposer` (question box in the template's input, **Photo** in `headerActions`, **Speak** in `sendActions`, the explicit **Send** button as `sendButton`, the selected photo, errors, draft notice and the retry/check panel in the `drawer`). The chat is mounted only while open.
+- **Measured before building (test page, 390px):** `ChatLayout` opens at the newest message when it sits in a full-height box, but its own "load earlier on scroll" (`scrollToTopAction`) did not keep the reading place and chain-loaded the whole history. So **"View earlier messages" stays an explicit button** (as today), and `assistant-client` keeps the reading place with the existing `restorePrependedScroll`, finding the layout's scroll box by its `.astryx-chat-layout` class. Passing `scrollRef` switches the component to an outside-scroll mode (opens at the top): do not use it.
+- **Behaviour changes for parents:** Enter on a physical keyboard now sends (the template's input; touch keyboards show a "send" key); the parent's own messages have a soft teal tint (theme: `chat-message-bubble` `sender:user`); "Speak, review your words, then tap Send." is a centred notice at the end of the conversation (it overlapped the buttons on phones inside the composer).
+- **Removed:** the client's scroll-geometry effect and "Latest messages" code, the old composer/conversation markup, and 45 legacy rules in `parent-chat.css` that only styled it. The `--keyboard-inset` padding does not apply to the chat (the layout handles the keyboard).
+- **Tests:** `tests/learner-chat.test.mjs` (8 tests) covers messages, history paging button, composer, blocking rules, retry/check/keep, errors, photos and status bubbles; the client tests read `LearnerChat`'s props (send, retry, draft, history paging, positioning, prepend restore). The old "Latest messages / geometry" test is replaced by a check that the client has none of that code.
+- **Checked in the browser** (fake server: two history pages, delayed reply and photo, a failing send) at 1280 and 390px: opens at the newest message (also when opened while history is still loading), earlier messages keep the reading place exactly (a tracked message stays at the same y), send shows the message at once then the reply, photo preview and Remove, failed send then Retry delivers, scroll-to-latest button returns to the newest, a late reference photo does not move the view, simulated 300px keyboard keeps Send above it, back arrow returns Home; axe 0, no sideways scroll, console clean (apart from the failing send injected on purpose). The caregiver chat was checked too (history, send, reply, axe 0).
+- **Not checked:** a real iPhone/iPad keyboard and the real signed-in app (needs a real PIN on the shared live database).
