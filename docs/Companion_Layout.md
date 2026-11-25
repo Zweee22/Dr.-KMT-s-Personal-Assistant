@@ -38,8 +38,8 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 | # | What | Done when |
 |---|---|---|
 | L1 | `CompanionShell` component (sidebar / app bar / drawer / pinned Ask) wraps the existing screens in `assistant-client.tsx`; new home tiles. Old headers and the floating dock are removed. | Every screen reachable from the sidebar and the drawer at 1280, 820 and 390px; tests updated; axe 0 |
-| L2 | Inner screens: one back pattern (Explore lesson, game topic, message thread), rows instead of grey buttons, titles without focus boxes; health, home and messages screens composed as sections and rows | Same checks, plus a walk through every inner screen |
-| L3 | Chat in the shell (was M6c): conversation column, composer pinned at the bottom, photo and voice | Send, history scroll, photo and voice work in both views |
+| L2 | Inner screens, each from its Astryx template (section 6): one back pattern (Explore lesson, game topic, message thread), rows instead of grey buttons, titles without focus boxes; health, home and messages screens composed as sections and rows | Same checks, plus a walk through every inner screen |
+| L3 | Chat in the shell (was M6c), from the AI Chat Conversation template (section 6): conversation column, composer pinned at the bottom, photo and voice | Send, history scroll, photo and voice work in both views |
 | L4 | Delete legacy files (was M6d): `parent-chat.css`, `theme.css`, `icons.tsx`, `app/ui/states` | No legacy CSS imported; `astryx doctor` and the is-my-code-good review pass |
 | L5 | Acceptance (was M7) | Acceptance record in `docs/acceptance/` |
 
@@ -71,3 +71,20 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 - **Tests:** `tests/companion-shell.test.mjs` renders the real shell (Ask buttons, app bar, back arrow, laptop header, menu rows, no script hook).
 - Floating Ask sits 40px from the bottom (clears the iPhone home indicator).
 - Open (nice to have): the navigation text outside the screen is not tagged with the page language (matters when Burmese returns).
+
+## 6. Astryx templates per screen (owner, 25 Nov 2026)
+
+Rule: every screen starts from the closest Astryx template (`npx astryx build "<idea>"`, then `npx astryx template <name> --type page --skeleton`). Keep the template's frame, gaps and padding; replace the content. Components outside the template come from `npx astryx component <Name>`.
+
+| Screen | Template (CLI name) | What we take from it | Milestone |
+|---|---|---|---|
+| Frame (sidebar, app bar, drawer) | Side Nav (`shell-side-nav`) and the `AppShellTopNavWithSideNav` / `MobileNav` blocks | `AppShell` + `SideNav` + `MobileNav` (done in L1) | L1 |
+| Home tiles | Card Grid (`library`) / Documentation Catalog | `Grid columns={{ minWidth }}` of `ClickableCard` tiles, one heading, one lead | L2 |
+| Games (topics, cards) | Card Grid (`library`) | topic cards in a reflowing grid; the card list as rows | L2 |
+| Messages from my caregiver | Inbox Table (`table-inbox`) | laptop: list + reading pane side by side; tablet/phone: list, then the thread as an inner screen | L2 |
+| My Health / My Home | Settings Form (`settings-form`) / grouped rows | sections stacked in order; each group a titled `List`, not a Card per row | L2 |
+| Explore: ask screen | AI Chat Landing (`ai-chat-landing`) | one `ChatComposer` with `ChatDictationButton` (voice), suggestion `ClickableCard`s ("Try a task"), saved guides below | L2 |
+| Explore: lesson steps | Form Wizard (`form-wizard`) | `Stepper`/`Step` progress track above one step panel; Back and Next in the footer | L2 |
+| Chat | AI Chat Conversation (`ai-chat`) | `ChatLayout` + `ChatMessageList` + `ChatMessage`/`ChatMessageBubble` + `ChatComposer` (photo in `headerActions`, selected photo in `drawer`, voice in `sendActions`, errors in `status`) | L3 |
+
+Risks to handle in L3 (the chat carries the most behaviour): "View earlier messages" paging and scroll position restore, the "Latest messages" button (`ChatLayout scrollButton`), the optimistic send/retry/uncertain states, saved reference photos, and the history tests that read `[data-conversation]`.
