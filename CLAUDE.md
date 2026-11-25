@@ -44,7 +44,7 @@ Current state (16 Nov 2026): Release 2 live (`efcfebe`) — Stage 2 "Ask my care
 - **Tests** transpile real source into `node:vm` with hand-made fakes: every import must be provided (`tests/helpers/app-settings-fake.mjs` supplies settings), React hook fakes are **order-based** (avoid adding hooks to existing components — put new state in new components), and cross-realm objects need `JSON` comparison instead of `deepEqual`.
 
 ## UI: Astryx only (owner decision, 25 Nov 2026)
-- **Every** component, layout, grid, typography, icon and colour comes from Astryx (`@astryxdesign/core`) and the `care-neutral` theme (`src/themes/care-neutral/`, extends Neutral; only a11y overrides). App-specific glyphs: `lucide-react` (Neutral's icon set).
+- **Every** component, layout, grid, typography, icon and colour comes from Astryx (`@astryxdesign/core`) and the `care-neutral` theme (`src/themes/care-neutral/`: Neutral's greys and Figtree, with a deep-teal primary colour `#0F5E59` and accessibility overrides). **Teal/green stays the primary colour** (owner, 2026-11-26): set it through the theme's `--color-accent`, never per page. App-specific glyphs: `lucide-react` (Neutral's icon set).
 - Reference = the CLI: `npm run astryx -- component <Name>`, `-- build "<idea>"`, `-- template <name> --skeleton`, `-- docs <topic>`. Read a component's props before using it. Conventions are in the ASTRYX block of `AGENTS.md`.
 - Do **not** use other UI/UX skills or plugins (disabled in `.claude/settings.json`), `cc-*` classes, new CSS files, inline styles, or hex/px values. Change the look only through the theme (`theme build`), never per page.
 - Older adults: 16px body (18px parent screens), 44px controls (48px parent screens), Burmese copy unchanged.

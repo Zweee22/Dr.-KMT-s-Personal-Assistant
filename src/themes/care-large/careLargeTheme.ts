@@ -25,6 +25,14 @@ export const careLargeTheme = defineTheme({
     heading: { family: "Figtree", fallbacks },
   },
   tokens: {
+    // Primary colour: deep teal (owner decision 2026-11-26). White text on it is 7.6:1.
+    "--color-accent": "#0F5E59",
+    "--color-on-accent": "#FFFFFF",
+    "--color-accent-muted": "#DDEBE9",
+    "--color-text-accent": "#0F5E59",
+    "--color-icon-accent": "#0F5E59",
+    "--focus-outline-color": "#0F5E59",
+    "--shadow-inset-selected": "inset 0px 0px 0px 2px #0F5E5980",
     "--text-supporting-size": "1rem",
     "--size-element-sm": "44px",
     "--size-element-md": "48px",

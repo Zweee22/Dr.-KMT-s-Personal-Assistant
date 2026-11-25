@@ -1,6 +1,6 @@
 /**
- * Care Companion theme: Astryx Neutral, unchanged in colour and font, with only the
- * adjustments older adults need (owner decision 2026-11-25, Astryx-only UI):
+ * Care Companion theme: Astryx Neutral (greys and Figtree) with a deep-teal primary colour
+ * (owner decision 2026-11-26) and the adjustments older adults need (Astryx-only UI, 2026-11-25):
  * - 16px body text and 14px smallest text (Neutral: 14px / 13px)
  * - 44px controls, 52px large controls, and 44px rows for checkboxes, switches, radios and disclosures
  * - a 3px focus ring
@@ -29,6 +29,14 @@ export const careNeutralTheme = defineTheme({
     heading: { family: "Figtree", fallbacks },
   },
   tokens: {
+    // Primary colour: deep teal (owner decision 2026-11-26). White text on it is 7.6:1.
+    "--color-accent": "#0F5E59",
+    "--color-on-accent": "#FFFFFF",
+    "--color-accent-muted": "#DDEBE9",
+    "--color-text-accent": "#0F5E59",
+    "--color-icon-accent": "#0F5E59",
+    "--focus-outline-color": "#0F5E59",
+    "--shadow-inset-selected": "inset 0px 0px 0px 2px #0F5E5980",
     "--text-supporting-size": "0.875rem",
     "--size-element-sm": "40px",
     "--size-element-md": "44px",
