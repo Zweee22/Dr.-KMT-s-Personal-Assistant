@@ -3,7 +3,7 @@
 // The parent (companion) frame after login. Two views (docs/Companion_Layout.md, owner decision 2026-11-25):
 //   >= 1024px (laptop):        AppShell + permanent SideNav | full-width content; Ask is the sidebar's primary button.
 //   <  1024px (tablet, phone): AppShell mobileNav breakpoint "lg": TopNav app bar (menu button, or a back arrow on
-//                              inner screens) + MobileNav drawer built from the same SideNav + Ask pinned at the bottom.
+//                              inner screens) + MobileNav drawer built from the same SideNav + a floating Ask button.
 // 1024px is also where the care-large theme switches to its touch-screen text sizes.
 import { ArrowLeft, MessageCircle, type LucideIcon } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
@@ -11,7 +11,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Layout, LayoutContent, LayoutFooter, LayoutHeader } from "@astryxdesign/core/Layout";
+import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { MobileNavToggle } from "@astryxdesign/core/MobileNav";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav } from "@astryxdesign/core/TopNav";
@@ -37,7 +37,10 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
 }) {
   const isWide = useMediaQuery(WIDE_QUERY, false);
   const backButton = back && <Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={ArrowLeft} color="inherit" />} label={back.label} onClick={back.onClick} data-companion-back />;
-  const ask = <Button variant="primary" size="lg" width="100%" icon={<Icon icon={MessageCircle} color="inherit" />} label={askLabel} onClick={onAsk} data-companion-ask />;
+  const askIcon = <Icon icon={MessageCircle} color="inherit" />;
+  const ask = <Button variant="primary" size="lg" width="100%" icon={askIcon} label={askLabel} onClick={onAsk} data-companion-ask />;
+  // Tablets and phones: a raised button floating above the content, bottom right (owner, 2026-11-25).
+  const floatingAsk = <Button variant="primary" size="lg" elevation="med" icon={askIcon} label={askLabel} onClick={onAsk} className="fixed end-4 bottom-8 z-20" data-companion-ask />;
 
   const sideNav = (
     <SideNav header={<SideNavHeading heading={appName} subheading={personName} />} topContent={isWide && showAsk ? ask : undefined} footer={logout}>
@@ -60,8 +63,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
       <Layout
         contentWidth={contentWidth}
         header={isWide && (back || hasWideHeader) ? <LayoutHeader padding={6} paddingBlockEnd={0}><HStack gap={3} vAlign="center">{backButton}<Heading level={1}>{title}</Heading></HStack></LayoutHeader> : undefined}
-        content={<LayoutContent isScrollable={false}>{children}</LayoutContent>}
-        footer={!isWide && showAsk ? <LayoutFooter hasDivider padding={4}>{ask}</LayoutFooter> : undefined}
+        content={<LayoutContent isScrollable={false}>{children}{!isWide && showAsk && floatingAsk}</LayoutContent>}
       />
     </AppShell>
   );

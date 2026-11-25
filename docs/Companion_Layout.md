@@ -15,7 +15,7 @@ Prototype (local only, not committed): `app/zz-preview/shell/` → http://localh
 | App bar | None | `TopNav`: **menu button + screen title** on the 6 main screens; **back arrow + title** on inner screens (a lesson, a game topic, a message thread) | `TopNav` + `MobileNavToggle`, shown with `useMediaQuery("(min-width: 1024px)")` |
 | Page title | `LayoutHeader` above the content: title (and a back arrow on inner screens); on Home, the greeting | In the app bar; on Home, the greeting | `Layout header` |
 | Content | Full width of the content area. Home tiles: up to 3 per row. Reading screens (health, home, lessons, messages, chat): a 760px column | Full width with 20px side padding. Tiles: 2 per row on tablets, 1 on phones | `Layout contentWidth`, `Grid columns={{ minWidth: 300, max: 3 }}` |
-| Ask a Question | The sidebar's primary button | A **full-width button pinned at the bottom** of every screen except the chat itself | `LayoutFooter` (below 1024px only) |
+| Ask a Question | The sidebar's primary button | A **floating raised button** at the bottom right (owner, 25 Nov 2026), above the content; screens keep room under it | `Button elevation="med"` with token-backed `fixed` utilities (below 1024px only) |
 
 The 1024px point is the same one where the theme switches to the touch-screen text sizes, so "touch device" and "native layout" always change together.
 
@@ -54,7 +54,7 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 
 - **New:** `app/assistant/companion-shell.tsx` (`AppShell` + `SideNav` / `MobileNav` drawer + `TopNav` app bar + pinned Ask). `assistant-client.tsx` wraps the parent screens in it; the caregiver mode keeps its own page frame.
 - **Navigation:** sidebar and drawer reach Learning Home, Explore, Games, My Health, My Home and Messages (each only when its feature switch is on). Choosing the screen you are already on does nothing, so an open lesson is never restarted. The chat is an inner screen: its back arrow returns to the lesson, game or Home it came from (the old "← …" button logic, unchanged).
-- **Ask a Question:** sidebar button (laptop) or pinned bottom button (tablet/phone). Hidden in the chat and, as before, during Explore lessons.
+- **Ask a Question:** sidebar button (laptop) or a floating raised button at the bottom right (tablet/phone; owner change after review, replacing the pinned bar). Hidden in the chat and, as before, during Explore lessons.
 - **Removed:** the old parent header (greeting + log-out icon), the "← Learning Home" header button and the floating Ask dock, with their CSS. Log out is now the last sidebar/drawer row (`CompanionLogout asNavItem`, same confirmation dialog).
 - **Home tiles:** one-line description under each label, chevron (and count) at the right edge, up to 3 per row. My Home uses a sofa icon so it is not confused with Home.
 - **Theme (`care-large`):** cream page (`--color-background-body`), warm-grey sidebar and app bar.
