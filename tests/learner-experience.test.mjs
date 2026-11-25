@@ -135,7 +135,7 @@ test('the catalog has 13 cards per topic, readable identities and verified uncha
 
 test('topic browsing and suit/rank lookup open the correct detail without sending requests', () => {
   const h = hooks(), prepared = [];
-  const Explorer = load('app/assistant/learning-explorer.tsx', { react: h.react, '@/lib/learner-copy': copy, '@/lib/learning-catalog': catalog, '@/lib/learning-activities': activities, './card-image-viewer': { default: 'card-viewer' } }, { requestAnimationFrame: fn => fn() }).default;
+  const Explorer = load('app/assistant/learning-explorer.tsx', { react: h.react, '@/lib/learner-copy': copy, '@/lib/learning-catalog': catalog, '@/lib/learning-activities': activities, './card-image-viewer': { default: 'card-viewer' }, './companion-back': { default: 'companion-back' } }, { requestAnimationFrame: fn => fn() }).default;
   const render = () => { h.reset(); return nodes(Explorer({ onPrepareQuestion: card => prepared.push(card.id) })); };
   let tree = render(); const selects = tree.filter(node => node.type === 'select');
   selects[0].props.onChange({ target: { value: 'clubs' } }); selects[1].props.onChange({ target: { value: '10' } });
@@ -144,7 +144,7 @@ test('topic browsing and suit/rank lookup open the correct detail without sendin
   assert.ok(tree.some(node => node.type === 'p' && node.props.lang === 'en' && node.props.children.includes('Mobile data on')));
   assert.equal(prepared.length, 0);
   tree.find(node => node.type === 'button' && node.props.children === 'Ask About This Card').props.onClick(); assert.deepEqual(prepared, ['clubs-10']);
-  tree.find(node => node.props?.label === 'Back to cards').props.onClick();
+  tree.find(node => node.type === 'companion-back' && node.props.label === 'Back to cards').props.onClick();
   tree = render(); const topics = tree.find(node => node.props?.['data-topic-list'] !== undefined);
   nodes(topics).filter(node => node.type === 'button')[0].props.onClick();
   const cards = nodes(render().find(node => node.props?.['data-card-list'] !== undefined)).filter(node => node.type === 'button');

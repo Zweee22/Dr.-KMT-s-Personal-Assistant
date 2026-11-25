@@ -21,13 +21,16 @@ function fixture({ learnerId = 'learner-one', saved = null, blocked = false, lan
   const Component = load('app/assistant/card-learning-game.tsx', {
     react: { useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } },
     '@/lib/learning-catalog': catalog, '@/lib/card-game': game, '@/lib/card-game-copy': copy, '@/lib/learner-copy': learnerCopy,
-    './card-image-viewer': { default: 'card-viewer' }, './learning-explorer': { default: 'browser' },
+    './card-image-viewer': { default: 'card-viewer' }, './learning-explorer': { default: 'browser' }, './companion-back': { default: 'companion-back' },
   }, { requestAnimationFrame: fn => fn(), localStorage: { getItem(key) { if (blocked) throw Error('blocked'); return stored.get(key) || null; }, setItem(key, value) { if (blocked) throw Error('blocked'); stored.set(key, value); } } }).default;
-  const render = () => { s = r = 0; return nodes(Component({ learnerId, language, onHome: () => home++, onPrepareQuestion: card => prepared.push(card) })); };
+  const render = () => { s = r = 0; return nodes(Component({ learnerId, language, onPrepareQuestion: card => prepared.push(card) })); };
   const button = text => render().find(node => node.type === 'button' && (node.props.children === text || node.props.children?.includes?.(text)));
   const boot = async () => { render(); effects[0](); await Promise.resolve(); };
   const choose = index => nodes(render().find(node => node.props?.['data-game-topics'] !== undefined)).filter(node => node.type === 'button' || node.type === 'a').find((_, i) => i === index).props.onClick();
-  return { render, button, boot, choose, states, stored, prepared, home: () => home };
+  // Inner levels register the shell's back arrow (<CompanionBack/>); a main level has none.
+  const tile = label => render().find(node => node.type === 'button' && node.props['aria-label'] === label); // a ClickableCard
+  const back = () => render().find(node => node.type === 'companion-back');
+  return { render, button, boot, choose, back, tile, states, stored, prepared, home: () => home };
 }
 
 test('shuffle retains all 13 ranks, starts unsolved, and swaps without mutating', () => {
@@ -70,7 +73,8 @@ test('all four suits use the verified artwork and content, with navigation, flip
     const surface = f.render().find(n => n.props?.['data-game-card'] !== undefined);
     surface.props.onTouchStart({ touches: [{ clientX: 200, clientY: 100 }] }); surface.props.onTouchEnd({ changedTouches: [{ clientX: 50, clientY: 105 }] });
     assert.equal(f.render().find(n => n.type === 'card-viewer').props.card.id, `${game.gameSuits[suit]}-k`);
-    f.button('Games').props.onClick();
+    assert.equal(f.back().props.label, 'Games'); assert.ok(f.back().props.title.includes(copy.gameCopy('en').topics[suit]));
+    f.back().props.onClick(); assert.equal(f.back(), undefined, 'main level has no back arrow');
   }
   assert.equal(f.prepared.length, 52);
 });
@@ -115,8 +119,8 @@ test('position and flip restore per learner; unavailable storage still allows pl
   const saved = f.stored.get(game.progressStorageKey('learner-one')), restored = fixture({ saved }); await restored.boot(); restored.choose(0);
   assert.equal(restored.button('Show card artwork').props['aria-pressed'], true);
   assert.equal(restored.states[0].suits.spades.position, 1);
-  restored.button('Games').props.onClick(); restored.button('Use the card browser').props.onClick(); assert.ok(restored.render().some(n => n.type === 'browser'));
-  restored.render().find(n => n.type === 'browser').props.onExit(); assert.ok(restored.button('Use the card browser'));
+  restored.back().props.onClick(); restored.tile('Use the card browser').props.onClick(); assert.ok(restored.render().some(n => n.type === 'browser'));
+  restored.render().find(n => n.type === 'browser').props.onExit(); assert.ok(restored.tile('Use the card browser'));
   const blocked = fixture({ blocked: true }); await blocked.boot(); assert.ok(blocked.render().some(n => textOf(n).includes('cannot be saved'))); blocked.choose(3); blocked.button('Next').props.onClick(); assert.equal(blocked.states[0].suits.diamonds.position, 1);
 });
 

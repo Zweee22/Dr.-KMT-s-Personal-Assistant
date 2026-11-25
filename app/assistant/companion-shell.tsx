@@ -18,16 +18,17 @@ import { MobileNavToggle } from "@astryxdesign/core/MobileNav";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
+import { useCompanionBackValue } from "./companion-back";
 
 export type CompanionNavItem = { id: string; label: string; icon: LucideIcon };
 
-export default function CompanionShell({ appName, personName, menuLabel, items, current, onSelect, title, hasWideHeader = false, back, askLabel, onAsk, showAsk, logout, contentWidth, children }: {
+export default function CompanionShell({ appName, personName, menuLabel, items, current, onSelect, title: screenTitle, hasWideHeader = false, back: backProp, askLabel, onAsk, showAsk, logout, contentWidth, children }: {
   appName: string; personName: string; menuLabel: string;
   items: CompanionNavItem[]; current: string; onSelect: (id: string) => void;
   /** Screen title: always in the app bar on tablets and phones; on laptops in a page header when `hasWideHeader` or `back` is set. */
   title: string;
   hasWideHeader?: boolean;
-  /** Inner screens: a back arrow replaces the menu button. */
+  /** Inner screens: a back arrow replaces the menu button. A screen can also register one with <CompanionBack/>. */
   back?: { label: string; onClick: () => void };
   askLabel: string; onAsk: () => void; showAsk: boolean;
   /** A SideNavItem-shaped log-out control (it owns its confirmation dialog). */
@@ -35,6 +36,9 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   contentWidth: number;
   children: React.ReactNode;
 }) {
+  const registeredBack = useCompanionBackValue();
+  const back = backProp ?? registeredBack;
+  const title = registeredBack?.title ?? screenTitle;
   const backButton = back && <Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={ArrowLeft} color="inherit" />} label={back.label} onClick={back.onClick} data-companion-back />;
   const askIcon = <Icon icon={MessageCircle} color="inherit" />;
   // Laptop only: the sidebar's own Ask button (hidden in the drawer, where the floating button is).

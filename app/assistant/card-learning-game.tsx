@@ -17,9 +17,11 @@ import { getLearnerCopy } from '@/lib/learner-copy';
 import { gameSuits, newSuitProgress, shuffledRanks, swapCards, isCorrectOrder, readProgress, progressStorageKey, type GameProgress, type GameSuit } from '@/lib/card-game';
 import CardImageViewer from './card-image-viewer';
 import LearningExplorer from './learning-explorer';
+import CompanionBack from './companion-back';
+import { Library } from 'lucide-react';
 
-export default function CardLearningGame({ language, learnerId, onHome, onPrepareQuestion }: {
-  language?: string | null; learnerId?: string; onHome: () => void; onPrepareQuestion: (card: CatalogCard) => void;
+export default function CardLearningGame({ language, learnerId, active = true, onPrepareQuestion }: {
+  language?: string | null; learnerId?: string; /** False while another screen is showing (this one stays mounted); then it sets no back arrow. */ active?: boolean; onPrepareQuestion: (card: CatalogCard) => void;
 }) {
   const c = gameCopy(language), { labels } = getLearnerCopy(language);
   const [progress, setProgress] = useState<GameProgress>({ version: 1, suits: {} });
@@ -53,22 +55,31 @@ export default function CardLearningGame({ language, learnerId, onHome, onPrepar
   }
   function move(delta: number) { update({ position: Math.max(0, Math.min(12, current.position + delta)), flipped: false }); setFeedback(''); }
   function back() { setFinished(false); setSuit(null); setSelected(null); setFeedback(''); focusHeading(); }
-  if (browser) return <LearningExplorer language={language} onPrepareQuestion={onPrepareQuestion} onExit={() => { setBrowser(false); focusHeading(); }} />;
+  if (browser) return <LearningExplorer active={active} language={language} onPrepareQuestion={onPrepareQuestion} onExit={() => { setBrowser(false); focusHeading(); }} />;
   if (!suit) return <VStack gap={5} as="section" aria-labelledby="explore-title">
-    <HStack><Button variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} label={c.home} onClick={onHome} /></HStack>
-    <Heading level={2} id="explore-title" ref={heading} tabIndex={-1}>{c.games}</Heading>
-    {!ready ? <Text role="status">{c.loading}</Text> : <VStack gap={3} data-game-topics>{learningTopics.map((topic, i) => <ClickableCard key={topic.suit} label={c.topics[i]} padding={5} onClick={() => { setSuit(topic.suit); setFinished(false); setSelected(null); setFeedback(''); save({ version: 1, suits: { ...progress.suits, [topic.suit]: { ...(progress.suits[topic.suit] || newSuitProgress()), stage: 'explore' } } }); focusHeading(); }}>
-      <HStack gap={4} vAlign="center"><Heading level={2} aria-hidden="true">{topic.symbol}</Heading><VStack gap={1}><Text type="large" weight="bold">{c.topics[i]}</Text>{progress.suits[topic.suit]?.completed && <HStack><Token label={c.completed} color="green" /></HStack>}</VStack><Icon icon="chevronRight" color="secondary" /></HStack>
-    </ClickableCard>)}</VStack>}
-    <Button size="lg" width="100%" label={c.browser} onClick={() => setBrowser(true)} />
+    <Heading level={2} id="explore-title" ref={heading} tabIndex={-1} className="max-lg:sr-only">{c.games}</Heading>
+    {!ready ? <Text role="status">{c.loading}</Text> : <Grid columns={{ minWidth: 300, max: 2 }} gap={4} data-game-topics>
+      {learningTopics.map((topic, i) => <ClickableCard key={topic.suit} label={c.topics[i]} padding={5} height="100%" onClick={() => { setSuit(topic.suit); setFinished(false); setSelected(null); setFeedback(''); save({ version: 1, suits: { ...progress.suits, [topic.suit]: { ...(progress.suits[topic.suit] || newSuitProgress()), stage: 'explore' } } }); focusHeading(); }}>
+        <HStack gap={4} vAlign="center" hAlign="between" height="100%">
+          <HStack gap={4} vAlign="center"><Heading level={2} aria-hidden="true">{topic.symbol}</Heading><VStack gap={1}><Text type="large" weight="bold">{c.topics[i]}</Text>{progress.suits[topic.suit]?.completed && <HStack><Token label={c.completed} color="green" /></HStack>}</VStack></HStack>
+          <Icon icon="chevronRight" color="secondary" />
+        </HStack>
+      </ClickableCard>)}
+      <ClickableCard label={c.browser} padding={5} height="100%" onClick={() => setBrowser(true)}>
+        <HStack gap={4} vAlign="center" hAlign="between" height="100%">
+          <HStack gap={4} vAlign="center"><Icon icon={Library} size="lg" color="accent" /><Text type="large" weight="bold">{c.browser}</Text></HStack>
+          <Icon icon="chevronRight" color="secondary" />
+        </HStack>
+      </ClickableCard>
+    </Grid>}
     <Text role="status" type="supporting" color="secondary">{storageFailed ? c.unavailable : c.saved}</Text>
   </VStack>;
   const topicIndex = gameSuits.indexOf(suit), topic = learningTopics[topicIndex];
   const cards = catalogCards.filter(card => card.suit === suit), card = cards[current.position];
   const preview = { id: card.id, name: `${card.identity} · ${card.name}`, url: card.url, width: card.width, height: card.height };
   return <VStack gap={5} as="section" aria-labelledby="game-title">
-    <HStack><Button variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} label={current.stage === 'arrange' ? c.explore : c.backGames} onClick={() => { if (current.stage === 'arrange') { update({ stage: 'explore' }); setFinished(false); setSelected(null); setFeedback(''); focusHeading(); } else back(); }} /></HStack>
-    <Heading level={2} id="game-title" ref={heading} tabIndex={-1}>{topic.symbol} {c.topics[topicIndex]}</Heading>
+    {active && <CompanionBack title={`${topic.symbol} ${c.topics[topicIndex]}`} label={current.stage === 'arrange' ? c.explore : c.backGames} onClick={() => { if (current.stage === 'arrange') { update({ stage: 'explore' }); setFinished(false); setSelected(null); setFeedback(''); focusHeading(); } else back(); }} />}
+    <Heading level={2} id="game-title" ref={heading} tabIndex={-1} className="sr-only">{topic.symbol} {c.topics[topicIndex]}</Heading>
     {current.stage === 'explore' && <Text weight="semibold" color="accent">{c.explore}</Text>}
     {current.stage === 'explore' ? <>
       <HStack gap={3} vAlign="center" justify="between"><Button size="lg" isDisabled={current.position === 0} label={c.previous} onClick={() => move(-1)} /><Text aria-live="polite" justify="center">{c.card} {current.position + 1} {c.of} 13 · {card.identity}</Text><Button size="lg" isDisabled={current.position === 12} label={c.next} onClick={() => move(1)} /></HStack>

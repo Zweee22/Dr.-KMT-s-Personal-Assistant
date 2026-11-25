@@ -15,13 +15,10 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { catalogCards, learningTopics, type CatalogCard } from "@/lib/learning-catalog";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import CardImageViewer from "./card-image-viewer";
+import CompanionBack from "./companion-back";
 import { learningActivities } from "@/lib/learning-activities";
 
-function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
-  return <HStack><Button variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} label={label} onClick={onClick} /></HStack>;
-}
-
-export default function LearningExplorer({ language, onPrepareQuestion, onExit }: { onExit?: () => void; language?: string | null; onPrepareQuestion: (card: CatalogCard) => void }) {
+export default function LearningExplorer({ language, onPrepareQuestion, onExit, active = true }: { onExit?: () => void; language?: string | null; onPrepareQuestion: (card: CatalogCard) => void; /** False while another screen is showing (this one stays mounted); then it sets no back arrow. */ active?: boolean }) {
   const { labels } = getLearnerCopy(language);
   const [suit, setSuit] = useState("");
   const [rank, setRank] = useState("");
@@ -33,10 +30,10 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit }
   const openCard = (card: CatalogCard) => { setSelected(card); focusHeading(); };
   const selectedPreview = selected ? { id: selected.id, name: `${selected.identity} · ${selected.name}`, url: selected.url, width: selected.width, height: selected.height } : null;
   if (selected && selectedPreview) return <VStack gap={5} as="section" data-card-detail aria-labelledby="card-detail-title">
-    <BackButton label={labels.backCards} onClick={() => { setSelected(null); focusHeading(); }} />
+    {active && <CompanionBack title={selected.title} label={labels.backCards} onClick={() => { setSelected(null); focusHeading(); }} />}
     <VStack gap={1}>
       <Text weight="semibold" color="accent">{selected.identity} · {selected.name}</Text>
-      <Heading level={2} id="card-detail-title" ref={title} tabIndex={-1}>{selected.title}</Heading>
+      <Heading level={2} id="card-detail-title" ref={title} tabIndex={-1} className="sr-only">{selected.title}</Heading>
     </VStack>
     <Button variant="primary" size="lg" width="100%" label={labels.about} onClick={() => onPrepareQuestion(selected)} />
     <Text type="supporting" color="secondary">{labels.cardHelp}</Text>
@@ -46,9 +43,9 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit }
   </VStack>;
 
   return <VStack gap={5} as="section" data-learning-activity={learningActivities[0].id} aria-labelledby="explore-title">
-    {!topic && onExit && <BackButton label={labels.exploreGames} onClick={onExit} />}
-    {topic && <BackButton label={labels.backTopics} onClick={() => { setTopicSuit(""); focusHeading(); }} />}
-    <Heading level={2} id="explore-title" ref={title} tabIndex={-1}>{topic ? `${topic.symbol} ${topic.topic}` : labels.topics}</Heading>
+    {active && !topic && onExit && <CompanionBack title={labels.topics} label={labels.exploreGames} onClick={onExit} />}
+    {active && topic && <CompanionBack title={`${topic.symbol} ${topic.topic}`} label={labels.backTopics} onClick={() => { setTopicSuit(""); focusHeading(); }} />}
+    <Heading level={2} id="explore-title" ref={title} tabIndex={-1} className="sr-only">{topic ? `${topic.symbol} ${topic.topic}` : labels.topics}</Heading>
     {!topic ? <>
       <Text color="secondary">{labels.firstActivity}</Text><Text>{labels.browseHelp}</Text>
       <Collapsible trigger={<Text weight="semibold">{labels.physical}</Text>} defaultIsOpen={false}>

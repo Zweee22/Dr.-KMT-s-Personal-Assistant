@@ -48,7 +48,10 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 | # | Status | Commit |
 |---|---|---|
 | L1 | done | (this commit) |
-| L2–L5 | to do | |
+| L2a Games (grid tiles, back arrow from `CompanionBack`) | done | (this commit) |
+| L2b Messages, My Health, My Home | to do | |
+| L2c Explore ask screen and lesson steps | to do | |
+| L3–L5 | to do | |
 
 ### L1 notes
 
@@ -88,3 +91,10 @@ Rule: every screen starts from the closest Astryx template (`npx astryx build "<
 | Chat | AI Chat Conversation (`ai-chat`) | `ChatLayout` + `ChatMessageList` + `ChatMessage`/`ChatMessageBubble` + `ChatComposer` (photo in `headerActions`, selected photo in `drawer`, voice in `sendActions`, errors in `status`) | L3 |
 
 Risks to handle in L3 (the chat carries the most behaviour): "View earlier messages" paging and scroll position restore, the "Latest messages" button (`ChatLayout scrollButton`), the optimistic send/retry/uncertain states, saved reference photos, and the history tests that read `[data-conversation]`.
+
+### L2a notes (Games)
+
+- **Back arrow API:** an inner screen renders `<CompanionBack label title onClick/>` (`app/assistant/companion-back.tsx`); the shell shows it (app bar on tablets/phones, page header on laptops) and uses `title` as the screen title. Unmounting clears it. A screen that stays mounted while hidden (Games, Explore) must pass `active` so it registers nothing while another screen shows.
+- **Games:** topics and "Use the card browser" are one grid of `ClickableCard` tiles (Card Grid template). The grey button and the in-page "Home" button are gone. Topic, arrangement stage, card browser, browser topic and card detail all use `CompanionBack`.
+- **Titles:** on a main screen the in-page heading shows on laptops only (`max-lg:sr-only`: the app bar has the title on phones). On an inner screen the shell shows the title, so the in-page heading is screen-reader only (`sr-only`) and still the focus target.
+- **Checked in the browser** at 1280, 820 and 390px (Games, topic, back, card browser, leave and return): axe 0, no sideways scroll, no stale back arrow.
