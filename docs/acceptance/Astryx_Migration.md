@@ -44,7 +44,7 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
 | M1 Entry and auth screens | done | `56bba53` |
 | M2 Dashboard frame and small sections | done | `cb89299` |
 | M3 Dashboard large sections | done | (this commit) |
-| M4 Administration; remove `admin.css` and `lesson-cms.css` | to do | |
+| M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | to do | |
 | M5 Parent shell, home, messages, medications | to do | |
 | M6 Parent chat, Explore and games; remove `parent-chat.css`, `theme.css` and `icons.tsx` | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
@@ -110,3 +110,10 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
 
 - English only for now: Burmese is paused (strings and code are kept for later).
 - Companion screens are used mostly on tablets and phones and should feel like a native app. This shapes M5 and M6.
+
+## M4 tasks from the owner notes (to do first)
+
+1. **English only for now.** Admin screens stay English only: no new Burmese strings, switches or tests, and no changes to existing Burmese fields, data or code (they return later).
+2. **Native-app feel for companion screens (tablets and phones).**
+   - Show the admin lesson preview in a phone/tablet-sized frame.
+   - Write the "native-app pattern" for M5 and M6 here: a full-screen shell, safe-area insets, 48px+ targets, bottom sheets, no hover reliance, and the Astryx pieces to use (`BottomSheet`, `MobileNav`, `ChatLayout`, `AppShell` mobile behaviour).
