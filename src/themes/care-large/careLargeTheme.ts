@@ -53,4 +53,9 @@ export const careLargeTheme = defineTheme({
     // Disclosure triggers ("Change password", install steps) are full 44px tap targets.
     "collapsible-trigger": { base: { minHeight: "var(--size-element-md)" } },
   },
+  // Neutral's touch rule (phones and tablets) sets a 16px base, which would undo the 18px above on
+  // the devices parents actually use. Same condition and ratio as Neutral's rule, with our 18px base.
+  adaptations: {
+    rules: [{ when: { pointer: "coarse", width: { below: "lg" } }, value: { typography: { scale: { base: 18, ratio: 1.1736 } } } }],
+  },
 });

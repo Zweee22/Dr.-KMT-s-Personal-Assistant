@@ -565,6 +565,22 @@ export const careLargeTheme = {
             }
           }
         }
+      },
+      {
+        "when": {
+          "pointer": "coarse",
+          "width": {
+            "below": "lg"
+          }
+        },
+        "value": {
+          "typography": {
+            "scale": {
+              "base": 18,
+              "ratio": 1.1736
+            }
+          }
+        }
       }
     ]
   },

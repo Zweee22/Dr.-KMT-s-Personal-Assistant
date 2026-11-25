@@ -196,6 +196,8 @@ Parents use the companion mostly on **tablets and phones** and it should feel li
 - Tests: class-name hooks became data attributes (`data-explore-instruction`, `data-explore-safety`, `data-explore-visual`, `data-adaptive-bubble`, `data-saved-list`), and `explore-session` loads the Astryx fakes. Every behaviour assertion is kept.
 - Checked in the browser (local preview route, faked API data) at 390 and 820px, through task, generating, step 1, step 2 and end of guide: axe 0, no sideways scroll, every control at least 48px tall.
 - **Found:** on touch screens under 1024px, the built `care-large` theme fell back to a 16px body size (Astryx's touch type scale), on every parent screen, not only Explore. Fixed in the theme in the next commit.
+  - **Fix:** `care-large` repeats Neutral's touch rule (coarse pointer, below 1024px) with an 18px base, so phones and tablets keep 18px text. Re-checked with touch emulation at 390 and 820px: no text under 18px on home or any Explore state, axe 0.
+  - Saved-guide rows: the visible open button is 28px tall, but `ListItem`'s invisible-button pattern makes the whole 72px row the tap target (checked with a tap at the row's top edge).
 
 ### What is left in M6
 - **M6c chat shell** (`assistant-client.tsx`): `companion-chat`, `learner-experience` and `companion-history` assert its class names, its hook order and the history-scroll source order.
