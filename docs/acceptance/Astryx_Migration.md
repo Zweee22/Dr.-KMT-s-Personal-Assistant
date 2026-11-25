@@ -47,7 +47,10 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 | M3 Dashboard large sections | done | `81f0e9b` |
 | M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | done | `2ce0c0c` |
 | M5 Parent home tiles, messages, Ask my caregiver, medications, reference, logout, push | done (chat shell moves in M6) | (this commit) |
-| M6 Parent chat, Explore and games; remove `parent-chat.css`, `theme.css` and `icons.tsx` | to do | |
+| M6a Card games, card viewer, explorer, card preview, reply renderer | done | `ee35bb0`, `64687b2` |
+| M6b Explore lessons (explore, adaptive, visuals, listen, voice input) | to do | |
+| M6c Chat shell (header, conversation, composer, dock) | to do | |
+| M6d Delete `parent-chat.css`, `theme.css`, `icons.tsx`, `app/ui/states`; Tailwind bridge | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
 
 ## M1 notes: entry and auth screens
@@ -177,3 +180,15 @@ Parents use the companion mostly on **tablets and phones** and it should feel li
   - Screens covered: home, messages, health information, medications, the logout menu.
   - Results: axe 0 violations, no text under 16px, no sideways scroll.
   - The tile "buttons" measured at 1px are each card's invisible click layer; the whole card is the tap target.
+
+## M6a notes: card games and card components (branch `design/astryx-m6`, from the merged `main`)
+
+- Migrated: `CardLearningGame` (topics, explore cards, arrange puzzle), `CardImageViewer` (a zoomable `Lightbox` instead of a native dialog), `LearningExplorer`, `LearningCardPreview` and `LearningReply` (keeps its safe parser; renders `Heading`/`Text`/`List`).
+- Raw elements kept on purpose: the arrange-puzzle slots are `<button>` elements holding card images, because Astryx has no image-slot control. They use Tailwind width utilities only.
+- Tests: class-name hooks became data attributes (`data-game-topics`, `data-game-card`, `data-game-arrangement`, `data-topic-list`, `data-card-list`). The viewer test now checks the lightbox. Every behaviour assertion is kept.
+- Checked in the browser at 390 and 820px: axe 0, no sideways scroll.
+
+### What is left in M6
+- **M6b Explore** is the heaviest part: about 190 class-name and native-tag references in `explore.test`, `explore-adaptive.test`, `explore-session.test` and `explore-media.test`, and a few CSS-text assertions in `parent-chat.css`.
+- **M6c chat shell** (`assistant-client.tsx`): `companion-chat`, `learner-experience` and `companion-history` assert its class names, its hook order and the history-scroll source order.
+- **M6d** deletes the legacy files once nothing uses them.
