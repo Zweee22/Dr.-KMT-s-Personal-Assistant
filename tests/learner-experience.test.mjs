@@ -7,7 +7,7 @@ import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { uiDeps } from './helpers/ui-fakes.mjs';
-import { astryxModule } from './helpers/astryx-fakes.mjs';
+import { astryxModule, nodes as walkNodes, textOf } from './helpers/astryx-fakes.mjs';
 
 function load(file, dependencies = {}, globals = {}) {
   const exports = {};
@@ -23,7 +23,7 @@ const copy = load('lib/learner-copy.ts');
 const explore = load('lib/explore.ts', { './lesson-photo-match': load('lib/lesson-photo-match.ts'), './explore-visuals': load('lib/explore-visuals.ts') });
 const exploreCopy = load('lib/explore-copy.ts', { './learner-copy': copy });
 const activities = load('lib/learning-activities.ts');
-function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
+const nodes = walkNodes;
 function hooks(initial = []) {
   const states = [...initial], refs = [], effects = []; let s = 0, r = 0;
   return { states, refs, effects, reset() { s = r = 0; effects.length = 0; }, react: {
@@ -139,10 +139,10 @@ test('topic browsing and suit/rank lookup open the correct detail without sendin
   assert.ok(tree.some(node => node.type === 'p' && node.props.lang === 'en' && node.props.children.includes('Mobile data on')));
   assert.equal(prepared.length, 0);
   tree.find(node => node.type === 'button' && node.props.children === 'Ask About This Card').props.onClick(); assert.deepEqual(prepared, ['clubs-10']);
-  tree.find(node => node.props?.className === 'learning-back').props.onClick();
-  tree = render(); const topics = tree.find(node => node.props?.className === 'learning-topic-list');
+  tree.find(node => node.type === 'button' && textOf(node).includes('Back')).props.onClick();
+  tree = render(); const topics = tree.find(node => node.props?.['data-topic-list'] !== undefined);
   nodes(topics).filter(node => node.type === 'button')[0].props.onClick();
-  const cards = nodes(render().find(node => node.props?.className === 'learning-card-list')).filter(node => node.type === 'button');
+  const cards = nodes(render().find(node => node.props?.['data-card-list'] !== undefined)).filter(node => node.type === 'button');
   assert.equal(cards.length, 13); cards[6].props.onClick();
   assert.equal(render().find(node => node.type === 'card-viewer').props.card.id, 'spades-7');
 });
@@ -163,15 +163,15 @@ test('core labels follow the existing language preference with a safe English fa
   assert.equal(experience({ language: 'Burmese' }).render().find(node => node.type === 'main').props.lang, 'my');
 });
 
-test('learner card enlargement closes on Escape and returns focus without leaving the conversation', () => {
+test('learner card enlargement opens a lightbox that closes (Escape, outside tap) without leaving the conversation', () => {
   const h = hooks(); const Viewer = load('app/assistant/card-image-viewer.tsx', { react: h.react, '@/lib/learner-copy': copy }).default;
   const card = { ...images.images[6], name: 'Seven of Spades' };
-  h.reset(); const tree = nodes(Viewer({ card })); let opened = 0, closed = 0, focused = 0, prevented = 0;
-  const button = tree.find(node => node.props?.className === 'learning-enlarge'); const dialog = tree.find(node => node.type === 'dialog');
-  button.props.ref.current = { focus() { focused++; } }; dialog.props.ref.current = { showModal() { opened++; }, close() { closed++; } };
-  button.props.onClick(); assert.equal(opened, 1);
-  dialog.props.onCancel({ preventDefault() { prevented++; } });
-  assert.equal(closed, 1); assert.equal(focused, 1); assert.equal(prevented, 1);
+  const render = () => { h.reset(); return nodes(Viewer({ card })); };
+  let tree = render(); const opener = tree.find(node => node.type?.__astryxFake === 'ClickableCard');
+  assert.ok(opener.props.label.includes('Seven of Spades')); assert.equal(tree.some(node => node.type?.__astryxFake === 'Lightbox' && node.props.isOpen), false, 'closed until opened');
+  opener.props.onClick(); tree = render(); const box = tree.find(node => node.type?.__astryxFake === 'Lightbox');
+  assert.equal(box.props.isOpen, true); assert.equal(box.props.media.alt, 'Seven of Spades'); assert.equal(box.props.hasZoom, true);
+  box.props.onOpenChange(false); tree = render(); assert.equal(tree.find(node => node.type?.__astryxFake === 'Lightbox').props.isOpen, false);
   assert.ok(!tree.some(node => node.type === 'a' && node.props.target === '_blank'));
 });
 

@@ -1,5 +1,17 @@
 "use client";
 import { useRef, useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { catalogCards, learningTopics, type CatalogCard } from "@/lib/learning-catalog";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import CardImageViewer from "./card-image-viewer";
@@ -16,37 +28,48 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit }
   const topic = learningTopics.find(item => item.suit === topicSuit);
   const openCard = (card: CatalogCard) => { setSelected(card); focusHeading(); };
   const selectedPreview = selected ? { id: selected.id, name: `${selected.identity} · ${selected.name}`, url: selected.url, width: selected.width, height: selected.height } : null;
-  if (selected && selectedPreview) return <section data-card-detail className="learning-explorer" aria-labelledby="card-detail-title">
-    <button type="button" className="learning-back" onClick={() => { setSelected(null); focusHeading(); }}>← {labels.backCards}</button>
-    <p className="learning-eyebrow">{selected.identity} · {selected.name}</p>
-    <h2 id="card-detail-title" ref={title} tabIndex={-1}>{selected.title}</h2>
-    <button type="button" className="learning-primary" onClick={() => onPrepareQuestion(selected)}>{labels.about}</button>
-    <p className="learning-hint">{labels.cardHelp}</p>
+  const back = (label: string, onClick: () => void) => <HStack><Button variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} label={label} onClick={onClick} /></HStack>;
+  if (selected && selectedPreview) return <VStack gap={5} as="section" data-card-detail aria-labelledby="card-detail-title">
+    {back(labels.backCards, () => { setSelected(null); focusHeading(); })}
+    <VStack gap={1}>
+      <Text weight="semibold" color="accent">{selected.identity} · {selected.name}</Text>
+      <Heading level={2} id="card-detail-title" ref={title} tabIndex={-1}>{selected.title}</Heading>
+    </VStack>
+    <Button variant="primary" size="lg" width="100%" label={labels.about} onClick={() => onPrepareQuestion(selected)} />
+    <Text type="supporting" color="secondary">{labels.cardHelp}</Text>
     <CardImageViewer card={selectedPreview} language={language} />
-    <div className="learning-card-text"><h3>{labels.printed}</h3><p lang="en">{selected.printed_content}</p></div>
-    <p className="learning-hint">{labels.printedLanguage}</p>
-  </section>;
+    <Card padding={5}><VStack gap={2}><Heading level={3}>{labels.printed}</Heading><p lang="en">{selected.printed_content}</p></VStack></Card>
+    <Text type="supporting" color="secondary">{labels.printedLanguage}</Text>
+  </VStack>;
 
-  return <section className="learning-explorer" data-learning-activity={learningActivities[0].id} aria-labelledby="explore-title">
-    {!topic && onExit && <button type="button" className="learning-back" onClick={onExit}>← {labels.exploreGames}</button>}
-    {topic && <button type="button" className="learning-back" onClick={() => { setTopicSuit(""); focusHeading(); }}>← {labels.backTopics}</button>}
-    <h2 id="explore-title" ref={title} tabIndex={-1}>{topic ? `${topic.symbol} ${topic.topic}` : labels.topics}</h2>
+  return <VStack gap={5} as="section" data-learning-activity={learningActivities[0].id} aria-labelledby="explore-title">
+    {!topic && onExit && back(labels.exploreGames, onExit)}
+    {topic && back(labels.backTopics, () => { setTopicSuit(""); focusHeading(); })}
+    <Heading level={2} id="explore-title" ref={title} tabIndex={-1}>{topic ? `${topic.symbol} ${topic.topic}` : labels.topics}</Heading>
     {!topic ? <>
-      <p className="learning-hint">{labels.firstActivity}</p><p>{labels.browseHelp}</p>
-      <details className="learning-physical"><summary>{labels.physical}</summary>
-      <form onSubmit={event => { event.preventDefault(); const card = catalogCards.find(card => card.suit === suit && card.rank === rank); if (card) openCard(card); }}>
-        <p>{labels.physicalHelp}</p>
-        <label>{labels.suit}<select value={suit} required onChange={event => setSuit(event.target.value)}><option value="">{labels.chooseSuit}</option>{learningTopics.map(item => <option key={item.suit} value={item.suit}>{item.symbol} {item.name}</option>)}</select></label>
-        <label>{labels.rank}<select value={rank} required onChange={event => setRank(event.target.value)}><option value="">{labels.chooseRank}</option>{["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].map(rank => <option key={rank} value={rank}>{rank}</option>)}</select></label>
-        <button type="submit" className="learning-primary" disabled={!suit || !rank}>{labels.find}</button>
-      </form>
-      </details>
-      <div className="learning-topic-list">{learningTopics.map(item => <button type="button" key={item.suit} onClick={() => { setTopicSuit(item.suit); focusHeading(); }}><span aria-hidden="true" className={item.suit === "hearts" || item.suit === "diamonds" ? "learning-red" : ""}>{item.symbol}</span><span><strong>{item.topic}</strong><span>{item.name} · 13 cards</span><span>{item.description}</span></span><span aria-hidden="true">→</span></button>)}</div>
-
-    </> : <><p>{labels.browseHelp}</p><div className="learning-card-list">{catalogCards.filter(card => card.suit === topic.suit).map(card => <button type="button" key={card.id} onClick={() => openCard(card)}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={card.url} alt="" width={card.width} height={card.height} loading="lazy" />
-      <span><span className="learning-card-identity">{card.identity} · {card.name}</span><strong>{card.title}</strong></span><span aria-hidden="true">→</span>
-    </button>)}</div></>}
-  </section>;
+      <Text color="secondary">{labels.firstActivity}</Text><Text>{labels.browseHelp}</Text>
+      <Collapsible trigger={<Text weight="semibold">{labels.physical}</Text>} defaultIsOpen={false}>
+        <form noValidate onSubmit={event => { event.preventDefault(); const card = catalogCards.find(card => card.suit === suit && card.rank === rank); if (card) openCard(card); }}>
+          <VStack gap={4}>
+            <Text>{labels.physicalHelp}</Text>
+            <FormLayout>
+              <Selector label={labels.suit} placeholder={labels.chooseSuit} value={suit || undefined} options={learningTopics.map(item => ({ value: item.suit, label: `${item.symbol} ${item.name}` }))} onChange={value => setSuit(value ?? "")} />
+              <Selector label={labels.rank} placeholder={labels.chooseRank} value={rank || undefined} options={["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"].map(item => ({ value: item, label: item }))} onChange={value => setRank(value ?? "")} />
+            </FormLayout>
+            <Button type="submit" variant="primary" size="lg" width="100%" isDisabled={!suit || !rank} label={labels.find} />
+          </VStack>
+        </form>
+      </Collapsible>
+      <VStack gap={3} data-topic-list>{learningTopics.map(item => <ClickableCard key={item.suit} label={item.topic} padding={5} onClick={() => { setTopicSuit(item.suit); focusHeading(); }}>
+        <HStack gap={4} vAlign="center"><Heading level={2} aria-hidden="true">{item.symbol}</Heading><VStack gap={1}><Text type="large" weight="bold">{item.topic}</Text><Text color="secondary">{item.name} · 13 cards</Text><Text type="supporting" color="secondary">{item.description}</Text></VStack><Icon icon="chevronRight" color="secondary" /></HStack>
+      </ClickableCard>)}</VStack>
+    </> : <><Text>{labels.browseHelp}</Text><Grid columns={{ minWidth: 150 }} gap={3} data-card-list>{catalogCards.filter(card => card.suit === topic.suit).map(card => <ClickableCard key={card.id} label={`${card.identity} · ${card.name}: ${card.title}`} padding={2} onClick={() => openCard(card)}>
+      <VStack gap={2}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={card.url} alt="" width={card.width} height={card.height} loading="lazy" className="block h-auto w-full" />
+        <Text type="supporting" color="secondary">{card.identity} · {card.name}</Text>
+        <Text weight="bold">{card.title}</Text>
+      </VStack>
+    </ClickableCard>)}</Grid></>}
+  </VStack>;
 }

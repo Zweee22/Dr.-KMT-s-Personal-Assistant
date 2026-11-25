@@ -4,16 +4,17 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { astryxModule, nodes as walk, textOf } from './helpers/astryx-fakes.mjs';
 function load(file, dependencies = {}, globals = {}) {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => dependencies[name] ?? ({ 'react/jsx-runtime': jsx }[name]), ...globals });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => dependencies[name] ?? ({ 'react/jsx-runtime': jsx }[name]) ?? astryxModule(name), ...globals });
   return exports;
 }
 const game = load('lib/card-game.ts'), copy = load('lib/card-game-copy.ts'), learnerCopy = load('lib/learner-copy.ts');
 const library = JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8'));
 const images = JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8'));
 const catalog = load('lib/learning-catalog.ts', { '../data/care_companion_card_library.json': { default: library }, '../data/card-image-manifest.json': { default: images } });
-const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : [];
+const nodes = walk;
 function fixture({ learnerId = 'learner-one', saved = null, blocked = false, language } = {}) {
   const states = [], refs = [], effects = [], stored = new Map(saved ? [[game.progressStorageKey(learnerId), saved]] : []), prepared = [];
   let s = 0, r = 0, home = 0;
@@ -25,7 +26,7 @@ function fixture({ learnerId = 'learner-one', saved = null, blocked = false, lan
   const render = () => { s = r = 0; return nodes(Component({ learnerId, language, onHome: () => home++, onPrepareQuestion: card => prepared.push(card) })); };
   const button = text => render().find(node => node.type === 'button' && (node.props.children === text || node.props.children?.includes?.(text)));
   const boot = async () => { render(); effects[0](); await Promise.resolve(); };
-  const choose = index => nodes(render().find(node => node.props?.className === 'learning-topic-list')).filter(node => node.type === 'button')[index].props.onClick();
+  const choose = index => nodes(render().find(node => node.props?.['data-game-topics'] !== undefined)).filter(node => node.type === 'button' || node.type === 'a').find((_, i) => i === index).props.onClick();
   return { render, button, boot, choose, states, stored, prepared, home: () => home };
 }
 
@@ -66,7 +67,7 @@ test('all four suits use the verified artwork and content, with navigation, flip
     }
     assert.equal(f.button('Next').props.disabled, true);
     f.button('Previous').props.onClick(); assert.equal(f.render().find(n => n.type === 'card-viewer').props.card.id, `${game.gameSuits[suit]}-q`);
-    const surface = f.render().find(n => n.props?.className === 'game-playing-card');
+    const surface = f.render().find(n => n.props?.['data-game-card'] !== undefined);
     surface.props.onTouchStart({ touches: [{ clientX: 200, clientY: 100 }] }); surface.props.onTouchEnd({ changedTouches: [{ clientX: 50, clientY: 105 }] });
     assert.equal(f.render().find(n => n.type === 'card-viewer').props.card.id, `${game.gameSuits[suit]}-k`);
     f.button('Games').props.onClick();
@@ -77,11 +78,11 @@ test('all four suits use the verified artwork and content, with navigation, flip
 test('arrangement supports selection, swap, retry, keyboard focus, cancellation and completion for every next-level placeholder', async () => {
   for (let suit = 0; suit < 4; suit++) {
     const f = fixture(); await f.boot(); f.choose(suit); f.button('Arrange Cards').props.onClick();
-    const slots = () => nodes(f.render().find(n => n.props?.className === 'game-arrangement')).filter(n => n.type === 'button');
+    const slots = () => nodes(f.render().find(n => n.props?.['data-game-arrangement'] !== undefined)).filter(n => n.type === 'button' && n.props['aria-pressed'] !== undefined);
     assert.equal(slots().length, 13); assert.ok(slots().every(n => !nodes(n).some(child => child.type === 'span' && typeof child.props.children === 'number'))); assert.ok(slots().every(n => n.props['aria-label'].includes('Position')));
-    f.button('Check My Order').props.onClick(); assert.ok(f.render().some(n => n.props?.role === 'status' && String(n.props.children).includes('Not quite')));
+    f.button('Check My Order').props.onClick(); assert.ok(f.render().some(n => n.props?.role === 'status' && textOf(n).includes('Not quite')));
     slots()[0].props.onClick(); assert.equal(slots()[0].props['aria-pressed'], true);
-    let focused = false; slots()[0].props.onKeyDown({ key: 'ArrowRight', preventDefault() {}, currentTarget: { parentElement: { children: [{}, { focus() { focused = true; } }] } } }); assert.equal(focused, true);
+    let focused = false; slots()[0].props.onKeyDown({ key: 'ArrowRight', preventDefault() {}, currentTarget: { parentElement: { parentElement: { children: [{}, { querySelector: () => ({ focus() { focused = true; } }) }] } } } }); assert.equal(focused, true);
     slots()[0].props.onKeyDown({ key: 'Escape' }); assert.equal(slots()[0].props['aria-pressed'], false);
     for (let index = 0; index < 13; index++) {
       const order = f.states[0].suits[game.gameSuits[suit]].order;
@@ -89,9 +90,9 @@ test('arrangement supports selection, swap, retry, keyboard focus, cancellation 
       if (target !== index) { slots()[index].props.onClick(); slots()[target].props.onClick(); }
     }
     f.button('Check My Order').props.onClick();
-    assert.ok(f.render().some(n => n.type === 'h3' && n.props.children === "Congratulations! You've completed this game!"));
+    assert.ok(f.render().some(n => textOf(n) === "Congratulations! You've completed this game!" || (n.props?.title === "Congratulations! You've completed this game!")));
     assert.ok(f.render().some(n => n.type === 'h4' && n.props.children === copy.gameCopy().levels[suit]));
-    assert.ok(f.render().some(n => n.type === 'p' && n.props.children === 'Coming Soon'));
+    assert.ok(f.render().some(n => textOf(n) === 'Coming Soon'));
     assert.equal(f.button('Check My Order'), undefined);
     const saved = f.stored.get(game.progressStorageKey('learner-one')), restored = fixture({ saved }); await restored.boot(); restored.choose(suit);
     assert.ok(restored.button('Flip card'));
@@ -116,7 +117,7 @@ test('position and flip restore per learner; unavailable storage still allows pl
   assert.equal(restored.states[0].suits.spades.position, 1);
   restored.button('Games').props.onClick(); restored.button('Use the card browser').props.onClick(); assert.ok(restored.render().some(n => n.type === 'browser'));
   restored.render().find(n => n.type === 'browser').props.onExit(); assert.ok(restored.button('Use the card browser'));
-  const blocked = fixture({ blocked: true }); await blocked.boot(); assert.ok(blocked.render().some(n => String(n.props?.children).includes('cannot be saved'))); blocked.choose(3); blocked.button('Next').props.onClick(); assert.equal(blocked.states[0].suits.diamonds.position, 1);
+  const blocked = fixture({ blocked: true }); await blocked.boot(); assert.ok(blocked.render().some(n => textOf(n).includes('cannot be saved'))); blocked.choose(3); blocked.button('Next').props.onClick(); assert.equal(blocked.states[0].suits.diamonds.position, 1);
 });
 
 test('Burmese essential game controls and placeholders are translated', async () => {
