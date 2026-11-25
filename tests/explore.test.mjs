@@ -143,14 +143,17 @@ function ui({ language, replies = [result], scope } = {}) {
   return { render, requests, help, states, effects };
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
-const button = (tree, label) => tree.find(node => node.type === 'button' && node.props.children === label);
-function submitSuggested(f, label) { button(f.render(), label).props.onClick(); f.render().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); }
+const button = (tree, label) => tree.find(node => node.type === 'button' && (node.props.children === label || node.props['aria-label'] === label)); // suggestions are ClickableCards (aria-label)
+// The ask screen submits with the composer's send button; a clarification is still a form.
+const submitTask = tree => { const form = tree.find(node => node.type === 'form'); if (form) form.props.onSubmit({ preventDefault() {} }); else tree.find(node => node.type === 'button' && node.props.type === 'submit').props.onClick(); };
+const backArrow = tree => tree.find(node => node.type === 'companion-back');
+function submitSuggested(f, label) { button(f.render(), label).props.onClick(); }
 
 test('typed and suggested tasks generate the same step reader, navigation, help and completion', async () => {
   const f = ui(); let tree = f.render();
   assert.equal(f.requests.length, 0);
   tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I find a hospital on Maps?' } });
-  tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  tree = f.render(); submitTask(tree); await tick();
   assert.equal(JSON.parse(f.requests[0].options.body).task, 'How do I find a hospital on Maps?');
   tree = f.render(); assert.ok(tree.some(node => node.props.children === 'Open Maps'));
   assert.equal(button(tree, 'Previous').props.disabled, true);
@@ -167,9 +170,9 @@ test('clarification retains original task and previous answers; failures retain 
   const second = { ...clarification, question: 'Which city?' };
   const f = ui({ replies: [clarification, second, result] }); submitSuggested(f, 'Book a Grab Taxi'); await tick();
   let tree = f.render(); tree.find(node => node.type === 'textarea' && node.props.id === 'explore-answer').props.onChange({ target: { value: 'iPhone' } });
-  tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  tree = f.render(); submitTask(tree); await tick();
   tree = f.render(); tree.find(node => node.type === 'textarea' && node.props.id === 'explore-answer').props.onChange({ target: { value: 'Bangkok' } });
-  tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  tree = f.render(); submitTask(tree); await tick();
   const sent = JSON.parse(f.requests[2].options.body); assert.equal(sent.task, 'How do I book a Grab taxi?'); assert.ok(sent.clarification.includes('iPhone')); assert.ok(sent.clarification.includes('Bangkok')); assert.ok(sent.clarification.includes('Android')); // Questions are retained as context, not interpreted as device facts.
   assert.equal(settingsDeps['@/lib/explore-clarification'].clarificationAnswers(sent.clarification), 'iPhone\nBangkok');
   const error = ui({ replies: [new Error('Offline'), result] }); submitSuggested(error, 'Use Google Maps'); await tick();
@@ -182,7 +185,7 @@ test('English/Burmese render accessible controls, text-only fallback and review-
     const c = exploreCopy.getExploreCopy(language), f = ui({ language, replies: [{ ...content, steps: content.steps.map(step => ({ ...step, sourceIds: [] })), sources: [] }] });
     const tree = f.render(); const voice = tree.find(node => node.type === 'voice'); voice.props.onTranscript('A spoken task');
     assert.equal(f.requests.length, 0); assert.equal(f.render().find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.value, 'A spoken task');
-    f.render().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+    submitTask(f.render()); await tick();
     const html = renderToStaticMarkup(React.createElement('div', null, f.render()[0]));
     assert.ok(html.includes(c.briefUnchecked)); assert.ok(!html.includes('<img'));  assert.ok(html.includes('aria-labelledby="current-step-heading"'));
   }
@@ -298,7 +301,7 @@ test('Explore mobile rules retain touch targets and large instructions', () => {
   assert.ok(css.includes('max-width: 24rem; aspect-ratio: 4 / 3'));
   assert.ok(css.includes('prefers-reduced-motion: reduce'));
   const f = ui(), tree = f.render();
-  assert.equal(tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.rows, 2);
+  assert.equal(tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props['data-max-rows'], 4); // the composer grows to four rows
   tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'x'.repeat(1200) } }); assert.equal(f.render().find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.value.length, 1000);
 });
 
@@ -356,11 +359,12 @@ test('multi-action guidance retains a primary action but uncertain named-app vis
   assert.equal(parsed.steps[0].action, 'none');
 });
 
-test('Explore has a labelled Home icon, retains Previous/Next and offers return to Explore for saved guides', async () => {
+test('a lesson has no Home icon (Home is in the menu), retains Previous/Next and offers the shell back arrow to Explore', async () => {
   const f = ui(); submitSuggested(f, 'Use Google Maps'); await tick(); const tree = f.render();
-  assert.ok(tree.some(node => node.type === 'button' && node.props['aria-label'] === 'Go to Learning Home'));
+  assert.ok(!tree.some(node => node.props?.['aria-label'] === 'Go to Learning Home'));
   assert.ok(button(tree, 'Previous')); assert.ok(button(tree, 'Next Step')); assert.ok(!button(tree, 'Help with this guide'));
-  assert.ok(tree.some(node => node.type === 'button' && String(node.props.children).includes('Back to Explore')));
+  const back = backArrow(tree); assert.equal(back.props.label, 'Back to Explore'); assert.equal(back.props.title, content.title); // the lesson names itself in the shell
+  assert.ok(!button(tree, 'Back to Explore'), 'no in-page back button');
 });
 
 test('Listen is mounted only for the active current step and removed for chat/hidden Explore or completion', async () => {
@@ -379,7 +383,7 @@ test('guide and completion contain no redundant new-task controls, but starting 
  assert.ok(!button(tree,'Ask About Another Task'));assert.ok(!tree.some(n=>n.props.id==='explore-task'));
  button(tree,'Next Step').props.onClick();tree=f.render();button(tree,'End of Guide').props.onClick();tree=f.render();
  assert.ok(!button(tree,'Ask About Another Task'));assert.ok(button(tree,'Review the Last Step'));
- assert.ok(tree.some(n=>n.props['aria-label']==='Go to Learning Home'));
+ assert.ok(!tree.some(n=>n.props['aria-label']==='Go to Learning Home'));assert.ok(backArrow(tree)); // back to Explore is the shell arrow
 });
 
 test('starting page has one question, no configuration form, and suggestions before explicit submit', async () => {
@@ -389,8 +393,9 @@ test('starting page has one question, no configuration form, and suggestions bef
   assert.equal(tree.filter(n=>n.type==='h2').length,1);assert.ok(html.includes(c.heading));
   assert.ok(!html.includes(c.question));assert.ok(!/Phone and location details|ဖုန်းနှင့် နေရာအချက်အလက်/.test(html));
   assert.ok(!tree.some(n=>['select','details'].includes(n.type)));assert.ok(!tree.some(n=>['explore-device','explore-country'].includes(n.props.id)));
-  assert.ok(tree.some(n => n.type === 'textarea' && n.props.id === 'explore-task'));assert.ok(tree.some(n=>n.props.label===c.heading&&n.props.isLabelHidden));
-  for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,label))<tree.indexOf(button(tree,c.show)));
+  assert.ok(tree.some(n => n.type === 'textarea' && n.props.id === 'explore-task'));assert.ok(tree.some(n=>n.type==='textarea'&&n.props['aria-label']===c.heading)); // the question is the composer's accessible name
+  // AI Chat Landing order (docs/Companion_Layout.md): the composer first, then the "Try a task" suggestions.
+  for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,c.show))<tree.indexOf(button(tree,label)));
   // Usability review H1: tapping a suggestion starts the lesson straight away.
   button(tree,c.maps).props.onClick();await tick();assert.equal(f.requests.length,1);
   const body=JSON.parse(f.requests[0].options.body);assert.equal(body.device,'unknown');assert.equal(body.country,'');assert.equal(body.task,'How do I use Google Maps?');
@@ -423,7 +428,7 @@ test('manual save is explicit, remains on completion, and reopening starts at st
   button(f.render(), 'Next Step').props.onClick();
   button(f.render(), 'End of Guide').props.onClick(); assert.ok(button(f.render(), 'Saved — remove'));
   button(f.render(), 'Saved — remove').props.onClick(); await tick(); assert.ok(button(f.render(), 'Save guide'));
-  button(f.render(), 'Back to Explore').props.onClick();
+  backArrow(f.render()).props.onClick();
   f.render(); f.effects[2](); await tick();
   savedRow(f.render(), 'Saved route').props.onClick(); await tick();
   const tree = f.render();
@@ -933,7 +938,7 @@ test('unified Explore submits Maps suggestions and typed/voice tasks to the one 
  for(const voice of [false,true]) {
   const f=ui({scope});await ready(f);let tree=f.render();const task='How do I get walking directions to a nearby library using Google Maps?';
   if(voice) tree.find(n=>n.type==='voice').props.onTranscript(task);else tree.find(n => n.type === 'textarea' && n.props.id === 'explore-task').props.onChange({target:{value:task}});
-  tree=f.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();assert.equal(f.requests.length,1);
+  tree=f.render();submitTask(tree);await tick();assert.equal(f.requests.length,1);
  }
 });
 test('adaptive schema accepts variable counts and rejects malformed, mixed or unsafe recovery fields while preserving legacy',()=>{
@@ -1275,7 +1280,7 @@ test('clarification UI preserves contextual Yes/No rounds, retry payloads and vo
   submitSuggested(f, 'Connect to Wi-Fi'); await tick();
   const answer = async value => {
     let tree = f.render(); tree.find(n => n.type === 'textarea' && n.props.id === 'explore-answer').props.onChange({ target: { value } });
-    tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+    tree = f.render(); submitTask(tree); await tick();
   };
   await answer('Yes'); await answer('No');
   const failed = JSON.parse(f.requests[2].options.body);
@@ -1283,10 +1288,10 @@ test('clarification UI preserves contextual Yes/No rounds, retry payloads and vo
   button(f.render(), 'Try again').props.onClick(); await tick();
   assert.equal(f.requests[3].options.body, f.requests[2].options.body, 'retry does not duplicate the pending turn');
   let tree = f.render(); tree.find(n => n.type === 'voice').props.onTranscript('iPhone');
-  tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  tree = f.render(); submitTask(tree); await tick();
   const turns = JSON.parse(JSON.parse(f.requests[4].options.body).clarification).turns;
   assert.equal(turns.length, 3); assert.equal(turns[2].question, q3.question); assert.equal(turns[2].answer, 'iPhone');
-  button(f.render(), 'Back to Explore').props.onClick();
+  backArrow(f.render()).props.onClick();
   submitSuggested(f, 'Use Google Maps'); await tick();
   const next = JSON.parse(f.requests[5].options.body);
   assert.equal(next.task, 'How do I use Google Maps?'); assert.equal(next.clarification, '');
@@ -1297,7 +1302,7 @@ test('UI declines overflowing clarification history before requesting another re
   const q = { kind: 'clarification', title: 'One detail', notice: '', question: 'Which situation applies?', steps: [], sources: [] };
   const f = ui({ replies: [q] }); submitSuggested(f, 'Connect to Wi-Fi'); await tick();
   let tree = f.render(); tree.find(n => n.type === 'textarea' && n.props.id === 'explore-answer').props.onChange({ target: { value: 'a'.repeat(1000) } });
-  tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
+  tree = f.render(); submitTask(tree); await tick();
   assert.equal(f.requests.length, 1); assert.ok(f.render().some(n => n.props.role === 'alert'));
 });
 

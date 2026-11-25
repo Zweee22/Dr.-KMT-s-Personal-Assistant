@@ -50,8 +50,10 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 | L1 | done | (this commit) |
 | L2a Games (grid tiles, back arrow from `CompanionBack`) | done | (this commit) |
 | L2b Messages (two panes), My Health, My Home | done | (this commit) |
-| L2c Explore ask screen and lesson steps | to do | |
+| L2c Explore ask screen and lesson steps | done | (this commit) |
 | L3–L5 | to do | |
+
+L2 (all inner screens from their templates) is complete; next is L3, the chat.
 
 ### L1 notes
 
@@ -106,3 +108,12 @@ Risks to handle in L3 (the chat carries the most behaviour): "View earlier messa
 - **My Health / My Home (Settings template pattern):** one titled section per group in a reflowing grid (`Grid minWidth 320, max 2`), with plain rows (`MetadataList`) instead of a Card per group; "Medications" is a row with a chevron instead of a grey button. Content width 1100 on laptops for Home, Messages, My Health and My Home; 760 elsewhere.
 - **Burmese:** one new string (`choose`) added to `docs/Stage2_Burmese_Review.md`.
 - **Checked in the browser** at 1280, 820 and 390px (messages list, open message, back, My Health, My Home): axe 0, no sideways scroll.
+
+### L2c notes (Explore)
+
+- **Ask screen (AI Chat Landing):** the headline, one `ChatComposer` (input that grows to 4 rows, **Speak** in `sendActions`, the explicit **Show Me How** button as `sendButton`; Enter on a keyboard also sends), "Try a task" suggestions as a reflowing grid of muted `ClickableCard`s (tapping one starts the lesson, as before), then saved guides as rows. The composer comes first, then the suggestions (the template's order).
+- **Lesson (Form Wizard progress):** the in-page "Home" icon and "Back to Explore" button are gone. The shell shows the back arrow ("Back to Explore", titled with the lesson). The step reader adds a progress bar above the step (the text counter stays for screen readers and the adaptive reader already had one). Save stays in the page.
+- **Adaptive lessons:** "Leave lesson" is the shell's back arrow (titled with the lesson). The admin preview (no shell) keeps its own button.
+- **Ask a Question stays hidden during Explore**, as before.
+- **Tests:** `astryx-fakes.mjs` now fakes `ChatComposer`/`ChatComposerInput` and gives `<CompanionBack/>` a plain element; the Explore tests submit with the composer's send button and leave lessons with the back arrow. Every behaviour assertion is kept; the "suggestions before submit" order assertion now follows the template (composer first).
+- **Checked in the browser** at 1280, 820 and 390px (ask, type, Show Me How, lesson, back, suggestion tile): axe 0, no sideways scroll, one `#explore-task`.

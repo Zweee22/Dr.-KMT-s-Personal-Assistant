@@ -12,6 +12,7 @@ import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import CompanionBack from './companion-back';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
@@ -97,6 +98,10 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  finally { if (controller.current === abort) { controller.current = null; setBusy(false); } }
  }
  const lessonTitle = config?.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်');
+ // In the companion shell, leaving the lesson is the shell's back arrow (titled with the lesson). The admin preview
+ // (no shell) keeps its own button.
+ const leave = preview ? <Button size="lg" label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} /> : null;
+ const leaveArrow = active && !preview ? <CompanionBack title={lessonTitle} label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} /> : null;
  if (!config || !state || state.scope !== scope || config.scope !== scope) return <section data-adaptive-explore lang={my ? 'my' : 'en'}><VStack gap={4}>
  {error ? <Banner role="alert" status="error" title={t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။')} description={t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')} collapsible={false} /> : <><Text as="p" role="status">{t('Loading…','ဖွင့်နေသည်…')}</Text><Skeleton height={160} /></>}
  <HStack gap={3} wrap="wrap">{error && <Button variant="primary" size="lg" label={t('Try again','ပြန်ကြိုးစားမယ်')} onClick={() => window.location.reload()} />}<Button size="lg" label="Explore" onClick={() => exit(false)} /></HStack>
@@ -107,6 +112,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  if (review !== null) {
  const selected = typeof review === 'number' ? config.checkpoints[review] : null;
  return <section data-adaptive-explore lang={config.language}><VStack gap={4}>
+ {leaveArrow}
  <Text as="p" data-adaptive-lesson-title>{lessonTitle}</Text>
  <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</Heading>
  {selected ? <>
@@ -122,12 +128,13 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  {!lesson?.sources.length && lesson && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
  <HStack as="nav" gap={3} wrap="wrap" aria-label={t('Review navigation','ပြန်ကြည့်ရန် လမ်းညွှန်')}>
  <Button size="lg" label={t('Back to lesson','သင်ခန်းစာသို့ ပြန်ရန်')} onClick={() => setReview(null)} />
- <Button size="lg" label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} />
+ {leave}
  </HStack></VStack></section>;
  }
 
  const popupOpen = !!(state.popup && !state.help && active);
  return <section data-adaptive-explore data-adaptive-help={state.help ? 'true' : undefined} lang={config.language}><VStack gap={4}>
+ {leaveArrow}
  {state.help ? <>
  <VStack as="header" gap={3} hAlign="start">
    <Button variant="primary" size="lg" icon={<Icon icon={ArrowLeft} />} label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore} />
@@ -162,7 +169,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  <HStack as="nav" gap={3} wrap="wrap" aria-label={t('Lesson navigation','သင်ခန်းစာ လမ်းညွှန်')}>
  {!state.complete && <Button size="lg" label={t('Review lesson','သင်ခန်းစာ ပြန်ကြည့်ရန်')} onClick={() => setReview('overview')} />}
  {!state.complete && <Button size="lg" isDisabled={state.index === 0} label={t('Back','နောက်သို့')} onClick={() => update({ index: state.index-1, answer: null, popup: false, messages: [] })} />}
- <Button size="lg" label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} />
+ {leave}
  </HStack>
  </>}
  {error && <Banner role="alert" status="error" title={error} collapsible={false} />}

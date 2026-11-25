@@ -93,7 +93,7 @@ test('rendered adaptive journey keeps unresolved No, returns from isolated help 
 test('remount restores help/popup without Pause; explicit exit removes the temporary entry',async()=>{
  const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify({...state,index:3,help:true})]]);const v=viewer(store);v.render();await tick();let tree=v.render();assert.ok(button(tree,'Return to Explore'));
  button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(button(tree,'Pause'),undefined);assert.ok(store.has(model.ADAPTIVE_KEY));const restored=viewer(store);restored.render();await tick();restored.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,3);
- button(tree,'Leave lesson').props.onClick();assert.equal(store.has(model.ADAPTIVE_KEY),false);
+ tree.find(n=>n.type==='companion-back'&&n.props.label==='Leave lesson').props.onClick();assert.equal(store.has(model.ADAPTIVE_KEY),false); // the shell's back arrow leaves the lesson
 });
 test('reviewed visuals match only meaningful checkpoints; mode does not immediately repeat Directions image',()=>{
  const assets=load('lib/explore-visuals.ts');const matcher=load('lib/explore-visual-matching.ts',{'./explore-visuals':assets,'server-only':{}});

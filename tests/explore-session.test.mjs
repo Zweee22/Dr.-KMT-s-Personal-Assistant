@@ -69,14 +69,14 @@ test('refresh/remount restores exact step, safety and language without generatio
  f.active(false);tree=await f.settle();assert.ok(tree.some(n=>n.props.children==='Second'));assert.ok(!tree.some(n=>n.type==='listen'));
  f.active(true);tree=await f.settle();assert.ok(tree.some(n=>n.props.children==='Second'));f.unmount();
  const refreshed=viewer(store);tree=await refreshed.settle();assert.ok(tree.some(n=>n.props.children==='Second'));assert.equal(s.readActiveGuide(scope).index,1);
- tree.find(n=>n.type==='button'&&n.props.children==='Back to Explore').props.onClick();await refreshed.settle();assert.equal(s.readActiveGuide(scope),null);
+ tree.find(n=>n.type==='companion-back'&&n.props.label==='Back to Explore').props.onClick();await refreshed.settle();assert.equal(s.readActiveGuide(scope),null);
 });
 test('step changes persist; completion restores; explicit Home clears temporary state',async()=>{
  const store=storage(),s=session(store);s.writeActiveGuide({...record(),index:0});const f=viewer(store);let tree=await f.settle();
  tree.find(n=>n.type==='button'&&n.props.children==='Next Step').props.onClick();tree=await f.settle();assert.equal(s.readActiveGuide(scope).index,1);
  tree.find(n=>n.type==='button'&&n.props.children==='End of Guide').props.onClick();await f.settle();assert.equal(s.readActiveGuide(scope).finished,true);f.unmount();
  const refreshed=viewer(store);tree=await refreshed.settle();assert.ok(tree.some(n=>n.props.children==='You have reached the end of the guide.'));
- tree.find(n=>n.props['aria-label']==='Go to Learning Home').props.onClick();assert.equal(s.readActiveGuide(scope),null);
+ tree.find(n=>n.type==='companion-back').props.onClick();assert.equal(s.readActiveGuide(scope),null); // leaving the lesson clears the temporary state (Home itself is the shell menu)
 });
 
 test('temporary validation failure keeps snapshot and offers a retry without regeneration', async () => {

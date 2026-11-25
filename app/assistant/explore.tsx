@@ -1,13 +1,15 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { FormEvent } from "react";
-import { House } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { ChatComposer, ChatComposerInput } from "@astryxdesign/core/Chat";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
 import { List, ListItem } from "@astryxdesign/core/List";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
@@ -18,6 +20,7 @@ import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explor
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
 import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
 import ExploreVisual from "./explore-visual";
+import CompanionBack from "./companion-back";
 import CaregiverStepPhoto from "./caregiver-step-photo";
 import GenerationProgress from "./generation-progress";
 import Link from "next/link";
@@ -196,17 +199,21 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
   </VStack>} />;
   if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} onExit={() => setAdaptive(false)} />;
   return <section data-explore-guide aria-labelledby="howto-title" aria-busy={busy}><VStack gap={4}>
-    <HStack><Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={House} />} label={c.goHome} data-explore-home onClick={() => { clearActiveGuide(); onHome(); }} /></HStack>
-    <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading}><span lang={result ? contentLanguage ?? undefined : undefined}>{result?.title || c.heading}</span></Heading>
+    {/* A lesson is an inner screen: the shell shows its back arrow and title, so the heading is for screen readers only. */}
+    {active && result?.kind === "guide" && <CompanionBack title={result.title} label={c.back} onClick={backToExplore} />}
+    <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading} className={result?.kind === "guide" ? "sr-only" : undefined}><span lang={result ? contentLanguage ?? undefined : undefined}>{result?.title || c.heading}</span></Heading>
     {!result && <>
-      <VStack as="form" gap={4} onSubmit={(event: FormEvent) => { event.preventDefault(); void generate(); }}>
-        <TextArea id="explore-task" label={c.heading} isLabelHidden rows={2} placeholder={c.placeholder} value={task} isDisabled={busy} isRequired onChange={value => setTask(value.slice(0, 1000))} />
-        {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}
+      <VStack gap={6} data-explore-ask>
+        <ChatComposer isDisabled={busy} onSubmit={() => void generate()}
+          input={<ChatComposerInput id="explore-task" label={c.heading} placeholder={c.placeholder} value={task} isDisabled={busy} maxRows={4} onChange={value => setTask(value.slice(0, 1000))} onSubmit={() => void generate()} />}
+          sendActions={active ? <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} /> : undefined}
+          sendButton={<Button type="submit" variant="primary" size="lg" isDisabled={busy || !task.trim()} label={c.show} onClick={() => void generate()} />} />
         <Text as="p" color="secondary" data-explore-note>{c.voice}</Text>
-        <Heading level={3} accessibilityLevel={3}>{c.suggestions}</Heading>
-        <HStack gap={3} wrap="wrap" data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <Button key={query} size="lg" isDisabled={busy} label={label} onClick={() => void generate(query)} />)}</HStack>
+        <VStack gap={3}>
+          <Heading level={3} accessibilityLevel={3}>{c.suggestions}</Heading>
+          <Grid columns={{ minWidth: 200 }} gap={3} data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <ClickableCard key={query} label={label} variant="muted" padding={4} isDisabled={busy} onClick={() => void generate(query)}><Text type="large" weight="bold">{label}</Text></ClickableCard>)}</Grid>
+        </VStack>
         <Text as="p" color="secondary" data-explore-note>{c.privacy}</Text>
-        <Button type="submit" variant="primary" size="lg" isDisabled={busy || !task.trim()} label={c.show} />
       </VStack>
       <section aria-labelledby="saved-guides-heading" data-explore-saved><VStack gap={3}>
         <Heading level={3} accessibilityLevel={3} id="saved-guides-heading">{c.savedHeading}</Heading>
@@ -227,14 +234,16 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
     {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
     {result?.kind === "guide" && step && <>
       <HStack gap={3} wrap="wrap" data-explore-saved-controls>
-        <Button size="lg" label={c.back} isDisabled={savedBusy} onClick={backToExplore} />
         {(savedId || saveEnvelope) && <Button size="lg" isDisabled={savedBusy} aria-pressed={!!savedId} label={savedId ? c.saved : c.save} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)} />}
       </HStack>
       {historical && <Text as="p" color="secondary" data-explore-note>{c.historical}</Text>}
       {guideUnchecked && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
       {finished ? <VStack gap={3} hAlign="start" role="status" data-explore-step><Heading level={3} accessibilityLevel={3}>{c.end}</Heading><Text as="p">{c.endNote}</Text><Button size="lg" label={c.review} onClick={() => move(result.steps.length - 1)} /></VStack>
         : <article lang={contentLanguage ?? undefined} aria-labelledby="current-step-heading" data-explore-step><VStack gap={4}>
-          <Text as="p" aria-live="polite" color="secondary" data-explore-counter>{c.step} {index + 1} {c.of} {result.steps.length}</Text>
+          <VStack gap={2}>
+            <Text as="p" aria-live="polite" color="secondary" data-explore-counter>{c.step} {index + 1} {c.of} {result.steps.length}</Text>
+            <ProgressBar value={index + 1} max={result.steps.length} label={`${c.step} ${index + 1} ${c.of} ${result.steps.length}`} isLabelHidden />
+          </VStack>
           <Heading level={3} accessibilityLevel={3} id="current-step-heading">{step.heading}</Heading>
           {lessonPhotos && saveEnvelope && <CaregiverStepPhoto envelope={saveEnvelope} step={index} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} />}
           <ExploreVisual key={`${index}:${step.visualId || "none"}`} media={step.media} id={step.visualId} language={contentLanguage ?? language} />
