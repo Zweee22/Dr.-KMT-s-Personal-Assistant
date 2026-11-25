@@ -22,7 +22,7 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 | Burmese falls back to Noto Sans Myanmar (`next/font`) | Figtree has no Myanmar letters |
 | Accent (primary) colour is deep teal `#0F5E59` instead of Neutral's near-black | Owner decision: teal/green stays the primary colour |
 
-**Primary colour: deep teal `#0F5E59`** (owner decision, 26 Nov 2026; white text on it is 7.6:1). It is set through `--color-accent` and its related tokens (`on-accent`, `accent-muted`, `text-accent`, `icon-accent`, the focus ring and the selected-state ring) in both themes. Other colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@astryxdesign/theme-neutral/fonts.css`, which is self-hosted.
+**Primary colour: deep teal `#0F5E59`** (owner decision, 26 Nov 2026; white text on it is 7.6:1). It is set through `--color-accent` and its related tokens (`on-accent`, `accent-muted`, `text-accent`, `icon-accent`, the focus ring and the selected-state ring) in both themes. The selected tab, selected side-nav item (with a soft teal background), selected segment and ghost buttons are teal too, through component overrides in both themes. Other colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@astryxdesign/theme-neutral/fonts.css`, which is self-hosted.
 
 **`care-large`** (`src/themes/care-large/`) is the same theme one step larger, for parent screens: 18px body text, 16px smallest text, 48px controls and 56px large controls. Parent screens nest it with `<Theme theme={themes["care-large"]}>`; `EntryPage large` does this for the connect and PIN screens.
 - Astryx local themes must be self-contained, so it repeats care-neutral's overrides with larger values. Keep the two files in step.

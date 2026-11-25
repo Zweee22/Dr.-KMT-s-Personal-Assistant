@@ -349,6 +349,9 @@ export const careLargeTheme = {
       "variant:destructive": {
         "backgroundColor": "var(--color-error-muted)",
         "color": "var(--color-on-error-muted)"
+      },
+      "variant:ghost": {
+        "color": "var(--color-text-accent)"
       }
     },
     "badge": {
@@ -416,7 +419,8 @@ export const careLargeTheme = {
         "height": "calc(var(--size-element-lg) - 8px)"
       },
       "selected": {
-        "boxShadow": "none"
+        "boxShadow": "none",
+        "color": "var(--color-text-accent)"
       }
     },
     "switch": {
@@ -472,6 +476,17 @@ export const careLargeTheme = {
     "section": {
       "base": {
         "padding": "var(--spacing-3)"
+      }
+    },
+    "tab": {
+      "selected": {
+        "color": "var(--color-text-accent)"
+      }
+    },
+    "side-nav-item": {
+      "selected": {
+        "color": "var(--color-text-accent)",
+        "backgroundColor": "var(--color-accent-muted)"
       }
     },
     "switch-field": {

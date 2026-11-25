@@ -40,6 +40,11 @@ export const careLargeTheme = defineTheme({
     "--focus-outline-width": "3px",
   },
   components: {
+    // Teal, not black, for selected states and quiet (ghost) actions: tabs, nav items, segments, ghost buttons.
+    tab: { selected: { color: "var(--color-text-accent)" } },
+    "side-nav-item": { selected: { color: "var(--color-text-accent)", backgroundColor: "var(--color-accent-muted)" } },
+    "segmented-control-item": { selected: { color: "var(--color-text-accent)" } },
+    button: { "variant:ghost": { color: "var(--color-text-accent)" } },
     "switch-field": { base: row },
     "switch-label": { base: rowLabel },
     "checkbox-input": { base: row },
