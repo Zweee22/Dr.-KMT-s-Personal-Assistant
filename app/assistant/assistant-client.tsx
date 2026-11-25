@@ -149,6 +149,10 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   /** Sidebar and drawer destinations. Choosing the screen you are on does nothing (it would restart a lesson). */
   function navigate(id: string) {
     if (id === learnerView) return;
+    // From the chat, the item for the screen it came from returns to it (back arrow), never restarts it.
+    if (learnerView === "chat" && ((id === "explore" && returnToGuide) || (id === "cards" && returnToGame))) return leaveChat();
+    // Leaving Explore by the menu: mark its history entry as Home so the browser Back button does not need an extra press.
+    if (learnerView === "explore" && window.history?.state?.careCompanionView === "explore") window.history.replaceState({ ...window.history.state, careCompanionView: "home" }, "");
     if (id === "home") goHome();
     else if (id === "explore") openExplore();
     else if (id === "cards") openGames();
@@ -332,8 +336,8 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     const viewport = window.visualViewport;
     const resize = () => {
       if (viewport.scale !== 1) return;
-      chatLayout.current?.style.setProperty("--chat-height", `${viewport.height}px`);
-      chatLayout.current?.style.setProperty("--chat-top", `${viewport.offsetTop}px`);
+      // The space the on-screen keyboard takes from the bottom of the layout viewport (0 without a keyboard).
+      chatLayout.current?.style.setProperty("--keyboard-inset", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
     };
     resize();
     viewport.addEventListener("resize", resize);

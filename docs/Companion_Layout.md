@@ -62,3 +62,12 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 - **Legacy CSS:** `parent-chat.css` no longer pins the parent app to the full screen; it fills the shell's content area (the file goes in L4).
 - **Known until L2:** inner screens (Explore, Games) still have their own old back controls; on tablets and phones a screen title appears both in the app bar and on the page; grey "Medications" / "Use the card browser" buttons.
 - **Checked in the browser** (local preview, faked API data) at 1280, 820 and 390px: home, drawer, games, health, messages, explore, chat and back from chat. axe 0, no sideways scroll; the only sub-44px elements are the hidden skip link and the invisible full-card buttons of clickable cards.
+
+### L1 review fixes (ponytail review, 25 Nov 2026)
+
+- **Menu never discards a lesson:** from the chat, "Explore" (or "Games") returns to the lesson (or game) the chat was opened from, instead of restarting it. Leaving Explore by the menu marks its history entry as Home, so the first Back press is not wasted.
+- **Layout switch is CSS, not a script hook:** the two views are both in the markup and `lg:` classes (1024px) pick one, so the server's first paint is already right on laptops and on phones (checked with JavaScript turned off). Sidebar Ask is `hidden lg:inline-flex`; floating Ask is `lg:hidden`; the app bar and the laptop page header are hidden below/above 1024px.
+- **iPhone keyboard:** the chat section now keeps its bottom above the keyboard (`--keyboard-inset`, from the visual viewport). Checked with a simulated 300px keyboard (composer moves up 300px and returns). **Still to check on a real iPhone/iPad.**
+- **Tests:** `tests/companion-shell.test.mjs` renders the real shell (Ask buttons, app bar, back arrow, laptop header, menu rows, no script hook).
+- Floating Ask sits 40px from the bottom (clears the iPhone home indicator).
+- Open (nice to have): the navigation text outside the screen is not tagged with the page language (matters when Burmese returns).

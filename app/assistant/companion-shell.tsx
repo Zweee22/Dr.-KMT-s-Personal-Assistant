@@ -5,6 +5,8 @@
 //   <  1024px (tablet, phone): AppShell mobileNav breakpoint "lg": TopNav app bar (menu button, or a back arrow on
 //                              inner screens) + MobileNav drawer built from the same SideNav + a floating Ask button.
 // 1024px is also where the care-large theme switches to its touch-screen text sizes.
+// The two views are switched by CSS (Tailwind `lg:`, 1024px), not by a script hook: the server cannot know the width,
+// so a hook would paint the phone view first on every laptop load. Both views are in the markup; one is display:none.
 import { ArrowLeft, MessageCircle, type LucideIcon } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Button } from "@astryxdesign/core/Button";
@@ -15,11 +17,9 @@ import { Layout, LayoutContent, LayoutHeader } from "@astryxdesign/core/Layout";
 import { MobileNavToggle } from "@astryxdesign/core/MobileNav";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav } from "@astryxdesign/core/TopNav";
-import { useMediaQuery } from "@astryxdesign/core/hooks";
+import { VStack } from "@astryxdesign/core/VStack";
 
 export type CompanionNavItem = { id: string; label: string; icon: LucideIcon };
-
-export const WIDE_QUERY = "(min-width: 1024px)";
 
 export default function CompanionShell({ appName, personName, menuLabel, items, current, onSelect, title, hasWideHeader = false, back, askLabel, onAsk, showAsk, logout, contentWidth, children }: {
   appName: string; personName: string; menuLabel: string;
@@ -35,35 +35,37 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   contentWidth: number;
   children: React.ReactNode;
 }) {
-  const isWide = useMediaQuery(WIDE_QUERY, false);
   const backButton = back && <Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={ArrowLeft} color="inherit" />} label={back.label} onClick={back.onClick} data-companion-back />;
   const askIcon = <Icon icon={MessageCircle} color="inherit" />;
-  const ask = <Button variant="primary" size="lg" width="100%" icon={askIcon} label={askLabel} onClick={onAsk} data-companion-ask />;
+  // Laptop only: the sidebar's own Ask button (hidden in the drawer, where the floating button is).
+  const ask = <Button variant="primary" size="lg" width="100%" icon={askIcon} label={askLabel} onClick={onAsk} className="hidden lg:inline-flex" data-companion-ask />;
   // Tablets and phones: a raised button floating above the content, bottom right (owner, 2026-11-25).
-  const floatingAsk = <Button variant="primary" size="lg" elevation="med" icon={askIcon} label={askLabel} onClick={onAsk} className="fixed end-4 bottom-8 z-20" data-companion-ask />;
+  const floatingAsk = <Button variant="primary" size="lg" elevation="med" icon={askIcon} label={askLabel} onClick={onAsk} className="fixed end-4 bottom-10 z-20 lg:hidden" data-companion-ask />;
 
   const sideNav = (
-    <SideNav header={<SideNavHeading heading={appName} subheading={personName} />} topContent={isWide && showAsk ? ask : undefined} footer={logout}>
+    <SideNav header={<SideNavHeading heading={appName} subheading={personName} />} topContent={showAsk ? ask : undefined} footer={logout}>
       <SideNavSection title={menuLabel}>
         {items.map(item => <SideNavItem key={item.id} size="lg" label={item.label} icon={item.icon} isSelected={current === item.id} onClick={() => onSelect(item.id)} />)}
       </SideNavSection>
     </SideNav>
   );
-  const appBar = isWide ? undefined : (
-    <TopNav label={appName} heading={
-      <HStack gap={2} vAlign="center">
-        {backButton || <MobileNavToggle label={menuLabel} />}
-        <Heading level={3} accessibilityLevel={1}>{title}</Heading>
-      </HStack>
-    } />
+  const appBar = (
+    <VStack className="lg:hidden">
+      <TopNav label={appName} heading={
+        <HStack gap={2} vAlign="center">
+          {backButton || <MobileNavToggle label={menuLabel} />}
+          <Heading level={3} accessibilityLevel={1}>{title}</Heading>
+        </HStack>
+      } />
+    </VStack>
   );
 
   return (
     <AppShell sideNav={sideNav} topNav={appBar} mobileNav={{ breakpoint: "lg", hasToggle: false }} contentPadding={0}>
       <Layout
         contentWidth={contentWidth}
-        header={isWide && (back || hasWideHeader) ? <LayoutHeader padding={6} paddingBlockEnd={0}><HStack gap={3} vAlign="center">{backButton}<Heading level={1}>{title}</Heading></HStack></LayoutHeader> : undefined}
-        content={<LayoutContent isScrollable={false}>{children}{!isWide && showAsk && floatingAsk}</LayoutContent>}
+        header={back || hasWideHeader ? <LayoutHeader padding={0}><HStack className="hidden lg:flex" padding={6} paddingBlockEnd={0} gap={3} vAlign="center">{backButton}<Heading level={1}>{title}</Heading></HStack></LayoutHeader> : undefined}
+        content={<LayoutContent isScrollable={false}>{children}{showAsk && floatingAsk}</LayoutContent>}
       />
     </AppShell>
   );

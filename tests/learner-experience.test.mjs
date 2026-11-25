@@ -194,6 +194,24 @@ test('Floating Ask a Question opens the existing conversation and returns to the
   assert.equal(viewOf(tree), 'explore');
 });
 
+test('menu items never discard a lesson: from the chat, Explore and Games return to where it came from; leaving Explore marks its history entry as Home', () => {
+  // Review finding: the "Explore" menu item used to restart the lesson the chat was opened from.
+  const f = experience(); let tree = f.render(); tree.find(node => node.type === 'learner-home').props.onExplore();
+  tree = f.render(); const key = tree.find(node => node.type === 'explore').key;
+  shellOf(tree).props.onAsk(); tree = f.render(); assert.equal(viewOf(tree), 'chat');
+  shellOf(tree).props.onSelect('explore'); tree = f.render();
+  assert.equal(viewOf(tree), 'explore'); assert.equal(tree.find(node => node.type === 'explore').key, key, 'same lesson instance');
+  assert.equal(f.browserHistory.state.careCompanionView, 'explore'); // returning is not a new history entry
+  // Games: same rule with the game it came from.
+  tree.find(node => node.type === 'explore'); shellOf(tree).props.onSelect('cards'); tree = f.render(); shellOf(tree).props.onAsk(); tree = f.render();
+  shellOf(tree).props.onSelect('cards'); assert.equal(viewOf(f.render()), 'cards');
+  // Review finding: leaving Explore by the menu must not leave a stale "explore" history entry behind.
+  const g = experience(); g.render().find(node => node.type === 'learner-home').props.onExplore();
+  assert.equal(g.browserHistory.state.careCompanionView, 'explore');
+  shellOf(g.render()).props.onSelect('health'); assert.equal(g.browserHistory.state.careCompanionView, 'home');
+  assert.equal(viewOf(g.render()), 'health');
+});
+
 test('the shell owns the greeting and confirmed logout; Explore is a main screen without a back arrow', () => {
   const f = experience(); let tree = f.render(); [...f.effects].forEach(effect => effect());
   const shell = shellOf(tree);
