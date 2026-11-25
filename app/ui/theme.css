@@ -114,12 +114,6 @@
   *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: var(--cc-line); }
   input, select, textarea { border-color: var(--cc-field); }
   input[type="checkbox"], input[type="radio"] { accent-color: var(--cc-primary); width: 1.25rem; height: 1.25rem; }
-
-  /* 44px minimum targets on caregiver and admin screens. In a layer, so explicit utilities still win. */
-  .light-app-shell :where(button, select, summary, [role="button"],
-    input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"], [type="color"])) {
-    min-height: 2.75rem;
-  }
 }
 
 @layer components {

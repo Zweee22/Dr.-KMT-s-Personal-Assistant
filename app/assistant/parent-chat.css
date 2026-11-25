@@ -11,6 +11,9 @@
   color: var(--cc-ink);
   color-scheme: light;
 }
+/* Admin lesson preview: the same screen inside a phone/tablet-sized frame instead of filling the window.
+   Legacy rule, removed with this file when Explore moves to Astryx (M6). */
+[data-parent-chat="true"][data-preview-frame] { position: relative; inset-inline: auto; width: 100%; height: 46rem; }
 [data-parent-chat="true"] > header {
   position: relative;
   flex-shrink: 0;

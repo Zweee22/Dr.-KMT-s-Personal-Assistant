@@ -73,6 +73,12 @@ const FAKES = {
   AlertDialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.title, props.description, props.children),
   Badge: props => h('span', passthrough(props), props.label),
   Token: props => h('span', passthrough(props), props.label),
+  AppShell: props => h('div', null, props.topNav, props.sideNav, h('main', null, props.children)),
+  SideNav: props => h('nav', null, props.header, props.children, props.footer),
+  ClickableCard: props => h('a', { ...passthrough(props), href: props.href, onClick: props.onClick, 'aria-label': props.label }, props.children),
+  List: props => h('ul', passthrough(props), props.header, props.children),
+  ListItem: props => h('li', passthrough(props), props.href ? h('a', { href: props.href }, props.label) : props.onClick ? h('div', { onClick: props.onClick }, props.label) : props.label, props.description, props.endContent),
+  Collapsible: props => h('div', passthrough(props), props.trigger, props.children),
   Icon: () => null,
 };
 
@@ -92,6 +98,8 @@ function fake(name) {
 
 /** A stand-in for one `@astryxdesign/*` import path (every named export is a fake component). */
 export function astryxModule(path) {
+  // Icon glyphs used with Astryx's <Icon> render nothing in tests.
+  if (path === 'lucide-react') return new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : typeof name === 'string' ? () => null : undefined) });
   if (typeof path !== 'string' || !path.startsWith('@astryxdesign/')) return undefined;
   return new Proxy({}, {
     get: (_, name) => (name === '__esModule' ? true : typeof name === 'string' ? fake(name) : undefined),

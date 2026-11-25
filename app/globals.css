@@ -5,7 +5,7 @@
 @import "./ui/theme.css";
 
 /* Light only: a dark system setting used to turn pages near-black while cards stayed white.
-   Page colours come from the Astryx theme (legacy .light-app-shell keeps its own until migrated). */
+   Page colours come from the Astryx theme. */
 :root {
   --background: var(--color-background-body);
   --foreground: var(--color-text-primary);
@@ -21,21 +21,6 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--cc-font);
-}
-
-/* Shared light surface for caregiver and administration routes (cream page, white cards).
-   The parent-facing companion theme keeps its own scoped stylesheet. */
-.light-app-shell {
-  --background: #f7f1e6;
-  --foreground: #1f2a2e;
-  color-scheme: light;
-  flex: 1 0 auto;
-  width: 100%;
-  min-width: 0;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: var(--background);
-  color: var(--foreground);
 }
 
 /* ===== Shared screen states (app/ui/states) on the design tokens (app/ui/theme.css) ===== */

@@ -44,8 +44,8 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 | M0 Foundation: theme, fonts, providers, test helper, Astryx-only rule | done | `43590c7` |
 | M1 Entry and auth screens | done | `56bba53` |
 | M2 Dashboard frame and small sections | done | `cb89299` |
-| M3 Dashboard large sections | done | (this commit) |
-| M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | to do | |
+| M3 Dashboard large sections | done | `81f0e9b` |
+| M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | done | (this commit) |
 | M5 Parent shell, home, messages, medications | to do | |
 | M6 Parent chat, Explore and games; remove `parent-chat.css`, `theme.css` and `icons.tsx` | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
@@ -118,3 +118,38 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 2. **Native-app feel for companion screens (tablets and phones).**
    - Show the admin lesson preview in a phone/tablet-sized frame.
    - Write the "native-app pattern" for M5 and M6 here: a full-screen shell, safe-area insets, 48px+ targets, bottom sheets, no hover reliance, and the Astryx pieces to use (`BottomSheet`, `MobileNav`, `ChatLayout`, `AppShell` mobile behaviour).
+
+## M4 notes: administration
+
+- **Frame:** `AppShell` with a `SideNav` (Overview, Explore Lessons, User Management, Settings; the caregiver dashboard link and the signed-in email in the footer). On phones the shell turns the nav into a top bar with a menu button. `AdminPage` is the shared content column (1100px, padded). The access-denied page reuses `EntryPage`.
+- **Screens migrated:**
+  - Overview: `ClickableCard` stat tiles and a `List` of sections.
+  - Explore index.
+  - User management: a `List` of accounts with status `Token`s, `Pagination`, and a `Dialog` for account options.
+  - Settings: five tabs with `Switch` rows, `NumberInput`, `Selector`, a pinned save bar in `LayoutFooter`, and a restore confirmation.
+  - Lesson editor: `Card` per section and checkpoint, `FormLayout`, field errors through each field's `status`, `FileInput`, and `Collapsible` options.
+- **Confirmations:** every `window.confirm` is now an `AlertDialog`. That covers account actions, restoring a settings version, leaving the editor with unsaved changes, publishing, replacing an existing draft and deleting a draft.
+- **Deleted:** `admin.css`, `lesson-cms.css`, and the last `.light-app-shell` wrapper and rule (the dashboard and admin layouts, `globals.css` and `theme.css`).
+- **Found by the real browser, not the fakes:** server pages (overview, explore index) cannot pass an icon component to Astryx's `Icon`; they use the named icons (`"chevronRight"`). Client components may pass Lucide icons.
+- **Lesson preview:** shown inside a phone- or tablet-width frame with a Phone/Tablet switch. A one-rule `data-preview-frame` override in `parent-chat.css` (legacy, deleted in M6) turns the full-screen parent layout into a framed one.
+- **Owner note 1 (English only):** nothing Burmese was added or changed. The lesson editor still offers its existing Burmese language option and data.
+- **Tests:**
+  - administration and explore-cms-ui keep every behaviour assertion.
+  - Confirmations are now driven through the dialog.
+  - Field errors are checked through the field's error status.
+  - Checkpoint cards are found through the Astryx fakes.
+  - The CSS-text and `.light-app-shell` markup tests were replaced by checks of the Astryx frame.
+  - The fakes gained `AppShell`, `SideNav`, `List`/`ListItem`, `ClickableCard`, `Collapsible` and a `lucide-react` stub.
+- **Audit at 390 and 1280px (settings ×4 tabs, users, explore, create, drafts, editor, preview):** axe 0 violations, no page errors, no text under 14px, no sideways scroll. Selector triggers measure 20px on the inner text, but the whole 44px control is clickable.
+- **Not visually checked:** the Overview page, because it needs a real administrator session. Its markup is covered by a render test, and it uses the same components as the other pages.
+
+## Native-app pattern for the companion screens (M5 and M6) — owner note 2
+
+Parents use the companion mostly on **tablets and phones** and it should feel like a native app. Build the parent screens like this:
+
+1. **One full-screen shell, no page chrome.** `AppShell height="fill"` (or a full-height `Layout`) with one scrolling content region; the header and bottom area stay fixed. No browser-style scrolling pages, no footers or cards-in-cards.
+2. **Safe areas.** Pad the shell for the notch and home bar (`env(safe-area-inset-*)`, which `parent-chat.css` does today); keep the primary action reachable by thumb.
+3. **Big touch targets.** The nested `care-large` theme already gives 18px text and 48px controls (56px for large buttons). Keep primary actions full width (`width="100%"`).
+4. **Native patterns.** Prefer a `BottomSheet` over a centred `Dialog` for choices and "Ask my caregiver"; `ChatLayout` and `ChatComposer` for chat (with `ChatLayoutScrollButton` for "Go to latest messages"); `MobileNav` or a bottom bar for navigation; large `ClickableCard` tiles for the home menu.
+5. **No hover.** Nothing may need hover; use press states only. Respect reduced motion.
+6. **Test at phone and tablet sizes first** (390 and 820px, portrait and landscape), then desktop.
