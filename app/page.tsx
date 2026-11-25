@@ -1,12 +1,19 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/session-draft";
-import AuthShell from "@/app/ui/auth-shell";
-import PasswordInput from "@/app/ui/password-input";
+import EntryPage from "@/app/ui/entry-page";
+import PasswordField from "@/app/ui/password-field";
 
 /** Where to go after sign-in: a same-site `?next=` path (e.g. after a session expired), else the dashboard. */
 function returnPath() {
@@ -14,6 +21,7 @@ function returnPath() {
   try { return safeNextPath(match ? decodeURIComponent(match[1]) : null); } catch { return "/dashboard"; }
 }
 const PASSWORD_HINT = "Use a password of at least 8 characters.";
+const MISSING = "Enter your email address and password.";
 /** Plain-language sign-in problems: what happened, and how to fix it (never raw server text). */
 function signInProblem(problem: unknown, mode: "login" | "signup") {
   const text = problem instanceof Error ? problem.message.toLowerCase() : "";
@@ -76,6 +84,7 @@ export default function Home() {
     const supabase = createBrowserSupabaseClient();
 
     try {
+      if (!email.trim() || !password) throw new Error(MISSING);
       if (mode === "signup" && password.length < 8) throw new Error(PASSWORD_HINT);
       if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
@@ -109,7 +118,8 @@ export default function Home() {
         window.location.replace(returnPath());
       }
     } catch (authError) {
-      setError(authError instanceof Error && authError.message === PASSWORD_HINT ? PASSWORD_HINT : signInProblem(authError, mode));
+      const own = authError instanceof Error && (authError.message === PASSWORD_HINT || authError.message === MISSING);
+      setError(own ? (authError as Error).message : signInProblem(authError, mode));
     } finally {
       submitting.current = false;
       setIsLoading(false);
@@ -123,67 +133,48 @@ export default function Home() {
   };
 
   return (
-    <AuthShell>
-      <p className="cc-eyebrow">Caregiver account</p>
-      <h1 className="mt-1">{mode === "signup" ? "Create your account" : "Welcome back"}</h1>
-      <p className="mt-2 text-muted">
-        {mode === "signup" ? "Set up Care Companion for someone you look after." : "Log in to look after your people in Care Companion."}
-      </p>
+    <EntryPage>
+      <form onSubmit={submit} noValidate>
+        <VStack gap={5}>
+          <VStack gap={1} hAlign="center">
+            <Heading level={1}>{mode === "signup" ? "Create your account" : "Welcome back"}</Heading>
+            <Text color="secondary" justify="center">
+              {mode === "signup" ? "Set up Care Companion for someone you look after." : "Log in to look after your people in Care Companion."}
+            </Text>
+          </VStack>
 
-      <div className="cc-segmented mt-6" data-active={mode === "signup" ? "1" : "0"}>
-        <button type="button" onClick={() => changeMode("login")} aria-pressed={mode === "login"}>
-          Log in
-        </button>
-        <button type="button" onClick={() => changeMode("signup")} aria-pressed={mode === "signup"}>
-          Create account
-        </button>
-      </div>
+          <SegmentedControl label="Caregiver account" value={mode} onChange={value => changeMode(value === "signup" ? "signup" : "login")} layout="fill" size="lg">
+            <SegmentedControlItem value="login" label="Log in" />
+            <SegmentedControlItem value="signup" label="Sign up" />
+          </SegmentedControl>
 
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-        <label className="cc-label">
-          Email
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="cc-field cc-field-lg"
+          <TextInput label="Email" type="email" autoComplete="email" size="lg" value={email} onChange={setEmail} />
+
+          <VStack gap={2}>
+            <PasswordField
+              label="Password"
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              description={mode === "signup" ? "At least 8 characters." : undefined}
+              error={error === PASSWORD_HINT ? PASSWORD_HINT : undefined}
+              value={password}
+              onChange={setPassword}
+            />
+            {mode === "login" && <HStack><Button href="/auth/forgot-password" variant="ghost" label="Forgot password?" /></HStack>}
+          </VStack>
+
+          {error && error !== PASSWORD_HINT && <Banner role="alert" status="error" title={error} collapsible={false} />}
+          {message && <Banner role="status" status="success" title={message} collapsible={false} />}
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            width="100%"
+            isLoading={isLoading}
+            label={mode === "signup" ? "Create caregiver account" : "Log in"}
           />
-        </label>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="caregiver-password" className="cc-label">Password</label>
-          <PasswordInput
-            id="caregiver-password"
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            required
-            aria-invalid={error === PASSWORD_HINT ? true : undefined}
-            aria-describedby={error === PASSWORD_HINT ? "password-error" : mode === "signup" ? "password-hint" : undefined}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="cc-field cc-field-lg"
-          />
-          {mode === "signup" && error !== PASSWORD_HINT && <p id="password-hint" className="cc-help">At least 8 characters.</p>}
-          {error === PASSWORD_HINT && <p id="password-error" role="alert" className="ui-field-error">{PASSWORD_HINT}</p>}
-          {mode === "login" && (
-            <Link href="/auth/forgot-password" className="cc-link cc-link-target self-start">
-              Forgot password?
-            </Link>
-          )}
-        </div>
-
-        {error && error !== PASSWORD_HINT && <p role="alert" className="cc-alert" data-tone="danger">{error}</p>}
-        {message && <p role="status" className="cc-alert" data-tone="ok">{message}</p>}
-
-        <button type="submit" disabled={isLoading} className="cc-btn cc-btn-primary cc-btn-block cc-field-lg">
-          {isLoading
-            ? "Please wait…"
-            : mode === "signup"
-              ? "Create caregiver account"
-              : "Log in"}
-        </button>
+        </VStack>
       </form>
-    </AuthShell>
+    </EntryPage>
   );
 }

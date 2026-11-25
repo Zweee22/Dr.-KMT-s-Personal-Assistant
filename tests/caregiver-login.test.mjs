@@ -5,14 +5,15 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { uiDeps } from './helpers/ui-fakes.mjs';
+import { astryxModule, nodes as walk } from './helpers/astryx-fakes.mjs';
 function fixture({failure=false,missing=false,existing=false,mode='login',search='',errorMessage='Invalid credentials',password='fixture'}={}) {
  const states=[mode,'fixture',password,'','',false],effects=[],calls=[];let i=0,notify,resolveSession;
  const session={access_token:'fixture-token',user:{id:'fixture'}};
  const auth={getSession:()=>new Promise(resolve=>{resolveSession=resolve;}),onAuthStateChange:fn=>{notify=fn;return {data:{subscription:{unsubscribe(){}}}};},signInWithPassword:async()=>{notify('SIGNED_IN',session);return {data:{session:missing?null:session},error:failure?new Error(errorMessage):null};},signUp:async()=>{calls.push(['signUp']);return {data:{session:null},error:null};}};
  const exports={};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>({...uiDeps,'react/jsx-runtime':jsx,react:{useState:()=>{const n=i++;return[states[n],value=>states[n]=value];},useRef:initial=>({current:initial}),useEffect:fn=>effects.push(fn)},'next/navigation':{useRouter:()=>({replace:path=>calls.push(['router',path]),refresh:()=>calls.push(['refresh'])})},'@/lib/supabase/client':{createBrowserSupabaseClient:()=>({auth})},'next/link':{default:'a'},'@/lib/session-draft':{safeNextPath:value=>typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')?value:'/dashboard'}}[name]),decodeURIComponent,Error,window:{location:{search,replace:path=>calls.push(['full',path])}}});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/page.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>astryxModule(name)??({...uiDeps,'react/jsx-runtime':jsx,react:{useState:()=>{const n=i++;return[states[n],value=>states[n]=value];},useRef:initial=>({current:initial}),useEffect:fn=>effects.push(fn)},'next/navigation':{useRouter:()=>({replace:path=>calls.push(['router',path]),refresh:()=>calls.push(['refresh'])})},'@/lib/supabase/client':{createBrowserSupabaseClient:()=>({auth})},'next/link':{default:'a'},'@/lib/session-draft':{safeNextPath:value=>typeof value==='string'&&value.startsWith('/')&&!value.startsWith('//')?value:'/dashboard'}}[name]),decodeURIComponent,Error,window:{location:{search,replace:path=>calls.push(['full',path])}}});
  const tree=exports.default();effects[0]();
- const nodes=node=>node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];
+ const nodes=walk;
  if(existing)resolveSession({data:{session}});
  return {states,calls,tree,nodes,submit:()=>nodes(tree).find(n=>n.type==='form').props.onSubmit({preventDefault(){}}),notify:()=>notify('SIGNED_IN',session),restore:()=>resolveSession({data:{session}})};
 }

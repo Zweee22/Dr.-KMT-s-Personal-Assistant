@@ -23,6 +23,10 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 
 Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@astryxdesign/theme-neutral/fonts.css`, which is self-hosted.
 
+**`care-large`** (`src/themes/care-large/`) is the same theme one step larger, for parent screens: 18px body text, 16px smallest text, 48px controls and 56px large controls. Parent screens nest it with `<Theme theme={themes["care-large"]}>`; `EntryPage large` does this for the connect and PIN screens.
+- Astryx local themes must be self-contained, so it repeats care-neutral's overrides with larger values. Keep the two files in step.
+- Rebuild it with `npm run astryx -- theme build src/themes/care-large/careLargeTheme.ts`.
+
 ## Wiring
 
 - **`app/layers.css`** is imported first. It sets the cascade-layer order: `properties, reset, theme, base, astryx-base, astryx-theme, components, utilities`.
@@ -36,11 +40,33 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
 
 | Milestone | Status | Commit |
 |---|---|---|
-| M0 Foundation: theme, fonts, providers, test helper, Astryx-only rule | done | – |
-| M1 Entry and auth screens | to do | |
+| M0 Foundation: theme, fonts, providers, test helper, Astryx-only rule | done | `43590c7` |
+| M1 Entry and auth screens | done | (this commit) |
 | M2 Dashboard frame and small sections | to do | |
 | M3 Dashboard large sections; remove `app/ui/states` | to do | |
 | M4 Administration; remove `admin.css` and `lesson-cms.css` | to do | |
 | M5 Parent shell, home, messages, medications | to do | |
 | M6 Parent chat, Explore and games; remove `parent-chat.css`, `theme.css` and `icons.tsx` | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
+
+## M1 notes: entry and auth screens
+
+- **Screens migrated:**
+  - login
+  - forgot, reset and link-invalid
+  - caregiver access status and change password
+  - parent connect, pairing link, install steps, PIN form and caregiver-signed-in notice
+- **Frame:** `app/ui/entry-page.tsx` follows Astryx's `login` template: brand line, one centred `Card`, 16px gutter.
+- **Password and PIN fields:** `app/ui/password-field.tsx` (`TextInput` plus a "Show password" or "Show PIN" checkbox) replaces `PasswordInput`.
+- **Deleted:** `AuthShell`, `PasswordInput`, and their `cc-auth`/`cc-entry`/`cc-segmented`/`cc-password` CSS. The teal welcome panel and its marketing bullets are gone.
+- **Wording changes (caregiver screens only):**
+  - The mode switch reads "Log in / Sign up", because "Create account" was cut off at 320px.
+  - Empty email and password fields now get a plain-language message: "Enter your email address and password." or "Enter your email address."
+  - Reset password checks the 8-character minimum before it contacts the server.
+  - Parent copy is unchanged.
+- **Audit at 320, 390 and 1280px:**
+  - axe (WCAG 2.1 AA plus best practice): 0 violations
+  - no tap target under 44px; field boxes are 52px (caregiver) or 56px (parent)
+  - no text under 14px (16px on parent screens)
+  - no sideways scroll or truncation
+- **Tests adapted (Astryx fallback in the loaders; behaviour assertions unchanged):** caregiver-login, change-password, administration (reset password), password-recovery, companion-pwa, companion-chat.

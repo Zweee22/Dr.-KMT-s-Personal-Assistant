@@ -42,7 +42,7 @@ const check = (props, role) => h('label', null,
     onChange: e => props.onChange?.(e.target.checked, e),
   }), props.label, props.description);
 
-const button = props => h('button', {
+const button = props => props.href ? h('a', { ...passthrough(props), href: props.href, onClick: props.onClick }, props.children ?? props.label) : h('button', {
   ...passthrough(props),
   ...pick(props, ['onClick', 'form', 'name', 'value', 'autoFocus', 'onKeyDown']),
   type: props.type ?? 'button',

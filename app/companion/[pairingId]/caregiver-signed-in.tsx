@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import Icon from "@/app/ui/icons";
 
 /**
  * Shown instead of the PIN form when this browser is signed in as a caregiver: a parent PIN
@@ -28,23 +32,22 @@ export default function CaregiverSignedIn() {
   }
 
   return (
-    <>
-      <span className="cc-entry-mark" aria-hidden="true"><Icon name="user" /></span>
-      <h1 id="companion-heading" className="cc-entry-title">You’re signed in as a caregiver</h1>
-      <p className="mt-4 text-center text-lg leading-relaxed text-muted">
-        This link is for your family member’s phone or tablet. A PIN cannot connect while a caregiver account is signed in on this browser.
-      </p>
-      <ul className="mt-5 grid gap-3 text-lg leading-relaxed">
-        <li className="cc-panel flex gap-3"><Icon name="phone" size={22} className="mt-1 shrink-0 text-primary" />Open the link on your family member’s device, then enter the PIN there.</li>
-        <li className="cc-panel flex gap-3"><Icon name="eyeOff" size={22} className="mt-1 shrink-0 text-primary" />To try it on this device, open the link in a private window.</li>
-      </ul>
-      {error && <p role="alert" className="cc-alert cc-alert-danger mt-4 text-lg">{error}</p>}
-      <div className="mt-6 flex flex-col gap-3">
-        <button type="button" disabled={busy} onClick={() => void logOut()} className="cc-btn cc-btn-primary cc-btn-block min-h-14 text-lg">
-          <Icon name="logOut" size={22} />{busy ? "Logging out…" : "Log out of caregiver account"}
-        </button>
-        <Link href="/dashboard" className="cc-btn cc-btn-block min-h-14 text-lg">Go to caregiver dashboard</Link>
-      </div>
-    </>
+    <VStack gap={5}>
+      <VStack gap={2} hAlign="center">
+        <Heading level={1}>You’re signed in as a caregiver</Heading>
+        <Text color="secondary" justify="center">
+          This link is for your family member’s phone or tablet. A PIN cannot connect while a caregiver account is signed in on this browser.
+        </Text>
+      </VStack>
+      <List listStyle="disc">
+        <ListItem label={<Text>Open the link on your family member’s device, then enter the PIN there.</Text>} />
+        <ListItem label={<Text>To try it on this device, open the link in a private window.</Text>} />
+      </List>
+      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+      <VStack gap={2}>
+        <Button variant="primary" size="lg" width="100%" isLoading={busy} onClick={() => void logOut()} label="Log out of caregiver account" />
+        <Button href="/dashboard" size="lg" width="100%" label="Go to caregiver dashboard" />
+      </VStack>
+    </VStack>
   );
 }

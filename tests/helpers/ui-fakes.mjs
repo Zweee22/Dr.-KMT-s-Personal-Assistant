@@ -5,7 +5,7 @@ const Icon = () => null;
 export const iconsFake = { __esModule: true, default: Icon, Icon };
 export const uiDeps = {
   '@/app/ui/icons': iconsFake,
-  '@/app/ui/auth-shell': { default: 'auth-shell' },
-  '@/app/ui/password-input': { default: 'password-input' },
+  '@/app/ui/entry-page': { default: 'entry-page' },
+  '@/app/ui/password-field': { default: 'password-field' },
   '@/app/companion-logo': { default: 'companion-logo' },
 };

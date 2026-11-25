@@ -608,6 +608,10 @@
     align-items: center;
   }
 
+  .astryx-collapsible-trigger {
+    min-height: var(--size-element-md);
+  }
+
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }
 
   .astryx-heading[data-color="primary"] { color: var(--color-text-primary); }

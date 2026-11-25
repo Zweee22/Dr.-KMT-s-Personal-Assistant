@@ -6,11 +6,13 @@ import AssistantClient from "@/app/assistant/assistant-client";
 import InstallInstructions from "../install-instructions";
 import CompanionPinForm from "./pin-form";
 import CaregiverSignedIn from "./caregiver-signed-in";
+import { VStack } from "@astryxdesign/core/VStack";
+import EntryPage from "@/app/ui/entry-page";
 import { hasPermanentSession } from "@/lib/companion-session-kind";
 import { getAppSettings } from "@/lib/app-settings";
 import { toPublicSettings } from "@/lib/app-settings-schema";
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f7f1e6" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f1f1f1" };
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -30,11 +32,8 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
   // A caregiver login on this browser makes every PIN fail; explain that instead (guidance only).
   const caregiverHere = !access.ok && access.status === 403 && await hasPermanentSession();
   return (
-    <main className="cc-entry">
-      <section className="cc-card cc-entry-card cc-page" aria-labelledby="companion-heading">
-        {caregiverHere ? <CaregiverSignedIn /> : <><CompanionPinForm pairingId={pairingId} />
-        <InstallInstructions /></>}
-      </section>
-    </main>
+    <EntryPage large>
+      {caregiverHere ? <CaregiverSignedIn /> : <VStack gap={5}><CompanionPinForm pairingId={pairingId} /><InstallInstructions /></VStack>}
+    </EntryPage>
   );
 }

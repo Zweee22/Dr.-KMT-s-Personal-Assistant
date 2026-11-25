@@ -2,7 +2,7 @@
  * Care Companion theme: Astryx Neutral, unchanged in colour and font, with only the
  * adjustments older adults need (owner decision 2026-11-25, Astryx-only UI):
  * - 16px body text and 14px smallest text (Neutral: 14px / 13px)
- * - 44px controls, 52px large controls, and 44px rows for checkboxes, switches and radios
+ * - 44px controls, 52px large controls, and 44px rows for checkboxes, switches, radios and disclosures
  * - a 3px focus ring
  * - Burmese text falls back to Noto Sans Myanmar (loaded by next/font in app/layout.tsx)
  *
@@ -41,5 +41,7 @@ export const careNeutralTheme = defineTheme({
     "checkbox-input": { base: row },
     "checkbox-label": { base: rowLabel },
     "radio-list-item": { base: row },
+    // Disclosure triggers ("Change password", install steps) are full 44px tap targets.
+    "collapsible-trigger": { base: { minHeight: "var(--size-element-md)" } },
   },
 });

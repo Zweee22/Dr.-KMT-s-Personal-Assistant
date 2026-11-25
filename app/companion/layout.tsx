@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = {
-  width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f7f1e6",
+  width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#f1f1f1",
 };
 
 export default function CompanionLayout({ children }: { children: React.ReactNode }) {

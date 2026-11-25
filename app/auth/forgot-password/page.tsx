@@ -1,9 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
-import AuthShell from "@/app/ui/auth-shell";
-import Icon from "@/app/ui/icons";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import EntryPage from "@/app/ui/entry-page";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -14,6 +19,7 @@ export default function ForgotPasswordPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (!email.trim()) { setError("Enter your email address."); setMessage(""); return; }
     setBusy(true);
     setError("");
     setMessage("");
@@ -38,35 +44,22 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthShell>
-      <p className="cc-eyebrow">Caregiver account</p>
-      <h1 className="mt-1">Forgot your password?</h1>
-      <p className="mt-2 text-muted">
-        Enter your caregiver account email. We will send a link to choose a new password.
-      </p>
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-5">
-        <label className="cc-label">
-          Email
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            maxLength={254}
-            disabled={busy}
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className="cc-field cc-field-lg"
-          />
-        </label>
-        {error && <p role="alert" className="cc-alert" data-tone="danger">{error}</p>}
-        {message && <p role="status" className="cc-alert" data-tone="ok">{message}</p>}
-        <button type="submit" disabled={busy} className="cc-btn cc-btn-primary cc-btn-block cc-field-lg">
-          {busy ? "Please wait…" : "Send reset link"}
-        </button>
+    <EntryPage>
+      <form onSubmit={submit} noValidate>
+        <VStack gap={5}>
+          <VStack gap={1} hAlign="center">
+            <Heading level={1}>Forgot your password?</Heading>
+            <Text color="secondary" justify="center">
+              Enter your caregiver account email. We will send a link to choose a new password.
+            </Text>
+          </VStack>
+          <TextInput label="Email" type="email" autoComplete="email" size="lg" isDisabled={busy} value={email} onChange={setEmail} />
+          {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+          {message && <Banner role="status" status="success" title={message} collapsible={false} />}
+          <Button type="submit" variant="primary" size="lg" width="100%" isLoading={busy} label="Send reset link" />
+          <Button href="/" variant="ghost" icon={<Icon icon="chevronLeft" />} label="Back to log in" />
+        </VStack>
       </form>
-      <Link href="/" className="cc-link cc-link-target mt-4 gap-2">
-        <Icon name="arrowLeft" size={20} /> Back to log in
-      </Link>
-    </AuthShell>
+    </EntryPage>
   );
 }

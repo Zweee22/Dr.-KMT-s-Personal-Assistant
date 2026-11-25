@@ -2,7 +2,11 @@
 
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import PasswordInput from "@/app/ui/password-input";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { VStack } from "@astryxdesign/core/VStack";
+import PasswordField from "@/app/ui/password-field";
 
 const MIN_LENGTH = 8;
 
@@ -63,31 +67,22 @@ export default function ChangePassword() {
     }
   }
 
-  const field = (label: string, value: string, set: (value: string) => void, autoComplete: string, id: string) => (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="cc-label">{label}</label>
-      <PasswordInput
-        id={id}
-        required
-        autoComplete={autoComplete}
-        disabled={busy}
-        value={value}
-        onChange={(event) => set(event.target.value)}
-        className="cc-field cc-field-lg"
-      />
-    </div>
+  const field = (label: string, value: string, set: (value: string) => void, autoComplete: string) => (
+    <PasswordField label={label} autoComplete={autoComplete} isDisabled={busy} value={value} onChange={set} />
   );
 
   return (
-    <form onSubmit={submit} className="mt-4 flex max-w-md flex-col gap-4">
-      {field("Current password", current, setCurrent, "current-password", "account-current-password")}
-      {field("New password", next, setNext, "new-password", "account-new-password")}
-      {field("Confirm new password", confirmation, setConfirmation, "new-password", "account-confirm-password")}
-      {error && <p role="alert" className="cc-alert" data-tone="danger">{error}</p>}
-      {message && <p role="status" className="cc-alert" data-tone="ok">{message}</p>}
-      <button type="submit" disabled={busy} className="cc-btn cc-btn-primary self-start">
-        {busy ? "Please wait…" : "Change password"}
-      </button>
+    <form onSubmit={submit} noValidate>
+      <VStack gap={4} maxWidth={440} paddingBlockStart={3}>
+        {field("Current password", current, setCurrent, "current-password")}
+        {field("New password", next, setNext, "new-password")}
+        {field("Confirm new password", confirmation, setConfirmation, "new-password")}
+        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+        {message && <Banner role="status" status="success" title={message} collapsible={false} />}
+        <HStack>
+          <Button type="submit" variant="primary" isLoading={busy} label="Change password" />
+        </HStack>
+      </VStack>
     </form>
   );
 }

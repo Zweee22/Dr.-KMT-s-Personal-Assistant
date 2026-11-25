@@ -5,10 +5,11 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { uiDeps } from './helpers/ui-fakes.mjs';
+import { astryxModule } from './helpers/astryx-fakes.mjs';
 
 function load(file, deps = {}, extra = {}) {
   const exports = {};
-  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => deps[name], Response, Request, URL, JSON, Number, ...extra });
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, { exports, require: name => deps[name] ?? astryxModule(name), Response, Request, URL, JSON, Number, ...extra });
   return exports;
 }
 

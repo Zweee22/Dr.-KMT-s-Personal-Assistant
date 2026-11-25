@@ -502,6 +502,11 @@ export const careNeutralTheme = {
         "minHeight": "var(--size-element-md)",
         "alignItems": "center"
       }
+    },
+    "collapsible-trigger": {
+      "base": {
+        "minHeight": "var(--size-element-md)"
+      }
     }
   },
   __onDark: {
