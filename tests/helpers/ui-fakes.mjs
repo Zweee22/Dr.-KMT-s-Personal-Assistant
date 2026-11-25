@@ -12,4 +12,6 @@ export const uiDeps = {
   '@/app/ui/parent-page': { default: props => props.children },
   '@/app/ui/parent-theme': { default: props => props.children },
   '@/app/companion-logo': { default: 'companion-logo' },
+  // The companion shell is a plain element: tests read its props (title, back, onSelect, onAsk) and walk its children.
+  './companion-shell': { default: 'companion-shell' },
 };

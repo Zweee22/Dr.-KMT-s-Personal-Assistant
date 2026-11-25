@@ -38,6 +38,8 @@ export const careLargeTheme = defineTheme({
     "--size-element-md": "48px",
     "--size-element-lg": "56px",
     "--focus-outline-width": "3px",
+    // Warm cream page (owner decision 2026-11-25, the cream of the original parent design); cards stay white.
+    "--color-background-body": "#F7F1E6",
   },
   components: {
     // Teal, not black, for selected states and quiet (ghost) actions: tabs, nav items, segments, ghost buttons.
@@ -52,6 +54,11 @@ export const careLargeTheme = defineTheme({
     "radio-list-item": { base: row },
     // Disclosure triggers ("Change password", install steps) are full 44px tap targets.
     "collapsible-trigger": { base: { minHeight: "var(--size-element-md)" } },
+    // Companion shell: cream content, warm-grey sidebar (laptop) and app bar (tablet/phone).
+    "app-shell": { base: { backgroundColor: "var(--color-background-body)" } },
+    "layout-content": { base: { backgroundColor: "var(--color-background-body)" } },
+    "app-shell-sidenav": { base: { backgroundColor: "#EFE7DA" } },
+    "app-shell-header": { base: { backgroundColor: "#EFE7DA" } },
   },
   // Neutral's touch rule (phones and tablets) sets a 16px base, which would undo the 18px above on
   // the devices parents actually use. Same condition and ratio as Neutral's rule, with our 18px base.

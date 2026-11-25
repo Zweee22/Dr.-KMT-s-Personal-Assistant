@@ -49,7 +49,7 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 | M5 Parent home tiles, messages, Ask my caregiver, medications, reference, logout, push | done (chat shell moves in M6) | (this commit) |
 | M6a Card games, card viewer, explorer, card preview, reply renderer | done | `ee35bb0`, `64687b2` |
 | M6b Explore lessons (explore, adaptive, visuals, listen, voice input) | done | (this commit) |
-| M6c Chat shell (header, conversation, composer, dock) | to do | |
+| M6c Chat shell (header, conversation, composer, dock) | replaced by the companion layout plan (`docs/Companion_Layout.md`, L1–L5) | |
 | M6d Delete `parent-chat.css`, `theme.css`, `icons.tsx`, `app/ui/states`; Tailwind bridge | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
 

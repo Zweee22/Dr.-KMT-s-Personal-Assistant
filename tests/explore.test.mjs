@@ -288,12 +288,11 @@ test('missing or unknown images preserve written-step fallback without broken-im
   assert.equal(visualFixture('untrusted').render().length, 0);
 });
 
-test('Explore mobile rules retain touch targets, large instructions and non-overlapping secondary chat', () => {
+test('Explore mobile rules retain touch targets and large instructions', () => {
   const css = fs.readFileSync('app/assistant/parent-chat.css', 'utf8');
   assert.ok(css.includes('.explore-instruction { font-size: 1.375rem'));
   assert.ok(css.includes('min-height: 3.5rem'));
-  assert.ok(css.includes('.learning-chat-dock { flex-shrink: 0;'));
-  assert.ok(css.includes('[data-learner-view="explore"] .learning-chat-dock button { background: white;'));
+  // The Ask action now lives in the companion shell and is hidden during Explore (explore-adaptive test).
   assert.ok(css.includes('.explore-visual-frame { box-sizing: border-box; width: 100%'));
   assert.ok(css.includes('object-fit: contain'));
   assert.ok(css.includes('max-width: 24rem; aspect-ratio: 4 / 3'));

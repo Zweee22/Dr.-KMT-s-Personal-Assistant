@@ -193,7 +193,7 @@
     --color-syntax-added-marker: var(--color-syntax-punctuation);
     --color-syntax-removed-marker: var(--color-syntax-punctuation);
     --color-background-surface: light-dark(#ffffff, #262626);
-    --color-background-body: light-dark(#f1f1f1, #1b1b1b);
+    --color-background-body: #F7F1E6;
     --color-background-card: light-dark(#ffffff, #1b1b1b);
     --color-background-popover: light-dark(#ffffff, #1b1b1b);
     --color-background-muted: light-dark(#f1f1f1, #1b1b1b);
@@ -625,6 +625,22 @@
 
   .astryx-collapsible-trigger {
     min-height: var(--size-element-md);
+  }
+
+  .astryx-app-shell {
+    background-color: var(--color-background-body);
+  }
+
+  .astryx-layout-content {
+    background-color: var(--color-background-body);
+  }
+
+  .astryx-app-shell-sidenav {
+    background-color: #EFE7DA;
+  }
+
+  .astryx-app-shell-header {
+    background-color: #EFE7DA;
   }
 
   .astryx-text[data-color="primary"] { color: var(--color-text-primary); }

@@ -52,21 +52,25 @@ function experience({ history = [], draft = '', language } = {}) {
   return { ...h, requests, windowEvents, documentEvents, browserHistory, render };
 }
 
+// The companion shell (a plain element in tests) owns navigation, the back arrow and the Ask button.
+const shellOf = tree => tree.find(node => node.type === 'companion-shell');
+const viewOf = tree => tree.find(node => node.props?.['data-learner-view'] !== undefined).props['data-learner-view'];
+
 test('Learning Home opens for new and returning learners without automatically sending anything', async () => {
   for (const history of [[], [{ id: 'saved', sender: 'user', text: 'Earlier question' }]]) {
     const f = experience({ history }), initial = f.render();
-    assert.equal(initial.find(node => node.type === 'main').props['data-learner-view'], 'home');
+    assert.equal(viewOf(initial), 'home');
     assert.equal(initial.find(node => node.props?.['data-conversation'] !== undefined).props.hidden, true);
     assert.equal(initial.find(node => node.type === 'learner-home').props.name, 'Daw Mya');
     const effects = [...f.effects]; effects.forEach(fn => fn()); await new Promise(resolve => setTimeout(resolve, 0));
     const tree = f.render(); assert.ok(tree.some(node => node.type === 'learner-home'));
     assert.equal(typeof tree.find(node => node.type === 'learner-home').props.onHealth, 'function');
     assert.equal(f.requests.filter(request => request.options?.method === 'POST').length, 0);
-    tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
-    assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'chat');
-    f.windowEvents.pageshow(); assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
-    tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick(); f.documentEvents.visibilitychange();
-    assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+    shellOf(tree).props.onAsk();
+    assert.equal(viewOf(f.render()), 'chat');
+    f.windowEvents.pageshow(); assert.equal(viewOf(f.render()), 'home');
+    shellOf(tree).props.onAsk(); f.documentEvents.visibilitychange();
+    assert.equal(viewOf(f.render()), 'home');
   }
 });
 
@@ -79,11 +83,11 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
   assert.ok(tree.find(node => node.type === 'textarea').props.value.includes('Keep my question\n\nPlease explain clubs 10.'));
   assert.equal(f.requests.length, 0);
   assert.ok(tree.some(node => node.props?.role === 'status' && String(node.props.children).includes('existing draft')));
-  tree.find(node => node.props?.className === 'learning-home-link').props.onClick();
+  shellOf(tree).props.back.onClick(); // the chat's back arrow returns to the game
   assert.equal(f.states[0], 'Keep my question\n\nPlease explain clubs 10.');
-  assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'cards');
+  assert.equal(viewOf(f.render()), 'cards');
   assert.equal(typeof f.render().find(node => node.type === 'learning-explorer').props.onPrepareQuestion, 'function');
-  tree = f.render(); tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  tree = f.render(); shellOf(tree).props.onAsk();
   tree = f.render(); tree.find(node => node.type === 'textarea').props.onChange({ target: { value: 'Can we talk about cooking instead?\nI have a question.' } });
   tree = f.render(); assert.equal(tree.find(node => node.type === 'textarea').props.onKeyDown, undefined);
   tree.find(node => node.type === 'button' && node.props.children === 'Send').props.onClick();
@@ -93,23 +97,24 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
   assert.equal(f.requests[0].options.body.has('profileId'), false);
 });
 
-test('revised Home has four distinct destinations and a separate floating Ask action', () => {
+test('Home has four described destinations and a separate Ask action', () => {
   const Home = load('app/assistant/learner-home.tsx', uiDeps).default;
   const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels }));
   for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));
-  for (const text of ['Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(!html.includes(text));
+  // Each tile has a one-line description (owner-approved layout, docs/Companion_Layout.md).
+  for (const text of ['Step-by-step help with apps and your phone.', 'Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(html.includes(text));
   assert.ok(!html.includes('Continue Learning'));
   const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
   let tree = f.render();
   assert.equal(tree.find(node => node.props?.['data-composer'] !== undefined).props.hidden, true);
-  assert.ok(tree.some(node => node.props?.['data-floating-chat'] !== undefined));
+  assert.equal(shellOf(tree).props.showAsk, true);
   tree.find(node => node.type === 'learner-home').props.onHealth();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'health');
-  assert.ok(tree.some(node => node.props?.['data-floating-chat'] !== undefined));
-  tree.find(node => node.props?.className === 'learning-home-link').props.onClick();
+  assert.equal(shellOf(tree).props.showAsk, true); assert.equal(shellOf(tree).props.back, undefined);
+  shellOf(tree).props.onSelect('home');
   tree = f.render(); tree.find(node => node.type === 'learner-home').props.onHousehold();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'home');
-  tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  shellOf(tree).props.onAsk();
   tree = f.render(); assert.equal(tree.find(node => node.props?.['data-conversation'] !== undefined).props.hidden, false);
   assert.equal(f.states[1][0].text, 'Earlier conversation');
   assert.equal(f.requests.length, 0);
@@ -160,7 +165,7 @@ test('core labels follow the existing language preference with a safe English fa
   assert.equal(copy.getLearnerCopy('my-MM').labels.send, 'ပို့မယ်');
   assert.equal(copy.getLearnerCopy('English').labels.send, 'Send');
   assert.equal(copy.getLearnerCopy(null).lang, 'en');
-  assert.equal(experience({ language: 'Burmese' }).render().find(node => node.type === 'main').props.lang, 'my');
+  assert.equal(experience({ language: 'Burmese' }).render().find(node => node.props?.['data-learner-view'] !== undefined).props.lang, 'my');
 });
 
 test('learner card enlargement opens a lightbox that closes (Escape, outside tap) without leaving the conversation', () => {
@@ -178,29 +183,41 @@ test('learner card enlargement opens a lightbox that closes (Escape, outside tap
 test('Floating Ask a Question opens the existing conversation and returns to the mounted guide', () => {
   const f = experience({ draft: 'Keep this draft', history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
   let tree = f.render(); tree.find(node => node.type === 'learner-home').props.onExplore();
-  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  tree = f.render(); assert.equal(viewOf(tree), 'explore');
   const view = tree.find(node => node.type === 'explore'); assert.equal(view.props.active, true);
-  tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
-  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'chat');
+  shellOf(tree).props.onAsk();
+  tree = f.render(); assert.equal(viewOf(tree), 'chat');
   assert.equal(tree.find(node => node.type === 'textarea').props.value, 'Keep this draft');
   assert.equal(f.requests.length, 0); assert.equal(f.states[1][0].id, 'saved');
-  tree.find(node => node.props.className === 'learning-home-link').props.onClick();
+  shellOf(tree).props.back.onClick();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'explore').props.active, true);
-  assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  assert.equal(viewOf(tree), 'explore');
 });
 
-test('Home header owns the greeting and logout icon; Explore has no duplicate text Home control', () => {
+test('the shell owns the greeting and confirmed logout; Explore is a main screen without a back arrow', () => {
   const f = experience(); let tree = f.render(); [...f.effects].forEach(effect => effect());
-  const header = tree.find(node => node.type === 'header'); const contents = nodes(header);
-  assert.ok(contents.some(node => node.props.className === 'learner-header-greeting'));
-  assert.ok(!contents.some(node => node.type === 'logo'));
-  assert.equal(contents.find(node => node.type === 'options').props.iconOnly, true);
+  const shell = shellOf(tree);
+  assert.equal(shell.props.title, 'Hello, Daw Mya!'); assert.equal(shell.props.hasWideHeader, true);
+  assert.equal(shell.props.logout.type, 'options'); assert.equal(shell.props.logout.props.asNavItem, true);
+  assert.ok(!tree.some(node => node.type === 'logo'));
+  assert.equal(JSON.stringify(shell.props.items.map(item => item.id)), JSON.stringify(['home', 'explore', 'cards', 'health', 'household']));
   tree.find(node => node.type === 'learner-home').props.onExplore();
-  tree = f.render(); assert.ok(!nodes(tree.find(node => node.type === 'header')).some(node => node.props.className === 'learning-home-link'));
+  tree = f.render(); assert.equal(shellOf(tree).props.back, undefined); assert.equal(shellOf(tree).props.title, 'Explore');
   const explorer = tree.find(node => node.type === 'explore'); assert.equal(typeof explorer.props.onHome, 'function');
-  explorer.props.onHome(); assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+  explorer.props.onHome(); assert.equal(viewOf(f.render()), 'home');
   f.windowEvents.popstate({ state: { careCompanionView: 'explore' } });
-  assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  assert.equal(viewOf(f.render()), 'explore');
+});
+
+test('sidebar and drawer navigation reach every screen; choosing the current screen keeps it (no restart)', () => {
+  const f = experience(); let tree = f.render();
+  for (const [id, view] of [['explore', 'explore'], ['cards', 'cards'], ['health', 'health'], ['household', 'household'], ['home', 'home']]) {
+    shellOf(tree).props.onSelect(id); tree = f.render(); assert.equal(viewOf(tree), view); assert.equal(shellOf(tree).props.current, view);
+  }
+  shellOf(tree).props.onSelect('explore'); tree = f.render(); const key = tree.find(node => node.type === 'explore').key;
+  shellOf(tree).props.onSelect('explore'); tree = f.render(); assert.equal(tree.find(node => node.type === 'explore').key, key);
+  shellOf(tree).props.onAsk(); tree = f.render(); assert.equal(shellOf(tree).props.showAsk, false); assert.equal(shellOf(tree).props.back.label, exploreCopy.getExploreCopy().backGuide);
+  shellOf(tree).props.back.onClick(); tree = f.render(); assert.equal(viewOf(tree), 'explore'); assert.equal(tree.find(node => node.type === 'explore').key, key);
 });
 
 test('reloaded Explore history entry is normalized so Home does not bounce back into Explore', () => {
@@ -210,17 +227,17 @@ test('reloaded Explore history entry is normalized so Home does not bounce back 
   f.render().find(node => node.type === 'learner-home').props.onExplore();
   assert.equal(f.browserHistory.state.careCompanionView, 'explore');
   f.render().find(node => node.type === 'explore').props.onHome();
-  assert.equal(f.render().find(node => node.type === 'main').props['data-learner-view'], 'home');
+  assert.equal(viewOf(f.render()), 'home');
 });
 
-test('all learner destinations omit branded headers and subpage Options; Home keeps confirmed logout', () => {
+test('every learner destination keeps one confirmed logout in the shell, no branded header, and the Ask action', () => {
  for (const language of ['English','Burmese']) {
   for (const destination of ['onExplore','onGames','onHealth','onHousehold']) {
    const f = experience({ language }); let tree=f.render();
-   assert.equal(tree.filter(n=>n.type==='options').length,1);
    tree.find(n=>n.type==='learner-home').props[destination](); tree=f.render();
    assert.ok(!tree.some(n=>n.type==='logo')); assert.ok(!tree.some(n=>n.type==='options'));
-   assert.ok(tree.some(n=>n.props['data-floating-chat']!==undefined));
+   assert.equal(shellOf(tree).props.logout.props.asNavItem, true);
+   assert.equal(shellOf(tree).props.showAsk, destination !== 'onExplore'); // Explore keeps its lesson on screen without the Ask bar
   }
  }
 });
@@ -228,8 +245,8 @@ test('all learner destinations omit branded headers and subpage Options; Home ke
 test('Home to Explore starts a fresh task, while chat return preserves the guide instance', () => {
  const f=experience(); let tree=f.render();tree.find(n=>n.type==='learner-home').props.onExplore();
  tree=f.render();const first=tree.find(n=>n.type==='explore').key;
- tree.find(n=>n.type==='button'&&n.props.children?.includes?.('Ask a Question')).props.onClick();
- tree=f.render();tree.find(n=>n.props.className==='learning-home-link').props.onClick();
+ shellOf(tree).props.onAsk();
+ tree=f.render();shellOf(tree).props.back.onClick();
  tree=f.render();assert.equal(tree.find(n=>n.type==='explore').key,first);
  tree.find(n=>n.type==='explore').props.onHome();tree=f.render();
  tree.find(n=>n.type==='learner-home').props.onExplore();tree=f.render();
@@ -242,14 +259,14 @@ test('Explore and guide chatbot handoff survive tab visibility and pageshow with
   let tree = f.render(); [...f.effects].forEach(effect => effect());
   const key = tree.find(node => node.type === 'explore').key;
   f.documentEvents.visibilitychange(); f.windowEvents.pageshow();
-  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  tree = f.render(); assert.equal(viewOf(tree), 'explore');
   assert.equal(tree.find(node => node.type === 'explore').key, key);
-  tree.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+  shellOf(tree).props.onAsk();
   tree = f.render(); [...f.effects].forEach(effect => effect());
   f.documentEvents.visibilitychange(); f.windowEvents.pageshow();
-  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'chat');
-  tree.find(node => node.props.className === 'learning-home-link').props.onClick();
-  tree = f.render(); assert.equal(tree.find(node => node.type === 'main').props['data-learner-view'], 'explore');
+  tree = f.render(); assert.equal(viewOf(tree), 'chat');
+  shellOf(tree).props.back.onClick();
+  tree = f.render(); assert.equal(viewOf(tree), 'explore');
   assert.equal(tree.find(node => node.type === 'explore').key, key);
   assert.equal(f.requests.filter(request => request.url === '/api/companion/explore').length, 0);
 });

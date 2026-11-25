@@ -92,12 +92,19 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
     return <Banner status="info" collapsible={false} title={unread === 1 ? t.banner : `${unread} ${t.bannerMany}`} icon={<Icon icon={Mail} />} endContent={<Button variant="primary" label={t.open} onClick={onOpen} />} data-caregiver-messages-banner />;
   }
   return (
-    <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} data-caregiver-messages-tile>
-      <HStack gap={4} vAlign="center">
-        <Icon icon={Mail} size="lg" color="accent" />
-        <Text type="large" weight="bold">{t.tile}</Text>
-        {unread > 0 && <Badge label={unread} variant="error" />}
-        <Icon icon="chevronRight" color="secondary" />
+    <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} height="100%" data-caregiver-messages-tile>
+      <HStack gap={4} vAlign="center" hAlign="between" height="100%">
+        <HStack gap={4} vAlign="center">
+          <Icon icon={Mail} size="lg" color="accent" />
+          <VStack gap={1}>
+            <Text type="large" weight="bold">{t.tile}</Text>
+            <Text color="secondary">{t.tileDetail}</Text>
+          </VStack>
+        </HStack>
+        <HStack gap={2} vAlign="center">
+          {unread > 0 && <Badge label={unread} variant="error" />}
+          <Icon icon="chevronRight" color="secondary" />
+        </HStack>
       </HStack>
     </ClickableCard>
   );

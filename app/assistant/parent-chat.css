@@ -1,27 +1,18 @@
 /* Parent-only styles; caregiver layouts retain their existing presentation. */
+/* Inside the companion shell (app/assistant/companion-shell.tsx): fill the shell's content area; the shell owns
+   the page frame, background and safe areas. */
 [data-parent-chat="true"] {
-  position: fixed;
-  top: var(--chat-top, 0px);
-  inset-inline: 0;
-  height: var(--chat-height, 100dvh);
+  position: relative;
+  height: 100%;
   min-height: 0;
   overflow: hidden;
   padding: 0;
-  background: var(--cc-bg);
   color: var(--cc-ink);
   color-scheme: light;
 }
 /* Admin lesson preview: the same screen inside a phone/tablet-sized frame instead of filling the window.
    Legacy rule, removed with this file when Explore moves to Astryx (M6). */
 [data-parent-chat="true"][data-preview-frame] { position: relative; inset-inline: auto; width: 100%; height: 46rem; }
-[data-parent-chat="true"] > header {
-  position: relative;
-  flex-shrink: 0;
-  margin: 0;
-  padding: max(0.75rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.75rem max(1rem, env(safe-area-inset-left));
-  background: var(--cc-surface);
-  border-color: var(--cc-line);
-}
 [data-parent-chat="true"] [data-conversation] {
   flex: 1;
   min-height: 0;
@@ -118,13 +109,11 @@
 /* Learning Home is the default. These overrides apply only to the learner. */
 [data-parent-chat="true"] [hidden] { display: none !important; }
 [data-parent-chat="true"] { font-size: 1.125rem; line-height: 1.55; font-family: var(--cc-font); }
-[data-parent-chat="true"] > .learning-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; padding-block: max(0.75rem, env(safe-area-inset-top)) 0.75rem; }
 [data-parent-chat="true"] .learning-brand { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
 [data-parent-chat="true"] .learning-brand h1 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
 [data-parent-chat="true"] .learning-brand p { font-size: 0.9375rem; color: var(--cc-muted); }
 [data-parent-chat="true"] .learning-options-label { font-size: 0.875rem; margin-left: 0.25rem; }
 [data-parent-chat="true"] summary:has(.learning-options-label) { font-size: 1.5rem; padding-inline: 0.5rem; }
-[data-parent-chat="true"] .learning-home-link { grid-column: 1 / -1; justify-self: start; min-height: 3rem; padding: 0.4rem 0.75rem; border: 1px solid var(--cc-line); border-radius: 0.75rem; color: var(--cc-primary); font-weight: 600; }
 [data-parent-chat="true"] .learning-surface { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 1.25rem 1rem 2rem; scroll-padding-top: 1rem; }
 [data-parent-chat="true"] :is(.learning-home, .learning-explorer) { width: 100%; max-width: 40rem; margin-inline: auto; }
 [data-parent-chat="true"] :is(.learning-home, .learning-explorer) h2 { font-size: 1.75rem; line-height: 1.3; font-weight: 700; margin-bottom: 1rem; letter-spacing: -0.025em; }
@@ -198,10 +187,8 @@
 /* Allow enlarged text to reflow instead of trapping Home in a tiny scroll slot. */
 [data-parent-chat="true"][data-learner-view="home"] { overflow-y: auto; }
 [data-parent-chat="true"][data-learner-view="home"] .learning-surface { flex: 1 0 auto; overflow: visible; }
-[data-parent-chat="true"] > .learning-header { display: flex; flex-wrap: wrap; }
 [data-parent-chat="true"] .learning-brand { flex: 1 1 12rem; }
 [data-parent-chat="true"] .learning-brand > div { min-width: 0; overflow-wrap: anywhere; }
-[data-parent-chat="true"] .learning-home-link { flex-basis: 100%; text-align: left; }
 [data-parent-chat="true"] .learning-options-label { margin-left: 0; }
 [data-parent-chat="true"] [data-composer] { flex-shrink: 0; max-height: 45%; overflow-y: auto; }
 [data-parent-chat="true"][data-learner-view="home"] [data-composer] { max-height: none; }
@@ -210,9 +197,6 @@
 /* Revised Home: the chat action has its own safe-area space, never overlays data. */
 [data-parent-chat="true"][data-learner-view="home"] { overflow: hidden; }
 [data-parent-chat="true"][data-learner-view="home"] .learning-surface { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-[data-parent-chat="true"] .learning-chat-dock { flex-shrink: 0; display: flex; justify-content: flex-end; padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
-[data-parent-chat="true"] .learning-chat-dock button { display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 3.5rem; max-width: 100%; padding: 0.875rem 1.25rem; border: 1px solid var(--cc-primary-strong); border-radius: 2rem; background: var(--cc-primary); color: var(--cc-surface); font-size: 1.125rem; line-height: 1.5; font-weight: 700; box-shadow: 0 4px 12px rgb(17 94 89 / 18%); }
-[data-parent-chat="true"] .learning-chat-dock button > span { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border: 1px solid currentColor; border-radius: 50%; }
 [data-parent-chat="true"] .learning-reference { max-width: 40rem; margin-inline: auto; }
 [data-parent-chat="true"] .learning-reference > h2 { font-size: 1.75rem; font-weight: 700; line-height: 1.3; margin-bottom: 1rem; }
 [data-parent-chat="true"] .learning-reference-group { margin-top: 1rem; padding: 1.25rem; border: 1px solid var(--cc-line); border-radius: 1.25rem; background: var(--cc-surface); }
@@ -295,8 +279,6 @@
 @media (prefers-reduced-motion: reduce) { [data-parent-chat="true"] .explore-guide * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
 /* Explore 1.1: scoped refinements; the existing reserved dock never overlays steps. */
-[data-parent-chat="true"][data-learner-view="explore"] .learning-chat-dock { padding-top: .4rem; }
-[data-parent-chat="true"][data-learner-view="explore"] .learning-chat-dock button { background: white; color: var(--cc-primary); box-shadow: none; }
 [data-parent-chat="true"] .explore-guide form > label { margin-top: .5rem; }
 [data-parent-chat="true"] .explore-guide form > .explore-note { margin-block: .5rem; }
 [data-parent-chat="true"] .explore-guide form > details { margin-block: .5rem; }
@@ -306,11 +288,9 @@
 [data-parent-chat="true"] .explore-safety { border-left: 4px solid var(--cc-warn); padding: .75rem; background: var(--cc-warn-soft); font-size: 1.25rem; line-height: 1.7; }
 [data-parent-chat="true"] .explore-about { border-top: 1px solid var(--cc-line); padding-top: .5rem; }
 /* Focused learner simplification: generic gestures are compact; real screens stay readable. */
-[data-parent-chat="true"] .learner-header-greeting { flex: 1; min-width: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.6; overflow-wrap: anywhere; }
 [data-parent-chat="true"] .learner-icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 3.5rem; min-height: 3.5rem; padding: .75rem; border: 1px solid var(--cc-field); border-radius: .8rem; color: var(--cc-ink); background: white; flex-shrink: 0; }
 [data-parent-chat="true"] .learner-icon-button:focus-visible { outline: 3px solid var(--cc-primary); outline-offset: 3px; }
 [data-parent-chat="true"] .explore-home { margin-bottom: .75rem; }
-[data-parent-chat="true"] .learning-header dialog button { min-height: 3.5rem; }
 [data-parent-chat="true"] .explore-listen button { display: inline-flex; align-items: center; gap: .65rem; min-height: 3.5rem; margin-block: .5rem; }
 
 /* Saved Guides remains part of the existing Explore flow. */
@@ -376,7 +356,6 @@
 }
 
 /* Explore keeps contextual help; General Chat remains available on Home. */
-[data-parent-chat="true"][data-learner-view="explore"] .learning-chat-dock { display: none; }
 [data-parent-chat="true"] .adaptive-listen .explore-listen-icon { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem; padding: .5rem; justify-content: center; }
 
 [data-parent-chat="true"] .adaptive-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -432,13 +411,8 @@
 [data-parent-chat="true"] { background: var(--cc-bg); color: var(--cc-ink); }
 
 /* Header: cream, calm, with a soft divider instead of a hard white bar */
-[data-parent-chat="true"] > header,
-[data-parent-chat="true"] > .learning-header { background: var(--cc-bg); border-bottom: 1px solid var(--cc-line); }
-[data-parent-chat="true"] .learner-header-greeting { font-size: 1.75rem; letter-spacing: -.01em; color: var(--cc-ink); }
 [data-parent-chat="true"] .learner-icon-button { border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius); background: var(--cc-surface); color: var(--cc-primary); box-shadow: var(--cc-shadow-sm); transition: transform var(--cc-dur-press) var(--cc-ease-out), background-color var(--cc-dur-fast); }
 [data-parent-chat="true"] .learner-icon-button:active { transform: scale(.96); }
-[data-parent-chat="true"] .learning-home-link { display: inline-flex; align-items: center; gap: .5rem; border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius); background: var(--cc-surface); color: var(--cc-primary); font-size: 1.125rem; font-weight: 700; padding-inline: 1rem; box-shadow: var(--cc-shadow-sm); transition: transform var(--cc-dur-press) var(--cc-ease-out); }
-[data-parent-chat="true"] .learning-home-link:active { transform: scale(.97); }
 
 /* Home: a welcoming title and four big, clearly different tiles */
 [data-parent-chat="true"] .learning-home h2 { font-size: 1.875rem; color: var(--cc-ink); text-wrap: balance; }
@@ -472,11 +446,6 @@
 [data-parent-chat="true"] .caregiver-banner strong { display: inline-flex; align-items: center; gap: .25rem; color: var(--cc-primary); }
 
 /* "Ask" action: a friendly pill that sits on its own reserved strip */
-[data-parent-chat="true"] .learning-chat-dock { background: var(--cc-bg); border-top: 1px solid var(--cc-line); }
-[data-parent-chat="true"] .learning-chat-dock button { border-radius: 999px; background: var(--cc-primary); border-color: var(--cc-primary); color: var(--cc-on-primary); font-size: 1.1875rem; font-weight: 700; box-shadow: var(--cc-shadow); transition: transform var(--cc-dur-press) var(--cc-ease-out), background-color var(--cc-dur-fast); }
-[data-parent-chat="true"] .learning-chat-dock button:hover { background: var(--cc-primary-strong); }
-[data-parent-chat="true"] .learning-chat-dock button:active { transform: scale(.97); }
-[data-parent-chat="true"] .learning-chat-dock button > span { width: 2rem; height: 2rem; border: 0; background: rgb(255 255 255 / 16%); }
 
 /* Screens arrive from the side they logically come from: deeper from the right, Home from the left. */
 [data-parent-chat="true"]:not([data-learner-view="home"]) .learning-surface:not([hidden]) { animation: cc-enter-forward var(--cc-dur-base) var(--cc-ease-out) both; }
@@ -555,7 +524,6 @@
 [data-parent-chat="true"] .push-toggle button { border-radius: var(--cc-radius); border: 1.5px solid var(--cc-field); background: var(--cc-surface); color: var(--cc-primary); }
 [data-parent-chat="true"] [role="alert"]:not(.cc-alert):not(.ui-state):not(.ui-field-error) { color: var(--cc-danger); }
 /* Large text: controls keep their shape and nothing is pushed off-screen. */
-[data-parent-chat="true"] > .learning-header { align-items: flex-start; }
 [data-parent-chat="true"] .learner-icon-button { align-self: flex-start; }
 [data-parent-chat="true"] .caregiver-banner { flex-wrap: wrap; }
 [data-parent-chat="true"] .caregiver-banner > span:nth-child(2) { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }

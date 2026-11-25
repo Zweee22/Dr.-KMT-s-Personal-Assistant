@@ -42,3 +42,23 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 | L3 | Chat in the shell (was M6c): conversation column, composer pinned at the bottom, photo and voice | Send, history scroll, photo and voice work in both views |
 | L4 | Delete legacy files (was M6d): `parent-chat.css`, `theme.css`, `icons.tsx`, `app/ui/states` | No legacy CSS imported; `astryx doctor` and the is-my-code-good review pass |
 | L5 | Acceptance (was M7) | Acceptance record in `docs/acceptance/` |
+
+## 5. Status
+
+| # | Status | Commit |
+|---|---|---|
+| L1 | done | (this commit) |
+| L2–L5 | to do | |
+
+### L1 notes
+
+- **New:** `app/assistant/companion-shell.tsx` (`AppShell` + `SideNav` / `MobileNav` drawer + `TopNav` app bar + pinned Ask). `assistant-client.tsx` wraps the parent screens in it; the caregiver mode keeps its own page frame.
+- **Navigation:** sidebar and drawer reach Learning Home, Explore, Games, My Health, My Home and Messages (each only when its feature switch is on). Choosing the screen you are already on does nothing, so an open lesson is never restarted. The chat is an inner screen: its back arrow returns to the lesson, game or Home it came from (the old "← …" button logic, unchanged).
+- **Ask a Question:** sidebar button (laptop) or pinned bottom button (tablet/phone). Hidden in the chat and, as before, during Explore lessons.
+- **Removed:** the old parent header (greeting + log-out icon), the "← Learning Home" header button and the floating Ask dock, with their CSS. Log out is now the last sidebar/drawer row (`CompanionLogout asNavItem`, same confirmation dialog).
+- **Home tiles:** one-line description under each label, chevron (and count) at the right edge, up to 3 per row. My Home uses a sofa icon so it is not confused with Home.
+- **Theme (`care-large`):** cream page (`--color-background-body`), warm-grey sidebar and app bar.
+- **Copy:** new keys `appName`, `menu`, `messages`, `messagesNav`. The English `exploreDetail` now describes Explore ("Step-by-step help with apps and your phone."); its Burmese text still describes the old card browser and needs review when Burmese returns. Burmese `menu` falls back to English.
+- **Legacy CSS:** `parent-chat.css` no longer pins the parent app to the full screen; it fills the shell's content area (the file goes in L4).
+- **Known until L2:** inner screens (Explore, Games) still have their own old back controls; on tablets and phones a screen title appears both in the app bar and on the page; grey "Medications" / "Use the card browser" buttons.
+- **Checked in the browser** (local preview, faked API data) at 1280, 820 and 390px: home, drawer, games, health, messages, explore, chat and back from chat. axe 0, no sideways scroll; the only sub-44px elements are the hidden skip link and the invisible full-card buttons of clickable cards.

@@ -251,8 +251,10 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
     const nodes = elements(tree);
     assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
-    assert.equal(nodes.some(n => n.type === 'logout-control'), mode === 'end-user');
-    assert.equal(nodes.find(n => n.type === 'main').props['data-parent-chat'], mode === 'end-user' ? 'true' : undefined);
+    // Parents: the companion shell holds the logout control; caregivers keep their own page frame.
+    assert.equal(nodes.find(n => n.type === 'companion-shell')?.props.logout.type, mode === 'end-user' ? 'logout-control' : undefined);
+    assert.equal(nodes.some(n => n.props?.['data-parent-chat'] === 'true'), mode === 'end-user');
+    assert.equal(nodes.some(n => n.type === 'main'), mode === 'caregiver');
     if (mode === 'caregiver') assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
     else assert.equal(nodes.find(n => n.type === 'textarea').props.id, 'learner-question');
     assert.equal(nodes.some(n => n.type === 'voice-control'), mode === 'end-user');
@@ -346,9 +348,9 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       const nodes = elements(tree); nodes.find(n => n.props?.['data-conversation'] !== undefined).props.ref.current = viewport; pending.forEach(fn => fn()); return nodes;
     };
     render(); await new Promise(resolve => setTimeout(resolve, 0));
-    const home = render(); home.find(node => node.type === 'button' && node.props.children?.includes?.('Ask a Question')).props.onClick();
+    const home = render(); home.find(node => node.type === 'companion-shell').props.onAsk();
     const nodes = render(); assert.equal(viewport.scrollTop, 900); assert.equal(scrolls, 0);
-    assert.ok(nodes.find(n => n.type === 'header').props.className.includes('learning-header'));
+    assert.equal(typeof nodes.find(n => n.type === 'companion-shell').props.back.onClick, 'function'); // the chat has a back arrow
     if (!empty) {
       const photo = nodes.find(n => n.type === 'img' && n.props.onLoad);
       viewport.scrollTop = 20; photo.props.onLoad(); assert.equal(viewport.scrollTop, 20);
@@ -449,7 +451,7 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
   function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;pending.forEach(fn=>fn());return tree;}
   let tree=render();assert.equal(tree.find(n=>n.props?.['data-conversation']!==undefined).props['data-history-ready'],'false');
-  await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node=>node.type==='button'&&node.props.children?.includes?.('Ask a Question')).props.onClick();tree=render();assert.equal(viewport.scrollTop,400);
+  await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node => node.type === 'companion-shell').props.onAsk();tree=render();assert.equal(viewport.scrollTop,400);
   viewport.scrollTop=30;
   const button=tree.find(n=>n.type==='button'&&n.props.children==='View earlier messages');button.props.onClick();button.props.onClick();
   await new Promise(resolve=>setTimeout(resolve,0));viewport.scrollHeight=650;render();

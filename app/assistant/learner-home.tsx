@@ -1,4 +1,4 @@
-import { Compass, Heart, House, Layers, type LucideIcon } from "lucide-react";
+import { Compass, Heart, Layers, Sofa, type LucideIcon } from "lucide-react";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -8,13 +8,18 @@ import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { LearnerLabels } from "@/lib/learner-copy";
 
-/** One large, thumb-sized tile of the parent home screen: a clear icon, one label, and a chevron. */
-function Tile({ icon, label, onClick }: { icon: LucideIcon; label: string; onClick: () => void }) {
+/** One large, thumb-sized tile of the parent home screen: icon, bold label, one-line description, chevron at the end. */
+function Tile({ icon, label, description, onClick }: { icon: LucideIcon; label: string; description: string; onClick: () => void }) {
   return (
-    <ClickableCard label={label} onClick={onClick} padding={5}>
-      <HStack gap={4} vAlign="center">
-        <Icon icon={icon} size="lg" color="accent" />
-        <Text type="large" weight="bold">{label}</Text>
+    <ClickableCard label={label} onClick={onClick} padding={5} height="100%">
+      <HStack gap={4} vAlign="center" hAlign="between" height="100%">
+        <HStack gap={4} vAlign="center">
+          <Icon icon={icon} size="lg" color="accent" />
+          <VStack gap={1}>
+            <Text type="large" weight="bold">{label}</Text>
+            <Text color="secondary">{description}</Text>
+          </VStack>
+        </HStack>
         <Icon icon="chevronRight" color="secondary" />
       </HStack>
     </ClickableCard>
@@ -29,11 +34,11 @@ export default function LearnerHome({ labels, onExplore, onGames, onHealth, onHo
     <VStack gap={5} data-learning-home aria-labelledby="learning-home-title" as="section">
       {messagesBanner}
       <Heading level={2} id="learning-home-title" tabIndex={-1}>{labels.introduction}</Heading>
-      <Grid columns={{ minWidth: 280 }} gap={4}>
-        {showExplore && <Tile icon={Compass} label={labels.explore} onClick={onExplore} />}
-        {showGames && <Tile icon={Layers} label={labels.games} onClick={onGames} />}
-        <Tile icon={Heart} label={labels.healthInformation} onClick={onHealth} />
-        <Tile icon={House} label={labels.homeInformation} onClick={onHousehold} />
+      <Grid columns={{ minWidth: 300, max: 3 }} gap={4}>
+        {showExplore && <Tile icon={Compass} label={labels.explore} description={labels.exploreDetail} onClick={onExplore} />}
+        {showGames && <Tile icon={Layers} label={labels.games} description={labels.exploreGamesDetail} onClick={onGames} />}
+        <Tile icon={Heart} label={labels.healthInformation} description={labels.healthInformationDetail} onClick={onHealth} />
+        <Tile icon={Sofa} label={labels.homeInformation} description={labels.homeInformationDetail} onClick={onHousehold} />
         {messagesTile}
       </Grid>
     </VStack>

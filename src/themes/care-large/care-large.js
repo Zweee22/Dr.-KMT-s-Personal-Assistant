@@ -115,7 +115,7 @@ export const careLargeTheme = {
     "--color-syntax-added-marker": "var(--color-syntax-punctuation)",
     "--color-syntax-removed-marker": "var(--color-syntax-punctuation)",
     "--color-background-surface": "light-dark(#ffffff, #262626)",
-    "--color-background-body": "light-dark(#f1f1f1, #1b1b1b)",
+    "--color-background-body": "#F7F1E6",
     "--color-background-card": "light-dark(#ffffff, #1b1b1b)",
     "--color-background-popover": "light-dark(#ffffff, #1b1b1b)",
     "--color-background-muted": "light-dark(#f1f1f1, #1b1b1b)",
@@ -522,6 +522,26 @@ export const careLargeTheme = {
     "collapsible-trigger": {
       "base": {
         "minHeight": "var(--size-element-md)"
+      }
+    },
+    "app-shell": {
+      "base": {
+        "backgroundColor": "var(--color-background-body)"
+      }
+    },
+    "layout-content": {
+      "base": {
+        "backgroundColor": "var(--color-background-body)"
+      }
+    },
+    "app-shell-sidenav": {
+      "base": {
+        "backgroundColor": "#EFE7DA"
+      }
+    },
+    "app-shell-header": {
+      "base": {
+        "backgroundColor": "#EFE7DA"
       }
     }
   },
