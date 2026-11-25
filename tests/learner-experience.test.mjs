@@ -7,7 +7,7 @@ import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { uiDeps } from './helpers/ui-fakes.mjs';
-import { astryxModule, nodes as walkNodes, textOf } from './helpers/astryx-fakes.mjs';
+import { astryxModule, nodes as walkNodes } from './helpers/astryx-fakes.mjs';
 
 function load(file, dependencies = {}, globals = {}) {
   const exports = {};
