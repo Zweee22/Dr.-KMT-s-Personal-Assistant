@@ -1,6 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { ArrowLeft } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
 import PushToggle from "@/app/push-toggle";
 
 const CAREGIVER_PUSH_TEXT = {
@@ -37,12 +51,7 @@ export function HelpRequestsBadge({ onOpen }: { onOpen: (profileId: string) => v
   }, []);
   if (!state.unread) return null;
   const first = Object.keys(state.byProfile)[0];
-  return (
-    <button type="button" data-help-badge onClick={() => first && onOpen(first)}
-      className="rounded-lg border border-amber-400 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-950">
-      Help requests ({state.unread})
-    </button>
-  );
+  return <Button label="Help requests" endContent={<Badge label={state.unread} variant="error" />} onClick={() => first && onOpen(first)} />;
 }
 
 export default function HelpRequestsSection({ profileId, personName }: { profileId: string; personName: string }) {
@@ -127,74 +136,75 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
   }
 
   if (threads === null) {
-    return <section className="mt-5 rounded-xl border p-5">{error ? <p role="alert" className="text-red-700">{error}</p> : <p role="status">Loading help requests…</p>}</section>;
+    return error ? <Banner role="alert" status="error" title={error} collapsible={false} /> : <Text role="status" color="secondary">Loading help requests…</Text>;
   }
 
   if (thread) {
     const c = thread.context;
     return (
-      <section className="mt-5 rounded-xl border p-5" aria-labelledby="help-thread-title">
-        <button type="button" className="text-sm underline" onClick={() => setOpenId(null)}>← All help requests</button>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 id="help-thread-title" className="text-lg font-semibold">{c.lessonTitle}</h3>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${thread.status === "open" ? "bg-amber-100 text-amber-900" : "bg-green-100 text-green-900"}`}>
-            {thread.status === "open" ? "Open" : "Resolved"}
-          </span>
-        </div>
-        <div className="mt-3 rounded-lg bg-gray-50 p-4 text-sm" data-help-context>
-          <p className="font-semibold">Where {personName} was</p>
-          <p className="mt-1">Step {c.step} of {c.stepCount}: {c.question}</p>
-          {c.answer && <p className="mt-1">They answered: <strong>{c.answer === "yes" ? "Yes" : "No"}</strong></p>}
-          {c.shownInstruction && <p className="mt-1 text-gray-700">Instruction shown: “{c.shownInstruction}”</p>}
-          {c.device !== "unknown" && <p className="mt-1 text-gray-700">Device: {c.device === "iphone" ? "iPhone" : "Android"}</p>}
-        </div>
-        <ol className="mt-4 flex flex-col gap-3" aria-label="Conversation">
-          {thread.messages.map(message => (
-            <li key={message.id} className={`max-w-[85%] rounded-xl p-3 ${message.from === "parent" ? "self-start bg-gray-100" : "self-end bg-emerald-50"}`}>
-              <p className="text-xs font-semibold text-gray-600">{message.from === "parent" ? personName : "You"} · {when(message.createdAt)}</p>
-              <p className="mt-1 whitespace-pre-wrap">{message.body}</p>
-            </li>
-          ))}
-        </ol>
-        <form className="mt-4 flex flex-col gap-2" onSubmit={event => { event.preventDefault(); void reply(); }}>
-          <label htmlFor="help-reply" className="text-sm font-medium">Your reply</label>
-          <textarea id="help-reply" rows={3} maxLength={1000} value={text} disabled={busy} onChange={event => setText(event.target.value)}
-            className="rounded-lg border p-3" placeholder="Short, simple steps work best." />
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={busy || !text.trim()} className="rounded-lg bg-black px-4 py-2 text-white disabled:opacity-60">{busy ? "Sending…" : "Send reply"}</button>
-            {thread.status === "open"
-              ? <button type="button" disabled={busy} onClick={() => void setStatus("resolved")} className="rounded-lg border px-4 py-2">Mark resolved</button>
-              : <button type="button" disabled={busy} onClick={() => void setStatus("open")} className="rounded-lg border px-4 py-2">Reopen</button>}
-          </div>
-        </form>
-      </section>
+      <Card padding={6}>
+        <VStack gap={5}>
+          <HStack><Button variant="ghost" label="All help requests" icon={<Icon icon={ArrowLeft} />} onClick={() => setOpenId(null)} /></HStack>
+          <HStack gap={2} vAlign="center" wrap="wrap" justify="between">
+            <Heading level={3} accessibilityLevel={2}>{c.lessonTitle}</Heading>
+            <Token label={thread.status === "open" ? "Open" : "Resolved"} color={thread.status === "open" ? "orange" : "green"} />
+          </HStack>
+          <Banner status="info" title={`Where ${personName} was`} collapsible={false}>
+            <VStack gap={1}>
+              <Text>Step {c.step} of {c.stepCount}: {c.question}</Text>
+              {c.answer && <Text>They answered: <Text weight="bold">{c.answer === "yes" ? "Yes" : "No"}</Text></Text>}
+              {c.shownInstruction && <Text color="secondary">Instruction shown: “{c.shownInstruction}”</Text>}
+              {c.device !== "unknown" && <Text color="secondary">Device: {c.device === "iphone" ? "iPhone" : "Android"}</Text>}
+            </VStack>
+          </Banner>
+          <ChatMessageList aria-label="Conversation">
+            {thread.messages.map(message => (
+              <ChatMessage key={message.id} sender={message.from === "parent" ? "assistant" : "user"} name={message.from === "parent" ? personName : "You"} metadata={when(message.createdAt)}>
+                <ChatMessageBubble>{message.body}</ChatMessageBubble>
+              </ChatMessage>
+            ))}
+          </ChatMessageList>
+          <form noValidate onSubmit={event => { event.preventDefault(); void reply(); }}>
+            <VStack gap={3}>
+              <TextArea label="Your reply" rows={3} maxLength={1000} placeholder="Short, simple steps work best." value={text} isDisabled={busy} onChange={setText} />
+              {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+              <HStack gap={2} wrap="wrap">
+                <Button type="submit" variant="primary" isLoading={busy} isDisabled={!text.trim()} label="Send reply" />
+                {thread.status === "open"
+                  ? <Button isDisabled={busy} onClick={() => void setStatus("resolved")} label="Mark resolved" />
+                  : <Button isDisabled={busy} onClick={() => void setStatus("open")} label="Reopen" />}
+              </HStack>
+            </VStack>
+          </form>
+        </VStack>
+      </Card>
     );
   }
 
   const ordered = [...threads].sort((a, b) => Number(b.unread) - Number(a.unread) || Number(a.status === "resolved") - Number(b.status === "resolved"));
   return (
-    <section className="mt-5 rounded-xl border p-5" aria-labelledby="help-list-title">
-      <h3 id="help-list-title" className="text-lg font-semibold">Help requests from {personName}</h3>
-      <p className="mt-1 text-sm text-gray-600">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</p>
-      <PushToggle scope="/dashboard/" script="/dashboard/sw.js" text={CAREGIVER_PUSH_TEXT} className="mt-3 text-sm" />
-      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
-      {ordered.length === 0 ? <p className="mt-4 text-gray-600">No help requests yet.</p> : (
-        <ul className="mt-4 flex flex-col gap-2">
-          {ordered.map(item => (
-            <li key={item.id}>
-              <button type="button" onClick={() => void open(item)} className={`w-full rounded-lg border p-3 text-left ${item.unread ? "border-amber-400 bg-amber-50" : ""}`}>
-                <span className="flex flex-wrap items-center justify-between gap-2">
-                  <strong>{item.context.lessonTitle}</strong>
-                  <span className="text-xs text-gray-600">{item.unread ? "New · " : ""}{item.status === "resolved" ? "Resolved · " : ""}{when(item.lastMessageAt)}</span>
-                </span>
-                <span className="mt-1 block text-sm text-gray-700">Step {item.context.step}: {item.context.question}</span>
-                <span className="mt-1 block truncate text-sm text-gray-600">“{item.messages.at(-1)?.body ?? ""}”</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <Card padding={6}>
+      <VStack gap={4}>
+        <VStack gap={1}>
+          <Heading level={3} accessibilityLevel={2}>Help requests from {personName}</Heading>
+          <Text color="secondary">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</Text>
+        </VStack>
+        <PushToggle scope="/dashboard/" script="/dashboard/sw.js" text={CAREGIVER_PUSH_TEXT} className="mt-3 text-sm" />
+        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+        {ordered.length === 0 ? <Text color="secondary">No help requests yet.</Text> : (
+          <List hasDividers edge="flush">
+            {ordered.map(item => (
+              <ListItem
+                key={item.id}
+                onClick={() => void open(item)}
+                label={item.context.lessonTitle}
+                description={<Text color="secondary">Step {item.context.step}: {item.context.question} — “{item.messages.at(-1)?.body ?? ""}”</Text>}
+                endContent={<VStack gap={1} hAlign="end">{item.unread && <Token label="New" color="orange" />}<Text type="supporting" color="secondary">{item.status === "resolved" ? "Resolved · " : ""}{when(item.lastMessageAt)}</Text></VStack>}
+              />
+            ))}
+          </List>
+        )}
+      </VStack>
+    </Card>
   );
 }

@@ -1,0 +1,290 @@
+/* Care Companion design system: "Warm & calm".
+   Source of truth: design-system/care-companion/MASTER.md. Change tokens here, not hex values in components.
+   Every text/background pair below was checked at WCAG AA (4.5:1) or better. */
+
+:root {
+  color-scheme: light;
+
+  /* Colour: surfaces */
+  --cc-bg: #f7f1e6;            /* warm cream page */
+  --cc-surface: #ffffff;       /* cards */
+  --cc-surface-2: #fbf8f2;     /* quiet panels inside cards */
+  --cc-ink: #1f2a2e;           /* main text: 13:1 on cream */
+  --cc-muted: #55616a;         /* secondary text: 5.6:1 on cream */
+  --cc-line: #e4dccd;          /* decorative dividers */
+  --cc-field: #8c8273;         /* input / control borders: 3.8:1 */
+
+  /* Colour: brand */
+  --cc-primary: #0f5e59;       /* deep teal: white text 7.6:1 */
+  --cc-primary-strong: #0b4a46;
+  --cc-primary-soft: #e3efec;
+  --cc-on-primary: #ffffff;
+  --cc-accent: #b45309;        /* amber highlight */
+  --cc-accent-ink: #92400e;
+  --cc-accent-soft: #fdf0dc;
+
+  /* Colour: meaning (always paired with an icon or words) */
+  --cc-danger: #9f1239;  --cc-danger-soft: #fff1f3;  --cc-danger-line: #f4c2cc;
+  --cc-ok: #166534;      --cc-ok-soft: #ecf7ef;      --cc-ok-line: #b9e0c4;
+  --cc-warn: #854d0e;    --cc-warn-soft: #fef6dc;    --cc-warn-line: #f1d98f;
+  --cc-info: #1d4f7a;    --cc-info-soft: #e4f0f8;    --cc-info-line: #b8d3e8;
+
+  /* Parent home tiles: one gentle tint per area */
+  --cc-tile-teal: #e3efec;  --cc-tile-teal-ink: #0f5e59;
+  --cc-tile-amber: #fdf0dc; --cc-tile-amber-ink: #92400e;
+  --cc-tile-rose: #fbe9ec;  --cc-tile-rose-ink: #9f1239;
+  --cc-tile-sky: #e4f0f8;   --cc-tile-sky-ink: #1d4f7a;
+
+  --cc-ring: #0f5e59;
+
+  /* Type */
+  --cc-font: var(--font-family-body); /* the Astryx theme font (legacy screens until migrated) */
+
+  /* Shape, depth, layers */
+  --cc-radius-sm: 10px;
+  --cc-radius: 14px;
+  --cc-radius-lg: 20px;
+  --cc-shadow-sm: 0 1px 2px rgb(31 42 46 / 6%), 0 1px 1px rgb(31 42 46 / 4%);
+  --cc-shadow: 0 6px 18px -8px rgb(31 42 46 / 22%), 0 2px 4px rgb(31 42 46 / 5%);
+  --cc-z-sticky: 20;
+  --cc-z-overlay: 40;
+  --cc-z-dialog: 50;
+
+  /* Motion: enter with --ease-out, leave faster with --ease-in */
+  --cc-dur-press: 100ms;
+  --cc-dur-fast: 160ms;
+  --cc-dur-base: 240ms;
+  --cc-dur-slow: 360ms;
+  --cc-ease-out: cubic-bezier(.2, .7, .2, 1);
+  --cc-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --cc-ease-pop: cubic-bezier(.34, 1.25, .64, 1);
+}
+
+/* Tailwind names for the tokens: bg-canvas, bg-surface, text-ink, text-muted, bg-primary, border-line… */
+@theme inline {
+  --color-canvas: var(--cc-bg);
+  --color-surface: var(--cc-surface);
+  --color-surface-2: var(--cc-surface-2);
+  --color-ink: var(--cc-ink);
+  --color-muted: var(--cc-muted);
+  --color-line: var(--cc-line);
+  --color-field: var(--cc-field);
+  --color-primary: var(--cc-primary);
+  --color-primary-strong: var(--cc-primary-strong);
+  --color-primary-soft: var(--cc-primary-soft);
+  --color-on-primary: var(--cc-on-primary);
+  --color-accent: var(--cc-accent);
+  --color-accent-ink: var(--cc-accent-ink);
+  --color-accent-soft: var(--cc-accent-soft);
+  --color-danger: var(--cc-danger);
+  --color-danger-soft: var(--cc-danger-soft);
+  --color-ok: var(--cc-ok);
+  --color-ok-soft: var(--cc-ok-soft);
+  --color-warn: var(--cc-warn);
+  --color-warn-soft: var(--cc-warn-soft);
+  --color-info: var(--cc-info);
+  --color-info-soft: var(--cc-info-soft);
+  --font-sans: var(--cc-font);
+  --radius-card: var(--cc-radius-lg);
+  --radius-control: var(--cc-radius);
+  --shadow-card: var(--cc-shadow-sm);
+  --shadow-raised: var(--cc-shadow);
+}
+
+@layer base {
+  html { background: var(--cc-bg); }
+  body { font-family: var(--cc-font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  ::selection { background: var(--cc-primary-soft); color: var(--cc-ink); }
+
+  /* Astryx themes add "prose" defaults in the lower `reset` layer that give every p, h1–h6 and
+     small its own colour, font and size. This app's markup inherits those from its containers
+     (white text on teal panels, large parent text), so restore inheritance here. Astryx
+     components style their own text with classes and are unaffected. */
+  :where(h1, h2, h3, h4, h5, h6, p, small) { color: inherit; font-family: inherit; line-height: inherit; }
+  :where(p) { font-size: inherit; font-weight: inherit; }
+
+  /* One focus ring everywhere (feature stylesheets may tune the colour). */
+  :focus-visible { outline: 3px solid var(--cc-ring); outline-offset: 3px; }
+
+  /* Tailwind 4 resets buttons to the arrow cursor; clickable things should look clickable. */
+  button:not(:disabled), [role="button"], summary, label[for], select { cursor: pointer; }
+  button, [role="button"], summary, a, label, input, select, textarea { touch-action: manipulation; }
+
+  /* Borders without a colour are soft dividers; form controls get the stronger 3:1 field border. */
+  *, ::before, ::after, ::backdrop, ::file-selector-button { border-color: var(--cc-line); }
+  input, select, textarea { border-color: var(--cc-field); }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--cc-primary); width: 1.25rem; height: 1.25rem; }
+}
+
+@layer components {
+  /* Cards and panels */
+  .cc-card { background: var(--cc-surface); border: 1px solid var(--cc-line); border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow-sm); padding: 1.25rem; }
+  @media (min-width: 768px) { .cc-card { padding: 1.5rem; } }
+  .cc-panel { background: var(--cc-surface-2); border: 1px solid var(--cc-line); border-radius: var(--cc-radius); padding: 1rem; }
+  .cc-eyebrow { font-size: .875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--cc-muted); }
+  .cc-title { font-size: 1.5rem; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--cc-ink); text-wrap: balance; }
+  .cc-subtitle { font-size: 1.125rem; font-weight: 700; line-height: 1.35; color: var(--cc-ink); }
+  .cc-help { font-size: .9375rem; line-height: 1.5; color: var(--cc-muted); }
+
+  /* Buttons: one primary per screen; the rest are quiet. */
+  .cc-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+    min-height: 2.75rem; padding: .625rem 1.1rem;
+    border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius);
+    background: var(--cc-surface); color: var(--cc-ink);
+    font: inherit; font-size: 1rem; font-weight: 700; line-height: 1.25; text-align: center; text-decoration: none;
+    transition: transform var(--cc-dur-press) var(--cc-ease-out), background-color var(--cc-dur-fast) var(--cc-ease-out),
+      border-color var(--cc-dur-fast) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out), color var(--cc-dur-fast);
+  }
+  .cc-btn:hover:not(:disabled) { background: var(--cc-surface-2); border-color: var(--cc-ink); }
+  .cc-btn:active:not(:disabled) { transform: scale(.97); }
+  .cc-btn:disabled { opacity: .5; cursor: not-allowed; }
+  .cc-btn svg { flex-shrink: 0; }
+  .cc-btn-primary { background: var(--cc-primary); border-color: var(--cc-primary); color: var(--cc-on-primary); box-shadow: 0 1px 2px rgb(15 94 89 / 25%); }
+  .cc-btn-primary:hover:not(:disabled) { background: var(--cc-primary-strong); border-color: var(--cc-primary-strong); color: var(--cc-on-primary); }
+  .cc-btn-danger { border-color: var(--cc-danger-line); color: var(--cc-danger); }
+  .cc-btn-danger:hover:not(:disabled) { background: var(--cc-danger-soft); border-color: var(--cc-danger); }
+  .cc-btn-danger-solid { background: var(--cc-danger); border-color: var(--cc-danger); color: #fff; }
+  .cc-btn-danger-solid:hover:not(:disabled) { background: #7f0e2d; border-color: #7f0e2d; }
+  .cc-btn-accent { background: var(--cc-accent-soft); border-color: var(--cc-warn-line); color: var(--cc-accent-ink); }
+  .cc-btn-accent:hover:not(:disabled) { background: #fbe4c0; border-color: var(--cc-accent); }
+  .cc-check { display: inline-flex; align-items: center; gap: .625rem; min-height: 2.75rem; padding-inline: .25rem; font-weight: 400; cursor: pointer; }
+  .cc-btn-ghost { border-color: transparent; background: transparent; color: var(--cc-primary); }
+  .cc-btn-ghost:hover:not(:disabled) { background: var(--cc-primary-soft); border-color: transparent; }
+  .cc-btn-block { width: 100%; }
+  .cc-link { color: var(--cc-primary); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  .cc-link:hover { color: var(--cc-primary-strong); text-decoration-thickness: 2.5px; }
+  .cc-link-target { display: inline-flex; align-items: center; min-height: 2.75rem; }
+
+  /* Form fields */
+  .cc-label { display: flex; flex-direction: column; gap: .375rem; font-size: 1rem; font-weight: 700; color: var(--cc-ink); }
+  .cc-optional { font-weight: 400; color: var(--cc-muted); }
+  .cc-field {
+    width: 100%; min-height: 2.75rem; padding: .625rem .875rem;
+    border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius);
+    background: var(--cc-surface); color: var(--cc-ink); font: inherit; font-size: 1rem; font-weight: 400;
+    transition: border-color var(--cc-dur-fast) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out);
+  }
+  .cc-field:hover:not(:disabled) { border-color: var(--cc-ink); }
+  .cc-field:focus-visible { border-color: var(--cc-primary); outline-offset: 1px; }
+  .cc-field::placeholder { color: var(--cc-muted); opacity: 1; }
+  .cc-field:disabled { background: var(--cc-surface-2); opacity: .7; }
+  textarea.cc-field { min-height: 6rem; line-height: 1.5; }
+
+  /* Status pills and alerts: tone + words, never colour alone */
+  .cc-pill { display: inline-flex; align-items: center; gap: .375rem; padding: .25rem .75rem; border-radius: 999px; border: 1px solid var(--cc-line); background: var(--cc-surface-2); color: var(--cc-ink); font-size: .875rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
+  .cc-pill[data-tone="ok"] { background: var(--cc-ok-soft); border-color: var(--cc-ok-line); color: var(--cc-ok); }
+  .cc-pill[data-tone="warn"] { background: var(--cc-warn-soft); border-color: var(--cc-warn-line); color: var(--cc-warn); }
+  .cc-pill[data-tone="danger"] { background: var(--cc-danger-soft); border-color: var(--cc-danger-line); color: var(--cc-danger); }
+  .cc-pill[data-tone="info"] { background: var(--cc-info-soft); border-color: var(--cc-info-line); color: var(--cc-info); }
+  .cc-alert { display: flex; gap: .625rem; align-items: flex-start; padding: .75rem 1rem; border-radius: var(--cc-radius); border: 1px solid var(--cc-line); background: var(--cc-surface-2); color: var(--cc-ink); line-height: 1.5; animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+  /* The tone icon is drawn in CSS, so alert markup stays plain words for screen readers and tests. */
+  .cc-alert:is([data-tone], .cc-alert-ok, .cc-alert-warn, .cc-alert-danger, .cc-alert-info)::before { content: ""; flex-shrink: 0; width: 1.25rem; height: 1.25rem; margin-top: .15rem; background: currentColor; -webkit-mask: var(--cc-alert-icon) center / contain no-repeat; mask: var(--cc-alert-icon) center / contain no-repeat; }
+  .cc-alert[data-tone="danger"], .cc-alert-danger, .cc-alert[data-tone="warn"], .cc-alert-warn { --cc-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
+  .cc-alert[data-tone="ok"], .cc-alert-ok { --cc-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 11.08V12a10 10 0 1 1-5.93-9.14'/%3E%3Cpath d='m9 11 3 3L22 4'/%3E%3C/svg%3E"); }
+  .cc-alert[data-tone="info"], .cc-alert-info { --cc-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E"); }
+  .cc-alert[data-tone="ok"], .cc-alert-ok { background: var(--cc-ok-soft); border-color: var(--cc-ok-line); color: var(--cc-ok); }
+  .cc-alert[data-tone="warn"], .cc-alert-warn { background: var(--cc-warn-soft); border-color: var(--cc-warn-line); color: var(--cc-warn); }
+  .cc-alert[data-tone="danger"], .cc-alert-danger { background: var(--cc-danger-soft); border-color: var(--cc-danger-line); color: var(--cc-danger); }
+  .cc-alert[data-tone="info"], .cc-alert-info { background: var(--cc-info-soft); border-color: var(--cc-info-line); color: var(--cc-info); }
+
+  /* Initial avatar for people */
+  .cc-avatar { display: inline-grid; place-items: center; flex-shrink: 0; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: var(--cc-primary-soft); color: var(--cc-primary-strong); font-weight: 700; font-size: 1.125rem; }
+
+  .cc-avatar[data-tone="warn"] { background: var(--cc-warn-soft); color: var(--cc-warn); }
+  .cc-avatar[data-tone="ok"] { background: var(--cc-ok-soft); color: var(--cc-ok); }
+  .cc-avatar[data-tone="accent"] { background: var(--cc-accent-soft); color: var(--cc-accent-ink); }
+
+  /* Brand lockup */
+  .cc-brand { display: inline-flex; align-items: center; gap: .625rem; color: var(--cc-ink); font-weight: 700; text-decoration: none; }
+  .cc-brand svg { width: 2.25rem; height: 2.25rem; color: var(--cc-primary); }
+
+  /* Caregiver dashboard frame */
+  .cc-dash { width: 100%; min-height: 100dvh; background: var(--cc-bg); color: var(--cc-ink); }
+  .cc-appbar { position: sticky; top: 0; z-index: var(--cc-z-sticky); background: rgb(255 255 255 / 92%); border-bottom: 1px solid var(--cc-line); backdrop-filter: saturate(1.2) blur(8px); }
+  .cc-appbar-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; max-width: 72rem; margin: 0 auto; padding: .625rem max(1rem, env(safe-area-inset-right)) .625rem max(1rem, env(safe-area-inset-left)); }
+  .cc-appbar .cc-brand { font-size: 1.125rem; }
+  .cc-appbar-role { margin-left: .375rem; padding: .125rem .5rem; border-radius: 999px; background: var(--cc-primary-soft); color: var(--cc-primary-strong); font-size: .875rem; }
+  .cc-dash-body { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  @media (min-width: 768px) { .cc-dash-body { padding: 2rem 2rem 4rem; } }
+
+  /* Person list items */
+  .cc-person { display: flex; align-items: center; gap: .875rem; width: 100%; min-height: 4.25rem; padding: .75rem .875rem; border: 1.5px solid var(--cc-line); border-radius: var(--cc-radius); background: var(--cc-surface); text-align: left;
+    transition: border-color var(--cc-dur-fast) var(--cc-ease-out), background-color var(--cc-dur-fast) var(--cc-ease-out), transform var(--cc-dur-press) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out); }
+  .cc-person:hover { border-color: var(--cc-field); }
+  .cc-person:active { transform: scale(.98); }
+  .cc-person[aria-pressed="true"] { border-color: var(--cc-primary); background: var(--cc-primary-soft); box-shadow: inset 4px 0 0 var(--cc-primary); }
+  .cc-person[aria-pressed="true"] .cc-avatar { background: var(--cc-primary); color: var(--cc-on-primary); }
+  .cc-person-chevron { flex-shrink: 0; color: var(--cc-muted); transition: transform var(--cc-dur-fast) var(--cc-ease-out); }
+  .cc-person:hover .cc-person-chevron, .cc-person[aria-pressed="true"] .cc-person-chevron { transform: translateX(2px); color: var(--cc-primary); }
+  .cc-person-add { border-style: dashed; background: transparent; color: var(--cc-primary); }
+  .cc-person-add:hover { background: var(--cc-surface); border-color: var(--cc-primary); }
+  .cc-avatar-lg { width: 3.5rem; height: 3.5rem; font-size: 1.5rem; }
+  .cc-person-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+
+  /* Section tabs: scroll sideways on phones, wrap on wide screens */
+  .cc-tabs { display: flex; gap: .375rem; overflow-x: auto; padding: .375rem; border: 1px solid var(--cc-line); border-radius: calc(var(--cc-radius) + 4px); background: var(--cc-surface); box-shadow: var(--cc-shadow-sm); scrollbar-width: thin; scroll-snap-type: x proximity; }
+  @media (min-width: 1100px) { .cc-tabs { flex-wrap: wrap; overflow: visible; } }
+  .cc-tabs > button { display: inline-flex; flex-shrink: 0; align-items: center; gap: .5rem; min-height: 2.75rem; padding: .5rem .875rem; border-radius: var(--cc-radius); color: var(--cc-muted); font-weight: 700; white-space: nowrap; scroll-snap-align: start;
+    transition: background-color var(--cc-dur-base) var(--cc-ease-out), color var(--cc-dur-fast) var(--cc-ease-out), transform var(--cc-dur-press) var(--cc-ease-out); }
+  .cc-tabs > button:hover { background: var(--cc-surface-2); color: var(--cc-ink); }
+  .cc-tabs > button:active { transform: scale(.97); }
+  .cc-tabs > button[aria-current="page"] { background: var(--cc-primary); color: var(--cc-on-primary); }
+  .cc-tabs > button[aria-current="page"] svg { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+  /* A section's content crossfades in when the tab or person changes. */
+  .cc-section { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+
+  /* A whole card that opens and closes (e.g. Account settings) */
+  .cc-disclosure-card > summary { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-weight: 700; list-style: none; }
+  .cc-disclosure-card > summary::-webkit-details-marker { display: none; }
+  .cc-disclosure-card > summary::after { content: ""; width: .55rem; height: .55rem; margin-left: auto; border-right: 2.5px solid var(--cc-primary); border-bottom: 2.5px solid var(--cc-primary); transform: rotate(45deg); transition: transform var(--cc-dur-fast) var(--cc-ease-out); }
+  .cc-disclosure-card[open] > summary::after { transform: rotate(-135deg); }
+  .cc-disclosure-card[open] > :not(summary) { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+
+  .cc-disclosure { border: 1px solid var(--cc-line); border-radius: var(--cc-radius); background: var(--cc-surface-2); padding: .25rem 1rem; }
+  .cc-disclosure[open] { padding-bottom: 1rem; }
+  .cc-disclosure > summary { display: flex; align-items: center; gap: .5rem; min-height: 3rem; font-weight: 700; color: var(--cc-ink); list-style: none; }
+  .cc-disclosure > summary::-webkit-details-marker { display: none; }
+  .cc-disclosure > summary::before { content: ""; flex-shrink: 0; width: .55rem; height: .55rem; margin-inline: .2rem .35rem; border-right: 2.5px solid var(--cc-primary); border-bottom: 2.5px solid var(--cc-primary); transform: rotate(-45deg); transition: transform var(--cc-dur-fast) var(--cc-ease-out); }
+  .cc-disclosure[open] > summary::before { transform: rotate(45deg); }
+  .cc-disclosure[open] > :not(summary) { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+
+  .cc-field-lg { min-height: 3.25rem; padding-block: .75rem; font-size: 1.0625rem; }
+}
+
+/* ===== Motion: each animation explains a change; reduced motion turns it all off (globals.css). ===== */
+@keyframes cc-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes cc-enter-forward { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes cc-enter-back { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes cc-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes cc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cc-pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
+
+.cc-page { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-fade-in { animation: cc-fade var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-rise { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-pop { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+.cc-stagger > * { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-stagger > :nth-child(2) { animation-delay: 40ms; }
+.cc-stagger > :nth-child(3) { animation-delay: 80ms; }
+.cc-stagger > :nth-child(4) { animation-delay: 120ms; }
+.cc-stagger > :nth-child(5) { animation-delay: 160ms; }
+.cc-stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+.cc-pressable { transition: transform var(--cc-dur-press) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out), background-color var(--cc-dur-fast) var(--cc-ease-out), border-color var(--cc-dur-fast) var(--cc-ease-out); }
+.cc-pressable:active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) {
+  .cc-lift:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--cc-shadow); }
+}
+
+/* Native dialogs open with a gentle scale + fade and close a little faster. Older browsers simply don't animate. */
+dialog {
+  transition: opacity var(--cc-dur-base) var(--cc-ease-out), transform var(--cc-dur-base) var(--cc-ease-out),
+    overlay var(--cc-dur-base) allow-discrete, display var(--cc-dur-base) allow-discrete;
+}
+dialog:not([open]) { opacity: 0; transform: scale(.96); transition-duration: var(--cc-dur-fast); transition-timing-function: var(--cc-ease-in); }
+dialog::backdrop { transition: opacity var(--cc-dur-base) var(--cc-ease-out), overlay var(--cc-dur-base) allow-discrete, display var(--cc-dur-base) allow-discrete; }
+dialog:not([open])::backdrop { opacity: 0; }
+@starting-style {
+  dialog[open] { opacity: 0; transform: scale(.96); }
+  dialog[open]::backdrop { opacity: 0; }
+}

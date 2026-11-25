@@ -1,7 +1,17 @@
 "use client";
-import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Selector } from "@astryxdesign/core/Selector";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type HomeServices = {
@@ -225,100 +235,95 @@ export default function HomeServicesSection({
     setSavingSection(null);
   };
 
-  const input = (field: keyof HomeServicesForm, type = "text") => (
-    <label key={field} className="flex flex-col gap-1 text-sm font-medium">
-      {LABELS[field]} <span className="font-normal text-gray-500">(optional)</span>
-      <input
-        type={type}
-        value={form[field]}
-        onChange={(event) => setField(field, event.target.value)}
-        className="w-full rounded-lg border p-3 text-base font-normal"
-      />
-    </label>
+  const input = (field: keyof HomeServicesForm, type: "text" | "tel" = "text") => (
+    <TextInput key={field} label={LABELS[field]} type={type} isOptional value={form[field]} onChange={(value) => setField(field, value)} />
   );
 
   const textarea = (field: keyof HomeServicesForm) => (
-    <label key={field} className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-      {LABELS[field]} <span className="font-normal text-gray-500">(optional)</span>
-      <textarea
-        rows={3}
-        value={form[field]}
-        onChange={(event) => setField(field, event.target.value)}
-        className="w-full rounded-lg border p-3 text-base font-normal"
-      />
-    </label>
+    <TextArea key={field} label={LABELS[field]} rows={3} isOptional value={form[field]} onChange={(value) => setField(field, value)} />
   );
 
   const saveButton = (section: Section, label: string) => (
-    <div className="mt-5 flex flex-wrap items-center gap-3">
-      <button type="submit" disabled={savingSection !== null} className="rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">
-        {savingSection === section ? "Saving…" : `Save ${label}`}
-      </button>
-      {savedSection === section && <p role="status" className="text-sm text-green-800">Changes saved.</p>}
-    </div>
+    <VStack gap={2} hAlign="start">
+      <Button type="submit" variant="primary" isLoading={savingSection === section} isDisabled={savingSection !== null} label={`Save ${label}`} />
+      {savedSection === section && <Banner role="status" status="success" title="Changes saved." collapsible={false} />}
+    </VStack>
   );
 
-  if (isLoading) return <div className="mt-5"><p role="status" className="text-sm text-gray-600">Loading home and services…</p><Skeleton variant="form" rows={4} decorative /></div>;
+  if (isLoading) return <VStack gap={2}><Text role="status" color="secondary">Loading home and services…</Text><Skeleton height={160} /></VStack>;
 
   return (
-    <div className="mt-5 space-y-5">
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    <VStack gap={5}>
+      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
       {loadingFailed ? null : (
         <>
-          <form onSubmit={(event) => void saveSection("home", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Home Information</h3>
-            <p className="mt-2 text-sm text-gray-600">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
-            <p className="mt-2 text-sm text-gray-600">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {input("home_address")}
-              {input("home_type")}
-              {input("floor")}
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Elevator <span className="font-normal text-gray-500">(optional)</span>
-                <select value={form.has_elevator} onChange={(event) => setField("has_elevator", event.target.value as HomeServicesForm["has_elevator"])} className="w-full rounded-lg border p-3 text-base font-normal">
-                  <option value="">Not specified</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No</option>
-                </select>
-              </label>
-              {textarea("home_notes")}
-            </div>
-            {saveButton("home", "home details")}
-          </form>
+          <Card padding={6}>
+            <form noValidate onSubmit={(event) => void saveSection("home", event)}>
+              <VStack gap={5} maxWidth={640}>
+                <VStack gap={2}>
+                  <Heading level={3} accessibilityLevel={2}>Home Information</Heading>
+                  <Text color="secondary">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</Text>
+                  <Text color="secondary">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</Text>
+                </VStack>
+                <FormLayout>
+                  {input("home_address")}
+                  {input("home_type")}
+                  {input("floor")}
+                  <Selector
+                    label="Elevator"
+                    isOptional
+                    options={[{ value: "unset", label: "Not specified" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
+                    value={form.has_elevator === "" ? "unset" : form.has_elevator}
+                    onChange={(value) => setField("has_elevator", (value === "yes" || value === "no" ? value : "") as HomeServicesForm["has_elevator"])}
+                  />
+                  {textarea("home_notes")}
+                </FormLayout>
+                {saveButton("home", "home details")}
+              </VStack>
+            </form>
+          </Card>
 
-          <form onSubmit={(event) => void saveSection("internet", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Internet / Wi-Fi</h3>
-            <p className="mt-2 text-sm text-gray-600">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {input("internet_provider")}
-              {input("internet_service_phone", "tel")}
-              {input("wifi_network_name")}
-            </div>
-            {saveButton("internet", "internet details")}
-          </form>
+          <Card padding={6}>
+            <form noValidate onSubmit={(event) => void saveSection("internet", event)}>
+              <VStack gap={5} maxWidth={640}>
+                <VStack gap={2}>
+                  <Heading level={3} accessibilityLevel={2}>Internet / Wi-Fi</Heading>
+                  <Text color="secondary">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</Text>
+                </VStack>
+                <FormLayout>
+                  {input("internet_provider")}
+                  {input("internet_service_phone", "tel")}
+                  {input("wifi_network_name")}
+                </FormLayout>
+                {saveButton("internet", "internet details")}
+              </VStack>
+            </form>
+          </Card>
 
-          <form onSubmit={(event) => void saveSection("utilities", event)} className="rounded-xl border p-5">
-            <h3 className="text-base font-semibold">Utilities</h3>
-            <div className="mt-4 space-y-5">
-              {(["Electricity", "Gas", "Water"] as const).map((utility) => {
-                const prefix = utility.toLowerCase() as "electricity" | "gas" | "water";
-                return (
-                  <fieldset key={utility} className="rounded-lg border p-4">
-                    <legend className="px-1 text-sm font-semibold">{utility}</legend>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {input(`${prefix}_provider`)}
-                      {input(`${prefix}_service_phone`, "tel")}
-                      {textarea(`${prefix}_notes`)}
-                    </div>
-                  </fieldset>
-                );
-              })}
-              <div className="grid gap-4 sm:grid-cols-2">{textarea("notes")}</div>
-            </div>
-            {saveButton("utilities", "utilities")}
-          </form>
+          <Card padding={6}>
+            <form noValidate onSubmit={(event) => void saveSection("utilities", event)}>
+              <VStack gap={5} maxWidth={640}>
+                <Heading level={3} accessibilityLevel={2}>Utilities</Heading>
+                {(["Electricity", "Gas", "Water"] as const).map((utility) => {
+                  const prefix = utility.toLowerCase() as "electricity" | "gas" | "water";
+                  return (
+                    <VStack key={utility} gap={3}>
+                      <Heading level={4} accessibilityLevel={3}>{utility}</Heading>
+                      <FormLayout>
+                        {input(`${prefix}_provider`)}
+                        {input(`${prefix}_service_phone`, "tel")}
+                        {textarea(`${prefix}_notes`)}
+                      </FormLayout>
+                    </VStack>
+                  );
+                })}
+                <FormLayout>{textarea("notes")}</FormLayout>
+                {saveButton("utilities", "utilities")}
+              </VStack>
+            </form>
+          </Card>
         </>
       )}
-    </div>
+    </VStack>
   );
 }

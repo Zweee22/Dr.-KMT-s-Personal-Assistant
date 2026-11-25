@@ -6,6 +6,8 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
+import { uiDeps } from './helpers/ui-fakes.mjs';
+import { astryxModule, nodes as walk } from './helpers/astryx-fakes.mjs';
 const pairingId = 'A'.repeat(43);
 const origin = 'https://companion.example';
 const jsx = (type, props, key) => ({ type, props, key });
@@ -13,10 +15,10 @@ const runtime = { jsx, jsxs: jsx, Fragment: 'fragment' };
 function load(file, deps, extra = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name], URL, Response, Error, process: { env: {} }, ...extra });
+    { exports, require: name => deps[name] ?? uiDeps[name] ?? astryxModule(name), URL, Response, Error, process: { env: {} }, ...extra });
   return exports;
 }
-function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
+const elements = walk;
 function accessFixture() {
   const states = [], calls = [], copied = []; let index = 0, effect; let target = null;
   const react = { useState: initial => { const i = index++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = value; }]; }, useEffect: fn => { effect = fn; } };

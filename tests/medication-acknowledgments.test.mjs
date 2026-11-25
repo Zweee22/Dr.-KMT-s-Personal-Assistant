@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
-function load(file,deps={},extra={}) { const exports={}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name],Response,Request,URL,Date,Intl,Object,Number,Set,Map,AbortController,setTimeout,clearTimeout,...extra});return exports; }
+import { astryxModule, nodes as walkNodes, textOf } from './helpers/astryx-fakes.mjs';
+import { uiDeps } from './helpers/ui-fakes.mjs';
+function load(file,deps={},extra={}) { const exports={}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name]??uiDeps[name]??astryxModule(name),Response,Request,URL,Date,Intl,Object,Number,Set,Map,AbortController,setTimeout,clearTimeout,...extra});return exports; }
 const model=load('lib/medication-occurrences.ts');
 const uuid='11111111-1111-4111-8111-111111111111';
 test('strict report/date/review validation rejects malformed and inherited inputs',()=>{
@@ -38,15 +40,15 @@ function uiFixture(mode='parent',failure=null){
  const occurrence={id:uuid,localDate:'2026-10-12',localTime:'08:00:00',timezone:'Asia/Yangon',name:'Example',instructions:'Instructions',scheduledAt:'2026-10-12T01:30Z',requiresReview:false,resolution:null,revision:0,status:null,reportedAt:null,reports:[]};
  const day={date:'2026-10-12',today:'2026-10-12',minDate:'2026-07-15',timezone:'Asia/Yangon',ambiguousCount:0,occurrences:[occurrence]};
  const react={useState:initial=>{const i=stateIndex++;if(!(i in states))states[i]=initial;return [states[i],value=>{states[i]=value;}];},useRef:initial=>{const i=refIndex++;refs[i]??={current:initial};return refs[i];},useEffect:fn=>effects.push(fn)};
- const ui=load('app/medication-history.tsx',{'react/jsx-runtime':jsx,react,'@/app/ui/states/state-views': { Skeleton: 'skeleton' }, '@/lib/medication-occurrences':model},{crypto:{randomUUID:()=>uuid},fetch:async(url,options={})=>{calls.push([url,options]);if(options.method==='POST'&&failure) return failure();return Response.json(day);}});
+ const ui=load('app/medication-history.tsx',{'react/jsx-runtime':jsx,react,'@/lib/medication-occurrences':model},{crypto:{randomUUID:()=>uuid},fetch:async(url,options={})=>{calls.push([url,options]);if(options.method==='POST'&&failure) return failure();return Response.json(day);}});
  function render(){stateIndex=0;refIndex=0;return ui.default({mode,profileId:'profile'});}
- const nodes=node=>node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];
+ const nodes=walkNodes;
  return {states,refs,effects,calls,render,nodes,day,occurrence};
 }
 test('parent daily UI shows Not confirmed, all three large buttons, reports and caregiver read-only mode',()=>{
  const f=uiFixture();f.states[0]=f.day;f.states[1]=f.day.date;f.states[2]=false;
- const nodes=f.nodes(f.render());assert.ok(nodes.some(n=>n.type==='p'&&n.props.children==='Not confirmed'));
- for(const label of ['Taken','Not yet',"I'm not sure"]){const button=nodes.find(n=>n.type==='button'&&n.props.children===label);assert.ok(button);assert.ok(button.props.className.includes('min-h-12'));}
+ const nodes=f.nodes(f.render());assert.ok(nodes.some(n=>textOf(n)==='Not confirmed'),'an unreported dose says Not confirmed in words');
+ for(const label of ['Taken','Not yet',"I'm not sure"]){const button=nodes.find(n=>n.type==='button'&&n.props.children===label);assert.ok(button);const big=nodes.find(n=>n.type?.__astryxFake==='Button'&&n.props.label===label);assert.equal(big.props.size,'lg','parent report buttons are the large 56px size');}
  const c=uiFixture('caregiver');c.states[0]=c.day;c.states[1]=c.day.date;c.states[2]=false;assert.ok(!c.nodes(c.render()).some(n=>n.type==='button'&&n.props.children==='Taken'));
 });
 test('uncertain writes block another report until refresh and never automatically resend',async()=>{

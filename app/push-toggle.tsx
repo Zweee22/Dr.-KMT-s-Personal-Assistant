@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { PermissionHelp } from "@/app/ui/states/permission-help";
 
 export type PushToggleText = {
@@ -26,7 +29,8 @@ function activated(registration: ServiceWorkerRegistration): Promise<void> {
  * Turns push notifications on/off for this device. Permission is asked only from the button tap.
  * Renders nothing when push is switched off by the administrator or not configured.
  */
-export default function PushToggle({ scope, script, text, className = "", language = "en" }: { scope: "/companion/" | "/dashboard/"; script: string; text: PushToggleText; className?: string; language?: "en" | "my" }) {
+/** `className` is kept so existing callers still compile; the Astryx layout ignores it. */
+export default function PushToggle({ scope, script, text, language = "en" }: { scope: "/companion/" | "/dashboard/"; script: string; text: PushToggleText; className?: string; language?: "en" | "my" }) {
   const [publicKey, setPublicKey] = useState("");
   const [state, setState] = useState<"loading" | "off" | "on" | "working">("loading");
   const [message, setMessage] = useState("");
@@ -103,12 +107,12 @@ export default function PushToggle({ scope, script, text, className = "", langua
   }
 
   return (
-    <div className={`push-toggle ${className}`} data-push-toggle>
+    <VStack gap={3} data-push-toggle hAlign="start">
       {state === "on"
-        ? <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" onClick={() => void disable()}>{text.disable}</button>
-        : <button type="button" className="min-h-12 rounded-lg border px-4 py-2 font-semibold disabled:opacity-60" disabled={state === "working"} onClick={() => void enable()}>{state === "working" ? text.working : text.enable}</button>}
-      <p role="status" aria-live="polite">{message}</p>
+        ? <Button size="lg" label={text.disable} onClick={() => void disable()} />
+        : <Button size="lg" label={text.enable} isLoading={state === "working"} onClick={() => void enable()} />}
+      {message && <Text role="status" aria-live="polite" color="secondary">{message}</Text>}
       {message === text.denied && <PermissionHelp kind="notifications" language={language} />}
-    </div>
+    </VStack>
   );
 }

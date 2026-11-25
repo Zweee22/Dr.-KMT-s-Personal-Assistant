@@ -1,6 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CodeBlock } from "@astryxdesign/core/CodeBlock";
+import { Collapsible } from "@astryxdesign/core/Collapsible";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { AppSettings } from "@/lib/app-settings-schema";
 
 const EXAMPLES = {
@@ -39,33 +49,31 @@ export default function TryIt({ settings, assistant }: { settings: AppSettings; 
   }
 
   return (
-    <section className="admin-card" aria-labelledby="try-it-title">
-      <h2 id="try-it-title">Try it</h2>
-      <p className="cms-hint">
-        Test your <strong>unsaved</strong> changes with a fictional learner ({assistant === "chat" ? "“Daw Sample” with sample profile, health and home details" : "the built-in Google Maps lesson, step 3, answered No"}).
-        Uses one AI request. Photos and web search are not part of the preview.
-      </p>
-      <div className="cms-row-actions">
-        {EXAMPLES[assistant].map(example => <button key={example} type="button" disabled={busy} onClick={() => setMessage(example)}>{example}</button>)}
-      </div>
-      <label>
-        Sample question
-        <textarea rows={3} maxLength={1000} value={message} disabled={busy} onChange={event => setMessage(event.target.value)} />
-      </label>
-      <div className="cms-row-actions">
-        <button type="button" className="admin-primary" disabled={busy || !message.trim()} onClick={() => void run()}>{busy ? "Asking the AI…" : "Try with my changes"}</button>
-      </div>
-      {error && <p className="admin-alert" data-tone="danger" role="alert">{error}</p>}
-      {result && (
-        <div role="status">
-          <h3>Reply</h3>
-          <p className="admin-locked" style={{ fontSize: "1rem" }}>{result.reply}</p>
-          <details>
-            <summary>Show the exact instructions sent to the AI</summary>
-            <pre className="admin-locked">{result.instructions}</pre>
-          </details>
-        </div>
-      )}
-    </section>
+    <Card padding={6}>
+      <VStack gap={4} maxWidth={720}>
+        <VStack gap={1}>
+          <Heading level={3} accessibilityLevel={2}>Try it</Heading>
+          <Text color="secondary">
+            Test your <Text weight="bold">unsaved</Text> changes with a fictional learner ({assistant === "chat" ? "“Daw Sample” with sample profile, health and home details" : "the built-in Google Maps lesson, step 3, answered No"}).
+            Uses one AI request. Photos and web search are not part of the preview.
+          </Text>
+        </VStack>
+        <HStack gap={2} wrap="wrap">
+          {EXAMPLES[assistant].map(example => <Button key={example} isDisabled={busy} onClick={() => setMessage(example)} label={example} />)}
+        </HStack>
+        <TextArea label="Sample question" rows={3} maxLength={1000} value={message} isDisabled={busy} onChange={setMessage} />
+        <HStack><Button variant="primary" isLoading={busy} isDisabled={!message.trim()} onClick={() => void run()} label="Try with my changes" /></HStack>
+        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+        {result && (
+          <VStack gap={3} role="status">
+            <Heading level={4} accessibilityLevel={3}>Reply</Heading>
+            <Card padding={4} variant="muted"><Text>{result.reply}</Text></Card>
+            <Collapsible trigger={<Text weight="semibold">Show the exact instructions sent to the AI</Text>} defaultIsOpen={false}>
+              <CodeBlock code={result.instructions} hasLanguageLabel={false} />
+            </Collapsible>
+          </VStack>
+        )}
+      </VStack>
+    </Card>
   );
 }

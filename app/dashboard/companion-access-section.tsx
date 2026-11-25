@@ -1,6 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
+import PasswordField from "@/app/ui/password-field";
 import CompanionPairingQr from "./companion-pairing-qr";
 
 type Props = { profileId: string };
@@ -151,107 +162,66 @@ export default function CompanionAccessSection({ profileId }: Props) {
   };
 
   return (
-    <section className="mt-5 rounded-xl border p-5" aria-labelledby="companion-access-heading">
-      <h3 id="companion-access-heading" className="text-base font-semibold">Companion access</h3>
-      <p className="mt-2 text-sm text-gray-600">
-        Set a PIN, then share this person’s Companion link. They will need the PIN to pair their device;
-        the link alone does not grant access. Give the PIN to them privately.
-        Their PIN is not shown again; if it is forgotten, set a new one.
-      </p>
+    <Card padding={6}>
+      <VStack gap={5}>
+        <VStack gap={1}>
+          <Heading level={3} accessibilityLevel={2}>Companion access</Heading>
+          <Text color="secondary">
+            Set a PIN, then share this person’s Companion link. They will need the PIN to pair their device;
+            the link alone does not grant access. Give the PIN to them privately.
+            Their PIN is not shown again; if it is forgotten, set a new one.
+          </Text>
+        </VStack>
 
-      {message && <p role="status" className="mt-4 text-sm text-green-800">{message}</p>}
-      {isLoading ? (
-        <p role="status" className="mt-4 text-sm text-gray-600">Checking access…</p>
-      ) : statusError ? (
-        <div className="mt-4 space-y-3">
-          <p role="alert" className="text-sm text-red-700">{statusError}</p>
-          <button type="button" onClick={() => void loadStatus()} className="rounded-lg border px-4 py-2 text-sm">
-            Try again
-          </button>
-        </div>
-      ) : (
-        <>
-          {hasAccessCode && (
-            <div className="mt-4 space-y-3">
-              <p className="font-medium text-green-800">Companion access is configured.</p>
-              <label className="flex flex-col gap-1 text-sm font-medium">
-                Companion pairing link
-                <input
-                  type="text"
-                  readOnly
-                  value={pairingUrl}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="w-full rounded-lg border p-3 text-sm font-normal"
-                />
-              </label>
-              <button type="button" onClick={() => void copyLink()} disabled={isSaving || isRevoking} className="rounded-lg border px-4 py-2 text-sm disabled:opacity-60">
-                Copy link
-              </button>
-              {copyMessage && <p role="status" className="text-sm text-gray-600">{copyMessage}</p>}
-              <CompanionPairingQr key={pairingUrl} pairingUrl={pairingUrl} disabled={isSaving || isRevoking} />
-              <p className="text-sm text-gray-600">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</p>
-            </div>
-          )}
-          <form onSubmit={savePin} className="mt-5 max-w-md space-y-4">
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              {hasAccessCode ? "New PIN" : "Choose a PIN"}
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="new-password"
-                pattern="[0-9]{4,6}"
-                maxLength={6}
-                minLength={4}
-                required
-                value={pin}
-                onChange={(event) => setPin(event.target.value)}
-                className="rounded-lg border p-3 text-base font-normal"
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm font-medium">
-              Confirm PIN
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="new-password"
-                pattern="[0-9]{4,6}"
-                maxLength={6}
-                minLength={4}
-                required
-                value={confirmation}
-                onChange={(event) => setConfirmation(event.target.value)}
-                className="rounded-lg border p-3 text-base font-normal"
-              />
-            </label>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-            <button type="submit" disabled={isSaving || isRevoking} className="rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">
-              {isSaving ? "Saving…" : hasAccessCode ? "Set new PIN" : "Save PIN"}
-            </button>
-          </form>
+        {message && <Banner role="status" status="success" title={message} collapsible={false} />}
+        {isLoading ? (
+          <Text role="status" color="secondary">Checking access…</Text>
+        ) : statusError ? (
+          <VStack gap={3} hAlign="start">
+            <Banner role="alert" status="error" title={statusError} collapsible={false} />
+            <Button onClick={() => void loadStatus()} label="Try again" />
+          </VStack>
+        ) : (
+          <>
+            {hasAccessCode && (
+              <VStack gap={3} hAlign="start">
+                <Token label="Companion access is configured." color="green" />
+                <TextInput label="Companion pairing link" isReadOnly width="100%" value={pairingUrl} onChange={() => {}} onFocus={(event) => (event.currentTarget as HTMLInputElement).select()} />
+                <Button onClick={() => void copyLink()} isDisabled={isSaving || isRevoking} label="Copy link" />
+                {copyMessage && <Text role="status" type="supporting" color="secondary">{copyMessage}</Text>}
+                <CompanionPairingQr key={pairingUrl} pairingUrl={pairingUrl} disabled={isSaving || isRevoking} />
+                <Text type="supporting" color="secondary">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</Text>
+              </VStack>
+            )}
+            {hasAccessCode && <Divider />}
+            <form onSubmit={savePin} noValidate>
+              <VStack gap={4} maxWidth={440}>
+                <PasswordField label={hasAccessCode ? "New PIN" : "Choose a PIN"} description="Use 4 to 6 numbers." inputMode="numeric" autoComplete="new-password" showLabel="Show PIN" size="md" value={pin} onChange={(value) => setPin(value.replace(/\D/g, "").slice(0, 6))} />
+                <PasswordField label="Confirm PIN" inputMode="numeric" autoComplete="new-password" showLabel="Show PIN" size="md" value={confirmation} onChange={(value) => setConfirmation(value.replace(/\D/g, "").slice(0, 6))} />
+                {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+                <HStack><Button type="submit" variant="primary" isLoading={isSaving} isDisabled={isRevoking} label={hasAccessCode ? "Set new PIN" : "Save PIN"} /></HStack>
+              </VStack>
+            </form>
 
-          {hasAccessCode && (
-            <div className="mt-6 border-t pt-4">
-              {isConfirmingRevoke ? (
-                <div className="space-y-3">
-                  <p className="text-sm">This immediately removes this person’s Companion access. Continue?</p>
-                  <div className="flex gap-3">
-                    <button type="button" onClick={() => setIsConfirmingRevoke(false)} className="rounded-lg border px-4 py-2 text-sm">
-                      Cancel
-                    </button>
-                    <button type="button" onClick={() => void revokeAccess()} disabled={isSaving || isRevoking} className="rounded-lg bg-red-700 px-4 py-2 text-sm text-white disabled:opacity-60">
-                      {isRevoking ? "Revoking…" : "Revoke access"}
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button type="button" onClick={() => setIsConfirmingRevoke(true)} disabled={isSaving || isRevoking} className="rounded-lg border border-red-700 px-4 py-2 text-sm text-red-700 disabled:opacity-60">
-                  Revoke access
-                </button>
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </section>
+            {hasAccessCode && (
+              <>
+                <Divider />
+                {isConfirmingRevoke ? (
+                  <VStack gap={3} hAlign="start">
+                    <Text>This immediately removes this person’s Companion access. Continue?</Text>
+                    <HStack gap={2}>
+                      <Button onClick={() => setIsConfirmingRevoke(false)} label="Cancel" />
+                      <Button variant="destructive" onClick={() => void revokeAccess()} isDisabled={isSaving} isLoading={isRevoking} label="Revoke access" />
+                    </HStack>
+                  </VStack>
+                ) : (
+                  <HStack><Button variant="destructive" onClick={() => setIsConfirmingRevoke(true)} isDisabled={isSaving || isRevoking} label="Revoke access" /></HStack>
+                )}
+              </>
+            )}
+          </>
+        )}
+      </VStack>
+    </Card>
   );
 }

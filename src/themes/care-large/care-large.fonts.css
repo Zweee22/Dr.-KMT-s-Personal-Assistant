@@ -1,0 +1,3 @@
+/* Fonts for the care-neutral theme: Neutral's self-hosted Figtree.
+   Noto Sans Myanmar (Burmese fallback) is loaded by next/font in app/layout.tsx. */
+@import "@astryxdesign/theme-neutral/fonts.css";

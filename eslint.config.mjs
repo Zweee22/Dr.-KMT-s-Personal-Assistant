@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Astryx theme files with a fixed, tool-owned format: generated declarations
+    // (`astryx theme build`) and the descriptor, which must be a bare default export.
+    "src/themes/**/*.d.ts",
+    "src/themes/**/*.doc.mjs",
   ]),
 ]);
 

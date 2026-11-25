@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState } from "react";
+import { BottomSheet } from "@astryxdesign/core/BottomSheet";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { SaveEnvelope } from "@/lib/explore-saved";
 import PushToggle from "@/app/push-toggle";
 import { PARENT_PUSH_TEXT } from "./caregiver-messages";
@@ -63,26 +70,17 @@ export type AskCaregiverProps = {
   question: string;
   /** Called before the sheet opens (e.g. to close the explanation dialog). */
   onOpen?: () => void;
+  /** Kept for the lesson screen that still passes its old button class; the Astryx button ignores it. */
   className?: string;
 };
 
-export default function AskCaregiver({ language, envelope, checkpointId, answer, lessonTitle, step, stepCount, question, onOpen, className }: AskCaregiverProps) {
+export default function AskCaregiver({ language, envelope, checkpointId, answer, lessonTitle, step, stepCount, question, onOpen }: AskCaregiverProps) {
   const t = COPY[language];
-  const dialog = useRef<HTMLDialogElement>(null);
   const requestId = useRef<string | null>(null);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-
-  // The sheet is rendered (portal) into the lesson section, where the learner button styles apply,
-  // so it stays visible even when the button sits inside a dialog that closes at the same moment.
-  useEffect(() => {
-    if (isOpen && dialog.current && !dialog.current.open) {
-      dialog.current.showModal();
-      dialog.current.querySelector<HTMLTextAreaElement>("#ask-caregiver-text")?.focus();
-    }
-  }, [isOpen]);
 
   function open() {
     onOpen?.();
@@ -92,7 +90,6 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
     setIsOpen(true);
   }
   function close() {
-    dialog.current?.close();
     setIsOpen(false);
     if (status === "sent") {
       setText("");
@@ -128,41 +125,39 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
 
   return (
     <>
-      <button type="button" className={className ?? "explore-secondary"} onClick={open}>{t.open}</button>
-      {isOpen && createPortal(<dialog ref={dialog} className="adaptive-explanation ask-caregiver" aria-labelledby="ask-caregiver-title" onCancel={event => { event.preventDefault(); close(); }}>
+      <Button size="lg" label={t.open} onClick={open} />
+      <BottomSheet isOpen={isOpen} onOpenChange={next => { if (!next) close(); }} purpose="form" label={t.title} padding={5}>
         {status === "sent" ? (
-          <>
-            <h3 id="ask-caregiver-title">{t.sentTitle}</h3>
-            <p role="status">{t.sent}</p>
-            <p className="explore-safety">{t.emergency}</p>
+          <VStack gap={4}>
+            <Heading level={3}>{t.sentTitle}</Heading>
+            <Text role="status">{t.sent}</Text>
+            <Text color="secondary">{t.emergency}</Text>
             <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
-            <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={close}>{t.close}</button></div>
-          </>
+            <Button variant="primary" size="lg" width="100%" label={t.close} onClick={close} />
+          </VStack>
         ) : (
-          <form onSubmit={event => { event.preventDefault(); void send(); }}>
-            <h3 id="ask-caregiver-title">{t.title}</h3>
-            <div className="ask-caregiver-context">
-              <p>{t.shared}</p>
-              <ul>
-                <li><strong>{lessonTitle}</strong></li>
-                <li>{t.step} {step} {t.of} {stepCount}: {question}</li>
-                {answer && <li>{t.answered}: {answer === "yes" ? t.yes : t.no}</li>}
-              </ul>
-            </div>
-            <label htmlFor="ask-caregiver-text">{t.label}</label>
-            <textarea id="ask-caregiver-text" rows={4} maxLength={1000} placeholder={t.placeholder} value={text} aria-describedby="ask-caregiver-privacy ask-caregiver-emergency"
-              disabled={status === "sending"} onChange={event => setText(event.target.value)} />
-            <p className="adaptive-privacy" id="ask-caregiver-privacy">{t.privacy}</p>
-            {error && <p role="alert">{error}</p>}
-            {/* Pinned to the bottom of the sheet so Send is always visible on small phones. */}
-            <div className="adaptive-popup-actions ask-caregiver-actions">
-              <button type="submit" className="explore-primary" disabled={status === "sending" || !text.trim()}>{status === "sending" ? t.sending : t.send}</button>
-              <button type="button" className="explore-secondary" onClick={close}>{t.cancel}</button>
-            </div>
-            <p className="explore-safety" id="ask-caregiver-emergency">{t.emergency}</p>
+          <form noValidate onSubmit={event => { event.preventDefault(); void send(); }}>
+            <VStack gap={4}>
+              <Heading level={3}>{t.title}</Heading>
+              <VStack gap={1}>
+                <Text color="secondary">{t.shared}</Text>
+                <List listStyle="disc" density="compact">
+                  <ListItem label={<Text weight="bold">{lessonTitle}</Text>} />
+                  <ListItem label={<Text>{t.step} {step} {t.of} {stepCount}: {question}</Text>} />
+                  {answer && <ListItem label={<Text>{t.answered}: {answer === "yes" ? t.yes : t.no}</Text>} />}
+                </List>
+              </VStack>
+              <TextArea label={t.label} rows={4} maxLength={1000} placeholder={t.placeholder} description={t.privacy} value={text} isDisabled={status === "sending"} hasAutoFocus onChange={setText} />
+              {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+              <VStack gap={2}>
+                <Button type="submit" variant="primary" size="lg" width="100%" isLoading={status === "sending"} isDisabled={!text.trim()} label={t.send} />
+                <Button size="lg" width="100%" label={t.cancel} onClick={close} />
+              </VStack>
+              <Text type="supporting" color="secondary">{t.emergency}</Text>
+            </VStack>
           </form>
         )}
-      </dialog>, document.querySelector('[data-parent-chat="true"] .explore-guide') ?? document.querySelector('[data-parent-chat="true"]') ?? document.body)}
+      </BottomSheet>
     </>
   );
 }
