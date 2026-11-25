@@ -1,7 +1,19 @@
 "use client";
-import { ErrorState, Skeleton } from "@/app/ui/states/state-views";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type MedicalForm = {
@@ -116,29 +128,9 @@ function Field({
   required?: boolean;
   rows?: number;
 }) {
-  const className = "w-full rounded-lg border p-3 text-base font-normal";
-
-  return (
-    <label className="cc-label">
-      {label}{!required && <span className="cc-optional">(optional)</span>}
-      {multiline ? (
-        <textarea
-          rows={rows}
-          required={required}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className={className}
-        />
-      ) : (
-        <input
-          required={required}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          className={className}
-        />
-      )}
-    </label>
-  );
+  return multiline
+    ? <TextArea label={label} rows={rows} isRequired={required} isOptional={!required} value={value} onChange={onChange} />
+    : <TextInput label={label} isRequired={required} isOptional={!required} value={value} onChange={onChange} />;
 }
 
 export default function HealthHealthcareSection({
@@ -168,6 +160,7 @@ export default function HealthHealthcareSection({
   const [specialistForm, setSpecialistForm] = useState<ContactForm>(EMPTY_CONTACT);
   const [emergencyEditor, setEmergencyEditor] = useState<"new" | string | null>(null);
   const [emergencyForm, setEmergencyForm] = useState<EmergencyForm>(EMPTY_EMERGENCY);
+  const [removal, setRemoval] = useState<{ kind: "contact"; contact: HealthcareContact } | { kind: "emergency"; contact: EmergencyContact } | null>(null);
 
   const familyDoctors = contacts.filter((contact) => contact.type === "family_doctor");
   const specialists = contacts.filter((contact) => contact.type === "specialist");
@@ -301,6 +294,7 @@ export default function HealthHealthcareSection({
     id?: string,
   ) => {
     if (isSavingContact) return false;
+    if (!form.name.trim()) { setError("Enter a name for this entry."); return false; }
     setIsSavingContact(true);
     setError("");
 
@@ -381,6 +375,7 @@ export default function HealthHealthcareSection({
   const saveEmergencyContact = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSavingEmergency) return;
+    if (!emergencyForm.name.trim()) { setError("Enter a name for this emergency contact."); return; }
 
     setIsSavingEmergency(true);
     setError("");
@@ -464,15 +459,21 @@ export default function HealthHealthcareSection({
     }
   };
 
-  const removeContactButton = (contact: HealthcareContact) => (
-    <button
-      type="button"
-      onClick={() => void removeHealthcareContact(contact)}
-      disabled={isSavingContact}
-      className="cc-btn cc-btn-danger"
-    >
-      Remove
-    </button>
+  const contactRow = (contact: HealthcareContact, details: (string | null)[], notes?: string | null) => (
+    <ListItem
+      key={contact.id}
+      label={contact.name}
+      description={
+        <VStack gap={2}>
+          {details.filter(Boolean).map((detail) => <Text key={detail} color="secondary">{detail}</Text>)}
+          {notes && <Text>{notes}</Text>}
+          <HStack gap={2} wrap="wrap">
+            <Button label="Edit" isDisabled={isSavingContact} onClick={() => editContact(contact)} />
+            <Button label="Remove" variant="destructive" isDisabled={isSavingContact} onClick={() => setRemoval({ kind: "contact", contact })} />
+          </HStack>
+        </VStack>
+      }
+    />
   );
 
   const contactForm = (
@@ -484,6 +485,7 @@ export default function HealthHealthcareSection({
     onCancel?: () => void,
   ) => (
     <form
+      noValidate
       onSubmit={async (event) => {
         event.preventDefault();
         const saved = await saveHealthcareContact(kind, form, id);
@@ -493,216 +495,161 @@ export default function HealthHealthcareSection({
           if (kind === "specialist") setSpecialistEditor(null);
         }
       }}
-      className="mt-4 cc-panel"
     >
-      <h4 className="font-medium">{title}</h4>
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Field label={kind === "pharmacy" ? "Pharmacy name" : kind === "family_doctor" ? "Doctor’s name" : "Name"} value={form.name} required onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
-        {kind === "specialist" && <Field label="Specialty" value={form.specialty} onChange={(value) => setForm((current) => ({ ...current, specialty: value }))} />}
-        {kind !== "pharmacy" && <Field label={kind === "family_doctor" ? "Practice / clinic" : "Clinic / hospital"} value={form.organization_name} onChange={(value) => setForm((current) => ({ ...current, organization_name: value }))} />}
-        <Field label="Phone" value={form.phone} onChange={(value) => setForm((current) => ({ ...current, phone: value }))} />
-        <Field label="Address" value={form.address} onChange={(value) => setForm((current) => ({ ...current, address: value }))} />
-        {kind !== "family_doctor" && <Field label="Notes" value={form.notes} multiline onChange={(value) => setForm((current) => ({ ...current, notes: value }))} />}
-      </div>
-      {error && <p role="alert" className="mt-3 cc-alert cc-alert-danger">{error}</p>}
-      <div className="mt-4 flex gap-3">
-        <button type="submit" disabled={isSavingContact} className="cc-btn cc-btn-primary">
-          {isSavingContact ? "Saving…" : "Save"}
-        </button>
-        {onCancel && <button type="button" onClick={onCancel} className="cc-btn">Cancel</button>}
-      </div>
+      <VStack gap={4} maxWidth={640}>
+        <Heading level={4} accessibilityLevel={3}>{title}</Heading>
+        <FormLayout>
+          <Field label={kind === "pharmacy" ? "Pharmacy name" : kind === "family_doctor" ? "Doctor’s name" : "Name"} value={form.name} required onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
+          {kind === "specialist" && <Field label="Specialty" value={form.specialty} onChange={(value) => setForm((current) => ({ ...current, specialty: value }))} />}
+          {kind !== "pharmacy" && <Field label={kind === "family_doctor" ? "Practice / clinic" : "Clinic / hospital"} value={form.organization_name} onChange={(value) => setForm((current) => ({ ...current, organization_name: value }))} />}
+          <Field label="Phone" value={form.phone} onChange={(value) => setForm((current) => ({ ...current, phone: value }))} />
+          <Field label="Address" value={form.address} onChange={(value) => setForm((current) => ({ ...current, address: value }))} />
+          {kind !== "family_doctor" && <Field label="Notes" value={form.notes} multiline onChange={(value) => setForm((current) => ({ ...current, notes: value }))} />}
+        </FormLayout>
+        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+        <HStack gap={2}>
+          <Button type="submit" variant="primary" isLoading={isSavingContact} label="Save" />
+          {onCancel && <Button label="Cancel" onClick={onCancel} />}
+        </HStack>
+      </VStack>
+    </form>
+  );
+
+  const emergencyFormFields = (title: string) => (
+    <form noValidate onSubmit={saveEmergencyContact}>
+      <VStack gap={4} maxWidth={640}>
+        <Heading level={4} accessibilityLevel={3}>{title}</Heading>
+        <FormLayout>
+          <Field label="Name" value={emergencyForm.name} required onChange={(value) => setEmergencyForm((current) => ({ ...current, name: value }))} />
+          <Field label="Relationship" value={emergencyForm.relationship} onChange={(value) => setEmergencyForm((current) => ({ ...current, relationship: value }))} />
+          <Field label="Phone" value={emergencyForm.phone} onChange={(value) => setEmergencyForm((current) => ({ ...current, phone: value }))} />
+          <Field label="Alternative phone" value={emergencyForm.alternative_phone} onChange={(value) => setEmergencyForm((current) => ({ ...current, alternative_phone: value }))} />
+          <Field label="Notes" value={emergencyForm.notes} multiline onChange={(value) => setEmergencyForm((current) => ({ ...current, notes: value }))} />
+        </FormLayout>
+        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+        <HStack gap={2}>
+          <Button type="submit" variant="primary" isLoading={isSavingEmergency} label="Save" />
+          <Button label="Cancel" onClick={() => { setEmergencyEditor(null); setError(""); }} />
+        </HStack>
+      </VStack>
     </form>
   );
 
   if (isLoading) {
-    return <div className="mt-5"><p role="status" className="cc-help">Loading health and healthcare details…</p><Skeleton variant="form" rows={4} decorative /></div>;
+    return <VStack gap={2}><Text role="status" color="secondary">Loading health and healthcare details…</Text><Skeleton height={160} /></VStack>;
   }
 
   // Never show empty forms after a failed load: saving them could overwrite real details.
   if (error === "Could not load health and healthcare details. Please try again.") {
-    return <div className="mt-5"><ErrorState cause="ours" title="Could not load health and healthcare details" fix="Nothing was changed and saved details are safe. Please try again." onRetry={() => window.location.reload()} /></div>;
+    return <Banner role="alert" status="error" title="Could not load health and healthcare details" description="This is a problem on our side. Nothing was changed and saved details are safe. Please try again." endContent={<Button label="Try again" onClick={() => window.location.reload()} />} collapsible={false} />;
   }
 
-  return (
-    <div className="mt-5 space-y-5">
-      {error && <p role="alert" className="cc-alert cc-alert-danger">{error}</p>}
-
-      <form onSubmit={saveMedical} className="cc-card">
-        <div>
-          <h3 className="font-semibold">Medical information</h3>
-          <p className="mt-1 cc-help">Keep important health details together.</p>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label="Health conditions" value={medical.conditions} multiline onChange={(value) => setMedical((current) => ({ ...current, conditions: value }))} />
-          <Field label="Medications" value={medical.medications} multiline onChange={(value) => setMedical((current) => ({ ...current, medications: value }))} />
-          <Field label="Allergies" value={medical.allergies} multiline onChange={(value) => setMedical((current) => ({ ...current, allergies: value }))} />
-          <Field label="Important medical notes" value={medical.medical_notes} multiline onChange={(value) => setMedical((current) => ({ ...current, medical_notes: value }))} />
-        </div>
-        {!hasMedicalRow && <p className="mt-3 cc-help">No medical information has been saved yet.</p>}
-        {isMedicalSaved && <p role="status" className="mt-3 cc-alert cc-alert-ok">Medical information saved.</p>}
-        <button type="submit" disabled={isSavingMedical} className="mt-4 cc-btn cc-btn-primary">
-          {isSavingMedical ? "Saving…" : "Save medical information"}
-        </button>
-      </form>
-
-      <section className="cc-card">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold">Family doctor</h3>
-            <p className="mt-1 cc-help">Add one main doctor for this person.</p>
-          </div>
-          {!editingDoctor && !familyDoctor && (
-            <button type="button" onClick={() => { setDoctorForm(EMPTY_CONTACT); setEditingDoctor(true); }} className="cc-btn">Add family doctor</button>
-          )}
-        </div>
-        {familyDoctor && !editingDoctor && (
-          <div className="mt-4 cc-panel">
-            <h4 className="font-medium">{familyDoctor.name}</h4>
-            {familyDoctor.organization_name && <p className="mt-1 cc-help">{familyDoctor.organization_name}</p>}
-            {familyDoctor.phone && <p className="mt-1 cc-help">{familyDoctor.phone}</p>}
-            {familyDoctor.address && <p className="mt-1 whitespace-pre-line cc-help">{familyDoctor.address}</p>}
-            <div className="mt-3 flex gap-4">
-              <button type="button" onClick={() => editContact(familyDoctor)} className="cc-link cc-link-target">Edit</button>
-              {removeContactButton(familyDoctor)}
-            </div>
-          </div>
-        )}
-        {editingDoctor && contactForm(familyDoctor ? "Edit family doctor" : "Add family doctor", doctorForm, setDoctorForm, "family_doctor", familyDoctor?.id, () => setEditingDoctor(false))}
-      </section>
-
-      <section className="cc-card">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold">Specialists & clinics</h3>
-            <p className="mt-1 cc-help">Add specialists or clinics involved in their care.</p>
-          </div>
-          {specialistEditor === null && <button type="button" onClick={() => { setSpecialistForm(EMPTY_CONTACT); setSpecialistEditor("new"); }} className="cc-btn">Add specialist</button>}
-        </div>
-        <div className="mt-4 space-y-3">
-          {specialists.map((contact) => (
-            <article key={contact.id} className="cc-panel">
-              {specialistEditor === contact.id ? (
-                contactForm("Edit specialist", specialistForm, setSpecialistForm, "specialist", contact.id, () => setSpecialistEditor(null))
-              ) : (
-                <>
-                  <h4 className="font-medium">{contact.name}</h4>
-                  {contact.specialty && <p className="mt-1 cc-help">{contact.specialty}</p>}
-                  {contact.organization_name && <p className="mt-1 cc-help">{contact.organization_name}</p>}
-                  {contact.phone && <p className="mt-1 cc-help">{contact.phone}</p>}
-                  {contact.address && <p className="mt-1 whitespace-pre-line cc-help">{contact.address}</p>}
-                  {contact.notes && <p className="mt-2 whitespace-pre-line text-sm">{contact.notes}</p>}
-                  <div className="mt-3 flex gap-4">
-                    <button type="button" onClick={() => editContact(contact)} className="cc-link cc-link-target">Edit</button>
-                    {removeContactButton(contact)}
-                  </div>
-                </>
-              )}
-            </article>
-          ))}
-          {specialistEditor === "new" && contactForm("Add specialist", specialistForm, setSpecialistForm, "specialist", undefined, () => setSpecialistEditor(null))}
-          {specialists.length === 0 && specialistEditor !== "new" && <p className="cc-help">No specialists added yet.</p>}
-        </div>
-      </section>
-
-      <section className="cc-card">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold">Pharmacy</h3>
-            <p className="mt-1 cc-help">Add one pharmacy for this person.</p>
-          </div>
-          {!editingPharmacy && !pharmacy && <button type="button" onClick={() => { setPharmacyForm(EMPTY_CONTACT); setEditingPharmacy(true); }} className="cc-btn">Add pharmacy</button>}
-        </div>
-        {pharmacy && !editingPharmacy && (
-          <div className="mt-4 cc-panel">
-            <h4 className="font-medium">{pharmacy.name}</h4>
-            {pharmacy.phone && <p className="mt-1 cc-help">{pharmacy.phone}</p>}
-            {pharmacy.address && <p className="mt-1 whitespace-pre-line cc-help">{pharmacy.address}</p>}
-            {pharmacy.notes && <p className="mt-2 whitespace-pre-line text-sm">{pharmacy.notes}</p>}
-            <div className="mt-3 flex gap-4">
-              <button type="button" onClick={() => editContact(pharmacy)} className="cc-link cc-link-target">Edit</button>
-              {removeContactButton(pharmacy)}
-            </div>
-          </div>
-        )}
-        {editingPharmacy && contactForm(pharmacy ? "Edit pharmacy" : "Add pharmacy", pharmacyForm, setPharmacyForm, "pharmacy", pharmacy?.id, () => setEditingPharmacy(false))}
-      </section>
-
-      <section className="cc-card">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h3 className="font-semibold">Emergency contacts</h3>
-            <p className="mt-1 cc-help">Add people to contact in an emergency.</p>
-          </div>
-          {emergencyEditor === null && <button type="button" onClick={() => { setEmergencyForm(EMPTY_EMERGENCY); setEmergencyEditor("new"); }} className="cc-btn">Add emergency contact</button>}
-        </div>
-        <div className="mt-4 space-y-3">
-          {emergencyContacts.map((contact) => (
-            <article key={contact.id} className="cc-panel">
-              {emergencyEditor === contact.id ? (
-                <form onSubmit={saveEmergencyContact} className="space-y-3">
-                  <h4 className="font-medium">Edit emergency contact</h4>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label="Name" value={emergencyForm.name} required onChange={(value) => setEmergencyForm((current) => ({ ...current, name: value }))} />
-                    <Field label="Relationship" value={emergencyForm.relationship} onChange={(value) => setEmergencyForm((current) => ({ ...current, relationship: value }))} />
-                    <Field label="Phone" value={emergencyForm.phone} onChange={(value) => setEmergencyForm((current) => ({ ...current, phone: value }))} />
-                    <Field label="Alternative phone" value={emergencyForm.alternative_phone} onChange={(value) => setEmergencyForm((current) => ({ ...current, alternative_phone: value }))} />
-                    <Field label="Notes" value={emergencyForm.notes} multiline onChange={(value) => setEmergencyForm((current) => ({ ...current, notes: value }))} />
-                  </div>
-                  <EmergencyFormActions isSaving={isSavingEmergency} onCancel={() => setEmergencyEditor(null)} />
-                </form>
-              ) : (
-                <EmergencyContactCard contact={contact} onEdit={() => { setEmergencyForm(emergencyToForm(contact)); setEmergencyEditor(contact.id); }} onRemove={() => void removeEmergencyContact(contact)} />
-              )}
-            </article>
-          ))}
-          {emergencyEditor === "new" && (
-            <form onSubmit={saveEmergencyContact} className="cc-panel">
-              <h4 className="font-medium">Add emergency contact</h4>
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Name" value={emergencyForm.name} required onChange={(value) => setEmergencyForm((current) => ({ ...current, name: value }))} />
-                <Field label="Relationship" value={emergencyForm.relationship} onChange={(value) => setEmergencyForm((current) => ({ ...current, relationship: value }))} />
-                <Field label="Phone" value={emergencyForm.phone} onChange={(value) => setEmergencyForm((current) => ({ ...current, phone: value }))} />
-                <Field label="Alternative phone" value={emergencyForm.alternative_phone} onChange={(value) => setEmergencyForm((current) => ({ ...current, alternative_phone: value }))} />
-                <Field label="Notes" value={emergencyForm.notes} multiline onChange={(value) => setEmergencyForm((current) => ({ ...current, notes: value }))} />
-              </div>
-              <EmergencyFormActions isSaving={isSavingEmergency} onCancel={() => setEmergencyEditor(null)} />
-            </form>
-          )}
-          {emergencyContacts.length === 0 && emergencyEditor !== "new" && <p className="cc-help">No emergency contacts added yet.</p>}
-        </div>
-      </section>
-    </div>
+  const sectionHeader = (title: string, help: string, action?: React.ReactNode) => (
+    <HStack gap={3} vAlign="start" wrap="wrap" justify="between">
+      <VStack gap={1}>
+        <Heading level={3} accessibilityLevel={2}>{title}</Heading>
+        <Text color="secondary">{help}</Text>
+      </VStack>
+      {action}
+    </HStack>
   );
-}
 
-function EmergencyFormActions({ isSaving, onCancel }: { isSaving: boolean; onCancel: () => void }) {
   return (
-    <div className="mt-4 flex gap-3">
-      <button type="submit" disabled={isSaving} className="cc-btn cc-btn-primary">{isSaving ? "Saving…" : "Save"}</button>
-      <button type="button" onClick={onCancel} className="cc-btn">Cancel</button>
-    </div>
-  );
-}
+    <VStack gap={5}>
+      {error && !editingDoctor && !editingPharmacy && specialistEditor === null && emergencyEditor === null && <Banner role="alert" status="error" title={error} collapsible={false} />}
 
-function EmergencyContactCard({
-  contact,
-  onEdit,
-  onRemove,
-}: {
-  contact: EmergencyContact;
-  onEdit: () => void;
-  onRemove: () => void;
-}) {
-  const details = [contact.relationship, contact.phone, contact.alternative_phone].filter(Boolean);
-  return (
-    <>
-      <h4 className="font-medium">{contact.name}</h4>
-      {details.map((detail) => <p key={detail} className="mt-1 cc-help">{detail}</p>)}
-      {contact.notes && <p className="mt-2 whitespace-pre-line text-sm">{contact.notes}</p>}
-      <div className="mt-3 flex gap-4">
-        <button type="button" onClick={onEdit} className="cc-link cc-link-target">Edit</button>
-        <button type="button" onClick={onRemove} className="cc-btn cc-btn-danger">Remove</button>
-      </div>
-    </>
+      <Card padding={6}>
+        <form noValidate onSubmit={saveMedical}>
+          <VStack gap={5} maxWidth={640}>
+            {sectionHeader("Medical information", "Keep important health details together.")}
+            <FormLayout>
+              <Field label="Health conditions" value={medical.conditions} multiline onChange={(value) => setMedical((current) => ({ ...current, conditions: value }))} />
+              <Field label="Medications" value={medical.medications} multiline onChange={(value) => setMedical((current) => ({ ...current, medications: value }))} />
+              <Field label="Allergies" value={medical.allergies} multiline onChange={(value) => setMedical((current) => ({ ...current, allergies: value }))} />
+              <Field label="Important medical notes" value={medical.medical_notes} multiline onChange={(value) => setMedical((current) => ({ ...current, medical_notes: value }))} />
+            </FormLayout>
+            {!hasMedicalRow && <Text color="secondary">No medical information has been saved yet.</Text>}
+            {isMedicalSaved && <Banner role="status" status="success" title="Medical information saved." collapsible={false} />}
+            <HStack><Button type="submit" variant="primary" isLoading={isSavingMedical} label="Save medical information" /></HStack>
+          </VStack>
+        </form>
+      </Card>
+
+      <Card padding={6}>
+        <VStack gap={4}>
+          {sectionHeader("Family doctor", "Add one main doctor for this person.", !editingDoctor && !familyDoctor && <Button label="Add family doctor" onClick={() => { setDoctorForm(EMPTY_CONTACT); setEditingDoctor(true); }} />)}
+          {familyDoctor && !editingDoctor && <List edge="flush">{contactRow(familyDoctor, [familyDoctor.organization_name, familyDoctor.phone, familyDoctor.address])}</List>}
+          {editingDoctor && contactForm(familyDoctor ? "Edit family doctor" : "Add family doctor", doctorForm, setDoctorForm, "family_doctor", familyDoctor?.id, () => { setEditingDoctor(false); setError(""); })}
+        </VStack>
+      </Card>
+
+      <Card padding={6}>
+        <VStack gap={4}>
+          {sectionHeader("Specialists & clinics", "Add specialists or clinics involved in their care.", specialistEditor === null && <Button label="Add specialist" onClick={() => { setSpecialistForm(EMPTY_CONTACT); setSpecialistEditor("new"); }} />)}
+          {specialists.length > 0 && (
+            <List hasDividers edge="flush">
+              {specialists.map((contact) => specialistEditor === contact.id
+                ? <ListItem key={contact.id} label={contactForm("Edit specialist", specialistForm, setSpecialistForm, "specialist", contact.id, () => { setSpecialistEditor(null); setError(""); })} />
+                : contactRow(contact, [contact.specialty, contact.organization_name, contact.phone, contact.address], contact.notes))}
+            </List>
+          )}
+          {specialistEditor === "new" && contactForm("Add specialist", specialistForm, setSpecialistForm, "specialist", undefined, () => { setSpecialistEditor(null); setError(""); })}
+          {specialists.length === 0 && specialistEditor !== "new" && <Text color="secondary">No specialists added yet.</Text>}
+        </VStack>
+      </Card>
+
+      <Card padding={6}>
+        <VStack gap={4}>
+          {sectionHeader("Pharmacy", "Add one pharmacy for this person.", !editingPharmacy && !pharmacy && <Button label="Add pharmacy" onClick={() => { setPharmacyForm(EMPTY_CONTACT); setEditingPharmacy(true); }} />)}
+          {pharmacy && !editingPharmacy && <List edge="flush">{contactRow(pharmacy, [pharmacy.phone, pharmacy.address], pharmacy.notes)}</List>}
+          {editingPharmacy && contactForm(pharmacy ? "Edit pharmacy" : "Add pharmacy", pharmacyForm, setPharmacyForm, "pharmacy", pharmacy?.id, () => { setEditingPharmacy(false); setError(""); })}
+        </VStack>
+      </Card>
+
+      <Card padding={6}>
+        <VStack gap={4}>
+          {sectionHeader("Emergency contacts", "Add people to contact in an emergency.", emergencyEditor === null && <Button label="Add emergency contact" onClick={() => { setEmergencyForm(EMPTY_EMERGENCY); setEmergencyEditor("new"); }} />)}
+          {emergencyContacts.length > 0 && (
+            <List hasDividers edge="flush">
+              {emergencyContacts.map((contact) => emergencyEditor === contact.id
+                ? <ListItem key={contact.id} label={emergencyFormFields("Edit emergency contact")} />
+                : (
+                  <ListItem
+                    key={contact.id}
+                    label={contact.name}
+                    description={
+                      <VStack gap={2}>
+                        {[contact.relationship, contact.phone, contact.alternative_phone].filter(Boolean).map((detail) => <Text key={detail} color="secondary">{detail}</Text>)}
+                        {contact.notes && <Text>{contact.notes}</Text>}
+                        <HStack gap={2} wrap="wrap">
+                          <Button label="Edit" onClick={() => { setEmergencyForm(emergencyToForm(contact)); setEmergencyEditor(contact.id); }} />
+                          <Button label="Remove" variant="destructive" onClick={() => setRemoval({ kind: "emergency", contact })} />
+                        </HStack>
+                      </VStack>
+                    }
+                  />
+                ))}
+            </List>
+          )}
+          {emergencyEditor === "new" && emergencyFormFields("Add emergency contact")}
+          {emergencyContacts.length === 0 && emergencyEditor !== "new" && <Text color="secondary">No emergency contacts added yet.</Text>}
+        </VStack>
+      </Card>
+
+      <AlertDialog
+        isOpen={removal !== null}
+        onOpenChange={(open) => { if (!open) setRemoval(null); }}
+        title={removal?.kind === "emergency" ? "Remove this emergency contact?" : "Remove this entry?"}
+        description={`${removal?.contact.name ?? ""} will be removed from this person’s details.`}
+        actionLabel="Remove"
+        onAction={() => {
+          const target = removal;
+          setRemoval(null);
+          if (!target) return;
+          if (target.kind === "emergency") void removeEmergencyContact(target.contact);
+          else void removeHealthcareContact(target.contact);
+        }}
+      />
+    </VStack>
   );
 }

@@ -42,8 +42,8 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
 |---|---|---|
 | M0 Foundation: theme, fonts, providers, test helper, Astryx-only rule | done | `43590c7` |
 | M1 Entry and auth screens | done | `56bba53` |
-| M2 Dashboard frame and small sections | done | (this commit) |
-| M3 Dashboard large sections; remove `app/ui/states` | to do | |
+| M2 Dashboard frame and small sections | done | `cb89299` |
+| M3 Dashboard large sections | done | (this commit) |
 | M4 Administration; remove `admin.css` and `lesson-cms.css` | to do | |
 | M5 Parent shell, home, messages, medications | to do | |
 | M6 Parent chat, Explore and games; remove `parent-chat.css`, `theme.css` and `icons.tsx` | to do | |
@@ -90,3 +90,23 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
   - companion-qr: Astryx fallback and walker.
   - The fakes gained Selector, DateInput and TimeInput.
 - **Audit at 390 and 1280px (About, Help requests, Medications, Companion access):** axe 0 violations, no tap target under 44px, no text under 14px, no sideways scroll.
+
+## M3 notes: caregiver dashboard large sections
+
+- **Sections migrated:**
+  - Health & Healthcare: medical information, family doctor, specialists, pharmacy and emergency contacts.
+  - Home & Services: three forms.
+  - Reference Photos: a grid of photo cards, an add form with `FileInput`, and a share choice as a `RadioList`.
+- **Pattern:** one `Card` per group, `FormLayout` columns capped at 640px, records as `List` rows with Edit and Remove buttons, loading as `Skeleton`, load errors as `Banner`, and `EmptyState`.
+- **Behaviour kept:** every request, state and check. Differences:
+  - Removing a contact, an emergency contact or a photo now asks first in an `AlertDialog`. Before, contacts were removed immediately and photos used the browser's `window.confirm`.
+  - Native `required` is gone, so the forms check names themselves ("Enter a name for this entry.").
+  - The hidden file input that the "Replace photo" buttons trigger stays as a raw `<input hidden>`: Astryx has no hidden-picker component.
+- **`app/ui/states` stays until M6.** The dashboard no longer imports it, but the parent screens and the admin settings editor still do.
+- **Tests:** home-services uses the Astryx fakes; no assertion changed.
+- **Audit at 390 and 1280px with mock data (Health, Home, Photos):** axe 0 violations, no tap target under 44px, no text under 14px, no sideways scroll.
+
+## Owner notes (25 Nov 2026)
+
+- English only for now: Burmese is paused (strings and code are kept for later).
+- Companion screens are used mostly on tablets and phones and should feel like a native app. This shapes M5 and M6.

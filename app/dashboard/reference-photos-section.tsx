@@ -1,7 +1,24 @@
 "use client";
-import { EmptyState, Skeleton } from "@/app/ui/states/state-views";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { AspectRatio } from "@astryxdesign/core/AspectRatio";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Grid } from "@astryxdesign/core/Grid";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import LessonPhotosSwitch from "./lesson-photos-switch";
 import { prepareReferencePhotoUpload } from "@/lib/companion-image-client";
@@ -79,17 +96,9 @@ function Field({
   multiline?: boolean;
   required?: boolean;
 }) {
-  const controlClass = "w-full rounded-lg border p-3 text-base font-normal";
-  return (
-    <label className="cc-label">
-      {label}{required ? "" : <span className="cc-optional">(optional)</span>}
-      {multiline ? (
-        <textarea rows={3} value={value} onChange={(event) => onChange(event.target.value)} className={controlClass} />
-      ) : (
-        <input required={required} value={value} onChange={(event) => onChange(event.target.value)} className={controlClass} />
-      )}
-    </label>
-  );
+  return multiline
+    ? <TextArea label={label} rows={3} isOptional value={value} onChange={onChange} />
+    : <TextInput label={label} isRequired={required} isOptional={!required} value={value} onChange={onChange} />;
 }
 
 export default function ReferencePhotosSection({
@@ -115,6 +124,7 @@ export default function ReferencePhotosSection({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [removing, setRemoving] = useState<ReferencePhoto | null>(null);
   const replaceInputRef = useRef<HTMLInputElement>(null);
   const replaceTargetRef = useRef<ReferencePhoto | null>(null);
 
@@ -213,8 +223,8 @@ export default function ReferencePhotosSection({
     return () => { active = false; };
   }, [fetchPhotos, profileId, verifyOwnership]);
 
-  const onAddFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] || null;
+  const onAddFileChange = (picked: File | File[] | null) => {
+    const file = (Array.isArray(picked) ? picked[0] : picked) || null;
     setSelectedFile(file);
     setError(file ? validateImage(file) || "" : "");
     setNotice("");
@@ -227,6 +237,7 @@ export default function ReferencePhotosSection({
   const addPhoto = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedFile || isSaving || photos.length >= MAX_PHOTOS) return;
+    if (!form.name.trim()) { setError("Enter a name for this photo."); return; }
     const fileError = validateImage(selectedFile);
     if (fileError) { setError(fileError); return; }
     setIsSaving(true);
@@ -320,9 +331,6 @@ export default function ReferencePhotosSection({
 
   const removePhoto = async (photo: ReferencePhoto) => {
     if (busyPhotoId) return;
-    if (!window.confirm(photo.sharedCopy && otherProfile
-      ? `Remove “${photo.name}” for ${profileName}? ${otherProfile.name} keeps their copy.`
-      : `Remove “${photo.name}” and its image?`)) return;
     setBusyPhotoId(photo.id);
     setError("");
     setNotice("");
@@ -453,8 +461,7 @@ export default function ReferencePhotosSection({
     setNotice("");
   };
 
-  if (isLoading) return <div className="mt-5"><p role="status" className="cc-help">Loading reference photos…</p><Skeleton variant="card" rows={2} decorative /></div>;
-
+  if (isLoading) return <VStack gap={2}><Text role="status" color="secondary">Loading reference photos…</Text><Skeleton height={160} /></VStack>;
 
   async function toggleLessons(photo: ReferencePhoto) {
     setBusyPhotoId(photo.id);
@@ -489,116 +496,111 @@ export default function ReferencePhotosSection({
     await refreshPhotos();
     setBusyPhotoId(null);
   }
+  const startAdding = () => { setIsAdding(true); setError(""); setNotice(""); };
+
   return (
-    <section className="mt-5 cc-card" aria-labelledby="reference-photos-heading">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 id="reference-photos-heading" className="cc-subtitle">Reference Photos</h3>
-          <p className="mt-1 cc-help">{photos.length} / {MAX_PHOTOS} photos</p>
-        </div>
-        {photos.length < MAX_PHOTOS && !isAdding && (
-          <button type="button" onClick={() => { setIsAdding(true); setError(""); setNotice(""); }} className="cc-btn">
-            Add photo
-          </button>
-        )}
-      </div>
+    <Card padding={6}>
+      <VStack gap={5}>
+        <HStack gap={3} vAlign="start" wrap="wrap" justify="between">
+          <VStack gap={1}>
+            <Heading level={3} accessibilityLevel={2}>Reference Photos</Heading>
+            <Text color="secondary">{photos.length} / {MAX_PHOTOS} photos</Text>
+          </VStack>
+          {photos.length < MAX_PHOTOS && !isAdding && <Button label="Add photo" onClick={startAdding} />}
+        </HStack>
 
-      <LessonPhotosSwitch caregiverId={caregiverId} profileId={profileId} name={profileName} />
+        <LessonPhotosSwitch caregiverId={caregiverId} profileId={profileId} name={profileName} />
 
-      {error && <p role="alert" className="mt-4 cc-alert cc-alert-danger">{error}</p>}
-      {notice && <p role="status" className="mt-4 cc-alert cc-alert-ok">{notice}</p>}
+        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+        {notice && <Banner role="status" status="success" title={notice} collapsible={false} />}
 
-      {isAdding && photos.length < MAX_PHOTOS && (
-        <form onSubmit={(event) => void addPhoto(event)} className="mt-5 cc-panel">
-          <h4 className="font-semibold">Add a reference photo</h4>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className="cc-label sm:col-span-2">
-              Photo <span className="cc-optional">(JPEG, PNG, or WebP; up to 5 MB)</span>
-              <input type="file" accept="image/jpeg,image/png,image/webp" required onChange={onAddFileChange} className="cc-panel" />
-            </label>
-            <Field label="Name" required value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
-            <Field label="Location" value={form.location} onChange={(value) => setForm((current) => ({ ...current, location: value }))} />
-            <div className="sm:col-span-2">
-              <Field label="Description" multiline value={form.description} onChange={(value) => setForm((current) => ({ ...current, description: value }))} />
-            </div>
-            {otherProfile && (
-              <fieldset className="sm:col-span-2">
-                <legend className="text-sm font-medium">Show this photo for</legend>
-                <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={!form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: false }))} className="h-5 w-5" />{profileName} only</label>
-                <label className="mt-2 flex items-center gap-3 text-sm"><input type="radio" name="photo-share" checked={form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: true }))} className="h-5 w-5 shrink-0" /><span>Both {profileName} and {otherProfile.name} <span className="text-muted">(for things they share, like the home router)</span></span></label>
-              </fieldset>
-            )}
-            <label className="flex items-start gap-3 text-sm sm:col-span-2">
-              <input type="checkbox" checked={form.useInLessons} onChange={(event) => setForm((current) => ({ ...current, useInLessons: event.target.checked }))} className="mt-1 h-5 w-5" />
-              <span><strong>Use in lessons</strong><br /><span className="text-muted">When a lesson step is about this item, show this photo in that step. Use clear names such as &ldquo;Living room router&rdquo; so lessons can find it.</span></span>
-            </label>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button type="submit" disabled={isSaving || !selectedFile} className="cc-btn cc-btn-primary">
-              {isSaving ? "Adding…" : "Save photo"}
-            </button>
-            <button type="button" disabled={isSaving} onClick={cancelAdd} className="cc-btn">Cancel</button>
-          </div>
-        </form>
-      )}
-
-      {photos.length === 0 ? (
-        error ? null : <div className="mt-5"><EmptyState
-          title={`No photos for ${profileName} yet`}
-          reason="Photos of things at home — like the Wi-Fi router or the TV remote — let lessons and chat show their own devices instead of generic pictures."
-          action={isAdding ? undefined : { label: "Add the first photo", onClick: () => { setIsAdding(true); setError(""); setNotice(""); } }}
-        /></div>
-      ) : (
-        <ul className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {photos.map((photo) => (
-            <li key={photo.id} className="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-              {photo.previewUrl ? (
-                // Signed URLs are short-lived and kept only in component state.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo.previewUrl} alt={photo.name} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/3] w-full bg-surface-2 object-cover" />
-              ) : (
-                <div className="flex aspect-[4/3] items-center justify-center bg-surface-2 cc-help">Image unavailable</div>
-              )}
-              <div className="p-4">
-                <h4 className="font-semibold">{photo.name}</h4>
-                {photo.description && <p className="mt-1 whitespace-pre-wrap text-sm text-muted">{photo.description}</p>}
-                {photo.location && <p className="mt-2 cc-help">Location: {photo.location}</p>}
-                <label className="mt-3 flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={photo.use_in_lessons} disabled={busyPhotoId !== null} onChange={() => void toggleLessons(photo)} className="h-5 w-5" />
-                  Use in lessons
-                </label>
+        {isAdding && photos.length < MAX_PHOTOS && (
+          <form noValidate onSubmit={(event) => void addPhoto(event)}>
+            <VStack gap={5} maxWidth={640}>
+              <Heading level={4} accessibilityLevel={3}>Add a reference photo</Heading>
+              <FormLayout>
+                <FileInput label="Photo" isRequired description="JPEG, PNG, or WebP; up to 5 MB." accept="image/jpeg,image/png,image/webp" value={selectedFile} onChange={onAddFileChange} />
+                <Field label="Name" required value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
+                <Field label="Location" value={form.location} onChange={(value) => setForm((current) => ({ ...current, location: value }))} />
+                <Field label="Description" multiline value={form.description} onChange={(value) => setForm((current) => ({ ...current, description: value }))} />
                 {otherProfile && (
-                  <label className="mt-2 flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={!!photo.sharedCopy} disabled={busyPhotoId !== null} onChange={() => void toggleShare(photo)} className="h-5 w-5" />
-                    Also show for {otherProfile.name}
-                  </label>
+                  <RadioList label="Show this photo for" value={form.shareWithOther ? "both" : "one"} onChange={(value) => setForm((current) => ({ ...current, shareWithOther: value === "both" }))}>
+                    <RadioListItem value="one" label={`${profileName} only`} />
+                    <RadioListItem value="both" label={`Both ${profileName} and ${otherProfile.name}`} description="For things they share, like the home router." />
+                  </RadioList>
                 )}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={busyPhotoId !== null}
-                    onClick={() => {
-                      replaceTargetRef.current = photo;
-                      if (replaceInputRef.current) {
-                        replaceInputRef.current.value = "";
-                        replaceInputRef.current.click();
-                      }
-                    }}
-                    className="cc-btn"
-                  >
-                    {busyPhotoId === photo.id ? "Working…" : "Replace photo"}
-                  </button>
-                  <button type="button" disabled={busyPhotoId !== null} onClick={() => void removePhoto(photo)} className="cc-btn cc-btn-danger">
-                    Remove
-                  </button>
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                <CheckboxInput label="Use in lessons" description="When a lesson step is about this item, show this photo in that step. Use clear names such as “Living room router” so lessons can find it." value={form.useInLessons} onChange={(checked) => setForm((current) => ({ ...current, useInLessons: checked }))} />
+              </FormLayout>
+              <HStack gap={2} wrap="wrap">
+                <Button type="submit" variant="primary" isLoading={isSaving} isDisabled={!selectedFile} label="Save photo" />
+                <Button isDisabled={isSaving} onClick={cancelAdd} label="Cancel" />
+              </HStack>
+            </VStack>
+          </form>
+        )}
 
-      <input ref={replaceInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => void onReplacementSelected(event)} />
-    </section>
+        {photos.length === 0 ? (
+          error ? null : (
+            <EmptyState
+              title={`No photos for ${profileName} yet`}
+              description="Photos of things at home — like the Wi-Fi router or the TV remote — let lessons and chat show their own devices instead of generic pictures."
+              actions={isAdding ? undefined : <Button variant="primary" label="Add the first photo" onClick={startAdding} />}
+            />
+          )
+        ) : (
+          <Grid columns={{ minWidth: 260 }} gap={4}>
+            {photos.map((photo) => (
+              <Card key={photo.id} padding={0}>
+                {photo.previewUrl ? (
+                  <AspectRatio ratio={4 / 3} fit="cover">
+                    {/* Signed URLs are short-lived and kept only in component state. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={photo.previewUrl} alt={photo.name} loading="lazy" referrerPolicy="no-referrer" />
+                  </AspectRatio>
+                ) : (
+                  <AspectRatio ratio={4 / 3}><Text color="secondary">Image unavailable</Text></AspectRatio>
+                )}
+                <VStack gap={3} padding={4}>
+                  <VStack gap={1}>
+                    <Heading level={4} accessibilityLevel={3}>{photo.name}</Heading>
+                    {photo.description && <Text color="secondary">{photo.description}</Text>}
+                    {photo.location && <Text type="supporting" color="secondary">Location: {photo.location}</Text>}
+                  </VStack>
+                  <CheckboxInput label="Use in lessons" value={photo.use_in_lessons} isDisabled={busyPhotoId !== null} onChange={() => void toggleLessons(photo)} />
+                  {otherProfile && <CheckboxInput label={`Also show for ${otherProfile.name}`} value={!!photo.sharedCopy} isDisabled={busyPhotoId !== null} onChange={() => void toggleShare(photo)} />}
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      isDisabled={busyPhotoId !== null}
+                      isLoading={busyPhotoId === photo.id}
+                      onClick={() => {
+                        replaceTargetRef.current = photo;
+                        if (replaceInputRef.current) {
+                          replaceInputRef.current.value = "";
+                          replaceInputRef.current.click();
+                        }
+                      }}
+                      label="Replace photo"
+                    />
+                    <Button variant="destructive" isDisabled={busyPhotoId !== null} onClick={() => setRemoving(photo)} label="Remove" />
+                  </HStack>
+                </VStack>
+              </Card>
+            ))}
+          </Grid>
+        )}
+      </VStack>
+
+      {/* Opened by the Replace photo buttons, which pass the chosen photo through replaceTargetRef. */}
+      <input ref={replaceInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void onReplacementSelected(event)} />
+
+      <AlertDialog
+        isOpen={removing !== null}
+        onOpenChange={(open) => { if (!open) setRemoving(null); }}
+        title="Remove this photo?"
+        description={removing?.sharedCopy && otherProfile ? `Remove “${removing.name}” for ${profileName}? ${otherProfile.name} keeps their copy.` : `Remove “${removing?.name ?? ""}” and its image?`}
+        actionLabel="Remove"
+        onAction={() => { const target = removing; setRemoving(null); if (target) void removePhoto(target); }}
+      />
+    </Card>
   );
 }
