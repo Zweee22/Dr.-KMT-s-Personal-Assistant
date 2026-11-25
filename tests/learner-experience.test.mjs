@@ -139,7 +139,7 @@ test('topic browsing and suit/rank lookup open the correct detail without sendin
   assert.ok(tree.some(node => node.type === 'p' && node.props.lang === 'en' && node.props.children.includes('Mobile data on')));
   assert.equal(prepared.length, 0);
   tree.find(node => node.type === 'button' && node.props.children === 'Ask About This Card').props.onClick(); assert.deepEqual(prepared, ['clubs-10']);
-  tree.find(node => node.type === 'button' && textOf(node).includes('Back')).props.onClick();
+  tree.find(node => node.props?.label === 'Back to cards').props.onClick();
   tree = render(); const topics = tree.find(node => node.props?.['data-topic-list'] !== undefined);
   nodes(topics).filter(node => node.type === 'button')[0].props.onClick();
   const cards = nodes(render().find(node => node.props?.['data-card-list'] !== undefined)).filter(node => node.type === 'button');

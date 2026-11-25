@@ -17,6 +17,10 @@ import { getLearnerCopy } from "@/lib/learner-copy";
 import CardImageViewer from "./card-image-viewer";
 import { learningActivities } from "@/lib/learning-activities";
 
+function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <HStack><Button variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} label={label} onClick={onClick} /></HStack>;
+}
+
 export default function LearningExplorer({ language, onPrepareQuestion, onExit }: { onExit?: () => void; language?: string | null; onPrepareQuestion: (card: CatalogCard) => void }) {
   const { labels } = getLearnerCopy(language);
   const [suit, setSuit] = useState("");
@@ -28,9 +32,8 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit }
   const topic = learningTopics.find(item => item.suit === topicSuit);
   const openCard = (card: CatalogCard) => { setSelected(card); focusHeading(); };
   const selectedPreview = selected ? { id: selected.id, name: `${selected.identity} · ${selected.name}`, url: selected.url, width: selected.width, height: selected.height } : null;
-  const back = (label: string, onClick: () => void) => <HStack><Button variant="ghost" size="lg" icon={<Icon icon="chevronLeft" />} label={label} onClick={onClick} /></HStack>;
   if (selected && selectedPreview) return <VStack gap={5} as="section" data-card-detail aria-labelledby="card-detail-title">
-    {back(labels.backCards, () => { setSelected(null); focusHeading(); })}
+    <BackButton label={labels.backCards} onClick={() => { setSelected(null); focusHeading(); }} />
     <VStack gap={1}>
       <Text weight="semibold" color="accent">{selected.identity} · {selected.name}</Text>
       <Heading level={2} id="card-detail-title" ref={title} tabIndex={-1}>{selected.title}</Heading>
@@ -43,8 +46,8 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit }
   </VStack>;
 
   return <VStack gap={5} as="section" data-learning-activity={learningActivities[0].id} aria-labelledby="explore-title">
-    {!topic && onExit && back(labels.exploreGames, onExit)}
-    {topic && back(labels.backTopics, () => { setTopicSuit(""); focusHeading(); })}
+    {!topic && onExit && <BackButton label={labels.exploreGames} onClick={onExit} />}
+    {topic && <BackButton label={labels.backTopics} onClick={() => { setTopicSuit(""); focusHeading(); }} />}
     <Heading level={2} id="explore-title" ref={title} tabIndex={-1}>{topic ? `${topic.symbol} ${topic.topic}` : labels.topics}</Heading>
     {!topic ? <>
       <Text color="secondary">{labels.firstActivity}</Text><Text>{labels.browseHelp}</Text>
