@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { astryxModule, nodes as walk } from './helpers/astryx-fakes.mjs';
 function load(file, deps = {}, extra = {}) {
  const exports = {};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText, { exports, require: name => deps[name], Response, Request, Intl, Set, ...extra });
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText, { exports, require: name => deps[name] ?? astryxModule(name), Response, Request, Intl, Set, ...extra });
  return exports;
 }
 const clock = load('lib/companion-time.ts', { 'server-only': {} });
@@ -46,11 +47,11 @@ test('searchable UI labels current timezone, saves profile-scoped value and repo
  const react = { useState: initial => { const i = index++; states[i] ??= initial; return [states[i], value => { states[i] = value; }]; } };
  const ui = load('app/dashboard/timezone-section.tsx', { react, 'react/jsx-runtime': jsx }, { fetch: async (url, options) => { calls.push([url, options]); return Response.json({ timezone: 'Europe/Berlin' }); } });
  const saved = [], render = () => { index = 0; return ui.default({ profileId: 'profile', timezone: 'Asia/Yangon', onSaved: value => saved.push(value) }); };
- function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
+ const nodes = walk;
  assert.equal(ui.timezoneLabel('Asia/Yangon'), 'Yangon (Myanmar)'); assert.equal(ui.timezoneLabel('Europe/Berlin'), 'Berlin (Germany)');
  assert.ok(ui.timezoneOptions().includes('Europe/Berlin'));
- const tree = render(); assert.ok(nodes(tree).some(n => n.type === 'datalist'));
- nodes(tree).find(n => n.type === 'input').props.onChange({ target: { value: 'Europe/Berlin' } });
+ const tree = render(); const picker = nodes(tree).find(n => n.type?.__astryxFake === 'Selector'); assert.ok(picker, 'a searchable timezone selector'); assert.equal(picker.props.hasSearch, true); assert.ok(picker.props.options.some(o => o.value === 'Europe/Berlin' && o.label.includes('Berlin')));
+ picker.props.onChange('Europe/Berlin');
  await render().props.onSubmit({ preventDefault() {} });
  assert.deepEqual(saved, ['Europe/Berlin']); assert.equal(states[2], 'Timezone saved.');
  assert.equal(calls[0][0], '/api/profiles/profile/timezone'); assert.equal(calls[0][1].body, '{"timezone":"Europe/Berlin"}');

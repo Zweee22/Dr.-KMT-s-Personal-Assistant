@@ -25,7 +25,8 @@ const passthrough = props => ({
 const field = (tag, props, extra = {}) => h('label', null, props.label,
   h(tag, {
     ...passthrough(props),
-    ...pick(props, ['type', 'value', 'placeholder', 'rows', 'maxLength', 'autoComplete', 'inputMode', 'autoFocus', 'readOnly', 'min', 'max', 'onKeyDown', 'onBlur', 'onFocus', 'list']),
+    ...pick(props, ['type', 'value', 'placeholder', 'rows', 'maxLength', 'autoComplete', 'inputMode', 'autoFocus', 'min', 'max', 'onKeyDown', 'onBlur', 'onFocus', 'list']),
+    readOnly: props.isReadOnly,
     name: props.htmlName ?? props.name,
     disabled: props.isDisabled,
     required: props.isRequired,
@@ -60,6 +61,10 @@ const FAKES = {
   TextArea: props => field('textarea', props),
   Switch: props => check(props, 'switch'),
   CheckboxInput: props => check(props),
+  // Selector: a native <select>, so tests read options and call onChange with the chosen value.
+  Selector: props => h('label', null, props.label, h('select', { ...passthrough(props), value: props.value ?? '', disabled: props.isDisabled, onChange: e => props.onChange?.(e.target.value) }, (props.options ?? []).map(o => typeof o === 'string' ? h('option', { key: o, value: o }, o) : h('option', { key: o.value, value: o.value }, o.label)))),
+  DateInput: props => field('input', { ...props, type: 'date', onChange: (value, e) => props.onChange?.(value || undefined, e) }),
+  TimeInput: props => field('input', { ...props, type: 'time', onChange: (value, e) => props.onChange?.(value || undefined, e) }),
   Heading: props => h(`h${props.accessibilityLevel ?? props.level ?? 2}`, passthrough(props), props.children),
   Text: props => h(props.as ?? 'span', passthrough(props), props.children),
   Link: props => h('a', { ...passthrough(props), ...pick(props, ['href', 'target', 'rel', 'onClick']) }, props.children ?? props.label),

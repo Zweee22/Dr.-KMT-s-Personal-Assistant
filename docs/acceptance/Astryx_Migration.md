@@ -41,8 +41,8 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
 | Milestone | Status | Commit |
 |---|---|---|
 | M0 Foundation: theme, fonts, providers, test helper, Astryx-only rule | done | `43590c7` |
-| M1 Entry and auth screens | done | (this commit) |
-| M2 Dashboard frame and small sections | to do | |
+| M1 Entry and auth screens | done | `56bba53` |
+| M2 Dashboard frame and small sections | done | (this commit) |
 | M3 Dashboard large sections; remove `app/ui/states` | to do | |
 | M4 Administration; remove `admin.css` and `lesson-cms.css` | to do | |
 | M5 Parent shell, home, messages, medications | to do | |
@@ -70,3 +70,23 @@ Colours, radii, shadows and motion are Neutral's own. Figtree is loaded from `@a
   - no text under 14px (16px on parent screens)
   - no sideways scroll or truncation
 - **Tests adapted (Astryx fallback in the loaders; behaviour assertions unchanged):** caregiver-login, change-password, administration (reset password), password-recovery, companion-pwa, companion-chat.
+
+## M2 notes: caregiver dashboard frame and small sections
+
+- **Frame:** `AppShell` with a `TopNav` that holds the brand and one icon-only account menu: Account settings (a `Dialog` with change password), Administration (administrators only) and Log out.
+  - The planned `SideNav` people rail was dropped. With a limit of two people, a `SegmentedControl` of people plus an "Add person" button works the same way on phones and desktop; a drawer would hide the switch on phones.
+  - The unread help-requests button (`Button` with a count `Badge`) sits beside the "People" heading.
+  - Each person has a `TabList` of seven tabs with Lucide icons.
+- **Sections migrated:**
+  - About (`DateInput` for the date of birth), timezone (searchable `Selector`), medications, help requests (`List`, `ChatMessage`), companion access, photos switch and pairing QR.
+  - Deleted: the old people rail, "Account settings" disclosure and `cc-*` markup of the dashboard frame.
+- **Behaviour kept:** all handlers, state order, requests and copy. Differences:
+  - Medication archive uses an `AlertDialog` instead of `window.confirm`.
+  - Dates and times use `DateInput`/`TimeInput`, so the medication form checks the name and times itself now that native `required` is gone.
+- **Left for later milestones:** the shared `PushToggle` and `MedicationHistory` still use legacy styling, because they are shared with the parent screens (M5). The three large sections (health, home, photos) are M3.
+- **QR code:** stays pure black on white, as scanners need. This is the one intentional hex value in migrated files.
+- **Tests adapted:**
+  - caregiver-timezone: the searchable `Selector` replaces the datalist.
+  - companion-qr: Astryx fallback and walker.
+  - The fakes gained Selector, DateInput and TimeInput.
+- **Audit at 390 and 1280px (About, Help requests, Medications, Companion access):** axe 0 violations, no tap target under 44px, no text under 14px, no sideways scroll.
