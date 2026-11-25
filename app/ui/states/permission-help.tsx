@@ -1,4 +1,8 @@
 'use client';
+import { Banner } from '@astryxdesign/core/Banner';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 
 /** 7. Permission denied: why we need it, and a way back (plus the alternative). */
 type Kind = 'microphone' | 'notifications';
@@ -36,10 +40,10 @@ const COPY: Record<Lang, Record<Kind, { why: string; denied: string; steps: { la
 export function permissionWhy(kind: Kind, language: Lang = 'en') { return COPY[language][kind].why; }
 export function PermissionHelp({ kind, language = 'en' }: { kind: Kind; language?: Lang }) {
   const t = COPY[language][kind];
-  return <div className="ui-state ui-permission" role="status">
-    <p className="ui-state-title">{t.denied}</p>
-    <p className="ui-state-body">{t.why}</p>
-    <ol className="ui-permission-steps">{t.steps.map(step => <li key={step.label}><strong>{step.label}:</strong> {step.how}</li>)}</ol>
-    <p className="ui-state-next">{t.instead}</p>
-  </div>;
+  return <Banner role="status" status="warning" collapsible={false} title={t.denied} description={t.why}>
+    <VStack gap={3}>
+      <List listStyle="decimal" density="compact">{t.steps.map(step => <ListItem key={step.label} label={<Text><Text weight="bold">{step.label}:</Text> {step.how}</Text>} />)}</List>
+      <Text>{t.instead}</Text>
+    </VStack>
+  </Banner>;
 }

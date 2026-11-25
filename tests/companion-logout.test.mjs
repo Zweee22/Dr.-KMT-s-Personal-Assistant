@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import { NextRequest, NextResponse } from 'next/server.js';
+import { astryxModule, nodes as walk } from './helpers/astryx-fakes.mjs';
 function load(file, deps, extra = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name], URL, Set, Map, Date, ...extra });
+    { exports, require: name => deps[name] ?? astryxModule(name), URL, Set, Map, Date, ...extra });
   return exports;
 }
 function fixture(options = {}) {
@@ -53,34 +54,39 @@ test('provider signout failures cannot leave cookies published after release', a
   for (const options of [{ signoutError: true }, { signoutThrows: true }]) { const f = fixture(options); const r = await f.route.POST(f.request()); assert.equal(r.status, 200); assert.equal(f.mapped(), false); assert.ok(r.cookies.getAll().every(c => c.maxAge === 0)); }
 });
 function uiFixture(response, props) {
-  const listeners = new Map(), cleanups = [];
-  let focused = 0, cleared = 0;
-  const inside = {}, outside = {};
-  const refs = [{ current: { showModal() { shown++; }, close() { closed++; } } }, { current: { focus() { focused++; } } }, { current: false }, { current: { open: true, contains: target => target === inside } }];
-  let index = 0, state = 0, shown = 0, closed = 0; const errors = [], calls = [], redirects = [];
-  const jsx = (type, props) => ({ type, props });
-  const component = load('app/assistant/companion-logout.tsx', { '@/lib/explore-session': { clearActiveGuide() { cleared++; } }, react: { useEffect: effect => cleanups.push(effect()), useRef: () => refs[index++], useState: () => { const n = state++; return [n === 0 ? false : '', v => { if (n === 1) errors.push(v); }]; } }, 'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: 'fragment' } }, {
-    document: { addEventListener: (type, listener) => listeners.set(type, listener), removeEventListener: (type, listener) => { assert.equal(listeners.get(type), listener); listeners.delete(type); } },
+  const values = [], refs = []; let cursor = 0, cleared = 0;
+  const calls = [], redirects = [];
+  const component = load('app/assistant/companion-logout.tsx', { '@/lib/explore-session': { clearActiveGuide() { cleared++; } },
+    react: { useRef: initial => { const i = cursor++; return refs[i] ??= { current: initial }; }, useState: initial => { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], v => { values[i] = typeof v === 'function' ? v(values[i]) : v; }]; } },
+    'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'fragment' } }, {
     fetch: async (...args) => { calls.push(args); return response; }, window: { location: { pathname: '/companion/' + 'A'.repeat(43), replace: path => redirects.push(path) } },
   });
-  function elements(n) { return n && typeof n === 'object' ? [n, ...[n.props?.children].flat(Infinity).flatMap(elements)] : []; }
-  const nodes = elements(component.default(props)), buttons = nodes.filter(n => n.type === 'button');
-  return { cleared: () => cleared, buttons, nodes, errors, calls, redirects, listeners, cleanups, inside, outside, menu: refs[3].current, focused: () => focused, shown: () => shown, closed: () => closed };
+  const render = () => { cursor = 0; return walk(component.default(props)); };
+  const find = (nodes, name) => nodes.find(n => n.type?.__astryxFake === name);
+  const dialog = () => find(render(), 'AlertDialog');
+  return { render, find, dialog, calls, redirects, cleared: () => cleared, error: () => values[2] };
 }
-test('confirmation cancel sends no request; confirmed success returns to the same safe pairing route', async () => {
-  const f = uiFixture(Response.json({ ok: true }));
-  const summary = f.nodes.find(n => n.type === 'summary');
-  assert.equal(summary.props['aria-label'], 'Care Companion options');
-  assert.ok(summary.props.className.includes('min-h-12'));
-  assert.ok(summary.props.className.includes('min-w-12'));
-  f.buttons[0].props.onClick(); assert.equal(f.shown(), 1); f.buttons[1].props.onClick(); assert.equal(f.closed(), 1); assert.equal(f.calls.length, 0);
-  f.buttons[2].props.onClick(); f.buttons[2].props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
-  assert.equal(f.calls.length, 1); assert.equal(f.calls[0][0], '/api/companion/logout'); assert.equal(f.calls[0][1].body, undefined); assert.equal(f.calls[0][1].credentials, 'same-origin');
-  assert.deepEqual(f.redirects, ['/companion/' + 'A'.repeat(43)]); assert.equal(f.cleared(), 1);
+const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+test('the options menu offers Medications (when allowed) and Log out; cancelling sends no request; confirming returns to the same safe pairing route', async () => {
+  const f = uiFixture(Response.json({ ok: true }), { showMedications: true });
+  const menu = f.find(f.render(), 'DropdownMenu');
+  assert.equal(menu.props.button.label, 'Care Companion options');
+  assert.equal(JSON.stringify(menu.props.items.map(item => item.label)), JSON.stringify(['Medications', 'Log out']));
+  assert.equal(menu.props.items[0].href, '/companion/medications');
+  assert.equal(f.dialog().props.isOpen, false);
+  menu.props.items[1].onClick(); assert.equal(f.dialog().props.isOpen, true); assert.equal(f.calls.length, 0, 'opening the confirmation sends nothing');
+  f.dialog().props.onOpenChange(false); assert.equal(f.dialog().props.isOpen, false); assert.equal(f.calls.length, 0, 'cancel sends nothing');
+  menu.props.items[1].onClick(); const confirm = f.dialog(); confirm.props.onAction(); confirm.props.onAction(); await tick();
+  assert.equal(f.calls.length, 1, 'a second tap while logging out is ignored'); assert.equal(f.calls[0][0], '/api/companion/logout'); assert.equal(f.calls[0][1].body, undefined); assert.equal(f.calls[0][1].credentials, 'same-origin');
+  assert.equal(JSON.stringify(f.redirects), JSON.stringify(['/companion/' + 'A'.repeat(43)])); assert.equal(f.cleared(), 1);
+});
+test('the menu has no Medications entry unless allowed', () => {
+  const f = uiFixture(Response.json({ ok: true })); assert.equal(JSON.stringify(f.find(f.render(), 'DropdownMenu').props.items.map(item => item.label)), JSON.stringify(['Log out']));
 });
 test('non-JSON or unsuccessful logout retains Companion and gives only a generic error', async () => {
   for (const response of [new Response('<html>failure</html>', { status: 503 }), Response.json({ error: 'internal detail' }, { status: 400 }), Response.json({ ok: false })]) {
-    const f = uiFixture(response); f.buttons[2].props.onClick(); await new Promise(resolve => setTimeout(resolve, 0)); assert.deepEqual(f.redirects, []); assert.equal(f.errors.at(-1), 'Could not log out. Please try again.');
+    const f = uiFixture(response); f.find(f.render(), 'DropdownMenu').props.items[0].onClick(); f.dialog().props.onAction(); await tick();
+    assert.equal(f.redirects.length, 0); assert.equal(f.error(), 'Could not log out. Please try again.'); assert.ok(f.dialog().props.description.includes('Could not log out. Please try again.')); assert.ok(!f.dialog().props.description.includes('internal detail'));
   }
 });
 
@@ -92,44 +98,14 @@ test('configured LAN logout uses the same origin boundary and still releases bef
   assert.deepEqual(f.events, ['verify', 'mapping', 'release', 'signout']);
 });
 
-test('internal mobile pointerdown and null-target blur preserve the logout click; outside pointer and keyboard dismiss', () => {
-  const f = uiFixture(Response.json({ ok: true }));
-  const details = f.nodes.find(n => n.type === 'details');
-  f.listeners.get('pointerdown')({ target: f.inside });
-  details.props.onBlur({ currentTarget: f.menu, relatedTarget: null });
-  assert.equal(f.menu.open, true);
-  f.buttons[0].props.onClick();
-  assert.equal(f.shown(), 1);
-  assert.equal(f.menu.open, false);
-  assert.equal(f.calls.length, 0);
-  f.buttons[1].props.onClick();
-  assert.equal(f.focused(), 1);
-  f.menu.open = true;
-  f.listeners.get('pointerdown')({ target: f.outside });
-  assert.equal(f.menu.open, false);
-  f.menu.open = true;
-  details.props.onBlur({ currentTarget: f.menu, relatedTarget: f.inside });
-  assert.equal(f.menu.open, true);
-  details.props.onBlur({ currentTarget: f.menu, relatedTarget: f.outside });
-  assert.equal(f.menu.open, false);
-  f.menu.open = true;
-  details.props.onKeyDown({ key: 'Escape' });
-  assert.equal(f.menu.open, false);
-  assert.equal(f.focused(), 2);
-  f.cleanups.forEach(cleanup => cleanup());
-  assert.equal(f.listeners.size, 0);
-});
-
-
-test('Home logout icon opens confirmation, supports Escape focus return, and keeps session until confirmed', async () => {
+test('Home logout icon opens confirmation and keeps the session until confirmed (English and Burmese labels)', async () => {
   for (const [language, label] of [['English', 'Log out'], ['Burmese', 'ထွက်မယ်']]) {
     const f = uiFixture(Response.json({ ok: true }), { iconOnly: true, language, showMedications: true });
-    assert.ok(!f.nodes.some(node => node.type === 'details'));
-    const icon = f.buttons.find(node => node.props['aria-label'] === label);
-    assert.ok(icon); icon.props.onClick(); assert.equal(f.shown(), 1); assert.equal(f.calls.length, 0);
-    let prevented = false; f.nodes.find(node => node.type === 'dialog').props.onCancel({ preventDefault() { prevented = true; } });
-    assert.equal(prevented, true); assert.equal(f.closed(), 1); assert.equal(f.focused(), 1); assert.equal(f.calls.length, 0);
-    f.buttons.at(-1).props.onClick(); await new Promise(resolve => setTimeout(resolve, 0));
+    let nodes = f.render(); assert.equal(f.find(nodes, 'DropdownMenu'), undefined);
+    const button = nodes.find(n => n.type === 'button' && n.props['aria-label'] === label);
+    assert.ok(button); button.props.onClick(); assert.equal(f.dialog().props.isOpen, true); assert.equal(f.calls.length, 0);
+    f.dialog().props.onOpenChange(false); assert.equal(f.dialog().props.isOpen, false); assert.equal(f.calls.length, 0);
+    nodes.find(n => n.type === 'button' && n.props['aria-label'] === label).props.onClick(); f.dialog().props.onAction(); await tick();
     assert.equal(f.calls.length, 1); assert.ok(f.redirects.length);
   }
 });

@@ -9,5 +9,7 @@ export const uiDeps = {
   '../admin-page': { default: props => props.children },
   './admin-page': { default: props => props.children },
   '@/app/ui/password-field': { default: 'password-field' },
+  '@/app/ui/parent-page': { default: props => props.children },
+  '@/app/ui/parent-theme': { default: props => props.children },
   '@/app/companion-logo': { default: 'companion-logo' },
 };

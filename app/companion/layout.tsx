@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import ParentTheme from "@/app/ui/parent-theme";
 
 export const metadata: Metadata = {
   title: "Care Companion",
@@ -13,5 +14,5 @@ export const viewport: Viewport = {
 };
 
 export default function CompanionLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <ParentTheme>{children}</ParentTheme>;
 }

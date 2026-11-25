@@ -1,8 +1,22 @@
 'use client';
-import { Skeleton } from "@/app/ui/states/state-views";
 import { useEffect, useRef, useState } from 'react';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import type { ISODateString } from '@astryxdesign/core/Calendar';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { DateInput } from '@astryxdesign/core/DateInput';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Text } from '@astryxdesign/core/Text';
+import { TimeInput, type ISOTimeString } from '@astryxdesign/core/TimeInput';
+import { Token } from '@astryxdesign/core/Token';
+import { VStack } from '@astryxdesign/core/VStack';
 import { medicationStatuses, reportTime, type MedicationDay, type MedicationOccurrence, type MedicationStatus } from '@/lib/medication-occurrences';
-const touch = 'cc-btn min-h-12 text-base';
 async function read(response: Response): Promise<MedicationDay> {
   if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Could not confirm this request. Refresh medications to check.');
   const value = await response.json();
@@ -66,40 +80,49 @@ export default function MedicationHistory({ mode, profileId }: { mode: 'parent' 
     void mutate(`/api/companion/medications/${o.id}/acknowledgments`, { expectedRevision: o.revision, status }, 'Your report was saved. You can change it if needed.');
   }
   const reviews = day?.occurrences.filter(o => o.requiresReview && !o.resolution) ?? [];
-  return <section aria-labelledby={mode === 'parent' ? 'parent-medications-heading' : 'caregiver-medication-history-heading'}>
-    <h2 id={mode === 'parent' ? 'parent-medications-heading' : 'caregiver-medication-history-heading'} className="cc-title text-2xl">{mode === 'parent' ? 'Your medications' : 'Parent’s medication reports'}</h2>
-    <p className="mt-3 text-lg text-muted">These are self-reported acknowledgments, not verified medication intake.</p>
-    {day && <><p className="mt-2">Today: {day.today} · Current parent timezone: {day.timezone}</p><p className="mt-1 text-base text-muted">History stays on the original scheduled date and timezone.</p></>}
-    <div className="my-4 flex flex-wrap items-end gap-3">
-      <button type="button" disabled={busy || loading} className={touch} onClick={() => void load(null)}>Today</button>
-      {day && <label className="flex flex-col gap-1 font-bold">History date<input type="date" value={selected} min={day.minDate} max={day.today} disabled={busy} onChange={event => { setSelected(event.target.value); }} className={`cc-field min-h-12 text-base`} /></label>}
-      <button type="button" disabled={busy || loading} className={touch} onClick={() => void load(selected || null)}>{busy ? 'Please wait…' : 'Refresh medications'}</button>
-    </div>
-    {day && selected !== day.date && <p role="status" className="mb-3">Tap Refresh medications to view {selected}. Currently showing {day.date}.</p>}
-    {error && <p role="alert" className="cc-alert cc-alert-danger my-3 text-lg">{error}</p>}
-    {feedback && <p role="status" className="cc-alert cc-alert-ok my-3 text-lg">{feedback}</p>}
-    {loading && <><p role="status">Loading medications…</p><Skeleton variant="card" rows={2} decorative /></>}
-    {day?.ambiguousCount ? <p role="alert" className="cc-alert cc-alert-warn my-3">Some schedules for this date cannot be determined safely after a schedule or timezone change. No dose was generated for those schedules. Ask your family member to review the schedule.</p> : null}
-    {mode === 'caregiver' && reviews.length > 0 && <section className="cc-panel my-5"><h3 className="text-lg font-semibold">Daylight-saving time review</h3><p className="mt-2">These times do not exist on this date. Choose a valid time in the original timezone, or skip this occurrence. This does not report medication intake.</p>{reviews.map(o => <TimeReview key={o.id} occurrence={o} disabled={busy || selected !== day?.date} onReview={(decision,time) => void mutate(`/api/profiles/${encodeURIComponent(profileId ?? '')}/medication-time-reviews`, { occurrenceId: o.id, decision, time }, 'Time review saved.')} />)}</section>}
-    {day && !day.occurrences.length && <p className="my-4 rounded-card border border-dashed border-field bg-surface-2 p-5 text-lg">No medication doses are recorded for {day.date}. {mode === 'caregiver' ? 'Add a schedule under Medications to start tracking doses.' : 'Your caregiver adds medicines in their app; they will appear here.'}</p>}
-    <ul className="space-y-4">{day?.occurrences.map(o => {
+  const headingId = mode === 'parent' ? 'parent-medications-heading' : 'caregiver-medication-history-heading';
+  return <VStack gap={5} as="section" aria-labelledby={headingId}>
+    <VStack gap={2}>
+      <Heading level={2} id={headingId}>{mode === 'parent' ? 'Your medications' : 'Parent’s medication reports'}</Heading>
+      <Text color="secondary">These are self-reported acknowledgments, not verified medication intake.</Text>
+      {day && <><Text>Today: {day.today} · Current parent timezone: {day.timezone}</Text><Text type="supporting" color="secondary">History stays on the original scheduled date and timezone.</Text></>}
+    </VStack>
+    <HStack gap={3} wrap="wrap" vAlign="end">
+      <Button size="lg" isDisabled={busy || loading} onClick={() => void load(null)} label="Today" />
+      {day && <DateInput label="History date" min={day.minDate as ISODateString} max={day.today as ISODateString} value={(selected || undefined) as ISODateString | undefined} isDisabled={busy} onChange={value => { setSelected(value ?? ''); }} />}
+      <Button size="lg" isDisabled={loading} isLoading={busy} onClick={() => void load(selected || null)} label="Refresh medications" />
+    </HStack>
+    {day && selected !== day.date && <Text role="status">Tap Refresh medications to view {selected}. Currently showing {day.date}.</Text>}
+    {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+    {feedback && <Banner role="status" status="success" title={feedback} collapsible={false} />}
+    {loading && <VStack gap={2}><Text role="status" color="secondary">Loading medications…</Text><Skeleton height={120} /></VStack>}
+    {day?.ambiguousCount ? <Banner role="alert" status="warning" title="Some schedules for this date cannot be determined safely after a schedule or timezone change. No dose was generated for those schedules. Ask your family member to review the schedule." collapsible={false} /> : null}
+    {mode === 'caregiver' && reviews.length > 0 && <Card padding={5} variant="muted"><VStack gap={3}><Heading level={3} accessibilityLevel={3}>Daylight-saving time review</Heading><Text>These times do not exist on this date. Choose a valid time in the original timezone, or skip this occurrence. This does not report medication intake.</Text>{reviews.map(o => <TimeReview key={o.id} occurrence={o} disabled={busy || selected !== day?.date} onReview={(decision,time) => void mutate(`/api/profiles/${encodeURIComponent(profileId ?? '')}/medication-time-reviews`, { occurrenceId: o.id, decision, time }, 'Time review saved.')} />)}</VStack></Card>}
+    {day && !day.occurrences.length && <EmptyState title={`No medication doses are recorded for ${day.date}.`} description={mode === 'caregiver' ? 'Add a schedule under Medications to start tracking doses.' : 'Your caregiver adds medicines in their app; they will appear here.'} isCompact />}
+    {day?.occurrences.map(o => {
       const blocked = o.requiresReview && (!o.resolution || o.resolution.decision === 'skip');
-      return <li key={o.id} className="cc-card cc-rise text-ink">
-        <h3 className="text-xl font-semibold">{(o.resolution?.localTime ?? o.localTime).slice(0,5)} — {o.name}</h3>
-        <p className="mt-2 text-base text-muted">Scheduled date: {o.localDate} · {o.timezone}</p>
-        {o.instructions && <p className="mt-3 whitespace-pre-wrap text-lg">{o.instructions}</p>}
-        {o.resolution?.decision === 'time' && <p className="mt-2">Original time {o.localTime.slice(0,5)}; adjusted by your caregiver after daylight-saving review.</p>}
-        <p className="cc-pill mt-3 text-base" data-tone={o.status === 'taken' ? 'ok' : o.status ? 'warn' : undefined}>{o.status ? medicationStatuses[o.status] : 'Not confirmed'}</p>
-        {o.reportedAt && <p className="mt-1">Reported at {reportTime(o.reportedAt,o.timezone)} ({o.timezone})</p>}
-        {blocked && <p className="mt-3">{o.resolution?.decision === 'skip' ? 'This occurrence was skipped by your caregiver after time review.' : 'This time needs your family member’s review. Reporting is unavailable until they choose a valid time.'}</p>}
-        {mode === 'parent' && !blocked && <div className="mt-4 flex flex-wrap gap-3">{(Object.keys(medicationStatuses) as MedicationStatus[]).map(status => <button type="button" key={status} disabled={busy || selected !== day?.date || o.revision >= 100} aria-pressed={o.status === status} onClick={() => report(o,status)} className={`${touch} ${o.status === status ? 'cc-btn-primary' : ''}`}>{medicationStatuses[status]}</button>)}</div>}
-        {o.revision >= 100 && <p className="mt-2">This dose has reached its correction limit. Ask your family member for help.</p>}
-        {o.reports.length > 0 && <details className="mt-4"><summary className="min-h-12 cursor-pointer py-3">Previous reports ({o.reports.length})</summary><ol className="space-y-2">{o.reports.map(r => <li key={r.revision}>Report {r.revision}: {medicationStatuses[r.status]} — {reportTime(r.reportedAt,o.timezone)} ({o.timezone})</li>)}</ol></details>}
-      </li>;
-    })}</ul>
-  </section>;
+      return <Card key={o.id} padding={5}><VStack gap={3}>
+        <Heading level={3} accessibilityLevel={3}>{(o.resolution?.localTime ?? o.localTime).slice(0,5)} — {o.name}</Heading>
+        <Text type="supporting" color="secondary">Scheduled date: {o.localDate} · {o.timezone}</Text>
+        {o.instructions && <Text>{o.instructions}</Text>}
+        {o.resolution?.decision === 'time' && <Text>Original time {o.localTime.slice(0,5)}; adjusted by your caregiver after daylight-saving review.</Text>}
+        <HStack><Token size="lg" label={o.status ? medicationStatuses[o.status] : 'Not confirmed'} color={o.status === 'taken' ? 'green' : o.status ? 'orange' : 'gray'} /></HStack>
+        {o.reportedAt && <Text>Reported at {reportTime(o.reportedAt,o.timezone)} ({o.timezone})</Text>}
+        {blocked && <Text>{o.resolution?.decision === 'skip' ? 'This occurrence was skipped by your caregiver after time review.' : 'This time needs your family member’s review. Reporting is unavailable until they choose a valid time.'}</Text>}
+        {mode === 'parent' && !blocked && <HStack gap={3} wrap="wrap">{(Object.keys(medicationStatuses) as MedicationStatus[]).map(status => <Button key={status} size="lg" variant={o.status === status ? 'primary' : 'secondary'} isDisabled={busy || selected !== day?.date || o.revision >= 100} aria-pressed={o.status === status} onClick={() => report(o,status)} label={medicationStatuses[status]} />)}</HStack>}
+        {o.revision >= 100 && <Text>This dose has reached its correction limit. Ask your family member for help.</Text>}
+        {o.reports.length > 0 && <Collapsible trigger={<Text weight="semibold">Previous reports ({o.reports.length})</Text>} defaultIsOpen={false}><List listStyle="decimal" density="compact">{o.reports.map(r => <ListItem key={r.revision} label={<Text>Report {r.revision}: {medicationStatuses[r.status]} — {reportTime(r.reportedAt,o.timezone)} ({o.timezone})</Text>} />)}</List></Collapsible>}
+      </VStack></Card>;
+    })}
+  </VStack>;
 }
 function TimeReview({ occurrence,disabled,onReview }: { occurrence: MedicationOccurrence; disabled: boolean; onReview: (decision: 'time'|'skip',time: string|null) => void }) {
   const [time,setTime] = useState('');
-  return <div className="cc-panel mt-4"><p>{occurrence.name}: {occurrence.localDate} {occurrence.localTime.slice(0,5)} ({occurrence.timezone})</p><label className="mt-3 flex flex-col gap-1">Replacement time<input type="time" value={time} disabled={disabled} onChange={event => setTime(event.target.value)} className={`cc-field min-h-12 text-base`} /></label><div className="mt-3 flex flex-wrap gap-3"><button type="button" className={touch} disabled={disabled || !time} onClick={() => onReview('time',time)}>Use this time</button><button type="button" className={touch} disabled={disabled} onClick={() => { if (window.confirm('Skip this occurrence? The original schedule will remain unchanged.')) onReview('skip',null); }}>Skip this occurrence</button></div></div>;
+  const [skipping,setSkipping] = useState(false);
+  return <VStack gap={3}>
+    <Text>{occurrence.name}: {occurrence.localDate} {occurrence.localTime.slice(0,5)} ({occurrence.timezone})</Text>
+    <TimeInput label="Replacement time" value={(time || undefined) as ISOTimeString | undefined} isDisabled={disabled} onChange={value => setTime(value ?? '')} />
+    <HStack gap={2} wrap="wrap"><Button isDisabled={disabled || !time} onClick={() => onReview('time',time)} label="Use this time" /><Button isDisabled={disabled} onClick={() => setSkipping(true)} label="Skip this occurrence" /></HStack>
+    <AlertDialog isOpen={skipping} onOpenChange={setSkipping} title="Skip this occurrence?" description="The original schedule will remain unchanged." actionLabel="Skip" onAction={() => { setSkipping(false); onReview('skip',null); }} />
+  </VStack>;
 }

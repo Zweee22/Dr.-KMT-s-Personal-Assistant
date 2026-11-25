@@ -21,6 +21,7 @@ function load(file, deps, extra = {}) {
 }
 const imageDeps = { '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } }, '@/lib/explore-session-server': { exploreSessionScope: (profile, user) => createHash('sha256').update(JSON.stringify(['explore-session-v1', profile, user])).digest('hex') }, '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
 imageDeps['@/lib/companion-time'] = load('lib/companion-time.ts', { 'server-only': {} });
+imageDeps['@/lib/companion-ui-language'] = load('lib/companion-ui-language.ts', {});
 imageDeps['@/lib/companion-history'] = load('lib/companion-history.ts', { 'server-only': {} });
 imageDeps['@/lib/companion-history-scroll'] = load('lib/companion-history-scroll.ts', {});
 const approval = load('lib/caregiver-approval.ts', { 'server-only': {} });

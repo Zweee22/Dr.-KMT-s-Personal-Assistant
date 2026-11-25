@@ -1,7 +1,13 @@
 "use client";
-import { Skeleton } from "@/app/ui/states/state-views";
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { referenceLabel, type ReferenceKind, type ReferenceGroup } from "@/lib/learner-reference";
 
@@ -26,18 +32,22 @@ export default function ReferenceInformation({ kind, language, showMedications =
     })();
     return () => { active = false; controller.abort(); clearTimeout(timeout); };
   }, [kind, reload]);
-  return <section className="learning-reference" aria-labelledby="reference-title" data-reference-kind={kind}>
-    <h2 id="reference-title" tabIndex={-1}>{kind === "health" ? labels.healthInformation : labels.homeInformation}</h2>
-    <p className="learning-hint">{labels.savedReference}</p>
-    {failed ? <div role="alert"><p>{labels.referenceError}</p><button type="button" className="learning-back" onClick={() => { setGroups(null); setFailed(false); setReload(value => value + 1); }}>{labels.referenceRetry}</button></div>
-      : groups === null ? <><p role="status">{labels.referenceLoading}</p><Skeleton variant="list" rows={4} decorative /></>
-      : groups.length === 0 ? <p className="learning-hint">{labels.notRecorded}</p> : groups.map((group, index) => <section className="learning-reference-group" key={`${group.key}-${index}`} aria-labelledby={`reference-group-${index}`}>
-        <h3 id={`reference-group-${index}`}>{referenceLabel(group.key, lang)}</h3>
-        {group.entries.length === 0 ? <p className="learning-hint">{labels.notRecorded}</p> : group.entries.map((entry, entryIndex) => <dl key={entryIndex}>{entry.fields.map(field => <div key={field.key}>
-          <dt>{referenceLabel(field.key, lang)}</dt><dd>{typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value}</dd>
-        </div>)}</dl>)}
-      </section>)}
-    {kind === "health" && showMedications && <Link className="learning-back" href="/companion/medications">{labels.medications}</Link>}
-    <p className="learning-hint">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</p>
-  </section>;
+  return <VStack gap={5} as="section" aria-labelledby="reference-title" data-reference-kind={kind}>
+    <VStack gap={2}>
+      <Heading level={2} id="reference-title" tabIndex={-1}>{kind === "health" ? labels.healthInformation : labels.homeInformation}</Heading>
+      <Text color="secondary">{labels.savedReference}</Text>
+    </VStack>
+    {failed ? <Banner role="alert" status="error" title={labels.referenceError} endContent={<Button label={labels.referenceRetry} onClick={() => { setGroups(null); setFailed(false); setReload(value => value + 1); }} />} collapsible={false} />
+      : groups === null ? <VStack gap={2}><Text role="status" color="secondary">{labels.referenceLoading}</Text><Skeleton height={120} /></VStack>
+      : groups.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text> : groups.map((group, index) => <Card key={`${group.key}-${index}`} padding={5}>
+        <VStack gap={3}>
+          <Heading level={3} id={`reference-group-${index}`}>{referenceLabel(group.key, lang)}</Heading>
+          {group.entries.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text> : group.entries.map((entry, entryIndex) => <MetadataList key={entryIndex}>
+            {entry.fields.map(field => <MetadataListItem key={field.key} label={referenceLabel(field.key, lang)}>{typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value}</MetadataListItem>)}
+          </MetadataList>)}
+        </VStack>
+      </Card>)}
+    {kind === "health" && showMedications && <Button href="/companion/medications" size="lg" width="100%" label={labels.medications} />}
+    <Text type="supporting" color="secondary">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</Text>
+  </VStack>;
 }

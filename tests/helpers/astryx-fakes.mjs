@@ -75,10 +75,12 @@ const FAKES = {
   Token: props => h('span', passthrough(props), props.label),
   AppShell: props => h('div', null, props.topNav, props.sideNav, h('main', null, props.children)),
   SideNav: props => h('nav', null, props.header, props.children, props.footer),
-  ClickableCard: props => h('a', { ...passthrough(props), href: props.href, onClick: props.onClick, 'aria-label': props.label }, props.children),
+  ClickableCard: props => h(props.href ? 'a' : 'button', { ...passthrough(props), href: props.href, type: props.href ? undefined : 'button', onClick: props.onClick, 'aria-label': props.label }, props.children),
   List: props => h('ul', passthrough(props), props.header, props.children),
   ListItem: props => h('li', passthrough(props), props.href ? h('a', { href: props.href }, props.label) : props.onClick ? h('div', { onClick: props.onClick }, props.label) : props.label, props.description, props.endContent),
   Collapsible: props => h('div', passthrough(props), props.trigger, props.children),
+  MetadataList: props => h('dl', passthrough(props), props.children),
+  MetadataListItem: props => h('div', passthrough(props), h('dt', null, props.label), h('dd', null, props.children)),
   Icon: () => null,
 };
 

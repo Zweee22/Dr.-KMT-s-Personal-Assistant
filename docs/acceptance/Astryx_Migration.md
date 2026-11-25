@@ -45,8 +45,8 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 | M1 Entry and auth screens | done | `56bba53` |
 | M2 Dashboard frame and small sections | done | `cb89299` |
 | M3 Dashboard large sections | done | `81f0e9b` |
-| M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | done | (this commit) |
-| M5 Parent shell, home, messages, medications | to do | |
+| M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | done | `2ce0c0c` |
+| M5 Parent home tiles, messages, Ask my caregiver, medications, reference, logout, push | done (chat shell moves in M6) | (this commit) |
 | M6 Parent chat, Explore and games; remove `parent-chat.css`, `theme.css` and `icons.tsx` | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
 
@@ -153,3 +153,27 @@ Parents use the companion mostly on **tablets and phones** and it should feel li
 4. **Native patterns.** Prefer a `BottomSheet` over a centred `Dialog` for choices and "Ask my caregiver"; `ChatLayout` and `ChatComposer` for chat (with `ChatLayoutScrollButton` for "Go to latest messages"); `MobileNav` or a bottom bar for navigation; large `ClickableCard` tiles for the home menu.
 5. **No hover.** Nothing may need hover; use press states only. Respect reduced motion.
 6. **Test at phone and tablet sizes first** (390 and 820px, portrait and landscape), then desktop.
+
+## M5 notes: parent screens (touch-first, English only)
+
+- **Parent theme:** `app/companion/layout.tsx` wraps every companion route in `ParentTheme`, the nested `care-large` theme (18px text, 48px controls, 56px large buttons).
+- **Screens migrated:**
+  - Home tiles: large `ClickableCard`s with a teal icon, one label and a chevron. The tinted icon circles are gone. The unread-messages banner is an Astryx `Banner`.
+  - Messages from my caregiver: a `List` of conversations and a `ChatMessage` thread.
+  - Ask my caregiver: a `BottomSheet`, the native-app pattern.
+  - Medications: the page frame `ParentPage` (title bar and one scrolling column, with `banner` and `main` landmarks) and `medication-history` with large report buttons. The caregiver-side time review uses an `AlertDialog` instead of `window.confirm`.
+  - Health and Home information: `MetadataList` in cards.
+  - Logout menu: a `DropdownMenu` and a confirmation `AlertDialog`, replacing the native `details` and `dialog` workarounds.
+  - The shared notification toggle, the "notifications blocked" help and the offline banner.
+- **English only (owner, 26 Nov 2026):** `lib/companion-ui-language.ts` forces the companion's own wording to English for every profile. To bring Burmese back later, set `COMPANION_UI_LANGUAGE` to `null`. The Burmese strings and code are untouched. AI chat replies still follow each profile's language.
+- **Kept for M6 on purpose:** the chat shell in `assistant-client.tsx` (header, floating Ask button, conversation, composer) and the lesson and game screens. Many tests assert their legacy class names and CSS text, so they are rebuilt together with `parent-chat.css`.
+- **Tests:**
+  - companion-logout: the UI tests were rewritten around the menu and the confirmation dialog.
+  - The server-side logout tests are unchanged.
+  - medication-acknowledgments keeps every behaviour assertion; the large buttons are checked as Astryx `size="lg"`.
+  - The learner, reference and state-kit tests use the Astryx fakes.
+  - New: companion-ui-language.
+- **Audit at 390px (phone) and 820px (tablet), with mock data:**
+  - Screens covered: home, messages, health information, medications, the logout menu.
+  - Results: axe 0 violations, no text under 16px, no sideways scroll.
+  - The tile "buttons" measured at 1px are each card's invisible click layer; the whole card is the tap target.
