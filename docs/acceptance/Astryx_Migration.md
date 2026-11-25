@@ -48,7 +48,7 @@ The source is `src/themes/care-neutral/careNeutralTheme.ts`. Rebuild it after an
 | M4 Administration; remove `admin.css` and `lesson-cms.css` (first: the two owner notes below) | done | `2ce0c0c` |
 | M5 Parent home tiles, messages, Ask my caregiver, medications, reference, logout, push | done (chat shell moves in M6) | (this commit) |
 | M6a Card games, card viewer, explorer, card preview, reply renderer | done | `ee35bb0`, `64687b2` |
-| M6b Explore lessons (explore, adaptive, visuals, listen, voice input) | to do | |
+| M6b Explore lessons (explore, adaptive, visuals, listen, voice input) | done | (this commit) |
 | M6c Chat shell (header, conversation, composer, dock) | to do | |
 | M6d Delete `parent-chat.css`, `theme.css`, `icons.tsx`, `app/ui/states`; Tailwind bridge | to do | |
 | M7 Acceptance: doctor, is-my-code-good review, audit, docs | to do | |
@@ -188,7 +188,15 @@ Parents use the companion mostly on **tablets and phones** and it should feel li
 - Tests: class-name hooks became data attributes (`data-game-topics`, `data-game-card`, `data-game-arrangement`, `data-topic-list`, `data-card-list`). The viewer test now checks the lightbox. Every behaviour assertion is kept.
 - Checked in the browser at 390 and 820px: axe 0, no sideways scroll.
 
+## M6b notes: Explore lessons
+
+- Migrated: `Explore` (task form, suggestions, saved guides, step reader, end of guide), `ExploreAdaptive`, `ExploreVisual`, `ExploreNoResults`, `GenerationProgress`, `StepListen`, `VoiceInput` and `CaregiverStepPhoto`.
+- Raw elements kept on purpose: two `<span lang>` wrappers (the guide title and saved-guide titles). Astryx's `Text` leaves out `lang`, and screen readers need it to read Burmese titles.
+- Still uses `app/ui/states`: `VoiceInput` imports `PermissionHelp`. It moves when `app/ui/states` is deleted (M6d).
+- Tests: class-name hooks became data attributes (`data-explore-instruction`, `data-explore-safety`, `data-explore-visual`, `data-adaptive-bubble`, `data-saved-list`), and `explore-session` loads the Astryx fakes. Every behaviour assertion is kept.
+- Checked in the browser (local preview route, faked API data) at 390 and 820px, through task, generating, step 1, step 2 and end of guide: axe 0, no sideways scroll, every control at least 48px tall.
+- **Found:** on touch screens under 1024px, the built `care-large` theme fell back to a 16px body size (Astryx's touch type scale), on every parent screen, not only Explore. Fixed in the theme in the next commit.
+
 ### What is left in M6
-- **M6b Explore** is the heaviest part: about 190 class-name and native-tag references in `explore.test`, `explore-adaptive.test`, `explore-session.test` and `explore-media.test`, and a few CSS-text assertions in `parent-chat.css`.
 - **M6c chat shell** (`assistant-client.tsx`): `companion-chat`, `learner-experience` and `companion-history` assert its class names, its hook order and the history-scroll source order.
 - **M6d** deletes the legacy files once nothing uses them.

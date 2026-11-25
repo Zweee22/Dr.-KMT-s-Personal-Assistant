@@ -7,6 +7,7 @@ import ts from 'typescript';
 import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { astryxModule, nodes as astryxNodes, textOf } from './helpers/astryx-fakes.mjs';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
 import { serverTiming } from './helpers/server-timing.mjs';
 const settingsDeps = appSettingsDeps();
@@ -14,7 +15,7 @@ const settingsDeps = appSettingsDeps();
 function load(file, deps = {}, extra = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name] ?? settingsDeps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), Buffer, Response, Request, URL, AbortSignal, AbortController, structuredClone, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
+    { exports, require: name => deps[name] ?? settingsDeps[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]) ?? astryxModule(name), Buffer, Response, Request, URL, AbortSignal, AbortController, structuredClone, setTimeout, clearTimeout, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
 const visuals = load('lib/explore-visuals.ts');
@@ -130,7 +131,8 @@ test('text-only guides and essential clarification work without fabricated sourc
   assert.equal((await endpoint({ sources: [] }).post()).status, 502); // Cannot cite missing evidence.
 });
 
-function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
+const nodes = astryxNodes;
+const savedRow = (tree, label) => tree.find(n => n.type === 'div' && n.props.onClick && textOf(n) === label);
 function ui({ language, replies = [result], scope } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
@@ -147,7 +149,7 @@ function submitSuggested(f, label) { button(f.render(), label).props.onClick(); 
 test('typed and suggested tasks generate the same step reader, navigation, help and completion', async () => {
   const f = ui(); let tree = f.render();
   assert.equal(f.requests.length, 0);
-  tree.find(node => node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I find a hospital on Maps?' } });
+  tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I find a hospital on Maps?' } });
   tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
   assert.equal(JSON.parse(f.requests[0].options.body).task, 'How do I find a hospital on Maps?');
   tree = f.render(); assert.ok(tree.some(node => node.props.children === 'Open Maps'));
@@ -164,14 +166,14 @@ test('clarification retains original task and previous answers; failures retain 
   const clarification = { kind: 'clarification', title: 'Your phone', notice: '', question: 'Are you using an iPhone or Android?', steps: [], sources: [] };
   const second = { ...clarification, question: 'Which city?' };
   const f = ui({ replies: [clarification, second, result] }); submitSuggested(f, 'Book a Grab Taxi'); await tick();
-  let tree = f.render(); tree.find(node => node.props.id === 'explore-answer').props.onChange({ target: { value: 'iPhone' } });
+  let tree = f.render(); tree.find(node => node.type === 'textarea' && node.props.id === 'explore-answer').props.onChange({ target: { value: 'iPhone' } });
   tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
-  tree = f.render(); tree.find(node => node.props.id === 'explore-answer').props.onChange({ target: { value: 'Bangkok' } });
+  tree = f.render(); tree.find(node => node.type === 'textarea' && node.props.id === 'explore-answer').props.onChange({ target: { value: 'Bangkok' } });
   tree = f.render(); tree.find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
   const sent = JSON.parse(f.requests[2].options.body); assert.equal(sent.task, 'How do I book a Grab taxi?'); assert.ok(sent.clarification.includes('iPhone')); assert.ok(sent.clarification.includes('Bangkok')); assert.ok(sent.clarification.includes('Android')); // Questions are retained as context, not interpreted as device facts.
   assert.equal(settingsDeps['@/lib/explore-clarification'].clarificationAnswers(sent.clarification), 'iPhone\nBangkok');
   const error = ui({ replies: [new Error('Offline'), result] }); submitSuggested(error, 'Use Google Maps'); await tick();
-  tree = error.render(); assert.ok(tree.some(node => node.props.role === 'alert')); assert.equal(tree.find(node => node.props.id === 'explore-task').props.value, 'How do I use Google Maps?');
+  tree = error.render(); assert.ok(tree.some(node => node.props.role === 'alert')); assert.equal(tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.value, 'How do I use Google Maps?');
   button(tree, 'Try again').props.onClick(); await tick(); assert.ok(error.render().some(node => node.props.children === 'Open Maps'));
 });
 
@@ -179,7 +181,7 @@ test('English/Burmese render accessible controls, text-only fallback and review-
   for (const language of ['English', 'Burmese']) {
     const c = exploreCopy.getExploreCopy(language), f = ui({ language, replies: [{ ...content, steps: content.steps.map(step => ({ ...step, sourceIds: [] })), sources: [] }] });
     const tree = f.render(); const voice = tree.find(node => node.type === 'voice'); voice.props.onTranscript('A spoken task');
-    assert.equal(f.requests.length, 0); assert.equal(f.render().find(node => node.props.id === 'explore-task').props.value, 'A spoken task');
+    assert.equal(f.requests.length, 0); assert.equal(f.render().find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.value, 'A spoken task');
     f.render().find(node => node.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
     const html = renderToStaticMarkup(React.createElement('div', null, f.render()[0]));
     assert.ok(html.includes(c.briefUnchecked)); assert.ok(!html.includes('<img'));  assert.ok(html.includes('aria-labelledby="current-step-heading"'));
@@ -209,7 +211,7 @@ test('cancellation and leaving Explore discard late responses and allow a fresh 
   assert.equal(second.requests[0].options.signal.aborted, true);
   finish(result); await tick();
   assert.ok(second.render().some(node => node.props.id === 'explore-task'));
-  assert.equal(button(second.render(), 'Use Google Maps').props.disabled, false);
+  assert.ok(!button(second.render(), 'Use Google Maps').props.disabled);
 });
 
 test('original local illustration library has five described, static SVGs without remote content', () => {
@@ -276,7 +278,7 @@ test('compact visuals retain localized descriptions without captions, buttons or
     const tree = visualFixture('action-search-v1', language).render();
     assert.equal(tree.find(node => node.type === 'img').props.alt, visuals.exploreVisuals.find(asset => asset.action === 'search').description[language === 'English' ? 'en' : 'my']);
     assert.ok(!tree.some(node => ['button', 'dialog', 'figcaption'].includes(node.type)));
-    assert.ok(tree.some(node => node.props.className === 'explore-visual explore-visual-illustration'));
+    assert.ok(tree.some(node => node.props['data-explore-visual'] === 'illustration'));
   }
 });
 
@@ -297,8 +299,8 @@ test('Explore mobile rules retain touch targets, large instructions and non-over
   assert.ok(css.includes('max-width: 24rem; aspect-ratio: 4 / 3'));
   assert.ok(css.includes('prefers-reduced-motion: reduce'));
   const f = ui(), tree = f.render();
-  assert.equal(tree.find(node => node.props.id === 'explore-task').props.rows, 2);
-  assert.equal(tree.find(node => node.props.id === 'explore-task').props.maxLength, 1000);
+  assert.equal(tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.rows, 2);
+  tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'x'.repeat(1200) } }); assert.equal(f.render().find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.value.length, 1000);
 });
 
 
@@ -337,10 +339,10 @@ test('guide keeps safety visible without About or guide Help', async () => {
   assert.ok(!tree.some(node => node.props.className === 'explore-about'));
   assert.ok(!tree.some(node => node.props.children === raw.notice));
   const article = tree.find(node => node.type === 'article'), articleNodes = nodes(article);
-  assert.ok(articleNodes.some(node => node.props.children === raw.steps[0].safetyNote));
+  assert.ok(articleNodes.some(node => node.props.title === raw.steps[0].safetyNote));
   assert.ok(!articleNodes.some(node => node.props.children === 'Help with this guide'));
   assert.equal(tree.filter(node => node.type === 'button' && node.props.children === 'Help with this guide').length, 0);
-  assert.ok(tree.indexOf(tree.find(node => node.type === 'explore-visual')) < tree.indexOf(tree.find(node => node.props.className === 'explore-instruction')));
+  assert.ok(tree.indexOf(tree.find(node => node.type === 'explore-visual')) < tree.indexOf(tree.find(node => node.props['data-explore-instruction'])));
   const draft = guide.guideHelpQuestion(raw.title, raw.steps, 1, 'en');
   assert.ok(draft.includes(raw.steps[0].safetyNote)); assert.ok(draft.includes(raw.steps[1].instruction)); assert.ok(draft.includes('Current step: 2'));
 });
@@ -388,7 +390,7 @@ test('starting page has one question, no configuration form, and suggestions bef
   assert.equal(tree.filter(n=>n.type==='h2').length,1);assert.ok(html.includes(c.heading));
   assert.ok(!html.includes(c.question));assert.ok(!/Phone and location details|ဖုန်းနှင့် နေရာအချက်အလက်/.test(html));
   assert.ok(!tree.some(n=>['select','details'].includes(n.type)));assert.ok(!tree.some(n=>['explore-device','explore-country'].includes(n.props.id)));
-  const input=tree.find(n=>n.props.id==='explore-task');assert.equal(input.props['aria-labelledby'],'howto-title');
+  assert.ok(tree.some(n => n.type === 'textarea' && n.props.id === 'explore-task'));assert.ok(tree.some(n=>n.props.label===c.heading&&n.props.isLabelHidden));
   for(const label of [c.maps,c.grab,c.wifi]) assert.ok(tree.indexOf(button(tree,label))<tree.indexOf(button(tree,c.show)));
   // Usability review H1: tapping a suggestion starts the lesson straight away.
   button(tree,c.maps).props.onClick();await tick();assert.equal(f.requests.length,1);
@@ -424,7 +426,7 @@ test('manual save is explicit, remains on completion, and reopening starts at st
   button(f.render(), 'Saved — remove').props.onClick(); await tick(); assert.ok(button(f.render(), 'Save guide'));
   button(f.render(), 'Back to Explore').props.onClick();
   f.render(); f.effects[2](); await tick();
-  button(f.render(), 'Saved route').props.onClick(); await tick();
+  savedRow(f.render(), 'Saved route').props.onClick(); await tick();
   const tree = f.render();
   assert.equal(button(tree, 'Previous').props.disabled, true);
   assert.ok(tree.some(node => node.type === 'step-listen' && node.props.language === 'my'));
@@ -524,7 +526,7 @@ test('three original Stage A SVGs are static examples with localized description
     for (const language of ['English', 'Burmese']) {
       const tree = visualFixture(asset.id, language).render(), c = exploreCopy.getExploreCopy(language);
       assert.equal(tree.find(node => node.type === 'img').props.alt, asset.description[language === 'English' ? 'en' : 'my']);
-      assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === (asset.category === 'recognition' ? c.illustrativeIcon : c.exampleScreen)));
+      assert.ok(tree.some(node => node.type === 'figcaption' && textOf(node) === (asset.category === 'recognition' ? c.illustrativeIcon : c.exampleScreen)));
     }
   }
   const fixture = visualFixture('translate-languages-v1');
@@ -545,8 +547,8 @@ test('official Translate recognition has recorded provenance, untouched proporti
   assert.equal(matching.matchExploreVisual('none', context), asset.id);
   assert.equal(matching.matchExploreVisual('none', context, visuals.exploreVisuals.map(item => item.id === asset.id ? { ...item, permission: 'pending' } : item)), 'translate-recognition-v1');
   const tree = visualFixture(asset.id, 'Burmese').render();
-  assert.ok(tree.some(node => node.props.className === 'explore-visual-frame'));
-  assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === asset.attribution));
+  assert.ok(tree.some(node => node.props['data-explore-visual'] && node.props['data-explore-visual'] !== 'illustration'));
+  assert.ok(tree.some(node => node.type === 'figcaption' && textOf(node) === asset.attribution));
   assert.ok(/[က-အ]/u.test(tree.find(node => node.type === 'img').props.alt));
 });
 
@@ -557,8 +559,8 @@ test('example artwork is English-only while Burmese interface descriptions and n
     assert.ok(!/[\u1000-\u109f\uaa60-\uaa7f\ua9e0-\ua9ff]/u.test(svg));
     const tree = visualFixture(id, 'Burmese').render();
     assert.ok(/[က-အ]/u.test(tree.find(node => node.type === 'img').props.alt));
-    assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === exploreCopy.getExploreCopy('Burmese').exampleScreen));
-    assert.ok(tree.some(node => node.props.className === 'explore-visual-frame'));
+    assert.ok(tree.some(node => node.type === 'figcaption' && textOf(node) === exploreCopy.getExploreCopy('Burmese').exampleScreen));
+    assert.ok(tree.some(node => node.props['data-explore-visual'] && node.props['data-explore-visual'] !== 'illustration'));
   }
   assert.equal(visualFixture('missing-asset').render().length, 0);
 });
@@ -583,7 +585,7 @@ test('approved Maps PNGs preserve candidate bytes, proportions, approval and loc
     assert.ok(asset.reviewedBy.includes('Owner approved')); assert.ok(asset.origin.includes('candidate-v'));
     for (const language of ['English', 'Burmese']) {
       const tree = visualFixture(id, language).render();
-      assert.ok(tree.some(node => node.type === 'figcaption' && node.props.children === exploreCopy.getExploreCopy(language).exampleScreen));
+      assert.ok(tree.some(node => node.type === 'figcaption' && textOf(node) === exploreCopy.getExploreCopy(language).exampleScreen));
       assert.equal(tree.find(node => node.type === 'img').props.alt, asset.description[language === 'English' ? 'en' : 'my']);
     }
   }
@@ -887,14 +889,14 @@ test('verification notices distinguish routine uncited steps from wholly uncheck
     assert.ok(!tree.some(n => n.type === 'p' && n.props.children === c.briefUnchecked));
     button(tree, c.next).props.onClick(); tree = f.render();
     assert.ok(tree.some(n => n.type === 'p' && n.props.children === c.briefUnchecked));
-    assert.ok(tree.some(n => n.props.children === 'Keep this important warning.'));
+    assert.ok(tree.some(n => n.props.title === 'Keep this important warning.'));
     const unchecked = ui({ language, replies: [{ ...result, sources: [], steps: steps.slice(0, 2) }] });
     submitSuggested(unchecked, c.maps); await tick(); tree = unchecked.render();
     const count = () => tree.filter(n => n.type === 'p' && n.props.children === c.briefUnchecked).length;
     assert.equal(count(), 1);
     assert.ok(!nodes(tree.find(n => n.type === 'article')).some(n => n.props.children === c.briefUnchecked));
     button(tree, c.next).props.onClick(); tree = unchecked.render(); assert.equal(count(), 1);
-    assert.ok(tree.some(n => n.props.children === 'Keep this important warning.'));
+    assert.ok(tree.some(n => n.props.title === 'Keep this important warning.'));
   }
 });
 
@@ -915,7 +917,7 @@ test('existing financial source renders without accepting arbitrary new hosts or
   const ftc = { id: 'payment-safety-ftc', label: 'FTC — Online shopping safety (US guidance)', url: 'https://consumer.ftc.gov/articles/online-shopping', checkedAt: '2026-11-06T10:00:00Z' };
   const reply = { ...result, sources: [ftc], steps: [{ heading: 'Check before paying', instruction: 'Review the total and seller before paying.', sourceIds: [ftc.id], safetyNote: 'Keep this financial safeguard.', action: 'none', application: 'other', visualIntent: 'none' }] };
   const f = ui({ replies: [reply] }); submitSuggested(f, 'Use Google Maps'); await tick();
-  assert.ok(f.render().some(n => n.props.children === 'Keep this financial safeguard.'));
+  assert.ok(f.render().some(n => n.props.title === 'Keep this financial safeguard.'));
   for (const url of ['https://consumer.ftc.gov/other-page', 'https://attacker.test/articles/online-shopping']) {
     const bad = ui({ replies: [{ ...reply, sources: [{ ...ftc, url }] }] }); submitSuggested(bad, 'Use Google Maps'); await tick();
     assert.ok(!bad.render().some(n => n.type === 'article'));
@@ -931,7 +933,7 @@ test('unified Explore submits Maps suggestions and typed/voice tasks to the one 
  }
  for(const voice of [false,true]) {
   const f=ui({scope});await ready(f);let tree=f.render();const task='How do I get walking directions to a nearby library using Google Maps?';
-  if(voice) tree.find(n=>n.type==='voice').props.onTranscript(task);else tree.find(n=>n.props.id==='explore-task').props.onChange({target:{value:task}});
+  if(voice) tree.find(n=>n.type==='voice').props.onTranscript(task);else tree.find(n => n.type === 'textarea' && n.props.id === 'explore-task').props.onChange({target:{value:task}});
   tree=f.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();assert.equal(f.requests.length,1);
  }
 });
@@ -979,7 +981,7 @@ test('representative Translate, payments and app-permission fixtures use the sam
 test('saved adaptive guides open at step one in original language with no generation or allowance call',async()=>{
  const scope='a'.repeat(64);const snapshot={version:1,id:'11111111-1111-4111-8111-111111111111',language:'my',generatedAt:'2026-11-07T12:00:00Z',device:'unknown',guide:adaptiveFixture(result)};const saveEnvelope={snapshot,signature:'signed'};
  const f=ui({scope,replies:[{guides:[{id:snapshot.id,title:'Saved lesson',language:'my',saved_at:snapshot.generatedAt}]},{snapshot,saveEnvelope}]});f.render();f.effects.find(fn=>String(fn).includes('readActiveGuide'))();await tick();f.render();f.effects.find(fn=>String(fn).includes('savedFetch'))();await tick();
- button(f.render(),'Saved lesson').props.onClick();await tick();const child=f.render().find(n=>n.type==='adaptive-explore');assert.ok(child);assert.equal(child.props.initialIndex,0);assert.equal(child.props.initialFinished,false);assert.equal(child.props.language,'my');assert.ok(nodes(child.props.controls).some(n=>n.props.children===exploreCopy.getExploreCopy().historical));assert.ok(f.requests.every(r=>r.url.startsWith('/api/companion/explore/saved')));
+ savedRow(f.render(),'Saved lesson').props.onClick();await tick();const child=f.render().find(n=>n.type==='adaptive-explore');assert.ok(child);assert.equal(child.props.initialIndex,0);assert.equal(child.props.initialFinished,false);assert.equal(child.props.language,'my');assert.ok(nodes(child.props.controls).some(n=>n.props.children===exploreCopy.getExploreCopy().historical));assert.ok(f.requests.every(r=>r.url.startsWith('/api/companion/explore/saved')));
 });
 test('ride requests with provider/modifier words receive transaction safeguards without matching unrelated tasks',()=>{
  for(const task of ['How do I book a Grab taxi?','Book an Uber ride','Request a Bolt airport cab','Reserve a local accessible taxi','Order a taxi','တက္ကစီ ငှားမယ်']) {
@@ -1273,7 +1275,7 @@ test('clarification UI preserves contextual Yes/No rounds, retry payloads and vo
   const f = ui({ replies: [q1, q2, new Error('offline'), q3, result, q1] });
   submitSuggested(f, 'Connect to Wi-Fi'); await tick();
   const answer = async value => {
-    let tree = f.render(); tree.find(n => n.props.id === 'explore-answer').props.onChange({ target: { value } });
+    let tree = f.render(); tree.find(n => n.type === 'textarea' && n.props.id === 'explore-answer').props.onChange({ target: { value } });
     tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
   };
   await answer('Yes'); await answer('No');
@@ -1289,13 +1291,13 @@ test('clarification UI preserves contextual Yes/No rounds, retry payloads and vo
   submitSuggested(f, 'Use Google Maps'); await tick();
   const next = JSON.parse(f.requests[5].options.body);
   assert.equal(next.task, 'How do I use Google Maps?'); assert.equal(next.clarification, '');
-  assert.equal(f.render().find(n => n.props.id === 'explore-answer').props.value, '');
+  assert.equal(f.render().find(n => n.type === 'textarea' && n.props.id === 'explore-answer').props.value, '');
 });
 
 test('UI declines overflowing clarification history before requesting another response', async () => {
   const q = { kind: 'clarification', title: 'One detail', notice: '', question: 'Which situation applies?', steps: [], sources: [] };
   const f = ui({ replies: [q] }); submitSuggested(f, 'Connect to Wi-Fi'); await tick();
-  let tree = f.render(); tree.find(n => n.props.id === 'explore-answer').props.onChange({ target: { value: 'a'.repeat(1000) } });
+  let tree = f.render(); tree.find(n => n.type === 'textarea' && n.props.id === 'explore-answer').props.onChange({ target: { value: 'a'.repeat(1000) } });
   tree = f.render(); tree.find(n => n.type === 'form').props.onSubmit({ preventDefault() {} }); await tick();
   assert.equal(f.requests.length, 1); assert.ok(f.render().some(n => n.props.role === 'alert'));
 });

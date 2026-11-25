@@ -19,7 +19,7 @@ const h = React.createElement;
 const pick = (props, keys) => Object.fromEntries(keys.filter(k => props[k] !== undefined).map(k => [k, props[k]]));
 const passthrough = props => ({
   ...Object.fromEntries(Object.entries(props).filter(([k]) => k.startsWith('data-') || k.startsWith('aria-'))),
-  ...pick(props, ['id', 'role', 'lang', 'ref', 'className', 'hidden', 'tabIndex', 'title']),
+  ...pick(props, ['id', 'role', 'lang', 'ref', 'className', 'hidden', 'tabIndex', 'title', 'onSubmit', 'onScroll']),
 });
 
 const field = (tag, props, extra = {}) => h('label', null, props.label,
@@ -71,6 +71,9 @@ const FAKES = {
   AspectRatio: props => h('div', passthrough(props), props.children),
   Lightbox: props => props.isOpen ? h('div', { role: 'dialog', 'aria-label': props.media?.alt }) : null,
   Banner: props => h('div', passthrough(props), props.title, props.description, props.children, props.endContent),
+  BottomSheet: props => props.isOpen ? h('div', { ...passthrough(props), role: 'dialog', 'aria-label': props.label }, props.children) : null,
+  ChatMessage: props => h('div', passthrough(props), props.name ? h('span', null, props.name) : null, props.children),
+  ChatMessageBubble: props => h('p', passthrough(props), props.children),
   Dialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.children),
   AlertDialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.title, props.description, props.children),
   Badge: props => h('span', passthrough(props), props.label),
@@ -83,10 +86,11 @@ const FAKES = {
   Collapsible: props => h('div', passthrough(props), props.trigger, props.children),
   MetadataList: props => h('dl', passthrough(props), props.children),
   MetadataListItem: props => h('div', passthrough(props), h('dt', null, props.label), h('dd', null, props.children)),
+  ProgressBar: props => h('progress', { value: props.value ?? 0, max: props.max ?? 100, 'aria-label': props.label }),
   Icon: () => null,
 };
 
-const generic = props => h('div', passthrough(props), props.children);
+const generic = props => h(typeof props.as === 'string' ? props.as : 'div', passthrough(props), props.children);
 const cache = new Map();
 
 function fake(name) {

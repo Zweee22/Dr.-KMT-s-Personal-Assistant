@@ -5,9 +5,10 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as crypto from 'node:crypto';
 import * as jsx from 'react/jsx-runtime';
+import { astryxModule, nodes as astryxNodes } from './helpers/astryx-fakes.mjs';
 function load(file, deps = {}, extra = {}) {
  const exports = {};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name],Buffer,TextEncoder,Request,Response,URL,AbortController,AbortSignal,setTimeout,clearTimeout,Date,process:{env:{COMPANION_ACCESS_CODE_HMAC_KEY:'synthetic-session-test-key-'.repeat(3)}},requestAnimationFrame:fn=>fn(),...extra});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name]??astryxModule(name),Buffer,TextEncoder,Request,Response,URL,AbortController,AbortSignal,setTimeout,clearTimeout,Date,process:{env:{COMPANION_ACCESS_CODE_HMAC_KEY:'synthetic-session-test-key-'.repeat(3)}},requestAnimationFrame:fn=>fn(),...extra});
  return exports;
 }
 const visual = load('lib/explore-visuals.ts');
@@ -51,7 +52,7 @@ test('restore validates mapped identity, scope and signed content with no AI/adm
  assert.ok(!/openai|admit_companion_ai_message|createPrivilegedSupabaseClient|\.rpc\(/.test(fs.readFileSync('app/api/companion/explore/active/route.ts','utf8')));
 });
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-function nodes(n){return n&&typeof n==='object'?[n,...[n.props?.children].flat(Infinity).flatMap(nodes)]:[];}
+const nodes=astryxNodes;
 function viewer(store, { failOnce = false } = {}) {
  const values=[],deps=[],cleanup=[],pending=[];let cursor=0;const requests=[];let active=true;
  const react={useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}]},useRef(initial){const i=cursor++;return values[i]??=( {current:initial})},useEffect(fn,next){const i=cursor++;if(!deps[i]||next.some((v,j)=>!Object.is(v,deps[i][j]))){deps[i]=next;pending.push(()=>{cleanup[i]?.();cleanup[i]=fn();});}}};

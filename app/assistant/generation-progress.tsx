@@ -1,5 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { Button } from '@astryxdesign/core/Button';
+import { HStack } from '@astryxdesign/core/HStack';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 import { getExploreCopy } from '@/lib/explore-copy';
 
 /**
@@ -17,13 +22,13 @@ export default function GenerationProgress({ language, onCancel, onReadyMade }: 
     return () => clearInterval(timer);
   }, []);
   const slow = elapsed >= SLOW_SECONDS;
-  return <div className="explore-progress">
-    <p role="status">{c.loading}{slow ? ` ${c.slow}` : ''}</p>
-    <div className="explore-progress-track" aria-hidden="true"><span style={{ width: `${Math.min(95, (elapsed / USUAL_SECONDS) * 90)}%` }} /></div>
-    <p className="explore-note" aria-hidden="true">{elapsed} {c.seconds} · {c.usually}</p>
-    <div className="explore-progress-actions">
-      {slow && <button type="button" className="explore-primary" onClick={onReadyMade}>{c.readyMade}</button>}
-      <button type="button" className="explore-secondary" onClick={onCancel}>{c.cancel}</button>
-    </div>
-  </div>;
+  return <VStack gap={3}>
+    <Text role="status">{c.loading}{slow ? ` ${c.slow}` : ''}</Text>
+    <ProgressBar label={c.loading} isLabelHidden value={Math.min(95, (elapsed / USUAL_SECONDS) * 90)} />
+    <Text aria-hidden="true" type="supporting" color="secondary">{elapsed} {c.seconds} · {c.usually}</Text>
+    <HStack gap={2} wrap="wrap">
+      {slow && <Button variant="primary" size="lg" label={c.readyMade} onClick={onReadyMade} />}
+      <Button size="lg" label={c.cancel} onClick={onCancel} />
+    </HStack>
+  </VStack>;
 }

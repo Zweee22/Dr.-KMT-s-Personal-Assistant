@@ -1,9 +1,23 @@
 'use client';
 import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { Banner } from '@astryxdesign/core/Banner';
+import { BottomSheet } from '@astryxdesign/core/BottomSheet';
+import { Button } from '@astryxdesign/core/Button';
+import { ChatMessage, ChatMessageBubble } from '@astryxdesign/core/Chat';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { VStack } from '@astryxdesign/core/VStack';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
-import { Skeleton } from '@/app/ui/states/state-views';
 import CaregiverStepPhoto from './caregiver-step-photo';
 import StepListen from './step-listen';
 import { getLearnerCopy } from '@/lib/learner-copy';
@@ -24,7 +38,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  const [config, setConfig] = useState<Config | null>(null);
  const [state, setState] = useState<AdaptiveState | null>(null);
  const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [text, setText] = useState('');
- const controller = useRef<AbortController | null>(null); const dialog = useRef<HTMLDialogElement>(null); const heading = useRef<HTMLHeadingElement>(null); const answerButton = useRef<HTMLButtonElement>(null);
+ const controller = useRef<AbortController | null>(null); const heading = useRef<HTMLHeadingElement>(null); const answerButton = useRef<HTMLButtonElement>(null);
  const noAnswerButton = useRef<HTMLButtonElement>(null);
  const conversation = useRef<HTMLDivElement>(null);
  const followMessages = useRef(true);
@@ -55,8 +69,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  useEffect(() => { if (state && !preview) onProgress?.(state.index, state.complete); }, [state, onProgress, preview]);
  useEffect(() => { if (!active) controller.current?.abort(); }, [active]);
  useEffect(() => {
- if (state?.popup && !state.help && active) { if (!dialog.current?.open) dialog.current?.showModal(); }
- else { dialog.current?.close(); if (state?.help || !state?.answer) heading.current?.focus(); else (state.answer === 'no' ? noAnswerButton : answerButton).current?.focus(); }
+ if (!(state?.popup && !state.help && active)) { if (state?.help || !state?.answer) heading.current?.focus(); else (state.answer === 'no' ? noAnswerButton : answerButton).current?.focus(); }
  }, [state?.popup, state?.help, state?.index, state?.answer, active]);
  useEffect(() => { heading.current?.focus(); }, [review]);
  useEffect(() => {
@@ -83,78 +96,84 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  } catch (e) { if (!abort.signal.aborted) setError(e instanceof Error && e.message === 'limit' ? t('Today’s AI limit has been reached. You can still return to the lesson.', 'ယနေ့ AI အသုံးပြုမှု ပြည့်နေပါပြီ။ သင်ခန်းစာသို့ ပြန်နိုင်ပါသည်။') : t('Help is unavailable. Please try again.', 'အကူအညီ မရသေးပါ။ ပြန်စမ်းပါ။')); }
  finally { if (controller.current === abort) { controller.current = null; setBusy(false); } }
  }
- if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="explore-guide adaptive-explore" lang={my ? 'my' : 'en'}><p role={error ? 'alert' : 'status'}>{error ? t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။') : t('Loading…','ဖွင့်နေသည်…')}</p>{!error && <Skeleton variant="step" decorative />}{error && <p className="explore-note">{t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')}</p>}<div className="explore-progress-actions">{error && <button type="button" className="explore-primary" onClick={() => window.location.reload()}>{t('Try again','ပြန်ကြိုးစားမယ်')}</button>}<button type="button" onClick={() => exit(false)}>Explore</button></div></section>;
+ const lessonTitle = config?.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်');
+ if (!config || !state || state.scope !== scope || config.scope !== scope) return <section data-adaptive-explore lang={my ? 'my' : 'en'}><VStack gap={4}>
+ {error ? <Banner role="alert" status="error" title={t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။')} description={t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')} collapsible={false} /> : <><Text as="p" role="status">{t('Loading…','ဖွင့်နေသည်…')}</Text><Skeleton height={160} /></>}
+ <HStack gap={3} wrap="wrap">{error && <Button variant="primary" size="lg" label={t('Try again','ပြန်ကြိုးစားမယ်')} onClick={() => window.location.reload()} />}<Button size="lg" label="Explore" onClick={() => exit(false)} /></HStack>
+ </VStack></section>;
  const checkpoint = config.checkpoints[state.index];
  const explanation = state.answer ? checkpoint[state.answer] : ''
- const askProps = { language: (my ? 'my' : 'en') as 'en' | 'my', envelope, checkpointId: checkpoint.id, answer: state.answer, lessonTitle: config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်'), step: state.index + 1, stepCount: config.checkpoints.length, question: checkpoint.question };
+ const askProps = { language: (my ? 'my' : 'en') as 'en' | 'my', envelope, checkpointId: checkpoint.id, answer: state.answer, lessonTitle, step: state.index + 1, stepCount: config.checkpoints.length, question: checkpoint.question };
  if (review !== null) {
  const selected = typeof review === 'number' ? config.checkpoints[review] : null;
- return <section className="explore-guide adaptive-explore" lang={config.language}>
- <p className="adaptive-lesson-title">{config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်')}</p>
- <h2 tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</h2>
+ return <section data-adaptive-explore lang={config.language}><VStack gap={4}>
+ <Text as="p" data-adaptive-lesson-title>{lessonTitle}</Text>
+ <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</Heading>
  {selected ? <>
  {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={review as number} language={my ? 'my' : 'en'} />}
  <ExploreVisual media={selected.media} id={selected.visualId} language={config.language} />
- {lesson && lesson.sources.length > 0 && !lesson.steps[review as number].sourceIds.length && <p className="explore-note">{c.briefUnchecked}</p>}
- <h3>{t('If Yes','ဟုတ်ပါက')}</h3><p>{selected.yes}</p>
- <h3>{t('If No','မဟုတ်ပါက')}</h3><p>{selected.no}</p>
- {selected.safetyNote && <p className="explore-safety">{selected.safetyNote}</p>}
+ {lesson && lesson.sources.length > 0 && !lesson.steps[review as number].sourceIds.length && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
+ <Heading level={3} accessibilityLevel={3}>{t('If Yes','ဟုတ်ပါက')}</Heading><Text as="p">{selected.yes}</Text>
+ <Heading level={3} accessibilityLevel={3}>{t('If No','မဟုတ်ပါက')}</Heading><Text as="p">{selected.no}</Text>
+ {selected.safetyNote && <Banner status="warning" role="note" title={selected.safetyNote} collapsible={false} data-explore-safety />}
  <StepListen iconOnly title={selected.question} instruction={`${t('If Yes','ဟုတ်ပါက')}: ${selected.yes} ${t('If No','မဟုတ်ပါက')}: ${selected.no}`} safetyNote={selected.safetyNote} language={config.language} active={active} />
- <button type="button" onClick={() => setReview('overview')}>{t('Back to overview','အကျဉ်းချုပ်သို့ ပြန်ရန်')}</button>
- </> : <ol className="adaptive-overview">{config.checkpoints.map((item, index) => <li key={item.id}><button type="button" onClick={() => setReview(index)}>{item.question}</button></li>)}</ol>}
- {!lesson?.sources.length && lesson && <p className="explore-note">{c.briefUnchecked}</p>}
- <nav className="adaptive-navigation" aria-label={t('Review navigation','ပြန်ကြည့်ရန် လမ်းညွှန်')}>
- <button type="button" onClick={() => setReview(null)}>{t('Back to lesson','သင်ခန်းစာသို့ ပြန်ရန်')}</button>
- <button type="button" onClick={() => exit(true)}>{t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')}</button>
- </nav></section>;
+ <Button size="lg" label={t('Back to overview','အကျဉ်းချုပ်သို့ ပြန်ရန်')} onClick={() => setReview('overview')} />
+ </> : <List listStyle="none" data-adaptive-overview>{config.checkpoints.map((item, index) => <ListItem key={item.id} label={item.question} onClick={() => setReview(index)} />)}</List>}
+ {!lesson?.sources.length && lesson && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
+ <HStack as="nav" gap={3} wrap="wrap" aria-label={t('Review navigation','ပြန်ကြည့်ရန် လမ်းညွှန်')}>
+ <Button size="lg" label={t('Back to lesson','သင်ခန်းစာသို့ ပြန်ရန်')} onClick={() => setReview(null)} />
+ <Button size="lg" label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} />
+ </HStack></VStack></section>;
  }
 
- return <section className={`explore-guide adaptive-explore ${state.help ? 'adaptive-help' : ''}`} lang={config.language}>
+ const popupOpen = !!(state.popup && !state.help && active);
+ return <section data-adaptive-explore data-adaptive-help={state.help ? 'true' : undefined} lang={config.language}><VStack gap={4}>
  {state.help ? <>
- <header className="adaptive-help-header">
-   <button type="button" className="explore-primary" aria-label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore}><span aria-hidden="true">← </span>{t('Return to Explore','Explore သို့ ပြန်ရန်')}</button>
-   <h2 tabIndex={-1} ref={heading} className="adaptive-help-context">{t('Step','အဆင့်')} {state.index+1}: {checkpoint.question}</h2>
- </header>
- <div className="adaptive-conversation" role="log" aria-label={t('Help conversation','အကူအညီစကားဝိုင်း')} aria-live="polite" aria-relevant="additions text" ref={conversation} tabIndex={0} onScroll={event => { const node = event.currentTarget; followMessages.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }}>
-   <div className="adaptive-bubble adaptive-bubble-assistant"><span className="adaptive-speaker adaptive-sr-only">{t('Explore Help','Explore အကူအညီ')}</span><p>{t('Let’s work on this together. What do you see on your screen right now?','အတူလုပ်ကြည့်ကြပါစို့။ ယခု မျက်နှာပြင်တွင် ဘာကိုတွေ့ပါသလဲ။')}</p></div>
-   {state.messages.map((m,i) => <div className={`adaptive-bubble adaptive-bubble-${m.role}`} key={i}><span className="adaptive-speaker adaptive-sr-only">{m.role === 'user' ? t('You','သင်') : t('Explore Help','Explore အကူအညီ')}</span><p>{m.content}</p></div>)}
-   {busy && <><div className="adaptive-bubble adaptive-bubble-user"><span className="adaptive-speaker adaptive-sr-only">{t('You','သင်')}</span><p>{text.trim()}</p></div><p role="status">{t('Thinking…','စဉ်းစားနေသည်…')}</p></>}
- </div>
- <form className="adaptive-composer" onSubmit={e => { e.preventDefault(); void send(); }}>
-   <label htmlFor="adaptive-help-input">{t('Your message','သင့်စာ')}</label>
-   <div className="adaptive-composer-row"><textarea id="adaptive-help-input" rows={1} maxLength={2000} value={text} disabled={busy} onChange={e => { setText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`; }} required />
-   <button type="submit" className="explore-primary" aria-label={t('Send message','စာပို့ရန်')} disabled={busy || !text.trim()}>{t('Send','ပို့ရန်')}</button></div>
- </form>
- <p className="adaptive-privacy">{t('Do not send passwords, PINs or one-time codes.','စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။')}</p>
- {caregiverHelp && !preview && <AskCaregiver {...askProps} className="adaptive-secondary-action" />}
- {state.messages.length > 0 && <button type="button" className="adaptive-secondary-action" disabled={busy} onClick={() => update({ messages: [] })}>{t('Start fresh help','အကူအညီစကားဝိုင်း အသစ်စရန်')}</button>}
+ <VStack as="header" gap={3} hAlign="start">
+   <Button variant="primary" size="lg" icon={<Icon icon={ArrowLeft} />} label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore} />
+   <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{t('Step','အဆင့်')} {state.index+1}: {checkpoint.question}</Heading>
+ </VStack>
+ <VStack as="div" gap={3} role="log" aria-label={t('Help conversation','အကူအညီစကားဝိုင်း')} aria-live="polite" aria-relevant="additions text" ref={conversation} tabIndex={0} data-adaptive-conversation className="max-h-96 overflow-y-auto" onScroll={event => { const node = event.currentTarget; followMessages.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }}>
+   <ChatMessage sender="assistant" name={t('Explore Help','Explore အကူအညီ')} data-adaptive-bubble="assistant"><ChatMessageBubble>{t('Let’s work on this together. What do you see on your screen right now?','အတူလုပ်ကြည့်ကြပါစို့။ ယခု မျက်နှာပြင်တွင် ဘာကိုတွေ့ပါသလဲ။')}</ChatMessageBubble></ChatMessage>
+   {state.messages.map((m,i) => <ChatMessage sender={m.role} name={m.role === 'user' ? t('You','သင်') : t('Explore Help','Explore အကူအညီ')} data-adaptive-bubble={m.role} key={i}><ChatMessageBubble>{m.content}</ChatMessageBubble></ChatMessage>)}
+   {busy && <><ChatMessage sender="user" name={t('You','သင်')} data-adaptive-bubble="user"><ChatMessageBubble>{text.trim()}</ChatMessageBubble></ChatMessage><Text as="p" role="status" color="secondary">{t('Thinking…','စဉ်းစားနေသည်…')}</Text></>}
+ </VStack>
+ <VStack as="form" gap={3} onSubmit={(e: FormEvent) => { e.preventDefault(); void send(); }} data-adaptive-composer>
+   <TextArea label={t('Your message','သင့်စာ')} id="adaptive-help-input" rows={2} value={text} isDisabled={busy} isRequired onChange={value => setText(value.slice(0, 2000))} />
+   <Button type="submit" variant="primary" size="lg" aria-label={t('Send message','စာပို့ရန်')} label={t('Send','ပို့ရန်')} isDisabled={busy || !text.trim()} />
+ </VStack>
+ <Text as="p" color="secondary" data-adaptive-privacy>{t('Do not send passwords, PINs or one-time codes.','စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။')}</Text>
+ {caregiverHelp && !preview && <AskCaregiver {...askProps} />}
+ {state.messages.length > 0 && <Button size="lg" isDisabled={busy} label={t('Start fresh help','အကူအညီစကားဝိုင်း အသစ်စရန်')} onClick={() => update({ messages: [] })} />}
  </> : <>
- <p className="adaptive-lesson-title">{config.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်')}</p>
+ <Text as="p" data-adaptive-lesson-title>{lessonTitle}</Text>
  {controls}
- {lesson && !lesson.sources.length && <p className="explore-note">{c.briefUnchecked}</p>}
- {state.complete ? <><h2 tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</h2><p role="status">{lesson ? c.endNote : t('You confirmed you checked a suitable route.','သင့်လျော်သောလမ်းကြောင်းကို စစ်ပြီးကြောင်း အတည်ပြုထားပါသည်။')}</p><button type="button" onClick={() => setReview('overview')}>{t('Review','ပြန်ကြည့်ရန်')}</button></> : <>
- <div className="adaptive-progress"><p aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {config.checkpoints.length}</p><progress value={state.index+1} max={config.checkpoints.length} aria-label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} /></div>
- <h2 className="adaptive-question" id="howto-title" tabIndex={-1} ref={heading}>{checkpoint.question}</h2>
+ {lesson && !lesson.sources.length && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
+ {state.complete ? <><Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</Heading><Text as="p" role="status">{lesson ? c.endNote : t('You confirmed you checked a suitable route.','သင့်လျော်သောလမ်းကြောင်းကို စစ်ပြီးကြောင်း အတည်ပြုထားပါသည်။')}</Text><Button size="lg" label={t('Review','ပြန်ကြည့်ရန်')} onClick={() => setReview('overview')} /></> : <>
+ <VStack gap={2}><Text as="p" aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {config.checkpoints.length}</Text><ProgressBar value={state.index+1} max={config.checkpoints.length} label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} isLabelHidden /></VStack>
+ <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading} data-adaptive-question>{checkpoint.question}</Heading>
  {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={state.index} language={my ? 'my' : 'en'} />}
  <ExploreVisual key={checkpoint.id} media={checkpoint.media} id={checkpoint.visualId} language={config.language} />
- {checkpoint.safetyNote && <p className="explore-safety">{checkpoint.safetyNote}</p>}
- {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <p className="explore-note">{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</p>}
- <div className="adaptive-listen"><StepListen iconOnly safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} /></div>
- <div className="adaptive-answers"><button type="button" ref={answerButton} className="explore-primary" onClick={() => update({ answer: 'yes', popup: true, messages: state.answer === 'yes' ? state.messages : [] })}>{t('Yes','ဟုတ်ပါသည်')}</button><button type="button" ref={noAnswerButton} className="explore-secondary" onClick={() => update({ answer: 'no', popup: true, messages: state.answer === 'no' ? state.messages : [] })}>{t('No','မဟုတ်ပါ')}</button></div>
+ {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
+ {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <Text as="p" color="secondary" data-explore-note>{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</Text>}
+ <StepListen iconOnly safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} />
+ <HStack gap={3} wrap="wrap" data-adaptive-answers><Button ref={answerButton} variant="primary" size="lg" label={t('Yes','ဟုတ်ပါသည်')} onClick={() => update({ answer: 'yes', popup: true, messages: state.answer === 'yes' ? state.messages : [] })} /><Button ref={noAnswerButton} size="lg" label={t('No','မဟုတ်ပါ')} onClick={() => update({ answer: 'no', popup: true, messages: state.answer === 'no' ? state.messages : [] })} /></HStack>
  </>}
- <nav className="adaptive-navigation" aria-label={t('Lesson navigation','သင်ခန်းစာ လမ်းညွှန်')}>
- {!state.complete && <button type="button" className="adaptive-secondary-action" onClick={() => setReview('overview')}>{t('Review lesson','သင်ခန်းစာ ပြန်ကြည့်ရန်')}</button>}
- {!state.complete && <button type="button" className="adaptive-secondary-action" disabled={state.index === 0} onClick={() => update({ index: state.index-1, answer: null, popup: false, messages: [] })}>{t('Back','နောက်သို့')}</button>}
- <button type="button" className="adaptive-secondary-action" onClick={() => exit(true)}>{t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')}</button>
- </nav>
+ <HStack as="nav" gap={3} wrap="wrap" aria-label={t('Lesson navigation','သင်ခန်းစာ လမ်းညွှန်')}>
+ {!state.complete && <Button size="lg" label={t('Review lesson','သင်ခန်းစာ ပြန်ကြည့်ရန်')} onClick={() => setReview('overview')} />}
+ {!state.complete && <Button size="lg" isDisabled={state.index === 0} label={t('Back','နောက်သို့')} onClick={() => update({ index: state.index-1, answer: null, popup: false, messages: [] })} />}
+ <Button size="lg" label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} />
+ </HStack>
  </>}
- {error && <p role="alert">{error}</p>}
- <dialog className="adaptive-explanation" ref={dialog} aria-labelledby="adaptive-explanation-title" aria-describedby="adaptive-explanation-text" onCancel={e => { e.preventDefault(); update({ popup: false }); }}>
- <h3 id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</h3><p id="adaptive-explanation-text">{explanation}</p>
+ {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+ <BottomSheet isOpen={popupOpen} onOpenChange={next => { if (!next) update({ popup: false }); }} label={t('Try this','ဤသို့ လုပ်ကြည့်ပါ')} purpose="required" padding={5}>
+ <VStack gap={4} data-adaptive-explanation>
+ <Heading level={3} accessibilityLevel={3} id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</Heading><Text as="p" id="adaptive-explanation-text">{explanation}</Text>
  {state.popup && state.answer && checkpoint.popupVisuals?.[state.answer]?.visualId && <ExploreVisual key={`${checkpoint.id}:${state.answer}`} id={checkpoint.popupVisuals[state.answer].visualId} language={config.language} />}
- {checkpoint.safetyNote && <p className="explore-safety">{checkpoint.safetyNote}</p>}
- <div className="adaptive-listen"><StepListen iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={active && state.popup && !state.help} /></div>
- <div className="adaptive-popup-actions"><button type="button" className="explore-primary" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button><button type="button" className="explore-secondary" disabled={preview} onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button>{caregiverHelp && !preview && <AskCaregiver {...askProps} onOpen={() => update({ popup: false })} />}</div>
- </dialog>
- </section>;
+ {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
+ <StepListen iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={popupOpen} />
+ <VStack gap={3} data-adaptive-popup-actions><Button variant="primary" size="lg" width="100%" label={t('Okay','ကောင်းပါပြီ')} onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }} /><Button size="lg" width="100%" isDisabled={preview} label={t('Still need help','အကူအညီ လိုသေးသည်')} onClick={openHelp} />{caregiverHelp && !preview && <AskCaregiver {...askProps} onOpen={() => update({ popup: false })} />}</VStack>
+ </VStack>
+ </BottomSheet>
+ </VStack></section>;
 }

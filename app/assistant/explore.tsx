@@ -1,5 +1,17 @@
 "use client";
 import { useEffect, useRef, useState, useCallback } from "react";
+import type { FormEvent } from "react";
+import { House } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { VStack } from "@astryxdesign/core/VStack";
 import { appendClarification } from "@/lib/explore-clarification";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
@@ -10,7 +22,6 @@ import CaregiverStepPhoto from "./caregiver-step-photo";
 import GenerationProgress from "./generation-progress";
 import Link from "next/link";
 import ExploreNoResults from "./explore-no-results";
-import { Skeleton } from "@/app/ui/states/state-views";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
 import StepListen from "./step-listen";
@@ -35,7 +46,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
   const heading = useRef<HTMLHeadingElement>(null);
   const request = useRef<AbortController | null>(null);
   const savedRequest = useRef<AbortController | null>(null);
-  const focus = () => requestAnimationFrame(() => { heading.current?.focus(); heading.current?.closest(".learning-surface")?.scrollTo({ top: 0 }); });
+  const focus = () => requestAnimationFrame(() => { heading.current?.focus(); heading.current?.closest("[data-learning-surface]")?.scrollTo({ top: 0 }); });
   useEffect(() => {
     if (!active) { request.current?.abort(); }
     return () => { request.current?.abort(); };
@@ -171,73 +182,72 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
   const recordProgress = useCallback((next: number, complete: boolean) => { setIndex(next); setFinished(complete); }, [setIndex, setFinished]);
   const step = result?.steps[index];
   const guideUnchecked = result?.kind === "guide" && result.sources.length === 0;
-  if (scope && (!resumeChecked || resumeError)) return <section className="explore-guide" aria-busy={!resumeChecked}>
-    <p role={resumeError ? "alert" : "status"}>{resumeError ? c.resumeUnavailable : c.restoringGuide}</p>
-    {resumeError && <button type="button" onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }}>{c.retry}</button>}
-    <button type="button" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
-  </section>;
-  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<>
-    <div className="explore-saved-controls"><button type="button" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button></div>
-    {historical && <p className="explore-note">{c.historical}</p>}
-    {savedMessage && <p role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
-  </>} />;
+  if (scope && (!resumeChecked || resumeError)) return <section data-explore-guide aria-busy={!resumeChecked}><VStack gap={4} hAlign="start">
+    <Text as="p" role={resumeError ? "alert" : "status"}>{resumeError ? c.resumeUnavailable : c.restoringGuide}</Text>
+    <HStack gap={3} wrap="wrap">
+      {resumeError && <Button size="lg" label={c.retry} onClick={() => { setResumeError(false); setResumeChecked(false); setResumeAttempt(current => current + 1); }} />}
+      <Button size="lg" label={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }} />
+    </HStack>
+  </VStack></section>;
+  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<VStack gap={3} hAlign="start" data-explore-saved-controls>
+    <Button size="lg" isDisabled={savedBusy} aria-pressed={!!savedId} label={savedId ? c.saved : c.save} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)} />
+    {historical && <Text as="p" color="secondary" data-explore-note>{c.historical}</Text>}
+    {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
+  </VStack>} />;
   if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} onExit={() => setAdaptive(false)} />;
-  return <section className="explore-guide" aria-labelledby="howto-title" aria-busy={busy}>
-    <button type="button" className="learner-icon-button explore-home" aria-label={c.goHome} title={c.goHome} onClick={() => { clearActiveGuide(); onHome(); }}><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg></button>
-    <h2 lang={result ? contentLanguage ?? undefined : undefined} id="howto-title" tabIndex={-1} ref={heading}>{result?.title || c.heading}</h2>
+  return <section data-explore-guide aria-labelledby="howto-title" aria-busy={busy}><VStack gap={4}>
+    <HStack><Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={House} />} label={c.goHome} data-explore-home onClick={() => { clearActiveGuide(); onHome(); }} /></HStack>
+    <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading}><span lang={result ? contentLanguage ?? undefined : undefined}>{result?.title || c.heading}</span></Heading>
     {!result && <>
-      <form onSubmit={event => { event.preventDefault(); void generate(); }}>
-        <textarea id="explore-task" aria-labelledby="howto-title" rows={2} maxLength={1000} placeholder={c.placeholder} value={task} disabled={busy} onChange={event => setTask(event.target.value)} required />
+      <VStack as="form" gap={4} onSubmit={(event: FormEvent) => { event.preventDefault(); void generate(); }}>
+        <TextArea id="explore-task" label={c.heading} isLabelHidden rows={2} placeholder={c.placeholder} value={task} isDisabled={busy} isRequired onChange={value => setTask(value.slice(0, 1000))} />
         {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}
-        <p className="explore-note">{c.voice}</p>
-        <h3>{c.suggestions}</h3>
-        <div className="explore-suggestions">{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <button type="button" key={query} disabled={busy} onClick={() => void generate(query)}>{label}</button>)}</div>
-        <p className="explore-note">{c.privacy}</p>
-        <button className="explore-primary" type="submit" disabled={busy || !task.trim()}>{c.show}</button>
-      </form>
-      <section className="explore-saved" aria-labelledby="saved-guides-heading">
-        <h3 id="saved-guides-heading">{c.savedHeading}</h3>
-        {savedBusy ? <Skeleton variant="list" rows={2} label={c.savedLoading} /> : !savedList.length && !savedFailed ? <p>{c.savedEmpty}</p> : null}
-        <>{savedFailed && <button type="button" onClick={() => setSavedReload(current => current + 1)}>{c.retry}</button>}</>
-        <ul>{savedList.map(guide => <li key={guide.id}>
-          <button type="button" disabled={savedBusy || busy} lang={guide.language} onClick={() => void updateSaved("open", guide.id)}>{guide.title}</button>
-          <button type="button" disabled={savedBusy || busy} aria-label={`${c.removeSaved}: ${guide.title}`} onClick={() => void updateSaved("remove", guide.id)}>{c.removeSaved}</button>
-        </li>)}</ul>
-      </section>
+        <Text as="p" color="secondary" data-explore-note>{c.voice}</Text>
+        <Heading level={3} accessibilityLevel={3}>{c.suggestions}</Heading>
+        <HStack gap={3} wrap="wrap" data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <Button key={query} size="lg" isDisabled={busy} label={label} onClick={() => void generate(query)} />)}</HStack>
+        <Text as="p" color="secondary" data-explore-note>{c.privacy}</Text>
+        <Button type="submit" variant="primary" size="lg" isDisabled={busy || !task.trim()} label={c.show} />
+      </VStack>
+      <section aria-labelledby="saved-guides-heading" data-explore-saved><VStack gap={3}>
+        <Heading level={3} accessibilityLevel={3} id="saved-guides-heading">{c.savedHeading}</Heading>
+        {savedBusy ? <VStack gap={2} role="status" aria-label={c.savedLoading}><Skeleton height={56} /><Skeleton height={56} index={1} /></VStack> : !savedList.length && !savedFailed ? <Text as="p">{c.savedEmpty}</Text> : null}
+        {savedFailed && <HStack><Button size="lg" label={c.retry} onClick={() => setSavedReload(current => current + 1)} /></HStack>}
+        <List listStyle="none" data-saved-list>{savedList.map(guide => <ListItem key={guide.id} label={<span lang={guide.language}>{guide.title}</span>} isDisabled={savedBusy || busy} onClick={() => void updateSaved("open", guide.id)} endContent={<Button variant="ghost" size="lg" isDisabled={savedBusy || busy} aria-label={`${c.removeSaved}: ${guide.title}`} label={c.removeSaved} onClick={() => void updateSaved("remove", guide.id)} />} />)}</List>
+      </VStack></section>
     </>}
-    {result?.notice && (result.kind !== "guide" || result.legacyNotice) && <p className="explore-notice">{result.notice}</p>}
-    {result?.kind === "clarification" && <form onSubmit={event => { event.preventDefault(); void generate(task, answer); }}>
-      <h3>{c.clarification}</h3><p>{result.question}</p>
-      <label htmlFor="explore-answer">{c.answer}</label><textarea id="explore-answer" rows={2} maxLength={1000} value={answer} disabled={busy} required onChange={event => setAnswer(event.target.value)} />
+    {result?.notice && (result.kind !== "guide" || result.legacyNotice) && <Banner status="info" role="status" title={result.notice} collapsible={false} data-explore-notice />}
+    {result?.kind === "clarification" && <VStack as="form" gap={3} onSubmit={(event: FormEvent) => { event.preventDefault(); void generate(task, answer); }}>
+      <Heading level={3} accessibilityLevel={3}>{c.clarification}</Heading><Text as="p">{result.question}</Text>
+      <TextArea id="explore-answer" label={c.answer} rows={2} value={answer} isDisabled={busy} isRequired onChange={value => setAnswer(value.slice(0, 1000))} />
       {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setAnswer(current => `${current} ${text}`.trim().slice(0, 1000))} />}
-      <button type="submit" className="explore-primary" disabled={busy || !answer.trim()}>{c.continue}</button>
-    </form>}
-    {result?.kind === "unavailable" && <><h3>{c.unavailable}</h3><p>{result.question}</p>
+      <Button type="submit" variant="primary" size="lg" isDisabled={busy || !answer.trim()} label={c.continue} />
+    </VStack>}
+    {result?.kind === "unavailable" && <><Heading level={3} accessibilityLevel={3}>{c.unavailable}</Heading><Text as="p">{result.question}</Text>
       <ExploreNoResults task={task} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} onSearch={query => void generate(query)} onNewSearch={backToExplore} /></>}
-    {savedMessage && <p role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
+    {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
     {result?.kind === "guide" && step && <>
-      <div className="explore-saved-controls">
-        <button type="button" className="explore-secondary" onClick={backToExplore} disabled={savedBusy}>{c.back}</button>
-        {(savedId || saveEnvelope) && <button type="button" className="explore-secondary" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button>}
-      </div>
-      {historical && <p className="explore-note">{c.historical}</p>}
-      {guideUnchecked && <p className="explore-note">{c.briefUnchecked}</p>}
-      {finished ? <div role="status" className="explore-step"><h3>{c.end}</h3><p>{c.endNote}</p><button type="button" className="explore-secondary" onClick={() => move(result.steps.length - 1)}>{c.review}</button></div>
-        : <article lang={contentLanguage ?? undefined} className="explore-step" aria-labelledby="current-step-heading">
-          <p className="explore-counter" aria-live="polite">{c.step} {index + 1} {c.of} {result.steps.length}</p>
-          <h3 id="current-step-heading">{step.heading}</h3>
+      <HStack gap={3} wrap="wrap" data-explore-saved-controls>
+        <Button size="lg" label={c.back} isDisabled={savedBusy} onClick={backToExplore} />
+        {(savedId || saveEnvelope) && <Button size="lg" isDisabled={savedBusy} aria-pressed={!!savedId} label={savedId ? c.saved : c.save} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)} />}
+      </HStack>
+      {historical && <Text as="p" color="secondary" data-explore-note>{c.historical}</Text>}
+      {guideUnchecked && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
+      {finished ? <VStack gap={3} hAlign="start" role="status" data-explore-step><Heading level={3} accessibilityLevel={3}>{c.end}</Heading><Text as="p">{c.endNote}</Text><Button size="lg" label={c.review} onClick={() => move(result.steps.length - 1)} /></VStack>
+        : <article lang={contentLanguage ?? undefined} aria-labelledby="current-step-heading" data-explore-step><VStack gap={4}>
+          <Text as="p" aria-live="polite" color="secondary" data-explore-counter>{c.step} {index + 1} {c.of} {result.steps.length}</Text>
+          <Heading level={3} accessibilityLevel={3} id="current-step-heading">{step.heading}</Heading>
           {lessonPhotos && saveEnvelope && <CaregiverStepPhoto envelope={saveEnvelope} step={index} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} />}
           <ExploreVisual key={`${index}:${step.visualId || "none"}`} media={step.media} id={step.visualId} language={contentLanguage ?? language} />
-          <p className="explore-instruction">{step.instruction}</p>
-          {step.safetyNote && <p className="explore-safety">{step.safetyNote}</p>}
-          {!guideUnchecked && !step.sourceIds.length && <p className="explore-note">{step.visualIntent === "open-app" && step.application !== "other" ? c.briefLimit : c.briefUnchecked}</p>}
+          <Text as="p" size="lg" data-explore-instruction>{step.instruction}</Text>
+          {step.safetyNote && <Banner status="warning" role="note" title={step.safetyNote} collapsible={false} data-explore-safety />}
+          {!guideUnchecked && !step.sourceIds.length && <Text as="p" color="secondary" data-explore-note>{step.visualIntent === "open-app" && step.application !== "other" ? c.briefLimit : c.briefUnchecked}</Text>}
           {active && <StepListen key={`${index}:${step.heading}`} title={step.heading} instruction={step.instruction} safetyNote={step.safetyNote} language={contentLanguage ?? language} active={active} />}
-          <div className="explore-pagination"><button type="button" disabled={index === 0} onClick={() => move(index - 1)}>{c.previous}</button><button type="button" className="explore-primary" onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }}>{index === result.steps.length - 1 ? c.finish : c.next}</button></div>
-        </article>}
+          <HStack gap={3} wrap="wrap" data-explore-pagination><Button size="lg" isDisabled={index === 0} label={c.previous} onClick={() => move(index - 1)} /><Button variant="primary" size="lg" label={index === result.steps.length - 1 ? c.finish : c.next} onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }} /></HStack>
+        </VStack></article>}
     </>}
-    {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(".explore-suggestions button")?.focus()); }} />}
-    {error && <div role="alert"><p>{error}</p>{error === c.access
-      ? <Link className="explore-primary" href="/companion">{c.reconnect}</Link>
-      : <button type="button" className="explore-secondary" onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")}>{c.retry}</button>}</div>}
-  </section>;
+    {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("[data-explore-suggestions] button")?.focus()); }} />}
+    {error && <Banner role="alert" status="error" title={error} collapsible={false} endContent={error === c.access
+      ? <Link href="/companion">{c.reconnect}</Link>
+      : <Button size="lg" label={c.retry} onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")} />} />}
+  </VStack></section>;
 }

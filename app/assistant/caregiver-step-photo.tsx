@@ -1,5 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { AspectRatio } from '@astryxdesign/core/AspectRatio';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 import type { SaveEnvelope } from '@/lib/explore-saved';
 
 /**
@@ -48,12 +51,12 @@ export default function CaregiverStepPhoto({ envelope, step, language }: { envel
   const state = match ? loaded[match.photoId] : undefined;
   if (!match || match.forStep !== step || state === 'failed') return null;
   const my = language === 'my';
-  return <figure className="explore-visual caregiver-step-photo" data-state={state ?? 'loading'} hidden={state !== 'shown'}>
-    <div className="explore-visual-frame">
+  return <figure data-state={state ?? 'loading'} hidden={state !== 'shown'}><VStack gap={2}>
+    <AspectRatio ratio={4 / 3} fit="contain">
       {/* Display-sized copy made by our server from the caregiver's own photo. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img key={match.photoId} src={photoUrl(match.photoId)} alt={match.name} decoding="async" onLoad={() => setLoaded(current => ({ ...current, [match.photoId]: 'shown' }))} onError={() => setLoaded(current => ({ ...current, [match.photoId]: 'failed' }))} />
-    </div>
-    <figcaption><strong>{my ? 'သင့်ဓာတ်ပုံ' : 'Your photo'}: {match.name}</strong><span className="explore-note">{my ? 'သင့်စောင့်ရှောက်သူက သိမ်းထားပေးသည်' : 'Saved by your caregiver'}</span></figcaption>
-  </figure>;
+    </AspectRatio>
+    <figcaption><VStack gap={1}><Text weight="bold">{my ? 'သင့်ဓာတ်ပုံ' : 'Your photo'}: {match.name}</Text><Text type="supporting" color="secondary">{my ? 'သင့်စောင့်ရှောက်သူက သိမ်းထားပေးသည်' : 'Saved by your caregiver'}</Text></VStack></figcaption>
+  </VStack></figure>;
 }
