@@ -105,6 +105,9 @@
 
   /* One focus ring everywhere (feature stylesheets may tune the colour). */
   :focus-visible { outline: 3px solid var(--cc-ring); outline-offset: 3px; }
+  /* A heading that only receives focus from code (to announce a new screen) shows no box; real controls keep their ring.
+     Legacy rule: removed with this file in L4. */
+  :is(h1, h2, h3, h4)[tabindex="-1"]:focus-visible { outline: none; }
 
   /* Tailwind 4 resets buttons to the arrow cursor; clickable things should look clickable. */
   button:not(:disabled), [role="button"], summary, label[for], select { cursor: pointer; }

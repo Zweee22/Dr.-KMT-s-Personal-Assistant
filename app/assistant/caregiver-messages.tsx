@@ -126,6 +126,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
       const response = await fetch("/api/companion/help", { cache: "no-store" });
       if (!response.ok) throw new Error();
       const body = await response.json();
+      if (!Array.isArray(body.threads)) throw new Error(); // a malformed reply shows the error message, not a crash
       setThreads(body.threads);
       setError(false);
     } catch {

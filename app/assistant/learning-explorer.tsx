@@ -60,9 +60,12 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit, 
           </VStack>
         </form>
       </Collapsible>
-      <VStack gap={3} data-topic-list>{learningTopics.map(item => <ClickableCard key={item.suit} label={item.topic} padding={5} onClick={() => { setTopicSuit(item.suit); focusHeading(); }}>
-        <HStack gap={4} vAlign="center"><Heading level={2} aria-hidden="true">{item.symbol}</Heading><VStack gap={1}><Text type="large" weight="bold">{item.topic}</Text><Text color="secondary">{item.name} · 13 cards</Text><Text type="supporting" color="secondary">{item.description}</Text></VStack><Icon icon="chevronRight" color="secondary" /></HStack>
-      </ClickableCard>)}</VStack>
+      <Grid columns={{ minWidth: 300, max: 2 }} gap={4} data-topic-list>{learningTopics.map(item => <ClickableCard key={item.suit} label={item.topic} padding={5} height="100%" onClick={() => { setTopicSuit(item.suit); focusHeading(); }}>
+        <HStack gap={4} vAlign="center" hAlign="between" height="100%">
+          <HStack gap={4} vAlign="center"><Heading level={2} aria-hidden="true">{item.symbol}</Heading><VStack gap={1}><Text type="large" weight="bold">{item.topic}</Text><Text color="secondary">{item.name} · 13 cards</Text><Text type="supporting" color="secondary">{item.description}</Text></VStack></HStack>
+          <Icon icon="chevronRight" color="secondary" />
+        </HStack>
+      </ClickableCard>)}</Grid>
     </> : <><Text>{labels.browseHelp}</Text><Grid columns={{ minWidth: 150 }} gap={3} data-card-list>{catalogCards.filter(card => card.suit === topic.suit).map(card => <ClickableCard key={card.id} label={`${card.identity} · ${card.name}: ${card.title}`} padding={2} onClick={() => openCard(card)}>
       <VStack gap={2}>
         {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -117,3 +117,13 @@ Risks to handle in L3 (the chat carries the most behaviour): "View earlier messa
 - **Ask a Question stays hidden during Explore**, as before.
 - **Tests:** `astryx-fakes.mjs` now fakes `ChatComposer`/`ChatComposerInput` and gives `<CompanionBack/>` a plain element; the Explore tests submit with the composer's send button and leave lessons with the back arrow. Every behaviour assertion is kept; the "suggestions before submit" order assertion now follows the template (composer first).
 - **Checked in the browser** at 1280, 820 and 390px (ask, type, Show Me How, lesson, back, suggestion tile): axe 0, no sideways scroll, one `#explore-task`.
+
+### L2 verification pass (25 Nov 2026)
+
+Run after L2, on the local preview with fake server data (the real components), at 1280, 820 and 390px, with the browser console captured:
+
+- **Console:** no errors or warnings on Games, My Health, My Home, Messages, Explore, a lesson and the chat (hydration included).
+- **Found and fixed:** (1) the card browser topic tiles (an M6a layout) still had the arrow mid-tile: now the same grid tiles as Games; (2) a teal box around headings that receive focus from code (a legacy global `:focus-visible` rule in `app/ui/theme.css`): headings with `tabindex="-1"` show no box, real controls keep their 3px ring (removed with the file in L4); (3) the adaptive lesson showed its title twice (shell header and a page line): the page line is screen-reader-only in the shell; (4) the Messages screen crashed on a 200 reply without a `threads` list: it now shows the load error (with a test).
+- **Adaptive lesson (seeded in sessionStorage with a fake lesson):** the shell shows the lesson title and "Leave lesson" arrow; no in-page duplicate; "Yes" opens the help popup; "Leave lesson" returns to the ask screen and clears the saved lesson. A lesson restored on page load shows the back arrow, not the menu button, until you leave it.
+- **Not checked:** the admin lesson preview (needs the full CMS server flow; its code path is unchanged except that it keeps its own "Leave lesson" button), a real iPhone/iPad keyboard, Burmese rendering, and the real signed-in app (needs a real parent PIN on the shared live database).
+- **Seen in the dev log, not caused by L1/L2:** on the real session `GET /api/companion/help` and `/help/unread` return 503 ("Messages are unavailable right now", a database read error in the Stage 2 help tables on this local setup). No API or database file was changed.

@@ -113,7 +113,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  const selected = typeof review === 'number' ? config.checkpoints[review] : null;
  return <section data-adaptive-explore lang={config.language}><VStack gap={4}>
  {leaveArrow}
- <Text as="p" data-adaptive-lesson-title>{lessonTitle}</Text>
+ <Text as="p" data-adaptive-lesson-title className={preview ? undefined : "sr-only"}>{lessonTitle}</Text>
  <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</Heading>
  {selected ? <>
  {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={review as number} language={my ? 'my' : 'en'} />}
@@ -153,7 +153,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  {caregiverHelp && !preview && <AskCaregiver {...askProps} />}
  {state.messages.length > 0 && <Button size="lg" isDisabled={busy} label={t('Start fresh help','အကူအညီစကားဝိုင်း အသစ်စရန်')} onClick={() => update({ messages: [] })} />}
  </> : <>
- <Text as="p" data-adaptive-lesson-title>{lessonTitle}</Text>
+ <Text as="p" data-adaptive-lesson-title className={preview ? undefined : "sr-only"}>{lessonTitle}</Text>
  {controls}
  {lesson && !lesson.sources.length && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
  {state.complete ? <><Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</Heading><Text as="p" role="status">{lesson ? c.endNote : t('You confirmed you checked a suitable route.','သင့်လျော်သောလမ်းကြောင်းကို စစ်ပြီးကြောင်း အတည်ပြုထားပါသည်။')}</Text><Button size="lg" label={t('Review','ပြန်ကြည့်ရန်')} onClick={() => setReview('overview')} /></> : <>
