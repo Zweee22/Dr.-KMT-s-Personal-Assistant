@@ -38,7 +38,7 @@
   --cc-ring: #0f5e59;
 
   /* Type */
-  --cc-font: var(--font-atkinson), var(--font-myanmar), "Myanmar Text", ui-sans-serif, system-ui, sans-serif;
+  --cc-font: var(--font-family-body); /* the Astryx theme font (legacy screens until migrated) */
 
   /* Shape, depth, layers */
   --cc-radius-sm: 10px;
@@ -95,6 +95,13 @@
   html { background: var(--cc-bg); }
   body { font-family: var(--cc-font); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
   ::selection { background: var(--cc-primary-soft); color: var(--cc-ink); }
+
+  /* Astryx themes add "prose" defaults in the lower `reset` layer that give every p, h1–h6 and
+     small its own colour, font and size. This app's markup inherits those from its containers
+     (white text on teal panels, large parent text), so restore inheritance here. Astryx
+     components style their own text with classes and are unaffected. */
+  :where(h1, h2, h3, h4, h5, h6, p, small) { color: inherit; font-family: inherit; line-height: inherit; }
+  :where(p) { font-size: inherit; font-weight: inherit; }
 
   /* One focus ring everywhere (feature stylesheets may tune the colour). */
   :focus-visible { outline: 3px solid var(--cc-ring); outline-offset: 3px; }

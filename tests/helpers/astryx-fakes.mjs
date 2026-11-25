@@ -1,0 +1,112 @@
+// Test stand-ins for @astryxdesign/core components.
+//
+// The real package is ESM + StyleX and cannot load inside the node:vm test sandboxes. These
+// fakes are hook-free function components that render the native element each Astryx
+// component stands for, translating Astryx props (label, isDisabled, onChange(value, e)…) to
+// native ones. Because they add no hooks, the order-based React hook fakes keep working, and
+// because they return real React elements, renderToStaticMarkup tests work too.
+//
+// Use:
+//   import {astryxModule, nodes} from './helpers/astryx-fakes.mjs';
+//   require: name => deps[name] ?? astryxModule(name)
+//   nodes(tree) // walks the tree, expanding Astryx fakes into their native elements
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const React = require('react');
+const h = React.createElement;
+
+const pick = (props, keys) => Object.fromEntries(keys.filter(k => props[k] !== undefined).map(k => [k, props[k]]));
+const passthrough = props => ({
+  ...Object.fromEntries(Object.entries(props).filter(([k]) => k.startsWith('data-') || k.startsWith('aria-'))),
+  ...pick(props, ['id', 'role', 'lang', 'ref', 'className', 'hidden', 'tabIndex', 'title']),
+});
+
+const field = (tag, props, extra = {}) => h('label', null, props.label,
+  h(tag, {
+    ...passthrough(props),
+    ...pick(props, ['type', 'value', 'placeholder', 'rows', 'maxLength', 'autoComplete', 'inputMode', 'autoFocus', 'readOnly', 'min', 'max', 'onKeyDown', 'onBlur', 'onFocus', 'list']),
+    name: props.htmlName ?? props.name,
+    disabled: props.isDisabled,
+    required: props.isRequired,
+    'aria-invalid': props.status?.type === 'error' || props['aria-invalid'] || undefined,
+    onChange: e => props.onChange?.(e.target.value, e),
+    ...extra,
+  }), props.description);
+
+const check = (props, role) => h('label', null,
+  h('input', {
+    ...passthrough(props),
+    type: 'checkbox', role, checked: props.value === true, disabled: props.isDisabled,
+    name: props.htmlName,
+    onChange: e => props.onChange?.(e.target.checked, e),
+  }), props.label, props.description);
+
+const button = props => h('button', {
+  ...passthrough(props),
+  ...pick(props, ['onClick', 'form', 'name', 'value', 'autoFocus', 'onKeyDown']),
+  type: props.type ?? 'button',
+  disabled: props.isDisabled || undefined,
+  'aria-label': props.isIconOnly ? props.label : props['aria-label'],
+  'aria-pressed': props.isPressed ?? props['aria-pressed'],
+}, props.children ?? (props.isIconOnly ? undefined : props.label));
+
+const FAKES = {
+  Button: button,
+  IconButton: props => button({ ...props, isIconOnly: true }),
+  ToggleButton: button,
+  TextInput: props => field('input', props),
+  NumberInput: props => field('input', { ...props, type: 'number' }),
+  TextArea: props => field('textarea', props),
+  Switch: props => check(props, 'switch'),
+  CheckboxInput: props => check(props),
+  Heading: props => h(`h${props.accessibilityLevel ?? props.level ?? 2}`, passthrough(props), props.children),
+  Text: props => h(props.as ?? 'span', passthrough(props), props.children),
+  Link: props => h('a', { ...passthrough(props), ...pick(props, ['href', 'target', 'rel', 'onClick']) }, props.children ?? props.label),
+  Banner: props => h('div', passthrough(props), props.title, props.description, props.children, props.endContent),
+  Dialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.children),
+  AlertDialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.title, props.description, props.children),
+  Badge: props => h('span', passthrough(props), props.label),
+  Token: props => h('span', passthrough(props), props.label),
+  Icon: () => null,
+};
+
+const generic = props => h('div', passthrough(props), props.children);
+const cache = new Map();
+
+function fake(name) {
+  if (!cache.has(name)) {
+    const render = FAKES[name] ?? generic;
+    const component = props => render(props ?? {});
+    component.displayName = `Astryx${name}`;
+    component.__astryxFake = name;
+    cache.set(name, component);
+  }
+  return cache.get(name);
+}
+
+/** A stand-in for one `@astryxdesign/*` import path (every named export is a fake component). */
+export function astryxModule(path) {
+  if (typeof path !== 'string' || !path.startsWith('@astryxdesign/')) return undefined;
+  return new Proxy({}, {
+    get: (_, name) => (name === '__esModule' ? true : typeof name === 'string' ? fake(name) : undefined),
+  });
+}
+
+/** Every element in a tree, with Astryx fakes expanded into the native elements they render. */
+export function nodes(node) {
+  if (node == null || typeof node !== 'object') return [];
+  if (Array.isArray(node)) return node.flatMap(nodes);
+  // A fake's rendered element already contains its children, so walk that instead.
+  if (node.type?.__astryxFake) return [node, ...nodes(node.type(node.props))];
+  return [node, ...nodes(node.props?.children)];
+}
+
+/** Text content of a tree, including text inside Astryx fakes. */
+export function textOf(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (node.type?.__astryxFake) return textOf(node.type(node.props));
+  return textOf(node.props?.children);
+}

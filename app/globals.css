@@ -1,11 +1,14 @@
 @import "tailwindcss";
+/* Astryx component styles (layers: reset, astryx-base). The care-neutral theme CSS comes from astryx-themes.ts. */
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
 @import "./ui/theme.css";
 
-/* "Warm & calm" is a light-only design. A dark system setting used to turn these
-   pages near-black while cards stayed white, leaving pale text on white (unreadable). */
+/* Light only: a dark system setting used to turn pages near-black while cards stayed white.
+   Page colours come from the Astryx theme (legacy .light-app-shell keeps its own until migrated). */
 :root {
-  --background: #f7f1e6;
-  --foreground: #1f2a2e;
+  --background: var(--color-background-body);
+  --foreground: var(--color-text-primary);
   color-scheme: light;
 }
 

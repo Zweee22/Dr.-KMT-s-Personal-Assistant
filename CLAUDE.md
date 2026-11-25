@@ -42,3 +42,11 @@ Current state (16 Nov 2026): Release 2 live (`efcfebe`) — Stage 2 "Ask my care
 - AI calls use `store: false`; never log message text, photos, tokens or reset links.
 - Next route/page files may only export allowed fields — put shared constants in `lib/`.
 - **Tests** transpile real source into `node:vm` with hand-made fakes: every import must be provided (`tests/helpers/app-settings-fake.mjs` supplies settings), React hook fakes are **order-based** (avoid adding hooks to existing components — put new state in new components), and cross-realm objects need `JSON` comparison instead of `deepEqual`.
+
+## UI: Astryx only (owner decision, 25 Nov 2026)
+- **Every** component, layout, grid, typography, icon and colour comes from Astryx (`@astryxdesign/core`) and the `care-neutral` theme (`src/themes/care-neutral/`, extends Neutral; only a11y overrides). App-specific glyphs: `lucide-react` (Neutral's icon set).
+- Reference = the CLI: `npm run astryx -- component <Name>`, `-- build "<idea>"`, `-- template <name> --skeleton`, `-- docs <topic>`. Read a component's props before using it. Conventions are in the ASTRYX block of `AGENTS.md`.
+- Do **not** use other UI/UX skills or plugins (disabled in `.claude/settings.json`), `cc-*` classes, new CSS files, inline styles, or hex/px values. Change the look only through the theme (`theme build`), never per page.
+- Older adults: 16px body (18px parent screens), 44px controls (48px parent screens), Burmese copy unchanged.
+- Check with `npm run astryx -- doctor` and the `npm run astryx -- docs is-my-code-good` review before a screen is done.
+- Migration status and plan: `docs/acceptance/Astryx_Migration.md` (legacy `app/ui/theme.css`, `parent-chat.css`, `admin.css` are being removed screen by screen).

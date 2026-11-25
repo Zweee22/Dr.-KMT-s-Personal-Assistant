@@ -1,18 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Next, Noto_Sans_Myanmar } from "next/font/google";
+import { Noto_Sans_Myanmar } from "next/font/google";
+import "./layers.css"; // first: declares the cascade-layer order
 import "./globals.css";
+import Providers from "./providers";
 
-// Atkinson Hyperlegible is designed for readers with low vision (clear 1/l/I, open shapes).
-const atkinson = Atkinson_Hyperlegible_Next({
-  variable: "--font-atkinson",
-  subsets: ["latin", "latin-ext"],
-  display: "swap",
-  // Next has no fallback metrics for this newer family; use a close system fallback instead of guessing.
-  adjustFontFallback: false,
-  fallback: ["Arial", "system-ui", "sans-serif"],
-});
-
-// Burmese text falls through to this font (Atkinson has no Myanmar letters). Not preloaded:
+// Burmese text falls through to this font (Figtree has no Myanmar letters). Not preloaded:
 // browsers only fetch it when Myanmar characters appear on the page.
 const myanmar = Noto_Sans_Myanmar({
   variable: "--font-myanmar",
@@ -27,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f7f1e6",
+  themeColor: "#f1f1f1", // Neutral page background (--color-background-body)
   colorScheme: "light",
 };
 
@@ -39,9 +31,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${atkinson.variable} ${myanmar.variable} h-full antialiased`}
+      className={`${myanmar.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }
