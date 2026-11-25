@@ -1,9 +1,30 @@
 "use client";
-import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Heart, House, Image as ImageIcon, Key, LayoutDashboard, LogOut, MessageSquare, Pill, Plus, Settings, User, Users } from "lucide-react";
+import { AppShell } from "@astryxdesign/core/AppShell";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { DateInput } from "@astryxdesign/core/DateInput";
+import type { ISODateString } from "@astryxdesign/core/Calendar";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { FormLayout } from "@astryxdesign/core/FormLayout";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import HealthHealthcareSection from "./health-healthcare-section";
 import HomeServicesSection from "./home-services-section";
@@ -12,6 +33,7 @@ import MedicationsSection from "./medications-section";
 import TimezoneSection from "./timezone-section";
 import CompanionAccessSection from "./companion-access-section";
 import ChangePassword from "./change-password";
+import CompanionLogo from "@/app/companion-logo";
 import HelpRequestsSection, { HelpRequestsBadge } from "./help-requests-section";
 
 type EndUserProfile = {
@@ -80,6 +102,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   const [error, setError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [logoutError, setLogoutError] = useState("");
+  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId) || null;
 
@@ -267,259 +290,199 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     router.refresh();
   };
 
-  const renderAboutField = (
-    field: keyof AboutForm,
-    label: string,
-    options: { required?: boolean; type?: string; placeholder?: string } = {},
-  ) => (
-    <label className="flex flex-col gap-1 text-sm font-medium" key={field}>
-      {label}{options.required ? "" : <span className="font-normal text-gray-500">(optional)</span>}
-      <input
-        required={options.required}
-        type={options.type || "text"}
-        value={aboutForm[field]}
-        placeholder={options.placeholder}
-        onChange={(event) => setAboutForm((current) => ({ ...current, [field]: event.target.value }))}
-        className="rounded-lg border p-3 text-base font-normal"
-      />
-    </label>
+  const personName = (profile: EndUserProfile) => profile.preferred_name || profile.name;
+
+  const selectPerson = (profile: EndUserProfile) => {
+    setSelectedProfileId(profile.id);
+    setAboutForm(profileToAboutForm(profile));
+    setSaveMessage("");
+    setIsCreateFormOpen(false);
+    setSection("about");
+    setError("");
+  };
+
+  const openHelpFor = (id: string) => {
+    const person = profiles.find((profile) => profile.id === id);
+    if (!person) return;
+    setSelectedProfileId(id);
+    setAboutForm(profileToAboutForm(person));
+    setIsCreateFormOpen(false);
+    setError("");
+    setSaveMessage("");
+    setSection("help");
+  };
+
+  const tabs = ([
+    ["about", "About", User],
+    ["help", "Help requests", MessageSquare],
+    ["health", "Health & Healthcare", Heart],
+    ["medications", "Medications", Pill],
+    ["home", "Home & Services", House],
+    ["photos", "Reference Photos", ImageIcon],
+    ["access", "Companion Access", Key],
+  ] as const).filter(([id]) => id !== "help" || caregiverHelp);
+
+  const aboutFields = (form: AboutForm, set: (field: keyof AboutForm, value: string) => void, notesRows: number) => (
+    <FormLayout>
+      <TextInput label="Full name" isRequired value={form.name} onChange={(value) => set("name", value)} />
+      <TextInput label="Preferred name" isOptional value={form.preferred_name} onChange={(value) => set("preferred_name", value)} />
+      <DateInput label="Date of birth" isOptional hasClear max={new Date().toISOString().slice(0, 10) as ISODateString} value={(form.date_of_birth || undefined) as ISODateString | undefined} onChange={(value) => set("date_of_birth", value ?? "")} />
+      <TextInput label="Gender" isOptional value={form.gender} onChange={(value) => set("gender", value)} />
+      <TextInput label="Primary language" isOptional value={form.language} onChange={(value) => set("language", value)} />
+      <TextInput label="Other languages" isOptional description="Separate languages with commas." value={form.other_languages} onChange={(value) => set("other_languages", value)} />
+      <TextArea label="Additional notes" isOptional rows={notesRows} value={form.notes} onChange={(value) => set("notes", value)} />
+    </FormLayout>
   );
 
   return (
-    <main data-caregiver-id={caregiverId} className="mx-auto w-full max-w-6xl p-6 md:p-8">
-      <header className="flex items-center justify-between gap-4 border-b pb-5">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-wide text-gray-500">Care Companion</p>
-          <h1 className="mt-1 text-2xl font-semibold">People</h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">{caregiverHelp && <HelpRequestsBadge onOpen={id => { const person = profiles.find(profile => profile.id === id); if (!person) return; setSelectedProfileId(id); setAboutForm(profileToAboutForm(person)); setIsCreateFormOpen(false); setError(""); setSaveMessage(""); setSection("help"); }} />}{administrator && <Link href="/admin" className="rounded-lg border px-4 py-3 font-semibold">Administration</Link>}
-        <button onClick={logOut} type="button" className="rounded-lg border px-4 py-2 text-sm">
-          Log out
-        </button></div>
-      </header>
+    <AppShell
+      height="fill"
+      topNav={
+        <TopNav
+          label="Caregiver navigation"
+          heading={<TopNavHeading heading="Care Companion" subheading="Caregiver" logo={<Icon icon={CompanionLogo} size="lg" />} />}
+          endContent={
+            <DropdownMenu
+              button={{ label: "Account", variant: "ghost", icon: <Icon icon={User} />, isIconOnly: true }}
+              hasChevron={false}
+              placement="below"
+              alignment="end"
+              items={[
+                { label: "Account settings", icon: Settings, onClick: () => setIsAccountOpen(true) },
+                ...(administrator ? [{ label: "Administration", icon: LayoutDashboard, href: "/admin" }] : []),
+                { label: "Log out", icon: LogOut, onClick: () => void logOut() },
+              ]}
+            />
+          }
+        />
+      }
+    >
+      <Layout
+        contentWidth={960}
+        padding={4}
+        content={
+          <LayoutContent padding={2}>
+            <VStack gap={5}>
+              <HStack gap={3} vAlign="center" wrap="wrap" justify="between">
+                <Heading level={1}>People</Heading>
+                {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
+              </HStack>
 
-      {logoutError && <p role="alert" className="mt-4 text-sm text-red-700">Could not log out: {logoutError}</p>}
-      {notice && <p role="status" data-admin-notice className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-950">{notice}</p>}
+              {logoutError && <Banner role="alert" status="error" title={`Could not log out: ${logoutError}`} collapsible={false} />}
+              {notice && <Banner role="status" status="warning" title={notice} collapsible={false} />}
 
-      <details className="mt-4 rounded-lg border p-4">
-        <summary className="cursor-pointer font-semibold">Account settings</summary>
-        <ChangePassword />
-      </details>
-
-      <div className="mt-6 grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <section aria-labelledby="people-heading">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="people-heading" className="text-lg font-semibold">People</h2>
-            {!isLoading && profiles.length < 2 && !profileLoadFailed && (
-              <button
-                type="button"
-                onClick={() => { setIsCreateFormOpen(true); setError(""); }}
-                className="rounded-lg border px-3 py-2 text-sm"
-              >
-                Add person
-              </button>
-            )}
-          </div>
-
-          {isLoading ? (
-            <div className="mt-4"><p role="status" className="text-sm text-gray-600">Loading people…</p><Skeleton variant="list" rows={2} decorative /></div>
-          ) : profileLoadFailed ? (
-            <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>
-          ) : (
-            <div className="mt-4 flex flex-col gap-3">
-              {profiles.map((profile, index) => (
-                <button
-                  type="button"
-                  key={profile.id}
-                  onClick={() => {
-                    setSelectedProfileId(profile.id);
-                    setAboutForm(profileToAboutForm(profile));
-                    setSaveMessage("");
-                    setIsCreateFormOpen(false);
-                    setSection("about");
-                    setError("");
-                  }}
-                  aria-pressed={selectedProfileId === profile.id}
-                  className={`w-full rounded-xl border p-4 text-left ${selectedProfileId === profile.id ? "border-black bg-gray-50" : "hover:bg-gray-50"}`}
-                >
-                  <span className="block text-xs font-medium uppercase tracking-wide text-gray-500">
-                    End User {index + 1}
-                  </span>
-                  <span className="mt-1 block font-semibold">{profile.preferred_name || profile.name}</span>
-                  {profile.preferred_name && <span className="mt-1 block text-sm text-gray-600">{profile.name}</span>}
-                </button>
-              ))}
-              {profiles.length === 0 && <p className="text-sm text-gray-600">No end users yet.</p>}
-            </div>
-          )}
-
-          {profiles.length >= 2 && (
-            <p className="mt-3 text-sm text-gray-600">You have reached the limit of two people.</p>
-          )}
-        </section>
-
-        <section aria-labelledby="manage-heading" className="min-w-0">
-          <h2 id="manage-heading" className="text-lg font-semibold">Manage selected person</h2>
-
-          {isCreateFormOpen ? (
-            <form onSubmit={createProfile} className="mt-4 rounded-xl border p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-base font-semibold">Create End User {profiles.length + 1}</h3>
-                  <p className="mt-1 text-sm text-gray-600">Add basic details. You can update them later.</p>
-                </div>
-                <button type="button" onClick={() => { setIsCreateFormOpen(false); setError(""); }} className="text-sm text-gray-600">
-                  Cancel
-                </button>
-              </div>
-
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                  Full name
-                  <input required value={createForm.name} onChange={(event) => updateCreateField("name", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Preferred name <span className="font-normal text-gray-500">(optional)</span>
-                  <input value={createForm.preferred_name} onChange={(event) => updateCreateField("preferred_name", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Date of birth <span className="font-normal text-gray-500">(optional)</span>
-                  <input type="date" value={createForm.date_of_birth} onChange={(event) => updateCreateField("date_of_birth", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Gender <span className="font-normal text-gray-500">(optional)</span>
-                  <input value={createForm.gender} onChange={(event) => updateCreateField("gender", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium">
-                  Primary language <span className="font-normal text-gray-500">(optional)</span>
-                  <input value={createForm.language} onChange={(event) => updateCreateField("language", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                  Other languages <span className="font-normal text-gray-500">(optional, separate with commas)</span>
-                  <input value={createForm.other_languages} onChange={(event) => updateCreateField("other_languages", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-                <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                  Additional notes <span className="font-normal text-gray-500">(optional)</span>
-                  <textarea rows={3} value={createForm.notes} onChange={(event) => updateCreateField("notes", event.target.value)} className="rounded-lg border p-3 text-base font-normal" />
-                </label>
-              </div>
-
-              {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-              <button type="submit" disabled={isCreatingProfile} className="mt-5 rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">
-                {isCreatingProfile ? "Creating…" : "Create person"}
-              </button>
-            </form>
-          ) : selectedProfile ? (
-            <>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
-                <div>
-                  <p className="text-sm text-gray-600">Selected person</p>
-                  <h3 className="text-xl font-semibold">{selectedProfile.preferred_name || selectedProfile.name}</h3>
-                </div>
-                <Link
-                  href={`/assistant?profileId=${encodeURIComponent(selectedProfile.id)}`}
-                  className="rounded-lg bg-black px-4 py-2 text-sm text-white"
-                >
-                  Open Companion
-                </Link>
-              </div>
-
-              <nav aria-label="Manage selected person" className="mt-5 flex flex-wrap gap-2 border-b">
-                {([
-                  ["about", "About"],
-                  ["help", "Help requests"],
-                  ["health", "Health & Healthcare"],
-                  ["medications", "Medications"],
-                  ["home", "Home & Services"],
-                  ["photos", "Reference Photos"],
-                  ["access", "Companion Access"],
-                ] as const).filter(([id]) => id !== "help" || caregiverHelp).map(([id, label]) => (
-                  <button
-                    type="button"
-                    key={id}
-                    onClick={() => { setSection(id); setError(""); setSaveMessage(""); }}
-                    aria-current={section === id ? "page" : undefined}
-                    className={`border-b-2 px-3 py-3 text-sm ${section === id ? "border-black font-semibold" : "border-transparent text-gray-600"}`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </nav>
-
-              {section === "help" && caregiverHelp ? (
-                <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={selectedProfile.preferred_name || selectedProfile.name || "your person"} />
-              ) : section === "medications" ? (
-                <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
-              ) : section === "about" ? (
-                <>
-                <form onSubmit={saveAbout} className="mt-5 rounded-xl border p-5">
-                  <h3 className="text-base font-semibold">About</h3>
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    {renderAboutField("name", "Full name", { required: true })}
-                    {renderAboutField("preferred_name", "Preferred name")}
-                    {renderAboutField("date_of_birth", "Date of birth", { type: "date" })}
-                    {renderAboutField("gender", "Gender")}
-                    {renderAboutField("language", "Primary language")}
-                    {renderAboutField("other_languages", "Other languages", { placeholder: "Separate languages with commas" })}
-                    <label className="flex flex-col gap-1 text-sm font-medium sm:col-span-2">
-                      Additional notes <span className="font-normal text-gray-500">(optional)</span>
-                      <textarea
-                        rows={4}
-                        value={aboutForm.notes}
-                        onChange={(event) => setAboutForm((current) => ({ ...current, notes: event.target.value }))}
-                        className="rounded-lg border p-3 text-base font-normal"
-                      />
-                    </label>
-                  </div>
-                  {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-                  {saveMessage && <p role="status" className="mt-4 text-sm text-green-800">{saveMessage}</p>}
-                  <button type="submit" disabled={isSaving} className="mt-5 rounded-lg bg-black px-4 py-3 text-white disabled:opacity-60">
-                    {isSaving ? "Saving…" : "Save changes"}
-                  </button>
-                </form>
-                <TimezoneSection key={selectedProfile.id} profileId={selectedProfile.id} timezone={selectedProfile.timezone} onSaved={timezone => setProfiles(current => current.map(profile => profile.id === selectedProfile.id ? { ...profile, timezone } : profile))} />
-                </>
-              ) : section === "health" ? (
-                <HealthHealthcareSection
-                  caregiverId={caregiverId}
-                  profileId={selectedProfile.id}
-                />
-              ) : section === "home" ? (
-                <HomeServicesSection
-                  caregiverId={caregiverId}
-                  profileId={selectedProfile.id}
-                />
-              ) : section === "photos" ? (
-                <ReferencePhotosSection
-                  key={selectedProfile.id}
-                  caregiverId={caregiverId}
-                  profileId={selectedProfile.id}
-                  profileName={selectedProfile.preferred_name || selectedProfile.name}
-                  otherProfile={(() => { const other = profiles.find((profile) => profile.id !== selectedProfile.id); return other ? { id: other.id, name: other.preferred_name || other.name } : undefined; })()}
-                />
+              {isLoading ? (
+                <VStack gap={2}>
+                  <Text role="status" color="secondary">Loading people…</Text>
+                  <Skeleton height={52} />
+                </VStack>
+              ) : profileLoadFailed ? (
+                <Banner role="alert" status="error" title={error} collapsible={false} />
               ) : (
-                <CompanionAccessSection
-                  key={selectedProfile.id}
-                  profileId={selectedProfile.id}
-                />
+                <VStack gap={2}>
+                  <HStack gap={3} vAlign="center" wrap="wrap">
+                    {profiles.length > 0 && (
+                      <SegmentedControl label="Your people" size="lg" value={isCreateFormOpen ? "" : (selectedProfileId ?? "")} onChange={(id) => { const person = profiles.find((profile) => profile.id === id); if (person) selectPerson(person); }}>
+                        {profiles.map((profile) => <SegmentedControlItem key={profile.id} value={profile.id} label={personName(profile)} icon={<Icon icon={User} />} />)}
+                      </SegmentedControl>
+                    )}
+                    {profiles.length < 2 && (
+                      <Button label="Add person" size="lg" icon={<Icon icon={Plus} />} onClick={() => { setIsCreateFormOpen(true); setError(""); }} />
+                    )}
+                  </HStack>
+                  {profiles.length >= 2 && <Text type="supporting" color="secondary">You have reached the limit of two people.</Text>}
+                </VStack>
               )}
-            </>
-          ) : (
-            <div className="mt-3 rounded-xl border p-5">
-              <h3 className="font-semibold">Set up your first person</h3>
-              <p className="mt-2 text-sm text-gray-600">Create an end-user profile to begin managing their information.</p>
-              {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-              <button
-                type="button"
-                onClick={() => { setIsCreateFormOpen(true); setError(""); }}
-                className="mt-4 rounded-lg bg-black px-4 py-3 text-white"
-              >
-                Create first person
-              </button>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+
+              {isCreateFormOpen ? (
+                <Card padding={6}>
+                  <form onSubmit={createProfile} noValidate>
+                    <VStack gap={5} maxWidth={640}>
+                      <VStack gap={1}>
+                        <Heading level={2}>Create End User {profiles.length + 1}</Heading>
+                        <Text color="secondary">Add basic details. You can update them later.</Text>
+                      </VStack>
+                      {aboutFields(createForm, updateCreateField, 3)}
+                      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+                      <HStack gap={2}>
+                        <Button type="submit" variant="primary" isLoading={isCreatingProfile} label="Create person" />
+                        <Button label="Cancel" onClick={() => { setIsCreateFormOpen(false); setError(""); }} />
+                      </HStack>
+                    </VStack>
+                  </form>
+                </Card>
+              ) : selectedProfile ? (
+                <VStack gap={4}>
+                  <TabList value={section} onChange={(id) => { setSection(id as DashboardSection); setError(""); setSaveMessage(""); }} hasDivider>
+                    {tabs.map(([id, label, glyph]) => <Tab key={id} value={id} label={label} icon={<Icon icon={glyph} />} />)}
+                  </TabList>
+
+                  <VStack key={`${selectedProfile.id}:${section}`}>
+                  {section === "help" && caregiverHelp ? (
+                    <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
+                  ) : section === "medications" ? (
+                    <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
+                  ) : section === "about" ? (
+                    <VStack gap={5}>
+                      <Card padding={6}>
+                        <form onSubmit={saveAbout} noValidate>
+                          <VStack gap={5} maxWidth={640}>
+                            <Heading level={3} accessibilityLevel={2}>About</Heading>
+                            {aboutFields(aboutForm, (field, value) => setAboutForm((current) => ({ ...current, [field]: value })), 4)}
+                            {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+                            {saveMessage && <Banner role="status" status="success" title={saveMessage} collapsible={false} />}
+                            <HStack><Button type="submit" variant="primary" isLoading={isSaving} label="Save changes" /></HStack>
+                          </VStack>
+                        </form>
+                      </Card>
+                      <TimezoneSection key={selectedProfile.id} profileId={selectedProfile.id} timezone={selectedProfile.timezone} onSaved={timezone => setProfiles(current => current.map(profile => profile.id === selectedProfile.id ? { ...profile, timezone } : profile))} />
+                    </VStack>
+                  ) : section === "health" ? (
+                    <HealthHealthcareSection
+                      caregiverId={caregiverId}
+                      profileId={selectedProfile.id}
+                    />
+                  ) : section === "home" ? (
+                    <HomeServicesSection
+                      caregiverId={caregiverId}
+                      profileId={selectedProfile.id}
+                    />
+                  ) : section === "photos" ? (
+                    <ReferencePhotosSection
+                      key={selectedProfile.id}
+                      caregiverId={caregiverId}
+                      profileId={selectedProfile.id}
+                      profileName={selectedProfile.preferred_name || selectedProfile.name}
+                      otherProfile={(() => { const other = profiles.find((profile) => profile.id !== selectedProfile.id); return other ? { id: other.id, name: other.preferred_name || other.name } : undefined; })()}
+                    />
+                  ) : (
+                    <CompanionAccessSection
+                      key={selectedProfile.id}
+                      profileId={selectedProfile.id}
+                    />
+                  )}
+                  </VStack>
+                </VStack>
+              ) : !isLoading && !profileLoadFailed ? (
+                <VStack gap={3}>
+                  {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+                  <EmptyState
+                    icon={<Icon icon={Users} size="lg" />}
+                    title="Set up your first person"
+                    description="Create an end-user profile to begin managing their information."
+                    actions={<Button variant="primary" label="Create first person" icon={<Icon icon={Plus} />} onClick={() => { setIsCreateFormOpen(true); setError(""); }} />}
+                  />
+                </VStack>
+              ) : null}
+            </VStack>
+          </LayoutContent>
+        }
+      />
+
+      <Dialog isOpen={isAccountOpen} onOpenChange={setIsAccountOpen} width={480} purpose="form">
+        <DialogHeader title="Account settings" subtitle="Change your caregiver password" onOpenChange={setIsAccountOpen} />
+        <ChangePassword />
+      </Dialog>
+    </AppShell>
   );
 }

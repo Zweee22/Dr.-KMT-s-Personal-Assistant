@@ -6,11 +6,13 @@ import ts from 'typescript';
 import * as React from 'react';
 import * as jsx from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { uiDeps } from './helpers/ui-fakes.mjs';
+import { astryxModule } from './helpers/astryx-fakes.mjs';
 
 function load(file, dependencies = {}, globals = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText, {
-    exports, require: name => dependencies[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]), ...globals,
+    exports, require: name => dependencies[name] ?? ({ react: React, 'react/jsx-runtime': jsx }[name]) ?? astryxModule(name), ...globals,
   });
   return exports;
 }
@@ -33,7 +35,7 @@ function experience({ history = [], draft = '', language } = {}) {
   const h = hooks([draft, history, false, false, null, '']);
   const requests = [], windowEvents = {}, documentEvents = {};
   const browserHistory = { state: null, pushState(value) { this.state = value; }, replaceState(value) { this.state = value; }, back() { this.state = null; windowEvents.popstate?.({ state: null }); } };
-  const component = load('app/assistant/assistant-client.tsx', {
+  const component = load('app/assistant/assistant-client.tsx', { ...uiDeps,
     '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } },
     react: h.react, './explore': { default: 'explore' }, '@/lib/explore': explore, '@/lib/explore-copy': exploreCopy, 'next/link': { default: 'a' }, '@/lib/companion-history-scroll': { restorePrependedScroll() {} },
     '@/app/companion-logo': { default: 'logo' }, '@/app/ui/states/offline': { OfflineBanner: () => null }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, '@/lib/companion-image-client': { prepareCompanionChatImage: async value => value },
@@ -92,7 +94,7 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
 });
 
 test('revised Home has four distinct destinations and a separate floating Ask action', () => {
-  const Home = load('app/assistant/learner-home.tsx').default;
+  const Home = load('app/assistant/learner-home.tsx', uiDeps).default;
   const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels }));
   for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));
   for (const text of ['Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(!html.includes(text));

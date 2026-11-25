@@ -5,7 +5,9 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as jsx from 'react/jsx-runtime';
-function load(file,deps,extra={},append=""){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8') + append,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name],...extra});return exports;}
+import { uiDeps } from './helpers/ui-fakes.mjs';
+import { astryxModule } from './helpers/astryx-fakes.mjs';
+function load(file,deps,extra={},append=""){const exports={};vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8') + append,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name]??uiDeps[name]??astryxModule(name),...extra});return exports;}
 function launch(access,row={data:{pairing_id:'a'.repeat(43)}}){const calls=[];const page=load('app/companion/page.tsx',{'react/jsx-runtime':jsx,'next/navigation':{redirect:path=>{throw Error('redirect:'+path);}},'@/lib/companion-authorization':{resolveCompanionAccess:async()=>access},'@/lib/supabase/admin':{createPrivilegedSupabaseClient:()=>({from:table=>{calls.push(table);return {select(){return this;},eq(k,v){calls.push([k,v]);return this;},maybeSingle:async()=>row};}})},'@/app/companion-logo':{default:'logo'},'./install-instructions':{default:'instructions'},'./open-pairing-link':{default:'link-form'}});return {page,calls};}
 test('mapped parent launch resolves only its verified profile and redirects to existing pairing page',async()=>{
  const f=launch({ok:true,mode:'end-user',profile:{id:'authorized-profile'}});

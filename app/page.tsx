@@ -1,10 +1,19 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { useRouter } from "next/navigation";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import { safeNextPath } from "@/lib/session-draft";
+import EntryPage from "@/app/ui/entry-page";
+import PasswordField from "@/app/ui/password-field";
 
 /** Where to go after sign-in: a same-site `?next=` path (e.g. after a session expired), else the dashboard. */
 function returnPath() {
@@ -12,6 +21,7 @@ function returnPath() {
   try { return safeNextPath(match ? decodeURIComponent(match[1]) : null); } catch { return "/dashboard"; }
 }
 const PASSWORD_HINT = "Use a password of at least 8 characters.";
+const MISSING = "Enter your email address and password.";
 /** Plain-language sign-in problems: what happened, and how to fix it (never raw server text). */
 function signInProblem(problem: unknown, mode: "login" | "signup") {
   const text = problem instanceof Error ? problem.message.toLowerCase() : "";
@@ -74,6 +84,7 @@ export default function Home() {
     const supabase = createBrowserSupabaseClient();
 
     try {
+      if (!email.trim() || !password) throw new Error(MISSING);
       if (mode === "signup" && password.length < 8) throw new Error(PASSWORD_HINT);
       if (mode === "signup") {
         const { data, error: authError } = await supabase.auth.signUp({
@@ -107,7 +118,8 @@ export default function Home() {
         window.location.replace(returnPath());
       }
     } catch (authError) {
-      setError(authError instanceof Error && authError.message === PASSWORD_HINT ? PASSWORD_HINT : signInProblem(authError, mode));
+      const own = authError instanceof Error && (authError.message === PASSWORD_HINT || authError.message === MISSING);
+      setError(own ? (authError as Error).message : signInProblem(authError, mode));
     } finally {
       submitting.current = false;
       setIsLoading(false);
@@ -121,81 +133,48 @@ export default function Home() {
   };
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-8">
-      <section className="w-full max-w-sm rounded-2xl border bg-white p-8 shadow-sm">
-        <h1 className="text-3xl font-bold">Care Companion</h1>
-        <p className="mt-2 text-gray-600">Caregiver account</p>
+    <EntryPage>
+      <form onSubmit={submit} noValidate>
+        <VStack gap={5}>
+          <VStack gap={1} hAlign="center">
+            <Heading level={1}>{mode === "signup" ? "Create your account" : "Welcome back"}</Heading>
+            <Text color="secondary" justify="center">
+              {mode === "signup" ? "Set up Care Companion for someone you look after." : "Log in to look after your people in Care Companion."}
+            </Text>
+          </VStack>
 
-        <div className="mt-6 grid grid-cols-2 rounded-lg bg-gray-100 p-1">
-          <button
-            type="button"
-            onClick={() => changeMode("login")}
-            aria-pressed={mode === "login"}
-            className={`rounded-md p-2 ${mode === "login" ? "bg-white shadow-sm" : "text-gray-600"}`}
-          >
-            Log in
-          </button>
-          <button
-            type="button"
-            onClick={() => changeMode("signup")}
-            aria-pressed={mode === "signup"}
-            className={`rounded-md p-2 ${mode === "signup" ? "bg-white shadow-sm" : "text-gray-600"}`}
-          >
-            Create account
-          </button>
-        </div>
+          <SegmentedControl label="Caregiver account" value={mode} onChange={value => changeMode(value === "signup" ? "signup" : "login")} layout="fill" size="lg">
+            <SegmentedControlItem value="login" label="Log in" />
+            <SegmentedControlItem value="signup" label="Sign up" />
+          </SegmentedControl>
 
-        <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="rounded-lg border p-3 text-base font-normal"
-            />
-          </label>
+          <TextInput label="Email" type="email" autoComplete="email" size="lg" value={email} onChange={setEmail} />
 
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Password
-            <input
-              type="password"
+          <VStack gap={2}>
+            <PasswordField
+              label="Password"
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              required
-              aria-invalid={error === PASSWORD_HINT ? true : undefined}
-              aria-describedby={error === PASSWORD_HINT ? "password-error" : mode === "signup" ? "password-hint" : undefined}
+              description={mode === "signup" ? "At least 8 characters." : undefined}
+              error={error === PASSWORD_HINT ? PASSWORD_HINT : undefined}
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="rounded-lg border p-3 text-base font-normal"
+              onChange={setPassword}
             />
-          </label>
+            {mode === "login" && <HStack><Button href="/auth/forgot-password" variant="ghost" label="Forgot password?" /></HStack>}
+          </VStack>
 
-          {mode === "signup" && error !== PASSWORD_HINT && <p id="password-hint" className="-mt-2 text-sm text-gray-600">At least 8 characters.</p>}
-          {error === PASSWORD_HINT && <p id="password-error" role="alert" className="ui-field-error -mt-2">{PASSWORD_HINT}</p>}
-          {mode === "login" && (
-            <Link href="/auth/forgot-password" className="-mt-2 self-start p-1 text-sm underline">
-              Forgot password?
-            </Link>
-          )}
+          {error && error !== PASSWORD_HINT && <Banner role="alert" status="error" title={error} collapsible={false} />}
+          {message && <Banner role="status" status="success" title={message} collapsible={false} />}
 
-          {error && error !== PASSWORD_HINT && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {message && <p role="status" className="text-sm text-green-800">{message}</p>}
-
-          <button
+          <Button
             type="submit"
-            disabled={isLoading}
-            className="rounded-lg bg-black p-3 text-white disabled:opacity-60"
-          >
-            {isLoading
-              ? "Please wait…"
-              : mode === "signup"
-                ? "Create caregiver account"
-                : "Log in"}
-          </button>
-        </form>
-      </section>
-    </main>
+            variant="primary"
+            size="lg"
+            width="100%"
+            isLoading={isLoading}
+            label={mode === "signup" ? "Create caregiver account" : "Log in"}
+          />
+        </VStack>
+      </form>
+    </EntryPage>
   );
 }

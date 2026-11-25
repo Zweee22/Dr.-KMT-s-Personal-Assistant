@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
+import EntryPage from "@/app/ui/entry-page";
 import InstallInstructions from "./install-instructions";
 import OpenPairingLink from "./open-pairing-link";
 
@@ -21,13 +26,15 @@ export default async function CompanionLaunch() {
   }
   // Keep redirect outside the catch: Next.js uses a thrown redirect signal.
   if (destination) redirect(destination);
-  return <main className="flex flex-1 items-center justify-center bg-[#f7f1e6] px-5 py-8 text-stone-900">
-    <section className="w-full max-w-md rounded-3xl bg-white p-6" aria-labelledby="launch-heading">
-      <h1 id="launch-heading" className="mt-3 text-center text-2xl font-semibold">Connect</h1>
-      <p className="mt-5 text-lg leading-relaxed">Paste the pairing link your family member gave you, then enter your PIN.</p>
+  return <EntryPage large>
+    <VStack gap={5}>
+      <VStack gap={2} hAlign="center">
+        <Heading level={1}>Connect</Heading>
+        <Text color="secondary" justify="center">Paste the pairing link your family member gave you, then enter your PIN.</Text>
+      </VStack>
       <OpenPairingLink />
-      <p className="mt-4 text-lg leading-relaxed">If you cannot connect, ask your family member to help you.</p>
+      <Banner status="info" title="If you cannot connect, ask your family member to help you." collapsible={false} />
       <InstallInstructions />
-    </section>
-  </main>;
+    </VStack>
+  </EntryPage>;
 }

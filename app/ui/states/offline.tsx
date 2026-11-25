@@ -1,5 +1,6 @@
 'use client';
 import { useSyncExternalStore } from 'react';
+import { Banner } from '@astryxdesign/core/Banner';
 
 /** 4. No internet: keep content on screen and say what still works. */
 function subscribe(callback: () => void) {
@@ -20,5 +21,5 @@ export function OfflineBanner({ language = 'en', stillWorks }: { language?: 'en'
   const online = useOnline();
   if (online) return null;
   const t = COPY[language];
-  return <div className="ui-offline" role="status"><strong>{t.title}</strong> <span>{stillWorks ? `${stillWorks} ` : ''}{t.fallback}</span></div>;
+  return <Banner role="status" status="warning" collapsible={false} title={t.title} description={`${stillWorks ? `${stillWorks} ` : ''}${t.fallback}`} />;
 }

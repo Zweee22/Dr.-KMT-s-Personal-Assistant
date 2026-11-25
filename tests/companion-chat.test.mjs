@@ -6,6 +6,8 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
+import { uiDeps } from './helpers/ui-fakes.mjs';
+import { astryxModule } from './helpers/astryx-fakes.mjs';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
 import { serverTiming } from './helpers/server-timing.mjs';
 import nodeCryptoModule from 'node:crypto';
@@ -14,11 +16,12 @@ function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name], Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, document: { addEventListener() {}, removeEventListener() {}, hidden: false, getElementById: () => null }, requestAnimationFrame: fn => fn(), ...extra });
+  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name] ?? uiDeps[name] ?? astryxModule(name), Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, document: { addEventListener() {}, removeEventListener() {}, hidden: false, getElementById: () => null }, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
 const imageDeps = { '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } }, '@/lib/explore-session-server': { exploreSessionScope: (profile, user) => createHash('sha256').update(JSON.stringify(['explore-session-v1', profile, user])).digest('hex') }, '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };
 imageDeps['@/lib/companion-time'] = load('lib/companion-time.ts', { 'server-only': {} });
+imageDeps['@/lib/companion-ui-language'] = load('lib/companion-ui-language.ts', {});
 imageDeps['@/lib/companion-history'] = load('lib/companion-history.ts', { 'server-only': {} });
 imageDeps['@/lib/companion-history-scroll'] = load('lib/companion-history-scroll.ts', {});
 const approval = load('lib/caregiver-approval.ts', { 'server-only': {} });
@@ -120,11 +123,27 @@ test('verified identity controls resolution; anonymous supplied IDs never select
   assert.equal((await caregiver.auth.resolveCompanionAccess(null, 'pair-a')).ok, false);
 });
 
+test('a caregiver login on the pairing page gets an explanation instead of a PIN form that cannot work', async () => {
+  const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : [];
+  const Pin = () => null;
+  for (const [status, permanent, expected] of [[403, true, 'caregiver-signed-in'], [403, false, Pin], [401, true, Pin]]) {
+    let asked = false;
+    const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash },
+      '@/lib/companion-authorization': { resolveCompanionAccess: async () => ({ ok: false, status }) }, '@/app/assistant/assistant-client': { default: () => null },
+      './pin-form': { default: Pin }, './caregiver-signed-in': { default: 'caregiver-signed-in' }, '../install-instructions': { default: 'install' },
+      '@/lib/companion-session-kind': { hasPermanentSession: async () => { asked = true; return permanent; } } });
+    const tree = nodes(await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) }));
+    assert.ok(tree.some(n => n.type === expected), `status ${status}, permanent ${permanent}`);
+    assert.equal(tree.some(n => n.type === (expected === Pin ? 'caregiver-signed-in' : Pin)), false);
+    if (status === 401) assert.equal(asked, false, 'no session: no extra lookup');
+  }
+});
+
 test('parent rendering requires the exact active pairing row and exposes no internal identity props', async () => {
   const f = fixture();
   assert.equal((await f.auth.resolveCompanionAccess(null, 'pair-b')).ok, false);
   const Chat = () => null, Pin = () => null;
-  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin } });
+  const page = load('app/companion/[pairingId]/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'node:crypto': { createHash }, '@/lib/companion-authorization': f.auth, '@/app/assistant/assistant-client': { default: Chat }, './pin-form': { default: Pin }, './caregiver-signed-in': { default: 'caregiver-signed-in' }, '@/lib/companion-session-kind': { hasPermanentSession: async () => false } });
   const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
   assert.equal(result.type, Chat);
   assert.deepEqual(Object.keys(result.props).sort(), ['exploreScope','learnerProgressId','mode','profileLanguage','profileName','publicSettings']);
@@ -224,7 +243,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const states = ['Question', [], false, false, null, ''];
     let draft = states[0];
     const react = { useState: initial => { const i = state++; return [i in states ? states[i] : initial, value => { if (i === 0) draft = typeof value === 'function' ? value(draft) : value; }]; }, useRef: initial => ({ current: initial }), useEffect: effect => effects.push(effect) };
-    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
+    const client = load('app/assistant/assistant-client.tsx', { ...uiDeps, react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
       window: { addEventListener() {}, removeEventListener() {} }, AbortController,
       fetch: async (url, options) => { calls.push({ url, options }); return Response.json(options?.method === 'POST' ? { reply: 'Reply' } : { messages: [] }); },
     });
@@ -294,7 +313,7 @@ test('client restores historical photos through authenticated message endpoint a
     const calls=[],effects=[];let state=0;let messages=[];
     const states=['',[],false,true,null,''];
     const react={useState:()=>{const index=state++;return [states[index],value=>{if(index===1)messages=typeof value==='function'?value(messages):value;}];},useRef:initial=>({current:initial}),useEffect:effect=>effects.push(effect)};
-    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'},'./voice-input':{default:'voice-control'}},{window:{addEventListener(){},removeEventListener(){}},AbortController,fetch:async(url)=>{
+    const client=load('app/assistant/assistant-client.tsx', { ...uiDeps,react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout-control'},'./voice-input':{default:'voice-control'}},{window:{addEventListener(){},removeEventListener(){}},AbortController,fetch:async(url)=>{
       calls.push(url);
       if(url.includes('/messages/'))return available?Response.json({referencePhoto:{dataUrl:'data:image/png;base64,test',name:'Fixture'}}):Response.json({error:'Photo unavailable.'},{status:404});
       return Response.json({messages:[{id:messageId,sender:'assistant',text:'Historical answer',hasReferencePhoto:true},{id:foreignMessageId,sender:'user',text:'Old question',hasReferencePhoto:false}]});
@@ -316,7 +335,7 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       useRef(initial) { const i = r++; return refs[i] ??= { current: initial }; },
       useEffect(fn, deps) { const i = e++; if (!dependencies[i] || deps.some((v, j) => v !== dependencies[i][j])) pending.push(fn); dependencies[i] = deps; },
     };
-    const client = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
+    const client = load('app/assistant/assistant-client.tsx', { ...uiDeps, react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout-control' }, './voice-input': { default: 'voice-control' } }, {
       AbortController, window: { addEventListener: (name, fn) => { listeners[name] = fn; }, removeEventListener() {} },
       fetch: async url => Response.json(url.includes('/messages/') ? { referencePhoto: { dataUrl: 'data:image/png;base64,test', name: 'Saved' } } : { messages: empty ? [] : [{ id: messageId, sender: 'assistant', text: 'Latest', hasReferencePhoto: true }] }),
     });
@@ -426,7 +445,7 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   const calls=[], viewport={scrollHeight:400,scrollTop:0,setAttribute(){}};
   const react={useState(initial){const i=s++;if(!(i in states))states[i]=initial;return [states[i],value=>states[i]=typeof value==='function'?value(states[i]):value];},useRef(initial){const i=r++;return refs[i]??={current:initial};},useEffect(fn,values){const i=e++;if(!deps[i]||values.some((v,j)=>v!==deps[i][j]))pending.push(fn);deps[i]=values;}};
   react.useLayoutEffect=react.useEffect;
-  const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,window:{addEventListener(){},removeEventListener(){}},fetch:async url=>{calls.push(url);return Response.json(url.includes('before=')?{messages:[{id:'older',sender:'user',text:'Older'}],nextCursor:null}:{messages:[{id:messageId,sender:'assistant',text:'Latest'}],nextCursor:messageId});}});
+  const client=load('app/assistant/assistant-client.tsx', { ...uiDeps,react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,window:{addEventListener(){},removeEventListener(){}},fetch:async url=>{calls.push(url);return Response.json(url.includes('before=')?{messages:[{id:'older',sender:'user',text:'Older'}],nextCursor:null}:{messages:[{id:messageId,sender:'assistant',text:'Latest'}],nextCursor:messageId});}});
   function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
   function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));tree.find(n=>n.props?.['data-conversation']!==undefined).props.ref.current=viewport;pending.forEach(fn=>fn());return tree;}
   let tree=render();assert.equal(tree.find(n=>n.props?.['data-conversation']!==undefined).props['data-history-ready'],'false');
@@ -444,7 +463,7 @@ test('parent Latest messages reacts to scroll, photos and keyboard geometry with
     let state=0;
     const initial=['',[],false,false,null,'',null,false,null,'chat'];
     const react={useState:()=>[initial[state++],()=>{}],useRef:value=>({current:value}),useEffect:fn=>effects.push(fn),useLayoutEffect:fn=>effects.push(fn)};
-    const client=load('app/assistant/assistant-client.tsx',{react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,
+    const client=load('app/assistant/assistant-client.tsx', { ...uiDeps,react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,
       ResizeObserver:class {constructor(fn){resizeCallbacks.push(fn);}observe(){}disconnect(){}},
       window:{addEventListener:(event,fn)=>windowEvents[event]=fn,removeEventListener(){},matchMedia:()=>({matches:reduced}),visualViewport:{scale:1,height:600,offsetTop:0,addEventListener:(event,fn)=>{(keyboardEvents[event]??=[]).push(fn);},removeEventListener(){}}},fetch:()=>new Promise(()=>{}),
     });
@@ -468,7 +487,7 @@ test('parent Latest messages reacts to scroll, photos and keyboard geometry with
 function optimisticFixture(fetchImpl, prepare = async value => value, runtime = {}) {
   const states = ['Hello', [], false, false, null, ''], refs = []; let stateIndex = 0, refIndex = 0;
   const react = { useState: initial => { const i = stateIndex++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; }, useRef: initial => { const i = refIndex++; return refs[i] ??= { current: initial }; }, useEffect() {}, useLayoutEffect() {} };
-  const component = load('app/assistant/assistant-client.tsx', { react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout' }, './voice-input': { default: 'voice' }, '@/lib/companion-image-client': { prepareCompanionChatImage: prepare } }, { AbortController, fetch: fetchImpl, ...runtime });
+  const component = load('app/assistant/assistant-client.tsx', { ...uiDeps, react, 'react/jsx-runtime': jsxRuntime, 'next/link': { default: 'a' }, './companion-logout': { default: 'logout' }, './voice-input': { default: 'voice' }, '@/lib/companion-image-client': { prepareCompanionChatImage: prepare } }, { AbortController, fetch: fetchImpl, ...runtime });
   function nodes(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : []; }
   const render = () => { stateIndex = refIndex = 0; return nodes(component.default({ mode: 'end-user', profileName: 'Test' })); };
   return { states, render, button: label => render().find(n => n.type === 'button' && n.props.children === label) };

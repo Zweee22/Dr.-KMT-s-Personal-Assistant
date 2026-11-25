@@ -19,6 +19,7 @@ const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   maxMessageChars: MAX_MESSAGE_CHARS,
 };
 import CompanionLogout from "./companion-logout";
+import Icon from "@/app/ui/icons";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
 import { readAdaptiveState } from "@/lib/explore-adaptive";
@@ -418,8 +419,8 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   };
 
   return (
-    <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="flex min-h-screen flex-col bg-white p-8 text-gray-900">
-      {mode === "caregiver" && <Link href="/dashboard" className="mb-4 text-sm text-gray-600">← Caregiver dashboard</Link>}
+    <main ref={chatLayout} lang={mode === "end-user" ? lang : undefined} data-learner-view={mode === "end-user" ? learnerView : undefined} data-parent-chat={mode === "end-user" ? "true" : undefined} className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col bg-canvas p-4 text-ink sm:p-8">
+      {mode === "caregiver" && <Link href="/dashboard" className="cc-link cc-link-target mb-2 self-start">← Caregiver dashboard</Link>}
       {notice.enabled && notice.message && <p role="status" data-admin-notice className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">{notice.message}</p>}
       {mode === "end-user" && <OfflineBanner language={lang === "my" ? "my" : "en"} stillWorks={lang === "my" ? "ကတ်ဂိမ်းများနှင့် မျက်နှာပြင်ပေါ်ရှိ သင်ခန်းစာကို ဆက်သုံးနိုင်ပါသည်။" : "Card games and the lesson on screen still work."} />}
       {mode === "end-user" && learnerView !== "explore" && learnerView !== "cards" && (
@@ -433,14 +434,14 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} onHome={goHome} onPrepareQuestion={prepareCardQuestion} /></div>}
       {mode === "end-user" && learnerView === "messages" && features.caregiverHelp && <div className="learning-surface" data-learning-surface><CaregiverMessages language={lang === "my" ? "my" : "en"} /></div>}
       {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} showMedications={features.medications} /></div>}
-      {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true">?</span>{labels.ask}</button></div>}
-      {mode === "caregiver" && <><h1 className="text-3xl font-bold">Hello, {profileName}</h1><p className="mt-2 text-gray-600">How can I help you today?</p></>}
+      {mode === "end-user" && learnerView !== "chat" && <div className="learning-chat-dock" data-floating-chat><button type="button" onClick={() => openConversation(true)}><span aria-hidden="true"><Icon name="message" size={22} /></span>{labels.ask}</button></div>}
+      {mode === "caregiver" && <><h1 className="cc-title text-3xl">Hello, {profileName}</h1><p className="mt-2 text-muted">How can I help you today?</p></>}
 
       <div ref={conversation} hidden={mode === "end-user" && learnerView !== "chat"} data-conversation data-history-ready={mode === "end-user" && isLoadingHistory ? "false" : undefined} aria-busy={isLoadingHistory} className="mt-8 flex flex-col gap-4" role="log" aria-label={mode === "end-user" ? labels.conversation : "Conversation"} aria-live={mode === "end-user" && learnerView !== "chat" ? "off" : "polite"} aria-relevant="additions">
         {mode === "end-user" && <div data-history-loading><Skeleton variant="bubbles" rows={3} label="Loading conversation…" /></div>}
         <div data-history-content className="contents">
         {mode === "end-user" && <div data-history-pagination>{nextCursor && <button type="button" onClick={() => void loadEarlier()} disabled={isLoadingEarlier}>{isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"}</button>}</div>}
-        <div className="max-w-xl rounded-2xl bg-gray-100 p-4 text-gray-900">
+        <div className="max-w-xl rounded-2xl border border-line bg-surface p-4 text-ink shadow-card">
           <p>{mode === "end-user" ? labels.greeting : "Welcome back. I’m ready whenever you need help."}</p>
         </div>
 
@@ -449,8 +450,8 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           <div
             key={msg.id ?? `${index}-${msg.sender}`}
             className={msg.sender === "user"
-              ? "ml-auto max-w-xl rounded-2xl bg-blue-600 p-4 text-white"
-              : "mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900"}
+              ? "cc-rise ml-auto max-w-xl rounded-2xl rounded-br-md bg-primary p-4 text-on-primary"
+              : "cc-rise mr-auto max-w-xl rounded-2xl rounded-bl-md border border-line bg-surface p-4 text-ink shadow-card"}
           >
             {msg.sender === "assistant" && msg.cardPreviews?.map(card => (
               <LearningCardPreview key={card.id} card={card} inlineViewer={mode === "end-user"} language={profileLanguage} />
@@ -480,7 +481,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           </div>
         ))}
 
-        {isLoading && <div role="status" className="mr-auto max-w-xl rounded-2xl bg-gray-200 p-4 text-gray-900">{mode === "end-user" ? (pendingSend?.status === "sending" ? "Care Companion is replying…" : "Checking conversation…") : "Thinking..."}</div>}
+        {isLoading && <div role="status" className="cc-rise mr-auto max-w-xl rounded-2xl rounded-bl-md border border-line bg-surface p-4 text-muted">{mode === "end-user" ? (pendingSend?.status === "sending" ? "Care Companion is replying…" : "Checking conversation…") : "Thinking..."}</div>}
         <div ref={conversationEnd} aria-hidden="true" />
         </div>
       </div>
@@ -496,16 +497,16 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           setError("Please check the conversation before sending your draft again.");
         }}>Keep text in input</button>}
       </section>}
-      {error && <div role="alert" className="mt-4 text-sm text-red-700" data-chat-error><p>{error}</p>{error.startsWith("Could not load conversation") && <button type="button" className="mt-2 rounded-lg border px-4 py-2 font-semibold" onClick={() => window.location.reload()}>Try again</button>}{error.startsWith("You were disconnected") && mode === "end-user" && <Link className="mt-2 inline-block rounded-lg border px-4 py-2 font-semibold" href="/companion">Reconnect</Link>}</div>}
+      {error && <div role="alert" className="cc-alert cc-alert-danger mt-4 flex-col" data-chat-error><p>{error}</p>{error.startsWith("Could not load conversation") && <button type="button" className="mt-2 rounded-lg border px-4 py-2 font-semibold" onClick={() => window.location.reload()}>Try again</button>}{error.startsWith("You were disconnected") && mode === "end-user" && <Link className="mt-2 inline-block rounded-lg border px-4 py-2 font-semibold" href="/companion">Reconnect</Link>}</div>}
 
       {mode === "end-user" && <div data-latest-control hidden={learnerView !== "chat"}>
         <button ref={latestButton} type="button" hidden aria-label="Go to latest messages" onClick={() => {
           const viewport = conversation.current;
           if (!viewport) return;
           viewport.scrollTo({ top: viewport.scrollHeight, behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-        }}>↓ Latest messages</button>
+        }}><Icon name="arrowDown" size={20} />Latest messages</button>
       </div>}
-      <div data-composer hidden={mode === "end-user" && learnerView !== "chat"} className="mt-8 rounded-2xl border p-3">
+      <div data-composer hidden={mode === "end-user" && learnerView !== "chat"} className="mt-8 rounded-card border border-line bg-surface p-3 shadow-raised">
         {mode === "end-user" && <label htmlFor="learner-question" className="learning-composer-label">{labels.question}</label>}
         {mode === "end-user" && draftNotice && <p role="status" className="learning-draft-notice">{draftNotice}</p>}
         {image && <div className={mode === "end-user" ? "learning-selected-photo" : undefined}>
@@ -513,7 +514,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
           <img src={objectUrl(image)} alt={mode === "end-user" ? labels.selectedPhoto : "Selected"} className="max-w-xs rounded-2xl" />
           {mode === "end-user" && <button type="button" onClick={() => { setImage(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}>{labels.removePhoto}</button>}
         </div>}
-        <div className="mt-8 flex items-center gap-3 rounded-2xl">
+        <div className="flex items-center gap-2 rounded-2xl">
           <input
             ref={fileInputRef}
             type="file"
@@ -530,18 +531,21 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
             value={message}
             onChange={(event) => setMessage(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") void sendMessage();
+              // Ignore Enter while an input method is still composing a character.
+              if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              void sendMessage();
             }}
-            className="flex-1 text-lg outline-none placeholder:text-gray-600"
+            className="min-h-11 flex-1 rounded-control px-3 text-lg placeholder:text-muted"
           />
           )}
-          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className="text-2xl" data-learner-photo aria-label={mode === "end-user" ? labels.photo : "Attach image"} title={mode === "end-user" ? labels.photo : "Choose or take a photo"} onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M4 6h4l2-3h4l2 3h4v14H4z" /><circle cx="12" cy="13" r="4" /></svg><span>{labels.photo}</span></> : "📷"}</button>
-          {mode === "end-user" ? (features.voiceInput ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : null) : <button type="button" className="text-2xl" aria-label="Audio input">🎤</button>}
+          <button type="button" disabled={mode === "end-user" && Boolean(pendingSend)} className={mode === "end-user" ? undefined : "cc-btn cc-btn-ghost px-3"} data-learner-photo aria-label={mode === "end-user" ? labels.photo : "Attach image"} title={mode === "end-user" ? labels.photo : "Choose or take a photo"} onClick={() => fileInputRef.current?.click()}>{mode === "end-user" ? <><Icon name="camera" size={26} /><span>{labels.photo}</span></> : <Icon name="camera" />}</button>
+          {mode === "end-user" ? (features.voiceInput ? <VoiceInput label={labels.speak} disabled={isLoading || isLoadingHistory || Boolean(pendingSend)} onTranscript={text => setMessage(current => current ? `${current} ${text}` : text)} /> : null) : <button type="button" className="cc-btn cc-btn-ghost px-3" aria-label="Audio input"><Icon name="mic" /></button>}
           <button
             type="button"
             disabled={isLoading || isLoadingHistory || (mode === "end-user" && Boolean(pendingSend))}
             onClick={() => void sendMessage()}
-            className="rounded-xl bg-black px-5 py-2 text-white disabled:opacity-60"
+            className="cc-btn cc-btn-primary"
           >
             {mode === "end-user" ? labels.send : "Send"}
           </button>

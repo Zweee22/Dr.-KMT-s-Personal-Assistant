@@ -1,7 +1,21 @@
 "use client";
-import { Skeleton } from "@/app/ui/states/state-views";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Mail } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Heading } from "@astryxdesign/core/Heading";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
+import { Text } from "@astryxdesign/core/Text";
+import { TextArea } from "@astryxdesign/core/TextArea";
+import { Token } from "@astryxdesign/core/Token";
+import { VStack } from "@astryxdesign/core/VStack";
 import PushToggle from "@/app/push-toggle";
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
@@ -75,20 +89,17 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
   }, []);
   if (variant === "banner") {
     if (!unread) return null;
-    return (
-      <button type="button" onClick={onOpen} className="caregiver-banner" data-caregiver-messages-banner>
-        <span aria-hidden="true">✉</span>
-        <span>{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</span>
-        <strong>{t.open} →</strong>
-      </button>
-    );
+    return <Banner status="info" collapsible={false} title={unread === 1 ? t.banner : `${unread} ${t.bannerMany}`} icon={<Icon icon={Mail} />} endContent={<Button variant="primary" label={t.open} onClick={onOpen} />} data-caregiver-messages-banner />;
   }
   return (
-    <button type="button" onClick={onOpen} data-caregiver-messages-tile>
-      <span aria-hidden="true" className="learning-action-icon">✉</span>
-      <span><strong>{t.tile}</strong>{unread > 0 && <span className="caregiver-unread"> · {unread} {t.newReplies}</span>}</span>
-      <span aria-hidden="true">→</span>
-    </button>
+    <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} data-caregiver-messages-tile>
+      <HStack gap={4} vAlign="center">
+        <Icon icon={Mail} size="lg" color="accent" />
+        <Text type="large" weight="bold">{t.tile}</Text>
+        {unread > 0 && <Badge label={unread} variant="error" />}
+        <Icon icon="chevronRight" color="secondary" />
+      </HStack>
+    </ClickableCard>
   );
 }
 
@@ -162,58 +173,62 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
 
   if (threads === null) {
     return error
-      ? <section className="caregiver-messages"><p role="alert">{t.error}</p><button type="button" className="explore-secondary" onClick={() => void load()}>{t.retry}</button></section>
-      : <section className="caregiver-messages"><p role="status">{t.loading}</p><Skeleton variant="list" rows={3} decorative /></section>;
+      ? <Banner role="alert" status="error" title={t.error} endContent={<Button label={t.retry} onClick={() => void load()} />} collapsible={false} />
+      : <VStack gap={2}><Text role="status" color="secondary">{t.loading}</Text><Skeleton height={120} /></VStack>;
   }
 
   if (thread) {
     return (
-      <section className="caregiver-messages" aria-labelledby="caregiver-thread-title">
-        <button type="button" className="adaptive-secondary-action" onClick={() => setOpenId(null)}>← {t.back}</button>
-        <h2 id="caregiver-thread-title" tabIndex={-1}>{thread.context.lessonTitle}</h2>
-        <p className="explore-note">{t.step} {thread.context.step} {t.of} {thread.context.stepCount}: {thread.context.question}</p>
-        <div className="adaptive-conversation" role="log" aria-live="polite">
+      <VStack gap={5} as="section" aria-labelledby="caregiver-thread-title">
+        <HStack><Button variant="ghost" label={t.back} icon={<Icon icon="chevronLeft" />} onClick={() => setOpenId(null)} /></HStack>
+        <VStack gap={2}>
+          <Heading level={2} id="caregiver-thread-title" tabIndex={-1}>{thread.context.lessonTitle}</Heading>
+          <Text color="secondary">{t.step} {thread.context.step} {t.of} {thread.context.stepCount}: {thread.context.question}</Text>
+        </VStack>
+        <ChatMessageList aria-live="polite">
           {thread.messages.map(message => (
-            <div key={message.id} className={`adaptive-bubble ${message.from === "parent" ? "adaptive-bubble-user" : "adaptive-bubble-assistant caregiver-bubble"}`}>
-              <span className="adaptive-speaker">{message.from === "parent" ? t.you : t.caregiver}</span>
-              <p>{message.body}</p>
-            </div>
+            <ChatMessage key={message.id} sender={message.from === "parent" ? "user" : "assistant"} name={message.from === "parent" ? t.you : t.caregiver}>
+              <ChatMessageBubble>{message.body}</ChatMessageBubble>
+            </ChatMessage>
           ))}
-        </div>
-        {thread.messages.at(-1)?.from === "parent" && <p className="explore-note">{t.waiting}</p>}
-        <form onSubmit={event => { event.preventDefault(); void reply(); }}>
-          <label htmlFor="caregiver-reply">{t.reply}</label>
-          <textarea id="caregiver-reply" rows={3} maxLength={1000} value={text} disabled={sending} aria-describedby="caregiver-reply-privacy" onChange={event => setText(event.target.value)} />
-          <p className="adaptive-privacy" id="caregiver-reply-privacy">{language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."}</p>
-          {failed && <p role="alert">{t.failed}</p>}
-          <button type="submit" className="explore-primary" disabled={sending || !text.trim()}>{sending ? t.sending : t.send}</button>
+        </ChatMessageList>
+        {thread.messages.at(-1)?.from === "parent" && <Text color="secondary">{t.waiting}</Text>}
+        <form noValidate onSubmit={event => { event.preventDefault(); void reply(); }}>
+          <VStack gap={3}>
+            <TextArea label={t.reply} rows={3} maxLength={1000} value={text} isDisabled={sending}
+              description={language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."} onChange={setText} />
+            {failed && <Banner role="alert" status="error" title={t.failed} collapsible={false} />}
+            <Button type="submit" variant="primary" size="lg" width="100%" isLoading={sending} isDisabled={!text.trim()} label={t.send} />
+          </VStack>
         </form>
-      </section>
+      </VStack>
     );
   }
 
   return (
-    <section className="caregiver-messages" aria-labelledby="caregiver-messages-title">
-      <h2 id="caregiver-messages-title" tabIndex={-1}>{t.title}</h2>
+    <VStack gap={5} as="section" aria-labelledby="caregiver-messages-title">
+      <Heading level={2} id="caregiver-messages-title" tabIndex={-1}>{t.title}</Heading>
       <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
-      {error && <p role="alert">{t.error}</p>}
-      {threads.length === 0 ? <p>{t.empty}</p> : (
-        <ul className="caregiver-thread-list">
+      {error && <Banner role="alert" status="error" title={t.error} collapsible={false} />}
+      {threads.length === 0 ? <Text>{t.empty}</Text> : (
+        <List hasDividers edge="flush">
           {threads.map(item => (
-            <li key={item.id}>
-              <button type="button" onClick={() => void openThread(item)}>
-                <strong>{item.context.lessonTitle}</strong>
-                <span>{t.step} {item.context.step}: {item.context.question}</span>
-                <span>
-                  {item.unread && <span className="caregiver-unread">{t.newReply} · </span>}
-                  {item.status === "resolved" && <span>{t.resolved} · </span>}
-                  {new Date(item.lastMessageAt).toLocaleString(language === "my" ? "my-MM" : undefined, { dateStyle: "medium", timeStyle: "short" })}
-                </span>
-              </button>
-            </li>
+            <ListItem
+              key={item.id}
+              onClick={() => void openThread(item)}
+              label={item.context.lessonTitle}
+              description={<VStack gap={1}>
+                <Text color="secondary">{t.step} {item.context.step}: {item.context.question}</Text>
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  {item.unread && <Token label={t.newReply} color="orange" />}
+                  {item.status === "resolved" && <Token label={t.resolved} color="green" />}
+                  <Text type="supporting" color="secondary">{new Date(item.lastMessageAt).toLocaleString(language === "my" ? "my-MM" : undefined, { dateStyle: "medium", timeStyle: "short" })}</Text>
+                </HStack>
+              </VStack>}
+            />
           ))}
-        </ul>
+        </List>
       )}
-    </section>
+    </VStack>
   );
 }

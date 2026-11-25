@@ -6,11 +6,16 @@
     "dev": "next dev",
     "build": "next build && node scripts/verify-sharp-runtime.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.17",
+    "@astryxdesign/theme-neutral": "^0.7.17",
+    "@stylexjs/stylex": "^0.19.2",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.110.0",
+    "lucide-react": "^1.80.0",
     "next": "16.2.9",
     "openai": "^6.45.0",
     "qrcode.react": "4.2.0",
@@ -20,6 +25,7 @@
     "web-push": "3.6.7"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.17",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

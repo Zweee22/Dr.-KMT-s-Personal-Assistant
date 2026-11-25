@@ -6,6 +6,7 @@ import ts from 'typescript';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as jsx from 'react/jsx-runtime';
+import { astryxModule } from './helpers/astryx-fakes.mjs';
 
 function load(file, deps = {}, extra = {}) {
   const exports = {};
@@ -81,11 +82,11 @@ test('state views: empty gives a reason and one step, errors say whose fault wit
 test('offline banner appears only when offline and says what still works; permission help gives a way back', () => {
   const makeReact = online => ({ ...React, useSyncExternalStore: () => online });
   for (const online of [true, false]) {
-    const offline = load('app/ui/states/offline.tsx', { react: makeReact(online), 'react/jsx-runtime': jsx });
+    const offline = load('app/ui/states/offline.tsx', { react: makeReact(online), 'react/jsx-runtime': jsx, '@astryxdesign/core/Banner': astryxModule('@astryxdesign/core/Banner') });
     const out = html(React.createElement(offline.OfflineBanner, { stillWorks: 'Card games still work.' }));
     if (online) assert.equal(out, ''); else { assert.match(out, /You are offline/); assert.match(out, /Card games still work\./); assert.match(out, /stays here/); }
   }
-  const permission = load('app/ui/states/permission-help.tsx', { 'react/jsx-runtime': jsx });
+  const permission = load('app/ui/states/permission-help.tsx', { 'react/jsx-runtime': jsx, ...Object.fromEntries(['Banner','List','Text','VStack'].map(n => ['@astryxdesign/core/' + n, astryxModule('@astryxdesign/core/' + n)])) });
   const mic = html(React.createElement(permission.PermissionHelp, { kind: 'microphone' }));
   assert.match(mic, /only while you hold the Speak button/); assert.match(mic, /iPhone/); assert.match(mic, /type your question instead/);
   assert.match(html(React.createElement(permission.PermissionHelp, { kind: 'notifications', language: 'my' })), /Allow Notifications/);

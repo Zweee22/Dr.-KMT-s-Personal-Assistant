@@ -1,0 +1,6 @@
+/* Cascade-layer order for Tailwind + Astryx. Imported first in app/layout.tsx: a layer's rank is
+   set by the first stylesheet that names it, and Next hoists @imports above inline rules.
+   Tailwind's `properties` (fallbacks for older browsers) lowest, then reset (Astryx) < Tailwind
+   theme/preflight < Astryx components < Astryx theme < our components < utilities.
+   Unlayered rules (most app CSS) still beat every layer. See `npx astryx docs styling-libraries/tailwind`. */
+@layer properties, reset, theme, base, astryx-base, astryx-theme, components, utilities;

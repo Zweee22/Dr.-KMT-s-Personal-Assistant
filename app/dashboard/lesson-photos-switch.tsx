@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Switch } from "@astryxdesign/core/Switch";
+import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 /** Per-person switch (Migration H): show the caregiver's reference photos in this person's Explore lessons. */
@@ -28,12 +31,15 @@ export default function LessonPhotosSwitch({ caregiverId, profileId, name }: { c
 
   if (value === null) return null;
   return (
-    <div className="mt-4 rounded-lg border bg-gray-50 p-4">
-      <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" checked={value} disabled={busy} onChange={(event) => void toggle(event.target.checked)} className="mt-1 h-5 w-5" />
-        <span><strong>Show these photos in {name}&apos;s lessons</strong><br /><span className="text-gray-600">When on, a lesson step about an item in a photo (for example the router) shows {name}&apos;s own photo. Turn off if extra pictures are confusing.</span></span>
-      </label>
-      {message && <p role={failed ? "alert" : "status"} className={`mt-2 text-sm ${failed ? "text-red-700" : "text-green-800"}`}>{message}</p>}
-    </div>
+    <VStack gap={2}>
+      <Switch
+        label={`Show these photos in ${name}'s lessons`}
+        description={`When on, a lesson step about an item in a photo (for example the router) shows ${name}'s own photo. Turn off if extra pictures are confusing.`}
+        value={value}
+        isDisabled={busy}
+        onChange={(checked) => void toggle(checked)}
+      />
+      {message && <Banner role={failed ? "alert" : "status"} status={failed ? "error" : "success"} title={message} collapsible={false} />}
+    </VStack>
   );
 }

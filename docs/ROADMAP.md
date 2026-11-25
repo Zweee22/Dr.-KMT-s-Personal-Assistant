@@ -103,6 +103,30 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
   - Share one photo with both people (Father / Mother / Both), so the same photo isn't uploaded twice.
   - A per-person switch for "show my photos in this person's lessons".
 
+### 20 November 2026 — "Warm & calm" redesign (branch `redesign/warm-calm`, not yet released)
+- **One design system for the whole app:**
+  - warm cream and deep teal
+  - Atkinson Hyperlegible Next, with Noto Sans Myanmar for Burmese
+  - an SVG icon set (no emoji)
+  - calm motion that turns off under "reduce motion"
+
+  Source of truth: `design-system/care-companion/MASTER.md`.
+- **New layouts:**
+  - sign-in pages
+  - caregiver dashboard (people rail, icon tabs; "Open Companion" removed on owner request)
+  - parent home (four tinted tiles, Ask pill)
+  - Explore, games, messages, medications
+  - administration
+- **Fixes:**
+  - auth pages were unreadable under a dark system setting
+  - caregiver chat had no focus ring
+  - Enter sent half-composed text
+  - small targets and 12px text
+  - unused fonts were downloaded
+- **Parent words unchanged:** the Burmese review is unaffected. The Stage 2 iPhone acceptance should be re-run on the new look.
+
+Record: `docs/acceptance/Redesign_Warm_Calm.md`.
+
 ## Open decisions (owner)
 - SMTP provider and sender domain (Stage 1)
 - Whether to keep testing on the live database or create a separate test Supabase project

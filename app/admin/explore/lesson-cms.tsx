@@ -1,6 +1,34 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronLeft } from 'lucide-react';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { AspectRatio } from '@astryxdesign/core/AspectRatio';
+import { Banner } from '@astryxdesign/core/Banner';
+import { Button } from '@astryxdesign/core/Button';
+import { Card } from '@astryxdesign/core/Card';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { Collapsible } from '@astryxdesign/core/Collapsible';
+import { DateInput } from '@astryxdesign/core/DateInput';
+import type { ISODateString } from '@astryxdesign/core/Calendar';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { FormLayout } from '@astryxdesign/core/FormLayout';
+import { Heading } from '@astryxdesign/core/Heading';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Icon } from '@astryxdesign/core/Icon';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Pagination } from '@astryxdesign/core/Pagination';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Skeleton } from '@astryxdesign/core/Skeleton';
+import { Text } from '@astryxdesign/core/Text';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
+import { VStack } from '@astryxdesign/core/VStack';
+import AdminPage from '../admin-page';
+// The lesson preview hosts the parent-facing AdaptiveExplore, which still uses its own stylesheet (until M6).
+import '@/app/assistant/parent-chat.css';
 import { normalizeCmsSteps, moveCmsCheckpoint, decodeCmsImport } from '@/lib/explore-cms-format';
 import { categoryLabels, cmsEditorErrors, insertCmsCheckpoint, newCmsLesson } from '@/lib/explore-cms-editor';
 import AdaptiveExplore from '@/app/assistant/explore-adaptive';
@@ -40,6 +68,7 @@ export default function LessonCms({mode}:{mode:Mode}) {
  const [warnings,setWarnings]=useState<string[]>([]);
  const [validation,setValidation]=useState<'idle'|'checking'|'valid'|'invalid'>('idle');
  const [preview,setPreview]=useState<Preview|null>(null),[publishErrors,setPublishErrors]=useState<Record<string,string>>({});
+ const [ask,setAsk]=useState<{title:string;description:string;actionLabel:string;run:()=>void}|null>(null),[device,setDevice]=useState<'phone'|'tablet'>('phone');
  const importInput=useRef<HTMLInputElement>(null),editorHeading=useRef<HTMLHeadingElement>(null),previewHeading=useRef<HTMLHeadingElement>(null);
  const localErrors=lesson?cmsEditorErrors(lesson):{};
  const errors={...(showErrors?localErrors:{}),...publishErrors};
@@ -74,17 +103,17 @@ export default function LessonCms({mode}:{mode:Mode}) {
  function steps(next:GuideStep[]){if(lesson)change({...lesson,guide:{...lesson.guide,steps:normalizeCmsSteps(next)}});}
  function editStep(index:number,key:'heading'|'instruction'|'safetyNote'|'noInstruction',value:string){if(lesson)steps(lesson.guide.steps.map((s,i)=>i!==index?s:key==='noInstruction'?{...s,checkpoint:{...s.checkpoint!,noInstruction:value}}:{...s,[key]:value}));}
  function editMedia(index:number,patch:Partial<LessonMedia>){if(lesson)steps(lesson.guide.steps.map((s,i)=>i===index&&s.media?{...s,media:{...s.media,...patch}}:s));}
- function leave(){if(dirty&&!window.confirm('Leave without saving your changes?'))return;setLesson(null);setPreview(null);setDirty(false);setMessage('');setRefresh(n=>n+1);}
+ function leave(confirmed=false){if(dirty&&!confirmed){setAsk({title:'Leave without saving?',description:'Leave without saving your changes?',actionLabel:'Leave',run:()=>leave(true)});return;}setLesson(null);setPreview(null);setDirty(false);setMessage('');setRefresh(n=>n+1);}
  async function loadRow(row:Row){
   const response=await fetch(`/api/admin/explore?id=${encodeURIComponent(row.lesson_id)}&language=${row.language}${row.version?`&version=${row.version}`:''}`,{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error('This lesson could not be opened. Refresh the list and try again.');return data;
  }
  async function openRow(row:Row,asPreview=false){setBusy(true);setMessage('');try{const data=await loadRow(row);open(data.content,data.revision,!!row.version||asPreview,row.version??null);if(asPreview){const result=await request({action:'validate',lesson:data.content});showPreview(result,data.content);}}catch(e){setMessage(e instanceof Error?e.message:'Unable to open lesson.');}finally{setBusy(false);}}
  function showPreview(data:Validation,current:CmsLesson){if(data.preview)setPreview({guide:data.preview,envelope:{snapshot:{version:1,id:crypto.randomUUID(),language:current.language,generatedAt:new Date().toISOString(),device:'unknown',guide:data.preview},signature:'preview-only'}});}
- async function operation(action:'save'|'validate'|'publish'){
+ async function operation(action:'save'|'validate'|'publish',confirmed=false){
   if(!lesson)return;const found=cmsEditorErrors(lesson,action==='publish');setShowErrors(true);setPublishErrors(found);
   if(Object.keys(found).length){if(found.aliases||found.reviewDue||found.notice)setAdvanced(true);setMessage('Please check the highlighted fields.');return;}
   if(action==='publish'&&(dirty||!revision)){setMessage('Save your draft before publishing.');return;}
-  if(action==='publish'&&!window.confirm('Publish this lesson? Readers will see this edition. Previously saved lessons will stay unchanged.'))return;
+  if(action==='publish'&&!confirmed){setAsk({title:'Publish this lesson?',description:'Publish this lesson? Readers will see this edition. Previously saved lessons will stay unchanged.',actionLabel:'Publish',run:()=>void operation('publish',true)});return;}
   setBusy(true);setMessage('');setServerError('');try{
    const checked=await request({action:'validate',lesson});setWarnings(checked.warnings??[]);
    if(action==='validate'){showPreview(checked,lesson);setMessage('Preview ready. Nothing has been saved or published.');}
@@ -92,12 +121,12 @@ export default function LessonCms({mode}:{mode:Mode}) {
    setValidation('valid');
   }catch(e){setServerError(e instanceof Error?e.message:'Unable to check the lesson.');setValidation('invalid');}finally{setBusy(false);}
  }
- async function draftFromEdition(){if(!lesson)return;setBusy(true);try{
+ async function draftFromEdition(confirmed=false){if(!lesson)return;setBusy(true);try{
   const response=await fetch(`/api/admin/explore?id=${encodeURIComponent(lesson.id)}&language=${lesson.language}`,{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error('Unable to open the current draft.');
-  if(data.revision>0&&!window.confirm('A draft already exists. Replace its contents with this edition? It stays unchanged until you choose Save Draft.'))return;
+  if(data.revision>0&&!confirmed){setAsk({title:'Replace the existing draft?',description:'A draft already exists. Replace its contents with this edition? It stays unchanged until you choose Save Draft.',actionLabel:'Replace draft',run:()=>void draftFromEdition(true)});return;}
   open(structuredClone(lesson),data.revision??0);setDirty(true);setMessage('Your editable copy is ready. Choose Save Draft to keep it.');
  }catch(e){setMessage(e instanceof Error?e.message:'Unable to create a draft.');}finally{setBusy(false);}}
- async function deleteDraft(row:Row){if(!window.confirm(`Delete the draft “${row.title}”? Published lessons and images will stay unchanged.`))return;setBusy(true);try{const data=await loadRow(row);if(data.revision!==row.revision)throw Error('This draft has changed. Refresh the list before deleting.');await request({action:'delete',lesson:data.content,revision:row.revision});setMessage('Draft deleted. Published lessons and images are unchanged.');setRefresh(n=>n+1);}catch(e){setMessage(e instanceof Error?e.message:'Unable to delete draft.');}finally{setBusy(false);}}
+ async function deleteDraft(row:Row,confirmed=false){if(!confirmed){setAsk({title:'Delete this draft?',description:`Delete the draft “${row.title}”? Published lessons and images will stay unchanged.`,actionLabel:'Delete draft',run:()=>void deleteDraft(row,true)});return;}setBusy(true);try{const data=await loadRow(row);if(data.revision!==row.revision)throw Error('This draft has changed. Refresh the list before deleting.');await request({action:'delete',lesson:data.content,revision:row.revision});setMessage('Draft deleted. Published lessons and images are unchanged.');setRefresh(n=>n+1);}catch(e){setMessage(e instanceof Error?e.message:'Unable to delete draft.');}finally{setBusy(false);}}
  async function importFile(file:File){setBusy(true);setMessage('');try{
   if(file.size>262144||!file.name.toLowerCase().endsWith('.json'))throw Error('Choose a complete JSON lesson file up to 256 KiB.');
   const next=decodeCmsImport(await file.text(),newCmsLesson(newId()));if(next.id==='imported-lesson'||!next.id){next.id=newId();if(!next.aliases.length)next.aliases=[next.guide.title];}
@@ -107,55 +136,90 @@ export default function LessonCms({mode}:{mode:Mode}) {
   if(file.size>5*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))throw Error('Choose PNG, JPEG or WebP up to 5 MiB.');
   const response=await fetch('/api/admin/explore/media',{method:'POST',headers:{'Content-Type':file.type},body:file});const data=await response.json();if(!response.ok)throw Error('This image could not be uploaded. Check its format and size, then try again.');steps(lesson.guide.steps.map((s,i)=>i===index?{...s,media:data.media}:s));setMessage('Image added. Describe it and review it before publishing.');
  }catch(e){const text=e instanceof Error?e.message:'Unable to add image.';setMessage('Please check the image on this checkpoint.');setPublishErrors(previous=>({...previous,[`${index}.upload`]:text}));}finally{setBusy(false);}}
- const error=(key:string)=>errors[key]?<p className="cms-field-error" id={`error-${key}`}>{errors[key]}</p>:null;
- const invalid=(key:string)=>({'aria-invalid':!!errors[key],'aria-describedby':errors[key]?`error-${key}`:undefined});
- const notifications=<><p className="cms-status" role="status">{message}</p>{serverError&&<p role="alert" className="cms-field-error">{serverError}</p>}</>;
- if(!lesson)return <>
-  <Link href="/admin/explore" className="cms-back">← Explore lessons</Link><h1>{headings[mode]}</h1>
-  {mode==='create'?<><div className="cms-choices"><button disabled={busy} onClick={()=>{open(newCmsLesson(newId()));setAutoQuestions(true);}}>Manual Setup</button><button disabled={busy} onClick={()=>importInput.current?.click()}>Import Lesson (JSON)</button></div><input ref={importInput} hidden type="file" accept=".json,application/json" aria-label="Choose a lesson JSON file" onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);e.target.value='';}}/></>:<>
-   <label className="cms-search">Search lessons<input type="search" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}} placeholder="Search by title, category or language"/></label>
-   {loading?<p role="status">Loading lessons…</p>:listError?<button disabled={busy} onClick={()=>{setMessage('');setRefresh(n=>n+1);}}>Retry loading lessons</button>:<><ul className="cms-library">{rows.map(row=><li key={`${row.lesson_id}-${row.language}-${row.version??'draft'}`}><div><h2>{row.title}</h2><p>{categoryLabels[row.topic]} · {row.language==='en'?'English':'Burmese'}{row.version?` · Edition ${row.version}`:''}</p>{mode==='drafts'&&<p>Last modified: {row.updated_at&&Number.isFinite(Date.parse(row.updated_at))?new Intl.DateTimeFormat('en',{dateStyle:'medium'}).format(new Date(row.updated_at)):'Not available'}</p>}</div><div className="cms-row-actions">{mode==='drafts'?<><button disabled={busy} onClick={()=>void openRow(row)}>Continue Editing</button><button disabled={busy} onClick={()=>void openRow(row,true)}>Preview</button><button className="cms-delete" disabled={busy} onClick={()=>void deleteDraft(row)}>Delete Draft</button></>:<button disabled={busy} onClick={()=>void openRow(row)}>Review edition</button>}</div></li>)}</ul>{!rows.length&&<p>{search?'No matching lessons.':'No lessons here yet.'}</p>}<nav className="cms-pagination" aria-label="Lesson pages"><button disabled={page===0||busy} onClick={()=>setPage(n=>n-1)}>Previous</button><span>Page {page+1}</span><button disabled={!more||busy} onClick={()=>setPage(n=>n+1)}>Next</button></nav></>}
-  </>}{notifications}</>;
- return <>
-  <button className="cms-back" disabled={busy} onClick={leave}>← {headings[mode]}</button>
-  <h1 tabIndex={-1} ref={editorHeading}>{readOnly?'Review lesson':'Lesson editor'}</h1>
-  {readOnly&&<div className="cms-review-banner"><p>{edition?`You are reviewing published edition ${edition}. Its contents cannot be changed.`:'Previewing your saved draft.'}</p>{edition?<button disabled={busy} onClick={()=>void draftFromEdition()}>Create draft from edition</button>:<button disabled={busy} onClick={()=>{setReadOnly(false);setPreview(null);}}>Continue Editing</button>}<button disabled={busy} onClick={()=>void operation('validate')}>Preview</button></div>}
+const status=(key:string)=>errors[key]?{type:'error' as const,message:errors[key]}:undefined;
+ const dialog=<AlertDialog isOpen={ask!==null} onOpenChange={open=>{if(!open)setAsk(null);}} title={ask?.title??''} description={ask?.description??''} actionLabel={ask?.actionLabel??'Confirm'} actionVariant={ask?.actionLabel==='Publish'?'primary':'destructive'} onAction={()=>{const next=ask;setAsk(null);next?.run();}}/>;
+ const notifications=<VStack gap={2}>{message&&<Text role="status" color="secondary">{message}</Text>}{serverError&&<Banner role="alert" status="error" title={serverError} collapsible={false}/>}</VStack>;
+ const back=(label:string,onClick?:()=>void,href?:string)=><HStack><Button variant="ghost" icon={<Icon icon={ChevronLeft}/>} label={label} {...(href?{href}:{onClick,isDisabled:busy})}/></HStack>;
+ if(!lesson)return <AdminPage><VStack gap={5}>
+  {back('Explore lessons',undefined,'/admin/explore')}<Heading level={1}>{headings[mode]}</Heading>
+  {mode==='create'?<><HStack gap={3} wrap="wrap"><Button size="lg" isDisabled={busy} onClick={()=>{open(newCmsLesson(newId()));setAutoQuestions(true);}} label="Manual Setup"/><Button size="lg" isDisabled={busy} onClick={()=>importInput.current?.click()} label="Import Lesson (JSON)"/></HStack>{/* Opened by Import Lesson (JSON). */}<input ref={importInput} hidden type="file" accept=".json,application/json" aria-label="Choose a lesson JSON file" onChange={e=>{const file=e.target.files?.[0];if(file)void importFile(file);e.target.value='';}}/></>:<>
+   <TextInput label="Search lessons" type="search" startIcon="search" placeholder="Search by title, category or language" value={search} onChange={value=>{setSearch(value);setPage(0);}}/>
+   {loading?<VStack gap={2}><Text role="status" color="secondary">Loading lessons…</Text><Skeleton height={120}/></VStack>:listError?<HStack><Button isDisabled={busy} onClick={()=>{setMessage('');setRefresh(n=>n+1);}} label="Retry loading lessons"/></HStack>:<>
+   {rows.length>0&&<List hasDividers edge="flush">{rows.map(row=><ListItem key={`${row.lesson_id}-${row.language}-${row.version??'draft'}`} align="start" label={<Heading level={4} accessibilityLevel={2}>{row.title}</Heading>} description={<VStack gap={2}>
+    <Text color="secondary">{categoryLabels[row.topic]} · {row.language==='en'?'English':'Burmese'}{row.version?` · Edition ${row.version}`:''}</Text>
+    {mode==='drafts'&&<Text as="p" type="supporting" color="secondary">Last modified: {row.updated_at&&Number.isFinite(Date.parse(row.updated_at))?new Intl.DateTimeFormat('en',{dateStyle:'medium'}).format(new Date(row.updated_at)):'Not available'}</Text>}
+    <HStack gap={2} wrap="wrap">{mode==='drafts'?<><Button isDisabled={busy} onClick={()=>void openRow(row)} label="Continue Editing"/><Button isDisabled={busy} onClick={()=>void openRow(row,true)} label="Preview"/><Button variant="destructive" isDisabled={busy} onClick={()=>void deleteDraft(row)} label="Delete Draft"/></>:<Button isDisabled={busy} onClick={()=>void openRow(row)} label="Review edition"/>}</HStack>
+   </VStack>}/>)}</List>}
+   {!rows.length&&<EmptyState title={search?'No matching lessons.':'No lessons here yet.'} isCompact/>}
+   <Pagination label="Lesson pages" variant="compact" page={page+1} hasMore={more} isDisabled={busy} onChange={next=>setPage(next-1)}/></>}
+  </>}{notifications}{dialog}</VStack></AdminPage>;
+ const stepCount=lesson.guide.steps.length;
+ return <AdminPage><VStack gap={5}>
+  {back(headings[mode],()=>leave())}
+  <Heading level={1} tabIndex={-1} ref={editorHeading}>{readOnly?'Review lesson':'Lesson editor'}</Heading>
+  {readOnly&&<Banner status="info" collapsible={false} title={edition?`You are reviewing published edition ${edition}. Its contents cannot be changed.`:'Previewing your saved draft.'} endContent={<HStack gap={2} wrap="wrap">{edition?<Button isDisabled={busy} onClick={()=>void draftFromEdition()} label="Create draft from edition"/>:<Button isDisabled={busy} onClick={()=>{setReadOnly(false);setPreview(null);}} label="Continue Editing"/>}<Button isDisabled={busy} onClick={()=>void operation('validate')} label="Preview"/></HStack>}/>}
   <form noValidate onSubmit={e=>{e.preventDefault();void operation('save');}} onBlur={()=>setShowErrors(true)}>
-   <fieldset disabled={busy||readOnly} className="cms-editor-fields"><legend className="cms-sr-only">Lesson content</legend>
-    <section className="cms-card"><h2>About this lesson</h2>
-     <label>Lesson Title<input autoComplete="off" maxLength={180} value={lesson.guide.title} {...invalid('title')} onChange={e=>change({...lesson,aliases:autoQuestions?[e.target.value]:lesson.aliases,guide:{...lesson.guide,title:e.target.value}})}/></label>{error('title')}
-     <div className="cms-columns"><div><label>Category<select value={lesson.topic} {...invalid('topic')} onChange={e=>change({...lesson,topic:e.target.value as CmsLesson['topic']})}>{Object.entries(categoryLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>{error('topic')}</div>
-     <div><label>Language<select value={lesson.language} disabled={busy||readOnly||revision>0} {...invalid('language')} onChange={e=>change({...lesson,language:e.target.value as 'en'|'my'})}><option value="en">English</option><option value="my">Burmese</option></select></label>{error('language')}</div></div>
-     <details open={advanced} onToggle={e=>setAdvanced(e.currentTarget.open)}><summary>Advanced</summary>
-      <label>Questions that open this lesson<textarea value={lesson.aliases.join('\n')} {...invalid('aliases')} onChange={e=>{setAutoQuestions(false);change({...lesson,aliases:e.target.value.split('\n')});}}/></label><p className="cms-hint">Use one question per line. New lessons use their title by default. Existing matching questions are kept.</p>{error('aliases')}
-      <label>Review this lesson by<input type="date" value={lesson.reviewDue} {...invalid('reviewDue')} onChange={e=>change({...lesson,reviewDue:e.target.value})}/></label>{error('reviewDue')}
-      <label>Additional lesson notes<textarea maxLength={900} value={lesson.guide.notice} {...invalid('notice')} onChange={e=>change({...lesson,guide:{...lesson.guide,notice:e.target.value}})}/></label>{error('notice')}
-     </details>
-    </section>
-    {lesson.guide.steps.map((s,i)=><section className="cms-card cms-checkpoint" key={i} aria-label={`Checkpoint ${i+1}`}>
-     <div className="cms-card-heading"><h2>Checkpoint {i+1}</h2><div><button type="button" aria-label={`Move checkpoint ${i+1} up`} disabled={i===0} onClick={()=>steps(moveCmsCheckpoint(lesson.guide.steps,i,i-1))}>Move up</button><button type="button" aria-label={`Move checkpoint ${i+1} down`} disabled={i===lesson.guide.steps.length-1} onClick={()=>steps(moveCmsCheckpoint(lesson.guide.steps,i,i+1))}>Move down</button></div></div>
-     <label>Question<input maxLength={180} value={s.heading} {...invalid(`${i}.heading`)} onChange={e=>editStep(i,'heading',e.target.value)}/></label>{error(`${i}.heading`)}
-     <label>If Yes<textarea maxLength={700} value={s.instruction} {...invalid(`${i}.yes`)} onChange={e=>editStep(i,'instruction',e.target.value)}/></label>{error(`${i}.yes`)}
-     <label>If No<textarea maxLength={700} value={s.checkpoint?.noInstruction??''} {...invalid(`${i}.no`)} onChange={e=>editStep(i,'noInstruction',e.target.value)}/></label>{error(`${i}.no`)}
-     <label>Instructional image (optional)<input type="file" accept="image/png,image/jpeg,image/webp" {...invalid(`${i}.upload`)} onChange={e=>{const file=e.target.files?.[0];if(file)void uploadImage(i,file);e.target.value='';}}/></label>{error(`${i}.upload`)}
-     {s.media&&<div className="cms-image-details">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/api/companion/explore/media/${s.media.key}`} alt={s.media.alt} width={s.media.width} height={s.media.height}/>
-      <label>Describe the image<textarea maxLength={500} value={s.media.alt} {...invalid(`${i}.alt`)} onChange={e=>editMedia(i,{alt:e.target.value,reviewed:false})}/></label><p className="cms-hint">Help someone understand the image without seeing it. Use the lesson’s language.</p>{error(`${i}.alt`)}
-      <label>Image source and permission<textarea maxLength={500} value={s.media.attribution} {...invalid(`${i}.attribution`)} onChange={e=>editMedia(i,{attribution:e.target.value,reviewed:false})}/></label>{error(`${i}.attribution`)}
-      <label className="cms-checkbox"><input type="checkbox" checked={s.media.reviewed} {...invalid(`${i}.reviewed`)} onChange={e=>editMedia(i,{reviewed:e.target.checked})}/>I checked this image for accuracy, privacy and permission to use it.</label>{error(`${i}.reviewed`)}
-      <button type="button" onClick={()=>steps(lesson.guide.steps.map((x,j)=>{if(j!==i)return x;const next={...x};delete next.media;return next;}))}>Remove image from checkpoint</button>
-     </div>}
-     {warnings.some(w=>w.startsWith(`Checkpoint ${i+1}:`))&&<p className="cms-hint">The existing illustration may not be available for this question. Check Preview; the instructions remain usable without it.</p>}
-     <details open={!!errors[`${i}.safetyNote`]}><summary>More checkpoint options</summary><label>Safety advice (optional)<textarea maxLength={500} value={s.safetyNote??''} {...invalid(`${i}.safetyNote`)} onChange={e=>editStep(i,'safetyNote',e.target.value)}/></label>{error(`${i}.safetyNote`)}
-      <label>Existing illustration<select value={s.visualId===null?'text':s.visualId??'auto'} onChange={e=>{const v=visuals.find(v=>v.id===e.target.value);steps(lesson.guide.steps.map((x,j)=>j!==i?x:v?{...x,visualId:v.id,action:v.action,application:v.application==='any'?x.application:v.application,visualIntent:v.intent}:{...x,visualId:e.target.value==='text'?null:undefined}));}}><option value="auto">Choose automatically when relevant</option><option value="text">No illustration</option>{s.visualId&&!visuals.some(v=>v.id===s.visualId)&&<option value={s.visualId}>Previously selected illustration — currently unavailable</option>}{visuals.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label><p className="cms-hint">Uploaded images take priority. Removing an image here keeps the stored file and earlier lessons.</p>
-      <PhotoKeywordsField key={`${lesson.id}:${i}`} value={s.photoKeywords} disabled={readOnly} onChange={next=>steps(lesson.guide.steps.map((x,j)=>{if(j!==i)return x;const copy={...x};if(next)copy.photoKeywords=next;else delete copy.photoKeywords;return copy;}))}/>{error(`${i}.photoKeywords`)}
-     </details>
-     <div className="cms-checkpoint-actions"><button type="button" disabled={lesson.guide.steps.length>=10} onClick={()=>steps(insertCmsCheckpoint(lesson.guide.steps,i))}>Add Checkpoint</button><button type="button" className="cms-delete" disabled={lesson.guide.steps.length===1} onClick={()=>steps(lesson.guide.steps.filter((_,j)=>j!==i))}>Remove Checkpoint</button></div>
-    </section>)}
+   <VStack gap={5}>
+   <fieldset disabled={busy||readOnly}><VisuallyHidden><legend>Lesson content</legend></VisuallyHidden>
+    <VStack gap={5}>
+    <Card padding={6}><VStack gap={5} maxWidth={720}>
+     <Heading level={3} accessibilityLevel={2}>About this lesson</Heading>
+     <FormLayout>
+      <TextInput label="Lesson Title" value={lesson.guide.title} status={status('title')} onChange={text=>{const value=text.slice(0,180);change({...lesson,aliases:autoQuestions?[value]:lesson.aliases,guide:{...lesson.guide,title:value}});}}/>
+      <Selector label="Category" value={lesson.topic} status={status('topic')} options={Object.entries(categoryLabels).map(([value,label])=>({value,label}))} onChange={value=>change({...lesson,topic:(value??lesson.topic) as CmsLesson['topic']})}/>
+      <Selector label="Language" value={lesson.language} isDisabled={busy||readOnly||revision>0} status={status('language')} options={[{value:'en',label:'English'},{value:'my',label:'Burmese'}]} onChange={value=>change({...lesson,language:(value??'en') as 'en'|'my'})}/>
+     </FormLayout>
+     <Collapsible trigger={<Text weight="semibold">Advanced</Text>} isOpen={advanced} onOpenChange={setAdvanced}>
+      <VStack gap={4} paddingBlockStart={3}>
+       <TextArea label="Questions that open this lesson" description="Use one question per line. New lessons use their title by default. Existing matching questions are kept." value={lesson.aliases.join('\n')} status={status('aliases')} onChange={value=>{setAutoQuestions(false);change({...lesson,aliases:value.split('\n')});}}/>
+       <DateInput label="Review this lesson by" value={(lesson.reviewDue||undefined) as ISODateString|undefined} status={status('reviewDue')} onChange={value=>change({...lesson,reviewDue:value??''})}/>
+       <TextArea label="Additional lesson notes" maxLength={900} value={lesson.guide.notice} status={status('notice')} onChange={value=>change({...lesson,guide:{...lesson.guide,notice:value}})}/>
+      </VStack>
+     </Collapsible>
+    </VStack></Card>
+    {lesson.guide.steps.map((s,i)=><Card padding={6} key={i}><VStack gap={5} maxWidth={720}>
+     <HStack gap={3} vAlign="center" wrap="wrap" justify="between"><Heading level={3} accessibilityLevel={2}>Checkpoint {i+1}</Heading><HStack gap={1}><Button variant="ghost" isIconOnly icon={<Icon icon={ArrowUp}/>} label={`Move checkpoint ${i+1} up`} isDisabled={i===0} onClick={()=>steps(moveCmsCheckpoint(lesson.guide.steps,i,i-1))}/><Button variant="ghost" isIconOnly icon={<Icon icon={ArrowDown}/>} label={`Move checkpoint ${i+1} down`} isDisabled={i===stepCount-1} onClick={()=>steps(moveCmsCheckpoint(lesson.guide.steps,i,i+1))}/></HStack></HStack>
+     <FormLayout>
+      <TextInput label="Question" value={s.heading} status={status(`${i}.heading`)} onChange={value=>editStep(i,'heading',value.slice(0,180))}/>
+      <TextArea label="If Yes" maxLength={700} value={s.instruction} status={status(`${i}.yes`)} onChange={value=>editStep(i,'instruction',value)}/>
+      <TextArea label="If No" maxLength={700} value={s.checkpoint?.noInstruction??''} status={status(`${i}.no`)} onChange={value=>editStep(i,'noInstruction',value)}/>
+      <FileInput label="Instructional image" isOptional accept="image/png,image/jpeg,image/webp" value={null} status={status(`${i}.upload`)} onChange={picked=>{const file=Array.isArray(picked)?picked[0]:picked;if(file)void uploadImage(i,file);}}/>
+     </FormLayout>
+     {s.media&&<VStack gap={4}>
+      <AspectRatio ratio={s.media.width/s.media.height} fit="contain">
+       {/* eslint-disable-next-line @next/next/no-img-element */}
+       <img src={`/api/companion/explore/media/${s.media.key}`} alt={s.media.alt} width={s.media.width} height={s.media.height}/>
+      </AspectRatio>
+      <FormLayout>
+       <TextArea label="Describe the image" description="Help someone understand the image without seeing it. Use the lesson’s language." maxLength={500} value={s.media.alt} status={status(`${i}.alt`)} onChange={value=>editMedia(i,{alt:value,reviewed:false})}/>
+       <TextArea label="Image source and permission" maxLength={500} value={s.media.attribution} status={status(`${i}.attribution`)} onChange={value=>editMedia(i,{attribution:value,reviewed:false})}/>
+       <CheckboxInput label="I checked this image for accuracy, privacy and permission to use it." value={s.media.reviewed} status={status(`${i}.reviewed`)} onChange={checked=>editMedia(i,{reviewed:checked})}/>
+      </FormLayout>
+      <HStack><Button onClick={()=>steps(lesson.guide.steps.map((x,j)=>{if(j!==i)return x;const next={...x};delete next.media;return next;}))} label="Remove image from checkpoint"/></HStack>
+     </VStack>}
+     {warnings.some(w=>w.startsWith(`Checkpoint ${i+1}:`))&&<Text type="supporting" color="secondary">The existing illustration may not be available for this question. Check Preview; the instructions remain usable without it.</Text>}
+     <Collapsible trigger={<Text weight="semibold">More checkpoint options</Text>} defaultIsOpen={!!errors[`${i}.safetyNote`]}>
+      <VStack gap={4} paddingBlockStart={3}>
+       <TextArea label="Safety advice" isOptional maxLength={500} value={s.safetyNote??''} status={status(`${i}.safetyNote`)} onChange={value=>editStep(i,'safetyNote',value)}/>
+       <Selector label="Existing illustration" description="Uploaded images take priority. Removing an image here keeps the stored file and earlier lessons." value={s.visualId===null?'text':s.visualId??'auto'} options={[{value:'auto',label:'Choose automatically when relevant'},{value:'text',label:'No illustration'},...(s.visualId&&!visuals.some(v=>v.id===s.visualId)?[{value:s.visualId,label:'Previously selected illustration — currently unavailable'}]:[]),...visuals.map(v=>({value:v.id,label:v.label}))]} onChange={value=>{const v=visuals.find(v=>v.id===value);steps(lesson.guide.steps.map((x,j)=>j!==i?x:v?{...x,visualId:v.id,action:v.action,application:v.application==='any'?x.application:v.application,visualIntent:v.intent}:{...x,visualId:value==='text'?null:undefined}));}}/>
+       <PhotoKeywordsField key={`${lesson.id}:${i}`} value={s.photoKeywords} disabled={readOnly} onChange={next=>steps(lesson.guide.steps.map((x,j)=>{if(j!==i)return x;const copy={...x};if(next)copy.photoKeywords=next;else delete copy.photoKeywords;return copy;}))}/>
+       {errors[`${i}.photoKeywords`]&&<Banner status="error" title={errors[`${i}.photoKeywords`]} collapsible={false}/>}
+      </VStack>
+     </Collapsible>
+     <HStack gap={2} wrap="wrap"><Button isDisabled={stepCount>=10} onClick={()=>steps(insertCmsCheckpoint(lesson.guide.steps,i))} label="Add Checkpoint"/><Button variant="destructive" isDisabled={stepCount===1} onClick={()=>steps(lesson.guide.steps.filter((_,j)=>j!==i))} label="Remove Checkpoint"/></HStack>
+    </VStack></Card>)}
+    </VStack>
    </fieldset>
-   {!readOnly&&<><div className="cms-primary-actions"><button disabled={busy} type="submit">Save Draft</button><button disabled={busy} type="button" onClick={()=>void operation('validate')}>Preview</button><button disabled={busy||!revision||dirty} type="button" onClick={()=>void operation('publish')}>Publish</button></div><p className="cms-hint">{dirty||!revision?'Save your draft before publishing.':validation==='checking'?'Checking your lesson…':validation==='valid'?'Lesson checked. Images still need your review before publishing.':'Your draft is saved. Preview it before publishing.'}</p></>}
+   {!readOnly&&<VStack gap={2}><HStack gap={2} wrap="wrap"><Button type="submit" variant="primary" isDisabled={busy} label="Save Draft"/><Button isDisabled={busy} onClick={()=>void operation('validate')} label="Preview"/><Button isDisabled={busy||!revision||dirty} onClick={()=>void operation('publish')} label="Publish"/></HStack><Text type="supporting" color="secondary">{dirty||!revision?'Save your draft before publishing.':validation==='checking'?'Checking your lesson…':validation==='valid'?'Lesson checked. Images still need your review before publishing.':'Your draft is saved. Preview it before publishing.'}</Text></VStack>}
+   </VStack>
   </form>{notifications}
-  {preview&&<section className="cms-preview" data-parent-chat="true" aria-label="Lesson preview"><h2 tabIndex={-1} ref={previewHeading}>Preview</h2><p>Practice without changing learner progress.</p><AdaptiveExplore key={preview.envelope.snapshot.id} preview scope="admin-preview" active lesson={preview.guide} envelope={preview.envelope} language={preview.envelope.snapshot.language} onExit={()=>setPreview(null)}/></section>}
- </>;
+  {preview&&<VStack gap={3}>
+   <HStack gap={3} vAlign="center" wrap="wrap" justify="between"><VStack gap={1}><Heading level={3} accessibilityLevel={2} tabIndex={-1} ref={previewHeading}>Preview</Heading><Text color="secondary">Practice without changing learner progress. Shown at phone or tablet width, as a parent sees it.</Text></VStack>
+    <SegmentedControl label="Preview size" size="lg" value={device} onChange={value=>setDevice(value==='tablet'?'tablet':'phone')}><SegmentedControlItem value="phone" label="Phone"/><SegmentedControlItem value="tablet" label="Tablet"/></SegmentedControl></HStack>
+   <Card padding={0} width="100%" maxWidth={device==='phone'?390:820}>
+    <section data-parent-chat="true" data-preview-frame aria-label="Lesson preview"><AdaptiveExplore key={preview.envelope.snapshot.id} preview scope="admin-preview" active lesson={preview.guide} envelope={preview.envelope} language={preview.envelope.snapshot.language} onExit={()=>setPreview(null)}/></section>
+   </Card>
+  </VStack>}
+  {dialog}
+ </VStack></AdminPage>;
 }

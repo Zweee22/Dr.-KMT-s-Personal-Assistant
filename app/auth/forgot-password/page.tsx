@@ -1,7 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
+import EntryPage from "@/app/ui/entry-page";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -12,6 +19,7 @@ export default function ForgotPasswordPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    if (!email.trim()) { setError("Enter your email address."); setMessage(""); return; }
     setBusy(true);
     setError("");
     setMessage("");
@@ -36,36 +44,22 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-8">
-      <section className="w-full max-w-sm rounded-2xl border bg-white p-8 shadow-sm">
-        <h1 className="text-2xl font-bold">Forgot your password?</h1>
-        <p className="mt-2 text-gray-600">
-          Enter your caregiver account email. We will send a link to choose a new password.
-        </p>
-        <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm font-medium">
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-              disabled={busy}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="rounded-lg border p-3 text-base font-normal"
-            />
-          </label>
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {message && <p role="status" className="text-sm text-green-800">{message}</p>}
-          <button type="submit" disabled={busy} className="rounded-lg bg-black p-3 text-white disabled:opacity-60">
-            {busy ? "Please wait…" : "Send reset link"}
-          </button>
-        </form>
-        <Link href="/" className="mt-6 inline-block p-1 text-sm underline">
-          Back to log in
-        </Link>
-      </section>
-    </main>
+    <EntryPage>
+      <form onSubmit={submit} noValidate>
+        <VStack gap={5}>
+          <VStack gap={1} hAlign="center">
+            <Heading level={1}>Forgot your password?</Heading>
+            <Text color="secondary" justify="center">
+              Enter your caregiver account email. We will send a link to choose a new password.
+            </Text>
+          </VStack>
+          <TextInput label="Email" type="email" autoComplete="email" size="lg" isDisabled={busy} value={email} onChange={setEmail} />
+          {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+          {message && <Banner role="status" status="success" title={message} collapsible={false} />}
+          <Button type="submit" variant="primary" size="lg" width="100%" isLoading={busy} label="Send reset link" />
+          <Button href="/" variant="ghost" icon={<Icon icon="chevronLeft" />} label="Back to log in" />
+        </VStack>
+      </form>
+    </EntryPage>
   );
 }
