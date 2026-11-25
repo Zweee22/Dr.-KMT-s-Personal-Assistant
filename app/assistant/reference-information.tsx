@@ -2,8 +2,10 @@
 import { useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
+import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { List, ListItem } from "@astryxdesign/core/List";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
@@ -34,20 +36,19 @@ export default function ReferenceInformation({ kind, language, showMedications =
   }, [kind, reload]);
   return <VStack gap={5} as="section" aria-labelledby="reference-title" data-reference-kind={kind}>
     <VStack gap={2}>
-      <Heading level={2} id="reference-title" tabIndex={-1}>{kind === "health" ? labels.healthInformation : labels.homeInformation}</Heading>
+      <Heading level={2} id="reference-title" tabIndex={-1} className="max-lg:sr-only">{kind === "health" ? labels.healthInformation : labels.homeInformation}</Heading>
       <Text color="secondary">{labels.savedReference}</Text>
     </VStack>
     {failed ? <Banner role="alert" status="error" title={labels.referenceError} endContent={<Button label={labels.referenceRetry} onClick={() => { setGroups(null); setFailed(false); setReload(value => value + 1); }} />} collapsible={false} />
       : groups === null ? <VStack gap={2}><Text role="status" color="secondary">{labels.referenceLoading}</Text><Skeleton height={120} /></VStack>
-      : groups.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text> : groups.map((group, index) => <Card key={`${group.key}-${index}`} padding={5}>
-        <VStack gap={3}>
+      : groups.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text>
+      : <Grid columns={{ minWidth: 320, max: 2 }} gap={8}>{groups.map((group, index) => <VStack key={`${group.key}-${index}`} gap={3} as="section" aria-labelledby={`reference-group-${index}`}>
           <Heading level={3} id={`reference-group-${index}`}>{referenceLabel(group.key, lang)}</Heading>
           {group.entries.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text> : group.entries.map((entry, entryIndex) => <MetadataList key={entryIndex}>
             {entry.fields.map(field => <MetadataListItem key={field.key} label={referenceLabel(field.key, lang)}>{typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value}</MetadataListItem>)}
           </MetadataList>)}
-        </VStack>
-      </Card>)}
-    {kind === "health" && showMedications && <Button href="/companion/medications" size="lg" width="100%" label={labels.medications} />}
+        </VStack>)}</Grid>}
+    {kind === "health" && showMedications && <List hasDividers edge="flush"><ListItem href="/companion/medications" label={labels.medications} endContent={<Icon icon="chevronRight" color="secondary" />} /></List>}
     <Text type="supporting" color="secondary">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</Text>
   </VStack>;
 }

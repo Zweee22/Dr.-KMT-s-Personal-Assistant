@@ -49,7 +49,7 @@ The 1024px point is the same one where the theme switches to the touch-screen te
 |---|---|---|
 | L1 | done | (this commit) |
 | L2a Games (grid tiles, back arrow from `CompanionBack`) | done | (this commit) |
-| L2b Messages, My Health, My Home | to do | |
+| L2b Messages (two panes), My Health, My Home | done | (this commit) |
 | L2c Explore ask screen and lesson steps | to do | |
 | L3–L5 | to do | |
 
@@ -98,3 +98,11 @@ Risks to handle in L3 (the chat carries the most behaviour): "View earlier messa
 - **Games:** topics and "Use the card browser" are one grid of `ClickableCard` tiles (Card Grid template). The grey button and the in-page "Home" button are gone. Topic, arrangement stage, card browser, browser topic and card detail all use `CompanionBack`.
 - **Titles:** on a main screen the in-page heading shows on laptops only (`max-lg:sr-only`: the app bar has the title on phones). On an inner screen the shell shows the title, so the in-page heading is screen-reader only (`sr-only`) and still the focus target.
 - **Checked in the browser** at 1280, 820 and 390px (Games, topic, back, card browser, leave and return): axe 0, no sideways scroll, no stale back arrow.
+
+### L2b notes (Messages, My Health, My Home)
+
+- **Messages (Inbox template):** laptop: the list (24rem) beside the open message, with "Choose a message to read it." until one is open; tablet/phone: one pane at a time, and the open message gets the app-bar back arrow ("All messages") titled with the lesson. CSS (`lg:`) picks the pane. The list marks the open message (`isSelected`).
+- **`CompanionBack mobileOnly`:** a detail view that sits beside its list on laptops registers its back arrow for tablets and phones only (no laptop page header or arrow).
+- **My Health / My Home (Settings template pattern):** one titled section per group in a reflowing grid (`Grid minWidth 320, max 2`), with plain rows (`MetadataList`) instead of a Card per group; "Medications" is a row with a chevron instead of a grey button. Content width 1100 on laptops for Home, Messages, My Health and My Home; 760 elsewhere.
+- **Burmese:** one new string (`choose`) added to `docs/Stage2_Burmese_Review.md`.
+- **Checked in the browser** at 1280, 820 and 390px (messages list, open message, back, My Health, My Home): axe 0, no sideways scroll.

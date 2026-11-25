@@ -90,3 +90,12 @@ test('<CompanionBack/> registers on mount, keeps the latest click handler, and c
   mod.useCompanionBackValue().onClick(); assert.equal(first, 0); assert.equal(second, 1);
   cleanups.filter(fn => typeof fn === 'function').forEach(fn => fn()); assert.equal(mod.useCompanionBackValue(), null);
 });
+
+test('a mobile-only back arrow (message beside its list) shows in the app bar but adds no laptop page header', () => {
+  const header = tree => tree.find(n => n.type?.__astryxFake === 'LayoutHeader');
+  const mobileOnly = { label: 'All messages', title: 'Connect to Wi-Fi', mobileOnly: true, onClick() {} };
+  const { tree } = render({ registered: mobileOnly });
+  assert.ok(tree.some(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-back'] !== undefined), 'back arrow in the app bar');
+  assert.equal(header(tree), undefined, 'no laptop header or back arrow');
+  assert.ok(header(render({ registered: { ...mobileOnly, mobileOnly: false } }).tree), 'a normal inner screen does get the laptop header');
+});

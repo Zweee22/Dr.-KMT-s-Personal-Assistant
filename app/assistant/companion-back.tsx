@@ -5,8 +5,9 @@
 // clears it. It lives in its own component so screens add no hooks of their own.
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
-/** `title` replaces the shell's screen title (an inner screen names itself, e.g. the game topic). */
-export type CompanionBackAction = { label: string; onClick: () => void; title?: string } | null;
+/** `title` replaces the shell's screen title (an inner screen names itself, e.g. the game topic). `mobileOnly`: the laptop
+ *  layout shows the list beside the detail, so it needs no back arrow or page header there. */
+export type CompanionBackAction = { label: string; onClick: () => void; title?: string; mobileOnly?: boolean } | null;
 
 let current: CompanionBackAction = null;
 const listeners = new Set<() => void>();
@@ -18,9 +19,9 @@ export function useCompanionBackValue(): CompanionBackAction {
   return useSyncExternalStore(subscribe, () => current, () => null);
 }
 
-export default function CompanionBack({ label, onClick, title }: { label: string; onClick: () => void; title?: string }) {
+export default function CompanionBack({ label, onClick, title, mobileOnly }: { label: string; onClick: () => void; title?: string; mobileOnly?: boolean }) {
   const latest = useRef(onClick);
   useEffect(() => { latest.current = onClick; });
-  useEffect(() => { set({ label, title, onClick: () => latest.current() }); return () => set(null); }, [label, title]);
+  useEffect(() => { set({ label, title, mobileOnly, onClick: () => latest.current() }); return () => set(null); }, [label, title, mobileOnly]);
   return null;
 }

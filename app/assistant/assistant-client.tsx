@@ -600,7 +600,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     <CompanionShell appName={labels.appName} personName={profileName} menuLabel={labels.menu} items={navItems} current={learnerView} onSelect={navigate}
       title={titles[learnerView]} hasWideHeader={learnerView === "home"} back={learnerView === "chat" ? { label: returnToGuide ? exploreCopy.backGuide : returnToGame ? labels.games : labels.home, onClick: leaveChat } : undefined}
       askLabel={labels.ask} onAsk={() => openConversation(true)} showAsk={learnerView !== "chat" && learnerView !== "explore"} logout={<CompanionLogout asNavItem language={profileLanguage} />}
-      contentWidth={learnerView === "home" ? 1100 : 760}>
+      contentWidth={learnerView === "home" || learnerView === "messages" || learnerView === "health" || learnerView === "household" ? 1100 : 760}>
       <section ref={chatLayout} lang={lang} data-learner-view={learnerView} data-parent-chat="true" className="flex h-full flex-col text-ink">
         {content}
       </section>

@@ -18,7 +18,7 @@ import { MobileNavToggle } from "@astryxdesign/core/MobileNav";
 import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav";
 import { TopNav } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
-import { useCompanionBackValue } from "./companion-back";
+import { useCompanionBackValue, type CompanionBackAction } from "./companion-back";
 
 export type CompanionNavItem = { id: string; label: string; icon: LucideIcon };
 
@@ -29,7 +29,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   title: string;
   hasWideHeader?: boolean;
   /** Inner screens: a back arrow replaces the menu button. A screen can also register one with <CompanionBack/>. */
-  back?: { label: string; onClick: () => void };
+  back?: NonNullable<CompanionBackAction>;
   askLabel: string; onAsk: () => void; showAsk: boolean;
   /** A SideNavItem-shaped log-out control (it owns its confirmation dialog). */
   logout: React.ReactNode;
@@ -39,7 +39,9 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   const registeredBack = useCompanionBackValue();
   const back = backProp ?? registeredBack;
   const title = registeredBack?.title ?? screenTitle;
-  const backButton = back && <Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={ArrowLeft} color="inherit" />} label={back.label} onClick={back.onClick} data-companion-back />;
+  const backButton = (extraClass?: string) => back && <Button variant="ghost" size="lg" isIconOnly icon={<Icon icon={ArrowLeft} color="inherit" />} label={back.label} onClick={back.onClick} className={extraClass} data-companion-back />;
+  // Laptop page header: for Home, or an inner screen with a back arrow (not for "mobileOnly" detail views, which sit beside their list).
+  const hasWideBack = Boolean(back && !back.mobileOnly);
   const askIcon = <Icon icon={MessageCircle} color="inherit" />;
   // Laptop only: the sidebar's own Ask button (hidden in the drawer, where the floating button is).
   const ask = <Button variant="primary" size="lg" width="100%" icon={askIcon} label={askLabel} onClick={onAsk} className="hidden lg:inline-flex" data-companion-ask />;
@@ -57,7 +59,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
     <VStack className="lg:hidden">
       <TopNav label={appName} heading={
         <HStack gap={2} vAlign="center">
-          {backButton || <MobileNavToggle label={menuLabel} />}
+          {backButton() || <MobileNavToggle label={menuLabel} />}
           <Heading level={3} accessibilityLevel={1}>{title}</Heading>
         </HStack>
       } />
@@ -68,7 +70,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
     <AppShell sideNav={sideNav} topNav={appBar} mobileNav={{ breakpoint: "lg", hasToggle: false }} contentPadding={0}>
       <Layout
         contentWidth={contentWidth}
-        header={back || hasWideHeader ? <LayoutHeader padding={0}><HStack className="hidden lg:flex" padding={6} paddingBlockEnd={0} gap={3} vAlign="center">{backButton}<Heading level={1}>{title}</Heading></HStack></LayoutHeader> : undefined}
+        header={hasWideBack || hasWideHeader ? <LayoutHeader padding={0}><HStack className="hidden lg:flex" padding={6} paddingBlockEnd={0} gap={3} vAlign="center">{hasWideBack && backButton()}<Heading level={1}>{title}</Heading></HStack></LayoutHeader> : undefined}
         content={<LayoutContent isScrollable={false}>{children}{showAsk && floatingAsk}</LayoutContent>}
       />
     </AppShell>
