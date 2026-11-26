@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { LogOut, MoreHorizontal, User } from "lucide-react";
+import { LogOut, MoreHorizontal, Pill, User } from "lucide-react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Button } from "@astryxdesign/core/Button";
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
+import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem } from "@astryxdesign/core/DropdownMenu";
 import { Icon } from "@astryxdesign/core/Icon";
 import { SideNavItem } from "@astryxdesign/core/SideNav";
 import { clearActiveGuide } from "@/lib/explore-session";
@@ -41,15 +41,14 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
     <>
       {asAccount
         ? <DropdownMenu
-            button={{ label: look === "light" ? `${accountName || "Account"}` : accountName || "Account", variant: "secondary", size: look === "light" ? "sm" : "md", icon: <Icon icon={User} color="accent" />, isIconOnly: look === "light", className: "border border-(--color-accent) text-sm" }}
+            button={{ label: accountName || "Account", variant: "secondary", size: look === "light" ? "sm" : "md", icon: <Icon icon={User} color="accent" />, isIconOnly: look === "light", className: "border border-(--color-accent) text-sm" }}
             hasChevron={false}
-            alignment="end"
-            items={[
-              { label: `${copy.signedIn} ${accountName}`, isDisabled: true },
-              ...(showMedications ? [{ label: medicationsLabel, href: "/companion/medications" }] : []),
-              { label: copy.out, icon: LogOut, onClick: ask },
-            ]}
-          />
+            alignment="end">
+            <DropdownMenuGroup title={`${copy.signedIn} ${accountName}`}>
+              {showMedications && <DropdownMenuItem label={medicationsLabel} icon={Pill} href="/companion/medications" />}
+              <DropdownMenuItem label={copy.out} icon={LogOut} onClick={ask} />
+            </DropdownMenuGroup>
+          </DropdownMenu>
         : asButton
         ? look === "dark"
           ? <Button variant="primary" label={copy.out} onClick={ask} className="px-5 text-sm" data-logout-button />
