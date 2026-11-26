@@ -68,10 +68,10 @@ test('Learning Home opens for new and returning learners without automatically s
     const tree = f.render(); assert.ok(tree.some(node => node.type === 'learner-home'));
     assert.equal(typeof tree.find(node => node.type === 'learner-home').props.onHealth, 'function');
     assert.equal(f.requests.filter(request => request.options?.method === 'POST').length, 0);
-    shellOf(tree).props.onAsk();
+    shellOf(tree).props.onSelect('chat');
     assert.equal(viewOf(f.render()), 'chat');
     f.windowEvents.pageshow(); assert.equal(viewOf(f.render()), 'home');
-    shellOf(tree).props.onAsk(); f.documentEvents.visibilitychange();
+    shellOf(tree).props.onSelect('chat'); f.documentEvents.visibilitychange();
     assert.equal(viewOf(f.render()), 'home');
   }
 });
@@ -89,7 +89,7 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
   assert.equal(f.states[0], 'Keep my question\n\nPlease explain clubs 10.');
   assert.equal(viewOf(f.render()), 'cards');
   assert.equal(typeof f.render().find(node => node.type === 'learning-explorer').props.onPrepareQuestion, 'function');
-  tree = f.render(); shellOf(tree).props.onAsk();
+  tree = f.render(); shellOf(tree).props.onSelect('chat');
   tree = f.render(); chatOf(tree).props.onMessageChange('Can we talk about cooking instead?\nI have a question.');
   tree = f.render(); assert.equal(chatOf(tree).props.message, 'Can we talk about cooking instead?\nI have a question.');
   chatOf(tree).props.onSend();
@@ -110,14 +110,14 @@ test('Home has four described destinations and a separate Ask action', () => {
   const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
   let tree = f.render();
   assert.equal(chatOf(tree), undefined);
-  assert.equal(shellOf(tree).props.showAskWide, true);
+  assert.ok(shellOf(tree).props.items.some(item => item.id === 'chat'), 'Ask is in the bottom bar');
   tree.find(node => node.type === 'learner-home').props.onHealth();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'health');
-  assert.equal(shellOf(tree).props.showAskWide, true); assert.equal(shellOf(tree).props.back, undefined);
+  assert.equal(shellOf(tree).props.back, undefined);
   shellOf(tree).props.onSelect('home');
   tree = f.render(); tree.find(node => node.type === 'learner-home').props.onHousehold();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'home');
-  shellOf(tree).props.onAsk();
+  shellOf(tree).props.onSelect('chat');
   tree = f.render(); assert.equal(JSON.stringify(chatOf(tree).props.messages.map(m => m.text)), JSON.stringify(['Earlier conversation']));
   assert.equal(f.states[1][0].text, 'Earlier conversation');
   assert.equal(f.requests.length, 0);
@@ -188,7 +188,7 @@ test('Floating Ask a Question opens the existing conversation and returns to the
   let tree = f.render(); tree.find(node => node.type === 'learner-home').props.onExplore();
   tree = f.render(); assert.equal(viewOf(tree), 'explore');
   const view = tree.find(node => node.type === 'explore'); assert.equal(view.props.active, true);
-  shellOf(tree).props.onAsk();
+  shellOf(tree).props.onSelect('chat');
   tree = f.render(); assert.equal(viewOf(tree), 'chat');
   assert.equal(chatOf(tree).props.message, 'Keep this draft');
   assert.equal(f.requests.length, 0); assert.equal(f.states[1][0].id, 'saved');
@@ -201,12 +201,12 @@ test('menu items never discard a lesson: from the chat, Explore and Games return
   // Review finding: the "Explore" menu item used to restart the lesson the chat was opened from.
   const f = experience(); let tree = f.render(); tree.find(node => node.type === 'learner-home').props.onExplore();
   tree = f.render(); const key = tree.find(node => node.type === 'explore').key;
-  shellOf(tree).props.onAsk(); tree = f.render(); assert.equal(viewOf(tree), 'chat');
+  shellOf(tree).props.onSelect('chat'); tree = f.render(); assert.equal(viewOf(tree), 'chat');
   shellOf(tree).props.onSelect('explore'); tree = f.render();
   assert.equal(viewOf(tree), 'explore'); assert.equal(tree.find(node => node.type === 'explore').key, key, 'same lesson instance');
   assert.equal(f.browserHistory.state.careCompanionView, 'explore'); // returning is not a new history entry
   // Games: same rule with the game it came from.
-  tree.find(node => node.type === 'explore'); shellOf(tree).props.onSelect('cards'); tree = f.render(); shellOf(tree).props.onAsk(); tree = f.render();
+  tree.find(node => node.type === 'explore'); shellOf(tree).props.onSelect('cards'); tree = f.render(); shellOf(tree).props.onSelect('chat'); tree = f.render();
   shellOf(tree).props.onSelect('cards'); assert.equal(viewOf(f.render()), 'cards');
   // Review finding: leaving Explore by the menu must not leave a stale "explore" history entry behind.
   const g = experience(); g.render().find(node => node.type === 'learner-home').props.onExplore();
@@ -237,7 +237,7 @@ test('bottom bar and home tiles reach every screen; choosing the current screen 
   }
   shellOf(tree).props.onSelect('explore'); tree = f.render(); const key = tree.find(node => node.type === 'explore').key;
   shellOf(tree).props.onSelect('explore'); tree = f.render(); assert.equal(tree.find(node => node.type === 'explore').key, key);
-  shellOf(tree).props.onAsk(); tree = f.render(); assert.equal(shellOf(tree).props.showAskWide, false); assert.equal(shellOf(tree).props.back.label, exploreCopy.getExploreCopy().backGuide);
+  shellOf(tree).props.onSelect('chat'); tree = f.render(); assert.equal(shellOf(tree).props.current, 'chat'); assert.equal(shellOf(tree).props.back.label, exploreCopy.getExploreCopy().backGuide);
   shellOf(tree).props.back.onClick(); tree = f.render(); assert.equal(viewOf(tree), 'explore'); assert.equal(tree.find(node => node.type === 'explore').key, key);
 });
 
@@ -258,7 +258,7 @@ test('every learner destination keeps one confirmed logout in the shell, no bran
    tree.find(n=>n.type==='learner-home').props[destination](); tree=f.render();
    assert.ok(!tree.some(n=>n.type==='logo')); assert.ok(!tree.some(n=>n.type==='options'));
    assert.equal(shellOf(tree).props.logoutButton.props.asButton, true);
-   assert.equal(shellOf(tree).props.showAskWide, true); // the laptop Ask button stays on every screen but the chat
+   assert.ok(shellOf(tree).props.items.some(item => item.id === 'chat')); // Ask stays one tap away in the bottom bar
   }
  }
 });
@@ -266,7 +266,7 @@ test('every learner destination keeps one confirmed logout in the shell, no bran
 test('Home to Explore starts a fresh task, while chat return preserves the guide instance', () => {
  const f=experience(); let tree=f.render();tree.find(n=>n.type==='learner-home').props.onExplore();
  tree=f.render();const first=tree.find(n=>n.type==='explore').key;
- shellOf(tree).props.onAsk();
+ shellOf(tree).props.onSelect('chat');
  tree=f.render();shellOf(tree).props.back.onClick();
  tree=f.render();assert.equal(tree.find(n=>n.type==='explore').key,first);
  tree.find(n=>n.type==='explore').props.onHome();tree=f.render();
@@ -282,7 +282,7 @@ test('Explore and guide chatbot handoff survive tab visibility and pageshow with
   f.documentEvents.visibilitychange(); f.windowEvents.pageshow();
   tree = f.render(); assert.equal(viewOf(tree), 'explore');
   assert.equal(tree.find(node => node.type === 'explore').key, key);
-  shellOf(tree).props.onAsk();
+  shellOf(tree).props.onSelect('chat');
   tree = f.render(); [...f.effects].forEach(effect => effect());
   f.documentEvents.visibilitychange(); f.windowEvents.pageshow();
   tree = f.render(); assert.equal(viewOf(tree), 'chat');

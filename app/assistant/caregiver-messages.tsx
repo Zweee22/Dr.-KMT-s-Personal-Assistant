@@ -2,12 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Mail } from "lucide-react";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
 import { Card } from "@astryxdesign/core/Card";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -19,7 +17,7 @@ import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import PushToggle from "@/app/push-toggle";
 import CompanionBack from "./companion-back";
-import { IconTile } from "./learner-home";
+import { IconTile, Tile } from "./learner-home";
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
 type Thread = {
@@ -93,37 +91,22 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
   if (variant === "banner") {
     if (!unread) return null;
     return (
-      <Card padding={5} elevation="low" role="status" data-caregiver-messages-banner>
-        <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
-          <HStack gap={4} vAlign="center">
-            <IconTile icon={Mail} />
-            <VStack gap={1}>
-              <Text type="supporting" weight="bold" color="accent" className="uppercase tracking-wide">{t.update}</Text>
-              <Text type="large" weight="bold">{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</Text>
+      <Card padding={5} className="rounded-3xl shadow-xs lg:px-6" role="status" data-caregiver-messages-banner>
+        <HStack gap={4} vAlign="center" hAlign="between" className="flex-col items-stretch lg:flex-row lg:items-center">
+          <HStack gap={4} vAlign="start" className="lg:items-center">
+            <IconTile icon={Mail} tone="teal" />
+            <VStack gap={0.5}>
+              <Text weight="bold" color="accent" className="text-xs tracking-wider uppercase">{t.update}</Text>
+              <Text weight="semibold" className="text-base lg:text-lg lg:font-medium">{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</Text>
             </VStack>
           </HStack>
-          <Button variant="primary" size="lg" endContent={<Icon icon={ArrowRight} />} label={t.open} onClick={onOpen} />
+          <Button variant="primary" size="lg" endContent={<Icon icon={ArrowRight} />} label={t.open} onClick={onOpen} className="w-full lg:w-auto" />
         </HStack>
       </Card>
     );
   }
-  return (
-    <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} height="100%" data-caregiver-messages-tile>
-      <HStack gap={4} vAlign="center" hAlign="between" height="100%">
-        <HStack gap={4} vAlign="center">
-          <IconTile icon={Mail} />
-          <VStack gap={1}>
-            <Text type="large" weight="bold">{t.tile}</Text>
-            <Text color="secondary">{t.tileDetail}</Text>
-          </VStack>
-        </HStack>
-        <HStack gap={2} vAlign="center">
-          {unread > 0 && <Badge label={`${unread} ${t.newReplies}`} variant="teal" />}
-          <Icon icon="chevronRight" color="secondary" />
-        </HStack>
-      </HStack>
-    </ClickableCard>
-  );
+  return <Tile icon={Mail} label={t.tile} description={t.tileDetail} onClick={onOpen} isWide badge={unread > 0 ? `${unread} ${t.newReplies}` : undefined}
+    accessibleLabel={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} data-caregiver-messages-tile />;
 }
 
 export default function CaregiverMessages({ language }: { language: Lang }) {

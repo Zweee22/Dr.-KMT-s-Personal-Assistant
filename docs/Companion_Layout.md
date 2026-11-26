@@ -165,3 +165,19 @@ For 1024px and up (tablets and phones keep the app bar, drawer and floating Ask)
 - **Home:** "Good morning/afternoon/evening" + greeting + date chip (set after load from the device clock), Caregiver update card (Open button) when there are replies, teal "Ask a Question" card (Type / Speak / Photo chips, opens the chat), tiles with icon squares. Colours stay on the teal theme, not Stitch's blue.
 - **Not done:** an unread badge on the bottom bar's Messages item (the Home card and tile show it); the Stitch footer links (no Privacy/Terms/Support pages exist).
 - **Checked in a browser** (390, 820, 1440 px): no sideways scroll, axe clean on Home, Ask, Explore. Not checked: real phone keyboard with the bottom bar, real signed-in account.
+
+## 9. Exact Stitch look (owner, 2026-11-26)
+
+Owner asked for the Stitch design exactly (colours, text, sizes, layout, style), **including Stitch's small text sizes**
+(overrides the earlier 18px/22px parent rule and the "much bigger" laptop decision). Teal stays instead of blue; our own
+logo (`app/companion-logo.tsx`) instead of Stitch's.
+- **Theme (care-large):** page `#F5F5F7`, text `#1D1D1F`, hairline borders `#E5E5EA`, Inter (@fontsource), 16px base,
+  44/48px controls, pill buttons, 24px card corners, white top bar with a hairline. Secondary text `#6E6E73` instead of
+  Stitch's `#86868B`, which fails contrast (3.3:1); `#6E6E73` passes (4.6:1).
+- **Laptop top bar:** logo + app name; the parent's name chip and a black Log out pill (no Home / Ask buttons, as on Stitch).
+- **Home:** exact Stitch layout per size (phones: dark Ask card with three tiles, sun badge, one-line tiles; laptops:
+  "GOOD MORNING", date chip, white Ask card with "AI Helper" tag, tall tiles in 3 columns, Messages two columns wide, footer).
+- **Scrolling on laptops:** the scroll area now spans the whole window (scrollbar at the window edge); the 1024px column
+  is set on the content inside it (`*:max-w-5xl`), and the top bar, back button and content share the same edge.
+- **Legacy:** removed the cream background and 18px font from `parent-chat.css`'s root rule.
+- **Checked** (390 and 1280px): every main page, axe clean, no sideways scroll. Not checked: real phone, signed-in account.

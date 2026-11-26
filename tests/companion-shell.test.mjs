@@ -16,41 +16,30 @@ function load(file, deps = {}) {
 }
 // The registered back arrow (<CompanionBack/>) is a separate module; tests set it directly.
 let registered = null;
-const Shell = load('app/assistant/companion-shell.tsx', { './companion-back': { useCompanionBackValue: () => registered } }).default;
+const Shell = load('app/assistant/companion-shell.tsx', { './companion-back': { useCompanionBackValue: () => registered }, '@/app/companion-logo': { default: 'companion-logo' } }).default;
 const items = [{ id: 'home', label: 'Home', icon: 'x' }, { id: 'chat', label: 'Ask', icon: 'x' }, { id: 'explore', label: 'Explore', icon: 'x' }];
 function render(extra = {}) {
   const calls = [];
   registered = extra.registered ?? null; delete extra.registered;
-  const tree = nodes(Shell({ appName: 'Care Companion', personName: 'Daw Mya', menuLabel: 'Menu', items, current: 'home', onSelect: id => calls.push(['select', id]), title: 'Hello, Daw Mya!', askLabel: 'Ask a Question', onAsk: () => calls.push(['ask']), logoutButton: 'logout-button', homeBack: { label: 'Back to Home', onClick: () => calls.push(['home']) }, contentWidth: 1200, children: 'screen', ...extra }));
+  const tree = nodes(Shell({ appName: 'Care Companion', personName: 'Daw Mya', menuLabel: 'Menu', items, current: 'home', onSelect: id => calls.push(['select', id]), title: 'Hello, Daw Mya!', logoutButton: 'logout-dark', logoutButtonSmall: 'logout-light', homeBack: { label: 'Back to Home', onClick: () => calls.push(['home']) }, contentWidth: 1024, children: 'screen', ...extra }));
   return { tree, calls };
 }
-const asks = tree => tree.filter(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-ask'] !== undefined);
+const appBarOf = tree => tree.find(n => n.type?.__astryxFake === 'TopNav' && textOf(n.props.endContent).includes('logout-light'));
 
-test('laptops: a top bar with big labelled Home, Ask a Question and Log out buttons, no sidebar and no drawer', () => {
-  const { tree, calls } = render();
+test('laptops (Stitch design): a white top bar with the app name, the parent\'s name and Log out; no sidebar, no drawer', () => {
+  const { tree } = render();
   const bar = tree.find(n => n.type?.__astryxFake === 'VStack' && /hidden lg:flex/.test(n.props.className || '') && nodes(n).some(m => m.type?.__astryxFake === 'TopNav'));
   assert.ok(bar, 'the laptop top bar is hidden below 1024px');
-  const inBar = nodes(bar), wideAsk = asks(inBar)[0];
-  assert.equal(asks(tree).length, 1, 'no floating Ask button any more (Ask is in the bottom bar)'); assert.ok(wideAsk);
-  assert.equal(wideAsk.props.size, 'lg'); assert.equal(wideAsk.props.variant, 'primary');
-  const home = inBar.find(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-home'] !== undefined);
-  assert.equal(home.props.label, 'Home'); assert.equal(home.props.size, 'lg');
-  assert.ok(textOf(bar).includes('logout-button'), 'Log out is a top-bar button'); assert.ok(textOf(bar).includes('Care Companion') && textOf(bar).includes('Daw Mya'));
-  wideAsk.props.onClick(); home.props.onClick(); assert.equal(JSON.stringify(calls), JSON.stringify([['ask'], ['select', 'home']]));
+  assert.ok(textOf(bar).includes('Care Companion') && textOf(bar).includes('Daw Mya') && textOf(bar).includes('logout-dark'));
   assert.ok(!tree.some(n => ['SideNav', 'MobileNav', 'MobileNavToggle'].includes(n.type?.__astryxFake)), 'no sidebar and no drawer on any screen size');
+  assert.ok(!tree.some(n => n.props?.['data-companion-ask'] !== undefined), 'Ask lives on Home and in the bottom bar, not in the top bar');
 });
 
-test('the laptop Ask button can be hidden on its own (the chat)', () => {
-  assert.equal(asks(render({ showAskWide: false }).tree).length, 0);
-  assert.equal(asks(render().tree).length, 1);
-});
-
-test('tablets and phones: a slim top bar with the app name and Log out, hidden on laptops', () => {
+test('tablets and phones: a slim top bar with the app name and a small Log out, hidden on laptops', () => {
   const { tree } = render();
-  const bar = tree.find(n => n.type?.__astryxFake === 'TopNav' && n.props.endContent === 'logout-button'); assert.ok(bar, 'app bar has Log out');
+  const bar = appBarOf(tree); assert.ok(bar, 'app bar has Log out');
   const wrapper = tree.find(n => n.type?.__astryxFake === 'VStack' && /lg:hidden/.test(n.props.className || '') && nodes(n).includes(bar)); assert.ok(wrapper, 'app bar sits in an lg:hidden wrapper');
   assert.equal(textOf(bar.props.heading), 'Care Companion');
-  assert.ok(!tree.some(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-back'] !== undefined && /lg:hidden/.test(n.props.className || '')));
 });
 
 test('tablets and phones: a bottom bar with the main places; the current one is marked, choosing one selects it', () => {
@@ -64,7 +53,7 @@ test('tablets and phones: a bottom bar with the main places; the current one is 
 
 test('inner screens swap the app name for a back arrow and the screen title', () => {
   let went = 0; const { tree } = render({ back: { label: 'Back to Games', onClick: () => went++ } });
-  const appBar = tree.find(n => n.type?.__astryxFake === 'TopNav' && n.props.endContent === 'logout-button');
+  const appBar = appBarOf(tree);
   assert.equal(textOf(appBar.props.heading).includes('Hello, Daw Mya!'), true);
   const backs = tree.filter(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-back'] !== undefined); assert.ok(backs.length >= 1);
   assert.equal(backs[0].props.label, 'Back to Games'); backs[0].props.onClick(); assert.equal(went, 1);
@@ -75,7 +64,7 @@ test('the laptop page header shows only on inner screens (Home draws its own gre
   assert.equal(header(render().tree), undefined);
   assert.ok(header(render({ hasWideHeader: true }).tree));
   const inner = render({ back: { label: 'Back', onClick() {} } }).tree; assert.ok(header(inner));
-  assert.ok(/hidden lg:flex/.test(nodes(header(inner)).find(n => n.type?.__astryxFake === 'HStack').props.className));
+  assert.ok(/\bhidden\b.*\blg:flex\b/.test(nodes(header(inner)).find(n => n.type?.__astryxFake === 'HStack').props.className));
 });
 
 test('a screen can register the back arrow and its own title (<CompanionBack/>); the shell prop wins', () => {
@@ -83,7 +72,7 @@ test('a screen can register the back arrow and its own title (<CompanionBack/>);
   const { tree } = render({ registered: registeredBack });
   const back = tree.find(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-back'] !== undefined);
   assert.equal(back.props.label, 'Games'); back.props.onClick(); assert.equal(went, 1);
-  assert.ok(textOf(tree.find(n => n.type?.__astryxFake === 'TopNav' && n.props.endContent === 'logout-button').props.heading).includes('♠ Digital Maps'));
+  assert.ok(textOf(appBarOf(tree).props.heading).includes('♠ Digital Maps'));
   const own = render({ registered: registeredBack, back: { label: 'Back to Home', onClick() {} } }).tree.find(n => n.type?.__astryxFake === 'Button' && n.props['data-companion-back'] !== undefined);
   assert.equal(own.props.label, 'Back to Home');
 });

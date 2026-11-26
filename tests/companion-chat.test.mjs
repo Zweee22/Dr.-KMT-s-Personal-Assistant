@@ -350,7 +350,7 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       pending.forEach(fn => fn()); return nodes;
     };
     render(); await new Promise(resolve => setTimeout(resolve, 0));
-    const home = render(); home.find(node => node.type === 'companion-shell').props.onAsk();
+    const home = render(); home.find(node => node.type === 'companion-shell').props.onSelect('chat');
     const nodes = render(); assert.equal(viewport.scrollTop, 900); assert.equal(scrolls, 0);
     assert.equal(typeof nodes.find(n => n.type === 'companion-shell').props.back.onClick, 'function'); // the chat has a back arrow
     if (!empty) {
@@ -452,7 +452,7 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
   function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));const chat=tree.find(n=>n.type==='learner-chat');if(chat)chat.props.rootRef.current={querySelector:()=>viewport};pending.forEach(fn=>fn());return tree;}
   let tree=render();assert.equal(tree.find(n=>n.type==='companion-shell').props.current,'home');
-  await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node => node.type === 'companion-shell').props.onAsk();tree=render();assert.equal(viewport.scrollTop,400);
+  await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node => node.type === 'companion-shell').props.onSelect('chat');tree=render();assert.equal(viewport.scrollTop,400);
   viewport.scrollTop=30;
   const chat=tree.find(n=>n.type==='learner-chat');chat.props.onLoadEarlier();chat.props.onLoadEarlier();
   await new Promise(resolve=>setTimeout(resolve,0));viewport.scrollHeight=650;render();

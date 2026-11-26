@@ -8,7 +8,6 @@
   overflow: hidden;
   /* Keep the message box above the iPhone keyboard: the shell uses the full layout height, which the keyboard does not shrink. */
   padding: 0 0 var(--keyboard-inset, 0px);
-  color: var(--cc-ink);
   color-scheme: light;
 }
 /* The chat (Astryx ChatLayout) keeps its composer above the keyboard itself. */
@@ -36,13 +35,12 @@
 
 /* Learning Home is the default. These overrides apply only to the learner. */
 [data-parent-chat="true"] [hidden] { display: none !important; }
-[data-parent-chat="true"] { font-size: 1.125rem; line-height: 1.55; font-family: var(--cc-font); }
 [data-parent-chat="true"] .learning-brand { display: flex; align-items: center; gap: 0.625rem; min-width: 0; }
 [data-parent-chat="true"] .learning-brand h1 { font-size: 1.25rem; font-weight: 700; line-height: 1.3; }
 [data-parent-chat="true"] .learning-brand p { font-size: 0.9375rem; color: var(--cc-muted); }
 [data-parent-chat="true"] .learning-options-label { font-size: 0.875rem; margin-left: 0.25rem; }
 [data-parent-chat="true"] summary:has(.learning-options-label) { font-size: 1.5rem; padding-inline: 0.5rem; }
-[data-parent-chat="true"] .learning-surface { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 1.25rem 1rem 7rem; scroll-padding-top: 1rem; } /* 7rem: room under the floating Ask button */
+[data-parent-chat="true"] .learning-surface { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 1.25rem 1rem 2rem; scroll-padding-top: 1rem; } /* the shell keeps room for the bottom bar */
 [data-parent-chat="true"] :is(.learning-home, .learning-explorer) { width: 100%; max-width: 40rem; margin-inline: auto; }
 [data-parent-chat="true"] :is(.learning-home, .learning-explorer) h2 { font-size: 1.75rem; line-height: 1.3; font-weight: 700; margin-bottom: 1rem; letter-spacing: -0.025em; }
 [data-parent-chat="true"] .learning-eyebrow { color: var(--cc-muted); margin-bottom: 0.5rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -319,7 +317,6 @@
    "Warm & calm" redesign (design-system/care-companion/MASTER.md). Later rules refine
    the ones above; class names and behaviour are unchanged.
    =================================================================================== */
-[data-parent-chat="true"] { background: var(--cc-bg); color: var(--cc-ink); }
 
 /* Header: cream, calm, with a soft divider instead of a hard white bar */
 [data-parent-chat="true"] .learner-icon-button { border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius); background: var(--cc-surface); color: var(--cc-primary); box-shadow: var(--cc-shadow-sm); transition: transform var(--cc-dur-press) var(--cc-ease-out), background-color var(--cc-dur-fast); }

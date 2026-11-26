@@ -1,3 +1,8 @@
-/* Fonts for the care-neutral theme: Neutral's self-hosted Figtree.
+/* Fonts for the care-large theme (parent screens): Inter, as on the owner's Stitch design (2026-11-26), self-hosted
+   by @fontsource. Neutral's Figtree stays for any text that names it.
    Noto Sans Myanmar (Burmese fallback) is loaded by next/font in app/layout.tsx. */
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
 @import "@astryxdesign/theme-neutral/fonts.css";
