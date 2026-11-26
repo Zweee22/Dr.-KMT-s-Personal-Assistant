@@ -88,4 +88,3 @@ Also reuse existing reviewed phrases where possible (e.g. the privacy line alrea
 | seconds | s | စက္ကန့် | ☐ |
 | slow | This is taking longer than usual — the connection may be slow. You can keep waiting, or choose a ready-made lesson instead. | ပုံမှန်ထက် ကြာနေပါသည်။ အင်တာနက် နှေးနေနိုင်ပါသည်။ ဆက်စောင့်နိုင်ပါသည်၊ သို့မဟုတ် ပြင်ဆင်ပြီးသား သင်ခန်းစာကို ရွေးနိုင်ပါသည်။ | ☐ |
 | readyMade | Choose a ready-made lesson | ပြင်ဆင်ပြီးသား သင်ခန်းစာ ရွေးမယ် | ☐ |
-| choose (messages, laptop pane) | Choose a message to read it. | ဖတ်ရန် စာတစ်စောင်ကို ရွေးပါ။ | ☐ |

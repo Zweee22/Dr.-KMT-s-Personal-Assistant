@@ -14,7 +14,7 @@ function Tile({ icon, label, description, onClick }: { icon: LucideIcon; label: 
     <ClickableCard label={label} onClick={onClick} padding={5} height="100%">
       <HStack gap={4} vAlign="center" hAlign="between" height="100%">
         <HStack gap={4} vAlign="center">
-          <Icon icon={icon} size="lg" color="accent" />
+          <Icon icon={icon} size="lg" color="accent" className="lg:size-14" />
           <VStack gap={1}>
             <Text type="large" weight="bold">{label}</Text>
             <Text color="secondary">{description}</Text>

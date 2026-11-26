@@ -139,3 +139,21 @@ Run after L2, on the local preview with fake server data (the real components), 
 - **Tests:** `tests/learner-chat.test.mjs` (8 tests) covers messages, history paging button, composer, blocking rules, retry/check/keep, errors, photos and status bubbles; the client tests read `LearnerChat`'s props (send, retry, draft, history paging, positioning, prepend restore). The old "Latest messages / geometry" test is replaced by a check that the client has none of that code.
 - **Checked in the browser** (fake server: two history pages, delayed reply and photo, a failing send) at 1280 and 390px: opens at the newest message (also when opened while history is still loading), earlier messages keep the reading place exactly (a tracked message stays at the same y), send shows the message at once then the reply, photo preview and Remove, failed send then Retry delivers, scroll-to-latest button returns to the newest, a late reference photo does not move the view, simulated 300px keyboard keeps Send above it, back arrow returns Home; axe 0, no sideways scroll, console clean (apart from the failing send injected on purpose). The caregiver chat was checked too (history, send, reply, axe 0).
 - **Not checked:** a real iPhone/iPad keyboard and the real signed-in app (needs a real PIN on the shared live database).
+
+## 7. Laptop / big-screen redesign (owner, 25 Nov 2026)
+
+Feedback after L3: the laptop view (sidebar, small grey text) "is not familiar for older people". Owner choices: the sidebar menu pattern, text and icons too small, and main actions not obvious are the problems; **top bar + big home screen**; **much bigger text and buttons**.
+
+For 1024px and up (tablets and phones keep the app bar, drawer and floating Ask):
+- **No sidebar.** A wide top bar: app name and the person's name on the left; three big labelled buttons on the right: **Home**, **Ask a Question**, **Log out**. Always visible, always in the same place.
+- **Home** is a big, centred grid of large tiles (large icon, bold label, one line of help).
+- **Every other screen** has a big labelled **"← Back to Home"** button at the top (an inner level, such as a lesson or a game topic, shows "← Back to Explore" etc. instead).
+- **Sizes (theme, from 1024px):** 22px body text, 60px controls (68px for large buttons), darker secondary text and heavier headings.
+
+### Section 7 done (laptop redesign)
+
+- **Shell:** no sidebar on any size. Laptops: `TopNav` with app name and person, and three big labelled buttons (Home, Ask a Question, Log out; Ask is hidden in the chat). Every screen but Home gets a big labelled "← Back to Home" button; inner screens show "← Back to <parent>" and their title. Tablets/phones unchanged (app bar, drawer, floating Ask); the drawer is now custom content and closes after a choice (`DrawerItem` + `useAppShellMobile().closeMobileNav`).
+- **Theme (`care-large`, from 1024px):** 22px body text, 52/60/68px controls, 20px supporting text, near-black secondary text, bold headings at every level, an 88px top bar.
+- **Screens:** home and Messages tile icons are 56px on laptops; content up to 1200px; Explore's ask screen capped at 900px with white suggestion tiles; "Medications" on My Health is a big tile (was a 32px row).
+- **English only:** no new Burmese strings (`backHome`, `homeShort` and the messages prompt are English in both copies).
+- **Checked in the browser** at 1440 and 1920 (every menu page and inner page), plus the earlier 1280/820/390 flows: axe 0, no sideways scroll, console clean, smallest laptop text 22px.

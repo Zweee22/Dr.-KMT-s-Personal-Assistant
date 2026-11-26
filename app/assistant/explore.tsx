@@ -198,7 +198,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
     {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
   </VStack>} />;
   if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} onExit={() => setAdaptive(false)} />;
-  return <section data-explore-guide aria-labelledby="howto-title" aria-busy={busy}><VStack gap={4}>
+  return <section data-explore-guide aria-labelledby="howto-title" aria-busy={busy}><VStack gap={4} maxWidth={900}>
     {/* A lesson is an inner screen: the shell shows its back arrow and title, so the heading is for screen readers only. */}
     {active && result?.kind === "guide" && <CompanionBack title={result.title} label={c.back} onClick={backToExplore} />}
     <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading} className={result?.kind === "guide" ? "sr-only" : undefined}><span lang={result ? contentLanguage ?? undefined : undefined}>{result?.title || c.heading}</span></Heading>
@@ -211,7 +211,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
         <Text as="p" color="secondary" data-explore-note>{c.voice}</Text>
         <VStack gap={3}>
           <Heading level={3} accessibilityLevel={3}>{c.suggestions}</Heading>
-          <Grid columns={{ minWidth: 200 }} gap={3} data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <ClickableCard key={query} label={label} variant="muted" padding={4} isDisabled={busy} onClick={() => void generate(query)}><Text type="large" weight="bold">{label}</Text></ClickableCard>)}</Grid>
+          <Grid columns={{ minWidth: 260 }} gap={3} data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <ClickableCard key={query} label={label} padding={4} isDisabled={busy} onClick={() => void generate(query)}><Text type="large" weight="bold">{label}</Text></ClickableCard>)}</Grid>
         </VStack>
         <Text as="p" color="secondary" data-explore-note>{c.privacy}</Text>
       </VStack>

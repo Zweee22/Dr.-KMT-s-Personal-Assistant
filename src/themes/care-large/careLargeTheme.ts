@@ -22,10 +22,13 @@ export const careLargeTheme = defineTheme({
   typography: {
     scale: { base: 18, ratio: 1.2 },
     body: { family: "Figtree", fallbacks },
-    heading: { family: "Figtree", fallbacks },
+    // Bold headings at every level: clearer for older readers.
+    heading: { family: "Figtree", fallbacks, weights: { "1": "bold", "2": "bold", "3": "bold", "4": "bold" } },
   },
   tokens: {
     // Primary colour: deep teal (owner decision 2026-11-26). White text on it is 7.6:1.
+    // Secondary text is near-black, not mid-grey (contrast about 14:1).
+    "--color-text-secondary": "#262626",
     "--color-accent": "#0F5E59",
     "--color-on-accent": "#FFFFFF",
     "--color-accent-muted": "#DDEBE9",
@@ -59,12 +62,18 @@ export const careLargeTheme = defineTheme({
     "layout-content": { base: { backgroundColor: "var(--color-background-body)" } },
     "app-shell-sidenav": { base: { backgroundColor: "#EFE7DA" } },
     "app-shell-header": { base: { backgroundColor: "#EFE7DA" } },
+    // The laptop top bar (Home / Ask a Question / Log out): taller, with room at both ends.
+    "top-nav": { base: { minHeight: "88px", paddingInline: "32px" } },
     // The parent's own chat messages: a soft teal tint, so they are told apart from replies by colour as well as side.
     "chat-message-bubble": { "sender:user": { backgroundColor: "var(--color-accent-muted)" } },
   },
   // Neutral's touch rule (phones and tablets) sets a 16px base, which would undo the 18px above on
   // the devices parents actually use. Same condition and ratio as Neutral's rule, with our 18px base.
   adaptations: {
-    rules: [{ when: { pointer: "coarse", width: { below: "lg" } }, value: { typography: { scale: { base: 18, ratio: 1.1736 } } } }],
+    rules: [
+      { when: { pointer: "coarse", width: { below: "lg" } }, value: { typography: { scale: { base: 18, ratio: 1.1736 } } } },
+      // Laptops and big screens (owner, 2026-11-25): much bigger text and controls for older users.
+      { when: { width: { from: "lg" } }, value: { typography: { scale: { base: 22, ratio: 1.17 } }, tokens: { "--size-element-sm": "52px", "--size-element-md": "60px", "--size-element-lg": "68px", "--text-supporting-size": "1.25rem" } } },
+    ],
   },
 });

@@ -44,7 +44,7 @@ const COPY = {
     loading: "စာများ ဖွင့်နေသည်…", error: "စာများကို မဖွင့်နိုင်ပါ။ ထပ်ကြိုးစားပါ။", retry: "ထပ်ကြိုးစားမယ်",
     back: "စာအားလုံး", step: "အဆင့်", of: "/", you: "သင်", caregiver: "စောင့်ရှောက်သူ", resolved: "ပြီးဆုံးပြီ",
     reply: "ပြန်စာ ရေးရန်", send: "ပို့မယ်", sending: "ပို့နေသည်…", failed: "မပို့ရသေးပါ။ ထပ်ပို့ရန် “ပို့မယ်” ကို နှိပ်ပါ။",
-    waiting: "စောင့်ရှောက်သူက အဆင်ပြေသည့်အချိန် ပြန်ဖြေပါမည်။", newReply: "ပြန်စာအသစ်", choose: "ဖတ်ရန် စာတစ်စောင်ကို ရွေးပါ။",
+    waiting: "စောင့်ရှောက်သူက အဆင်ပြေသည့်အချိန် ပြန်ဖြေပါမည်။", newReply: "ပြန်စာအသစ်", choose: "Choose a message to read it.",
   },
 } as const;
 type Lang = keyof typeof COPY;
@@ -96,7 +96,7 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
     <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} height="100%" data-caregiver-messages-tile>
       <HStack gap={4} vAlign="center" hAlign="between" height="100%">
         <HStack gap={4} vAlign="center">
-          <Icon icon={Mail} size="lg" color="accent" />
+          <Icon icon={Mail} size="lg" color="accent" className="lg:size-14" />
           <VStack gap={1}>
             <Text type="large" weight="bold">{t.tile}</Text>
             <Text color="secondary">{t.tileDetail}</Text>

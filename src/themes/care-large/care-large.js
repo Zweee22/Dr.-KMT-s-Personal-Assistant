@@ -32,16 +32,16 @@ export const careLargeTheme = {
     "--font-size-4xl": "2.8125rem",
     "--font-size-5xl": "3.375rem",
     "--text-heading-1-size": "var(--font-size-2xl)",
-    "--text-heading-1-weight": "var(--font-weight-semibold)",
+    "--text-heading-1-weight": "var(--font-weight-bold)",
     "--text-heading-1-leading": "1.4194",
     "--text-heading-2-size": "var(--font-size-xl)",
-    "--text-heading-2-weight": "var(--font-weight-semibold)",
+    "--text-heading-2-weight": "var(--font-weight-bold)",
     "--text-heading-2-leading": "1.3846",
     "--text-heading-3-size": "var(--font-size-lg)",
-    "--text-heading-3-weight": "var(--font-weight-semibold)",
+    "--text-heading-3-weight": "var(--font-weight-bold)",
     "--text-heading-3-leading": "1.4545",
     "--text-heading-4-size": "var(--font-size-base)",
-    "--text-heading-4-weight": "var(--font-weight-semibold)",
+    "--text-heading-4-weight": "var(--font-weight-bold)",
     "--text-heading-4-leading": "1.5556",
     "--text-heading-5-size": "var(--font-size-sm)",
     "--text-heading-5-weight": "var(--font-weight-semibold)",
@@ -126,7 +126,7 @@ export const careLargeTheme = {
     "--color-overlay-hover": "light-dark(#0000000D, #ffffff0D)",
     "--color-overlay-pressed": "light-dark(#0000001A, #ffffff1A)",
     "--color-text-primary": "light-dark(#000000, #ffffff)",
-    "--color-text-secondary": "light-dark(#474747, #9e9e9e)",
+    "--color-text-secondary": "#262626",
     "--color-text-disabled": "light-dark(#919191, #525252)",
     "--color-text-accent": "#0F5E59",
     "--color-on-dark": "#ffffff",
@@ -544,6 +544,12 @@ export const careLargeTheme = {
         "backgroundColor": "#EFE7DA"
       }
     },
+    "top-nav": {
+      "base": {
+        "minHeight": "88px",
+        "paddingInline": "32px"
+      }
+    },
     "chat-message-bubble": {
       "sender:user": {
         "backgroundColor": "var(--color-accent-muted)"
@@ -606,6 +612,27 @@ export const careLargeTheme = {
             }
           }
         }
+      },
+      {
+        "when": {
+          "width": {
+            "from": "lg"
+          }
+        },
+        "value": {
+          "typography": {
+            "scale": {
+              "base": 22,
+              "ratio": 1.17
+            }
+          },
+          "tokens": {
+            "--size-element-sm": "52px",
+            "--size-element-md": "60px",
+            "--size-element-lg": "68px",
+            "--text-supporting-size": "1.25rem"
+          }
+        }
       }
     ]
   },
@@ -621,7 +648,13 @@ export const careLargeTheme = {
       },
       "heading": {
         "family": "Figtree",
-        "fallbacks": "var(--font-myanmar), \"Myanmar Text\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif"
+        "fallbacks": "var(--font-myanmar), \"Myanmar Text\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "weights": {
+          "1": "bold",
+          "2": "bold",
+          "3": "bold",
+          "4": "bold"
+        }
       },
       "code": {
         "family": "ui-monospace",

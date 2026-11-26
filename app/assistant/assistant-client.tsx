@@ -556,7 +556,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     );
   }
   const navItems: CompanionNavItem[] = [
-    { id: "home", label: labels.home, icon: House },
+    { id: "home", label: labels.homeShort, icon: House },
     ...(features.explore ? [{ id: "explore", label: labels.explore, icon: Compass }] : []),
     ...(features.cardGames ? [{ id: "cards", label: labels.games, icon: Layers }] : []),
     { id: "health", label: labels.healthInformation, icon: Heart },
@@ -566,9 +566,11 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const titles: Record<typeof learnerView, string> = { home: `${labels.hello}, ${profileName}!`, explore: labels.explore, cards: labels.games, health: labels.healthInformation, household: labels.homeInformation, messages: labels.messages, chat: labels.ask };
   return (
     <CompanionShell appName={labels.appName} personName={profileName} menuLabel={labels.menu} items={navItems} current={learnerView} onSelect={navigate}
-      title={titles[learnerView]} hasWideHeader={learnerView === "home"} back={learnerView === "chat" ? { label: returnToGuide ? exploreCopy.backGuide : returnToGame ? labels.games : labels.home, onClick: leaveChat } : undefined}
-      askLabel={labels.ask} onAsk={() => openConversation(true)} showAsk={learnerView !== "chat" && learnerView !== "explore"} logout={<CompanionLogout asNavItem language={profileLanguage} />}
-      contentWidth={learnerView === "home" || learnerView === "messages" || learnerView === "health" || learnerView === "household" ? 1100 : 760}>
+      title={titles[learnerView]} hasWideHeader={learnerView === "home"} back={learnerView === "chat" ? { label: returnToGuide ? exploreCopy.backGuide : returnToGame ? labels.games : labels.backHome, onClick: leaveChat } : undefined}
+      homeBack={{ label: labels.backHome, onClick: () => navigate("home") }}
+      askLabel={labels.ask} onAsk={() => openConversation(true)} showAsk={learnerView !== "chat" && learnerView !== "explore"} showAskWide={learnerView !== "chat"}
+      logout={<CompanionLogout asNavItem language={profileLanguage} />} logoutButton={<CompanionLogout asButton language={profileLanguage} />}
+      contentWidth={1200}>
       <section ref={chatLayout} lang={lang} data-learner-view={learnerView} data-parent-chat="true" className="flex h-full flex-col text-ink">
         {content}
       </section>

@@ -9,7 +9,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { SideNavItem } from "@astryxdesign/core/SideNav";
 import { clearActiveGuide } from "@/lib/explore-session";
 
-export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, language }: { iconOnly?: boolean; /** A sidebar/drawer row (companion shell). */ asNavItem?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
+export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, asButton = false, language }: { iconOnly?: boolean; /** A drawer row (companion shell, tablets and phones). */ asNavItem?: boolean; /** A big labelled button (companion shell top bar, laptops). */ asButton?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
   const my = /^(my|burmese|myanmar|မြန်မာ)/i.test(language || "");
   const copy = my ? { out: "ထွက်မယ်", title: "Care Companion မှ ထွက်မလား။", detail: "ပြန်ချိတ်ဆက်ရန် သင့် PIN လိုအပ်ပါမည်။", cancel: "မထွက်တော့ပါ", error: "မထွက်နိုင်ပါ။ ပြန်ကြိုးစားပါ။" } : { out: "Log out", title: "Log out of Care Companion?", detail: "You'll need your PIN to connect this or another device again.", cancel: "Cancel", error: "Could not log out. Please try again." };
   const pending = useRef(false);
@@ -39,7 +39,9 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
 
   return (
     <>
-      {asNavItem
+      {asButton
+        ? <Button size="lg" variant="secondary" icon={<Icon icon={LogOut} color="inherit" />} label={copy.out} onClick={ask} />
+        : asNavItem
         ? <SideNavItem size="lg" label={copy.out} icon={LogOut} onClick={ask} />
         : iconOnly
         ? <Button variant="ghost" isIconOnly icon={<Icon icon={LogOut} />} label={copy.out} onClick={ask} />

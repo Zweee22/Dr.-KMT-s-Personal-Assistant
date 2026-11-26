@@ -84,7 +84,7 @@ const FAKES = {
   ChatComposer: props => h('div', null, props.drawer, props.headerActions, props.input, props.sendActions, props.sendButton),
   ChatComposerInput: props => h('textarea', { id: props.id, placeholder: props.placeholder, value: props.value ?? '', disabled: props.isDisabled, 'aria-label': props.label, 'data-max-rows': props.maxRows, onChange: e => props.onChange?.(e.target.value) }),
   Layout: props => h('div', null, props.header, props.content, props.footer),
-  AppShell: props => h('div', null, props.topNav, props.sideNav, h('main', null, props.children)),
+  AppShell: props => h('div', null, props.topNav, props.sideNav, props.mobileNav?.content, h('main', null, props.children)),
   SideNav: props => h('nav', null, props.header, props.topContent, props.children, props.footer),
   ClickableCard: props => h(props.href ? 'a' : 'button', { ...passthrough(props), href: props.href, type: props.href ? undefined : 'button', onClick: props.onClick, 'aria-label': props.label }, props.children),
   List: props => h(props.listStyle === 'decimal' ? 'ol' : 'ul', { ...passthrough(props), start: props.start }, props.header, props.children),

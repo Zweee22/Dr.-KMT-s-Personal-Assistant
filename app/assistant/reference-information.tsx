@@ -5,7 +5,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
-import { List, ListItem } from "@astryxdesign/core/List";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Pill } from "lucide-react";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
@@ -48,7 +50,9 @@ export default function ReferenceInformation({ kind, language, showMedications =
             {entry.fields.map(field => <MetadataListItem key={field.key} label={referenceLabel(field.key, lang)}>{typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value}</MetadataListItem>)}
           </MetadataList>)}
         </VStack>)}</Grid>}
-    {kind === "health" && showMedications && <List hasDividers edge="flush"><ListItem href="/companion/medications" label={labels.medications} endContent={<Icon icon="chevronRight" color="secondary" />} /></List>}
+    {kind === "health" && showMedications && <ClickableCard href="/companion/medications" label={labels.medications} padding={5}>
+      <HStack gap={4} vAlign="center" hAlign="between"><HStack gap={4} vAlign="center"><Icon icon={Pill} size="lg" color="accent" /><Text type="large" weight="bold">{labels.medications}</Text></HStack><Icon icon="chevronRight" color="secondary" /></HStack>
+    </ClickableCard>}
     <Text type="supporting" color="secondary">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</Text>
   </VStack>;
 }
