@@ -15,8 +15,8 @@ import type { LearnerLabels } from "@/lib/learner-copy";
 /** The icon in its own rounded square (grey, or teal-tinted for the caregiver update). */
 export function IconTile({ icon, tone = "grey" }: { icon: LucideIcon; tone?: "grey" | "teal" }) {
   return (
-    <HStack hAlign="center" vAlign="center" className={`size-10 shrink-0 rounded-xl lg:size-14 lg:rounded-2xl ${tone === "teal" ? "bg-(--color-accent-muted)" : "border border-(--color-border) bg-(--color-background-muted)"}`}>
-      <Icon icon={icon} size="md" color={tone === "teal" ? "accent" : "primary"} className="lg:size-6" />
+    <HStack hAlign="center" vAlign="center" className={`size-10 shrink-0 rounded-xl lg:size-14 lg:rounded-2xl border border-(--color-accent) ${tone === "teal" ? "bg-(--color-accent-muted)" : "bg-(--color-background-surface)"}`}>
+      <Icon icon={icon} size="md" color="accent" className="lg:size-6" />
     </HStack>
   );
 }
@@ -32,7 +32,7 @@ export function Tile({ icon, label, description, onClick, badge, isWide = false,
   accessibleLabel?: string;
   [data: `data-${string}`]: unknown;
 }) {
-  const badgeNode = badge ? <Text size="sm" weight="semibold" className="rounded-full bg-(--color-accent) px-2.5 py-0.5 text-xs text-(--color-on-accent)">{badge}</Text> : null;
+  const badgeNode = badge ? <Text size="sm" weight="semibold" className="rounded-full bg-(--color-accent) px-2.5 py-0.5 text-xs whitespace-nowrap text-(--color-on-accent)">{badge}</Text> : null;
   return (
     <ClickableCard label={accessibleLabel ?? label} onClick={onClick} padding={4} height="100%" className={`rounded-2xl shadow-xs lg:rounded-3xl lg:p-6 ${isWide ? "lg:col-span-2" : ""}`} {...rest}>
       <HStack gap={4} vAlign="center" height="100%" className="lg:flex-wrap lg:content-between lg:items-start lg:min-h-44">
@@ -105,7 +105,7 @@ function AskCard({ labels, onAsk }: { labels: LearnerLabels; onAsk: () => void }
         </VStack>
         <HStack gap={3}>
           {ways.map(([icon, label]) => <HStack key={label} gap={2} vAlign="center" className="rounded-full border border-(--color-border) bg-(--color-background-muted) px-4 py-2.5">
-            <Icon icon={icon} size="sm" color={label === labels.speak ? "accent" : "primary"} /><Text weight="medium" className="text-sm">{label}</Text>
+            <Icon icon={icon} size="sm" color="accent" /><Text weight="medium" className="text-sm">{label}</Text>
           </HStack>)}
         </HStack>
       </HStack>

@@ -53,7 +53,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   // Laptops: the page title is the page's main heading when shown; otherwise the app name is (main screens other than Home).
   const showWideTitle = hasWideBack || hasWideHeader;
   const avatar = (dark: boolean) => (
-    <HStack hAlign="center" vAlign="center" className={`size-7 shrink-0 rounded-full ${dark ? "bg-(--color-text-primary) text-white" : "bg-(--color-border) text-(--color-text-primary)"}`} aria-hidden="true">
+    <HStack hAlign="center" vAlign="center" className={`size-7 shrink-0 rounded-full ${dark ? "bg-(--color-accent) text-(--color-on-accent)" : "border border-(--color-accent) bg-(--color-accent-muted) text-(--color-text-accent)"}`} aria-hidden="true">
       <Icon icon={User} size="sm" color="inherit" />
     </HStack>
   );

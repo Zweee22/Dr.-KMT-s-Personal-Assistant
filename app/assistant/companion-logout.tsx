@@ -9,7 +9,7 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { SideNavItem } from "@astryxdesign/core/SideNav";
 import { clearActiveGuide } from "@/lib/explore-session";
 
-export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, asButton = false, look = "dark", language }: { iconOnly?: boolean; /** asButton: "dark" black pill (laptop top bar), "light" small grey pill (phone top bar), as on the Stitch design. */ look?: "dark" | "light"; /** A drawer row (companion shell, tablets and phones). */ asNavItem?: boolean; /** A big labelled button (companion shell top bar, laptops). */ asButton?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
+export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, asButton = false, look = "dark", language }: { iconOnly?: boolean; /** asButton: "dark" teal pill (laptop top bar), "light" small grey pill (phone top bar), as on the Stitch design. */ look?: "dark" | "light"; /** A drawer row (companion shell, tablets and phones). */ asNavItem?: boolean; /** A big labelled button (companion shell top bar, laptops). */ asButton?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
   const my = /^(my|burmese|myanmar|မြန်မာ)/i.test(language || "");
   const copy = my ? { out: "ထွက်မယ်", title: "Care Companion မှ ထွက်မလား။", detail: "ပြန်ချိတ်ဆက်ရန် သင့် PIN လိုအပ်ပါမည်။", cancel: "မထွက်တော့ပါ", error: "မထွက်နိုင်ပါ။ ပြန်ကြိုးစားပါ။" } : { out: "Log out", title: "Log out of Care Companion?", detail: "You'll need your PIN to connect this or another device again.", cancel: "Cancel", error: "Could not log out. Please try again." };
   const pending = useRef(false);
@@ -41,8 +41,8 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
     <>
       {asButton
         ? look === "dark"
-          ? <Button variant="primary" label={copy.out} onClick={ask} className="bg-(--color-text-primary) px-5 text-sm" data-logout-button />
-          : <Button size="sm" variant="secondary" icon={<Icon icon={LogOut} color="inherit" />} label={copy.out} onClick={ask} className="text-sm" data-logout-button />
+          ? <Button variant="primary" label={copy.out} onClick={ask} className="px-5 text-sm" data-logout-button />
+          : <Button size="sm" variant="secondary" icon={<Icon icon={LogOut} color="accent" />} label={copy.out} onClick={ask} className="border border-(--color-accent) text-sm text-(--color-text-accent)" data-logout-button />
         : asNavItem
         ? <SideNavItem size="lg" label={copy.out} icon={LogOut} onClick={ask} />
         : iconOnly
