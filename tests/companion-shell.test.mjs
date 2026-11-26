@@ -21,25 +21,25 @@ const items = [{ id: 'home', label: 'Home', icon: 'x' }, { id: 'chat', label: 'A
 function render(extra = {}) {
   const calls = [];
   registered = extra.registered ?? null; delete extra.registered;
-  const tree = nodes(Shell({ appName: 'Care Companion', personName: 'Daw Mya', menuLabel: 'Menu', items, current: 'home', onSelect: id => calls.push(['select', id]), title: 'Hello, Daw Mya!', logoutButton: 'logout-dark', logoutButtonSmall: 'logout-light', homeBack: { label: 'Back to Home', onClick: () => calls.push(['home']) }, contentWidth: 1024, children: 'screen', ...extra }));
+  const tree = nodes(Shell({ appName: 'Care Companion', personName: 'Daw Mya', menuLabel: 'Menu', items, current: 'home', onSelect: id => calls.push(['select', id]), title: 'Hello, Daw Mya!', logoutButton: 'logout-dark', logoutButtonSmall: 'logout-light', accountMenu: 'account-menu', accountMenuSmall: 'account-menu-small', homeBack: { label: 'Back to Home', onClick: () => calls.push(['home']) }, contentWidth: 1024, children: 'screen', ...extra }));
   return { tree, calls };
 }
 const appBarOf = tree => tree.find(n => n.type?.__astryxFake === 'TopNav' && textOf(n.props.endContent).includes('logout-light'));
 
-test('laptops (Stitch design): a white top bar with the app name, the parent\'s name and Log out; no sidebar, no drawer', () => {
+test('laptops (Stitch design): a white top bar with the app name, the account menu (name) and Log out; no sidebar, no drawer', () => {
   const { tree } = render();
   const bar = tree.find(n => n.type?.__astryxFake === 'VStack' && /hidden lg:flex/.test(n.props.className || '') && nodes(n).some(m => m.type?.__astryxFake === 'TopNav'));
   assert.ok(bar, 'the laptop top bar is hidden below 1024px');
-  assert.ok(textOf(bar).includes('Care Companion') && textOf(bar).includes('Daw Mya') && textOf(bar).includes('logout-dark'));
+  assert.ok(textOf(bar).includes('Care Companion') && textOf(bar).includes('account-menu') && textOf(bar).includes('logout-dark'), 'logo/name, account menu and Log out');
   assert.ok(!tree.some(n => ['SideNav', 'MobileNav', 'MobileNavToggle'].includes(n.type?.__astryxFake)), 'no sidebar and no drawer on any screen size');
   assert.ok(!tree.some(n => n.props?.['data-companion-ask'] !== undefined), 'Ask lives on Home and in the bottom bar, not in the top bar');
 });
 
-test('tablets and phones: a slim top bar with the app name and a small Log out, hidden on laptops', () => {
+test('tablets and phones: a slim top bar with the app name, a small Log out and the account menu icon, hidden on laptops', () => {
   const { tree } = render();
   const bar = appBarOf(tree); assert.ok(bar, 'app bar has Log out');
   const wrapper = tree.find(n => n.type?.__astryxFake === 'VStack' && /lg:hidden/.test(n.props.className || '') && nodes(n).includes(bar)); assert.ok(wrapper, 'app bar sits in an lg:hidden wrapper');
-  assert.equal(textOf(bar.props.heading), 'Care Companion');
+  assert.equal(textOf(bar.props.heading), 'Care Companion'); assert.ok(textOf(bar.props.endContent).includes('account-menu-small'));
 });
 
 test('tablets and phones: a bottom bar with the main places; the current one is marked, choosing one selects it', () => {

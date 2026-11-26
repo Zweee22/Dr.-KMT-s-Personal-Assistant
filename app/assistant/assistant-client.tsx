@@ -563,10 +563,11 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   ];
   const titles: Record<typeof learnerView, string> = { home: `${labels.hello}, ${profileName}!`, explore: labels.explore, cards: labels.games, health: labels.healthInformation, household: labels.homeInformation, messages: labels.messages, chat: labels.ask };
   return (
-    <CompanionShell appName={labels.appName} personName={profileName} menuLabel={labels.menu} items={navItems} current={learnerView} onSelect={id => id === "chat" ? openConversation(true) : navigate(id)}
+    <CompanionShell appName={labels.appName} menuLabel={labels.menu} items={navItems} current={learnerView} onSelect={id => id === "chat" ? openConversation(true) : navigate(id)}
       title={titles[learnerView]} back={learnerView === "chat" ? { label: returnToGuide ? exploreCopy.backGuide : returnToGame ? labels.games : labels.backHome, onClick: leaveChat } : undefined}
       homeBack={{ label: labels.backHome, onClick: () => navigate("home") }}
-      logoutButton={<CompanionLogout asButton language={profileLanguage} />} logoutButtonSmall={<CompanionLogout asButton look="light" language={profileLanguage} />}>
+      logoutButton={<CompanionLogout asButton language={profileLanguage} />} logoutButtonSmall={<CompanionLogout asButton look="light" language={profileLanguage} />}
+      accountMenu={<CompanionLogout asAccount accountName={profileName} showMedications={features.medications} language={profileLanguage} />} accountMenuSmall={<CompanionLogout asAccount look="light" accountName={profileName} showMedications={features.medications} language={profileLanguage} />}>
       <section ref={chatLayout} lang={lang} data-learner-view={learnerView} data-parent-chat="true" className="flex h-full flex-col text-ink">
         {content}
       </section>

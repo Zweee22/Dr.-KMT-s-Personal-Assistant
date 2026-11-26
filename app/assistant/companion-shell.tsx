@@ -8,7 +8,7 @@
 //                              inner screens) and a bottom bar with the main places (Home, Ask, Explore, Messages).
 // The two views are switched by CSS (Tailwind `lg:`, 1024px), not by a script hook: the server cannot know the width,
 // so a hook would paint the phone view first on every laptop load. Both views are in the markup; one is display:none.
-import { ArrowLeft, User, type LucideIcon } from "lucide-react";
+import { ArrowLeft, type LucideIcon } from "lucide-react";
 import CompanionLogo from "@/app/companion-logo";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Button } from "@astryxdesign/core/Button";
@@ -25,8 +25,8 @@ import { useCompanionBackValue, type CompanionBackAction } from "./companion-bac
 
 export type CompanionNavItem = { id: string; label: string; icon: LucideIcon };
 
-export default function CompanionShell({ appName, personName, menuLabel, items, current, onSelect, title: screenTitle, hasWideHeader = false, back: backProp, homeBack, logoutButton, logoutButtonSmall, children }: {
-  appName: string; personName: string;
+export default function CompanionShell({ appName, menuLabel, items, current, onSelect, title: screenTitle, hasWideHeader = false, back: backProp, homeBack, logoutButton, logoutButtonSmall, accountMenu, accountMenuSmall, children }: {
+  appName: string;
   /** Name of the bottom bar for screen readers (it must differ from the top bar's name). */
   menuLabel: string;
   /** The bottom bar on tablets and phones (a few main places). `current` may match none of them (e.g. My Health). */
@@ -41,6 +41,9 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   /** Log out (each owns its confirmation dialog): a black pill in the laptop top bar, a small grey pill in the phone top bar. */
   logoutButton: React.ReactNode;
   logoutButtonSmall: React.ReactNode;
+  /** The account menu (name or icon): who is signed in, Medications, Log out. Laptop: name button; phone: icon button. */
+  accountMenu: React.ReactNode;
+  accountMenuSmall: React.ReactNode;
   children: React.ReactNode;
 }) {
   const registeredBack = useCompanionBackValue();
@@ -52,11 +55,6 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
   const wideBack = hasWideBack && back ? { label: back.label, onClick: back.onClick } : current !== "home" ? homeBack : undefined;
   // Laptops: the page title is the page's main heading when shown; otherwise the app name is (main screens other than Home).
   const showWideTitle = hasWideBack || hasWideHeader;
-  const avatar = (dark: boolean) => (
-    <HStack hAlign="center" vAlign="center" className={`size-7 shrink-0 rounded-full ${dark ? "bg-(--color-accent) text-(--color-on-accent)" : "border border-(--color-accent) bg-(--color-accent-muted) text-(--color-text-accent)"}`} aria-hidden="true">
-      <Icon icon={User} size="sm" color="inherit" />
-    </HStack>
-  );
 
   // Laptops (Stitch design, with our own logo): logo and app name on the left; the parent's name and Log out on the right.
   const wideBar = (
@@ -67,7 +65,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
           <Heading level={3} accessibilityLevel={current === "home" || showWideTitle ? 2 : 1} className="text-xl font-semibold tracking-tight">{appName}</Heading>
         </HStack>}
         endContent={<HStack gap={3} vAlign="center">
-          <HStack gap={2} vAlign="center" className="rounded-full border border-(--color-border) bg-(--color-background-surface) py-1 ps-1 pe-4">{avatar(true)}<Text weight="medium" className="text-sm">{personName}</Text></HStack>
+          {accountMenu}
           {logoutButton}
         </HStack>} />
     </VStack>
@@ -80,7 +78,7 @@ export default function CompanionShell({ appName, personName, menuLabel, items, 
           {backButton || <CompanionLogo className="size-9 text-(--color-accent)" />}
           <Heading level={3} accessibilityLevel={back || current !== "home" ? 1 : 2} className="text-lg font-semibold tracking-tight">{back ? title : appName}</Heading>
         </HStack>}
-        endContent={<HStack gap={2} vAlign="center">{logoutButtonSmall}{avatar(false)}</HStack>} />
+        endContent={<HStack gap={2} vAlign="center">{logoutButtonSmall}{accountMenuSmall}</HStack>} />
     </VStack>
   );
   // Tablets and phones: the bottom bar, always visible. The selected place is teal; places like My Health match none.
