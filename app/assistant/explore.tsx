@@ -33,7 +33,8 @@ import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
 import { readAdaptiveState, guideCheckpoints } from "@/lib/explore-adaptive";
 
-export default function Explore({ language, active, onHome, scope, caregiverHelp = false, lessonPhotos = false }: {
+export default function Explore({ language, active, onHome, onAskAi, scope, caregiverHelp = false, lessonPhotos = false }: {
+  /** "Ask the AI instead": opens the chat with this question ready to review (the guide could not be made). */ onAskAi?: (question: string) => void;
   scope?: string; onHome: () => void; language?: string | null; active: boolean; caregiverHelp?: boolean; lessonPhotos?: boolean;
 }) {
   const c = getExploreCopy(language);
@@ -210,6 +211,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
     {/* A lesson is an inner screen: the shell shows its back arrow and title, so the heading is for screen readers only. */}
     {active && result?.kind === "guide" && <CompanionBack title={result.title} label={c.back} onClick={backToExplore} />}
     <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading} className={result?.kind === "guide" ? "sr-only" : undefined}><span lang={result ? contentLanguage ?? undefined : undefined}>{result?.title || c.heading}</span></Heading>
+    {!result && <Text as="p" color="secondary" data-explore-subtitle>{c.headingHelp}</Text>}
     {!result && <>
       <VStack gap={6} data-explore-ask>
         <ChatComposer isDisabled={busy} onSubmit={() => void generate()}
@@ -238,7 +240,8 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
       <Button type="submit" variant="primary" size="lg" isDisabled={busy || !answer.trim()} label={c.continue} />
     </VStack>}
     {result?.kind === "unavailable" && <><Heading level={3} accessibilityLevel={3}>{c.unavailable}</Heading><Text as="p">{result.question}</Text>
-      <ExploreNoResults task={task} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} onSearch={query => void generate(query)} onNewSearch={backToExplore} /></>}
+      <ExploreNoResults task={task} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} onSearch={query => void generate(query)} onNewSearch={backToExplore} />
+      {onAskAi && task.trim() && <HStack><Button size="lg" label={c.askAiInstead} onClick={() => onAskAi(task.trim())} data-explore-ask-ai /></HStack>}</>}
     {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
     {result?.kind === "guide" && step && <>
       <HStack gap={3} wrap="wrap" data-explore-saved-controls>
@@ -265,6 +268,7 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
     {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("[data-explore-suggestions] button")?.focus()); }} />}
     {error && <Banner role="alert" status="error" title={error} collapsible={false} endContent={error === c.access
       ? <Link href="/companion">{c.reconnect}</Link>
-      : <Button size="lg" label={c.retry} onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")} />} />}
+      : <HStack gap={3} wrap="wrap"><Button size="lg" label={c.retry} onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")} />
+        {onAskAi && error === c.error && task.trim() && <Button size="lg" label={c.askAiInstead} onClick={() => onAskAi(task.trim())} data-explore-ask-ai />}</HStack>} />}
   </VStack></section>;
 }

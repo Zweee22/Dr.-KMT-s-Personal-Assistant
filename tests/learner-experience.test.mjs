@@ -102,7 +102,7 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
 test('Home has four described destinations and a separate Ask action', () => {
   const Home = load('app/assistant/learner-home.tsx', uiDeps).default;
   const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels, onAsk() {} }));
-  assert.ok(html.includes('Ask a Question') && html.includes('Type, speak, or send a photo.'), 'the Ask card on Home');
+  assert.ok(html.includes('Ask a Question') && html.includes('Chat with the AI about anything.'), 'the Ask card on Home');
   assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('isFeatured ? lessons : suggestions'), 'with no featured lessons, Explore\'s suggested tasks fill the area');
   assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('data-featured-loading'), 'skeleton placeholders while the tasks load');
   for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));

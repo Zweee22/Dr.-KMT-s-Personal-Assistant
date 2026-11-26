@@ -133,13 +133,13 @@ test('text-only guides and essential clarification work without fabricated sourc
 
 const nodes = astryxNodes;
 const savedRow = (tree, label) => tree.find(n => n.type === 'div' && n.props.onClick && textOf(n) === label);
-function ui({ language, replies = [result], scope, startTask = '' } = {}) {
+function ui({ language, replies = [result], scope, startTask = '', onAskAi } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
   const Component = load('app/assistant/explore.tsx', { '@/lib/explore-start': { takeExploreStartTask: () => { const t = startTask; startTask = ''; return t; } }, './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     queueMicrotask, fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
-  const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onHelp: (...args) => help.push(args) })); };
+  const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onAskAi, onHelp: (...args) => help.push(args) })); };
   return { render, requests, help, states, effects };
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -1491,4 +1491,20 @@ test('a lesson tapped on Home starts straight away on the new Explore screen (on
   const hidden = ui({ startTask: 'How do I use Google Maps?' }); hidden.render(false); // the hidden copy mounted at page load must not start it
   hidden.effects.forEach(effect => effect()); await tick(); await tick();
   assert.equal(lessonRequests(hidden.requests).length, 0);
+});
+
+test('when a guide cannot be made, "Ask the AI instead" opens the chat with the question (not on the limit error, not without a question)', async () => {
+  const asked = [];
+  const f = ui({ replies: [new Error('down')], onAskAi: question => asked.push(question) });
+  let tree = f.render();
+  assert.ok(!tree.some(node => node.props?.['data-explore-ask-ai'] !== undefined), 'nothing to hand over yet');
+  tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I send a photo?' } });
+  tree = f.render(); submitTask(tree); await tick();
+  tree = f.render();
+  const bridge = tree.find(node => node.type === 'button' && node.props['data-explore-ask-ai'] !== undefined);
+  assert.ok(bridge, 'offered next to Try again'); assert.equal(bridge.props.children ?? bridge.props['aria-label'], 'Ask the AI instead');
+  bridge.props.onClick(); assert.equal(JSON.stringify(asked), JSON.stringify(['How do I send a photo?']));
+  const limit = ui({ replies: [{ ok: false, code: 'daily_ai_limit' }], onAskAi() {} });
+  assert.ok(!limit.render().some(node => node.props?.['data-explore-ask-ai'] !== undefined));
+  assert.equal(ui().render().some(node => node.props?.['data-explore-ask-ai'] !== undefined), false, 'no handler, no button');
 });
