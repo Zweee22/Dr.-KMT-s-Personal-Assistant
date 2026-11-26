@@ -157,3 +157,11 @@ For 1024px and up (tablets and phones keep the app bar, drawer and floating Ask)
 - **Screens:** home and Messages tile icons are 56px on laptops; content up to 1200px; Explore's ask screen capped at 900px with white suggestion tiles; "Medications" on My Health is a big tile (was a 32px row).
 - **English only:** no new Burmese strings (`backHome`, `homeShort` and the messages prompt are English in both copies).
 - **Checked in the browser** at 1440 and 1920 (every menu page and inner page), plus the earlier 1280/820/390 flows: axe 0, no sideways scroll, console clean, smallest laptop text 22px.
+
+## 8. Stitch redesign: bottom bar and new Home (owner, 2026-11-26)
+
+- **Phone and tablet (<1024px):** slim top bar (heart + app name + Log out; inner screens: back arrow + screen title), and a **bottom bar: Home · Ask · Explore · Messages**. The drawer, menu button and floating Ask button are gone. Games, My Health and My Home stay as Home tiles.
+- **Laptop (>=1024px):** unchanged top bar (Home / Ask a Question / Log out); Home gets a footer line.
+- **Home:** "Good morning/afternoon/evening" + greeting + date chip (set after load from the device clock), Caregiver update card (Open button) when there are replies, teal "Ask a Question" card (Type / Speak / Photo chips, opens the chat), tiles with icon squares. Colours stay on the teal theme, not Stitch's blue.
+- **Not done:** an unread badge on the bottom bar's Messages item (the Home card and tile show it); the Stitch footer links (no Privacy/Terms/Support pages exist).
+- **Checked in a browser** (390, 820, 1440 px): no sideways scroll, axe clean on Home, Ask, Explore. Not checked: real phone keyboard with the bottom bar, real signed-in account.

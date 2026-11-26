@@ -145,7 +145,7 @@ test('loading uses selected language only; both adaptive Listen controls request
 test('Ask is hidden during Explore; home and General Chat controls are preserved',()=>{
  const css=fs.readFileSync('app/assistant/parent-chat.css','utf8');
  assert.ok(css.includes('.adaptive-listen .explore-listen-icon { width: 3rem; min-width: 3rem; height: 3rem; min-height: 3rem;'));
- const client=fs.readFileSync('app/assistant/assistant-client.tsx','utf8');assert.ok(client.includes('onAsk={() => openConversation(true)}'));assert.ok(client.includes('showAsk={learnerView !== "chat" && learnerView !== "explore"}'));
+ const client=fs.readFileSync('app/assistant/assistant-client.tsx','utf8');assert.ok(client.includes('onAsk={() => openConversation(true)}'));assert.ok(client.includes('showAskWide={learnerView !== "chat"}'));
 });
 function dynamicLesson(count=3,language='en') {
  return {kind:'guide',title:language==='my'?'ဝိုင်ဖိုင် ချိတ်ရန်':'Connect to Wi-Fi',notice:'',question:'',sources:[],steps:Array.from({length:count},(_,i)=>({heading:language==='my'?'ကွန်ရက်ကို တွေ့ပါသလား။':`Do you see the network ${i+1}?`,instruction:'Select the trusted network.',safetyNote:'Enter the password only in device settings.',sourceIds:[],action:'tap',application:'other',visualIntent:'none',visualId:null,checkpoint:{version:1,noInstruction:'Check the network name with its owner.',completion:i===count-1}}))};

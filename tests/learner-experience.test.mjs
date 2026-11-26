@@ -101,7 +101,8 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
 
 test('Home has four described destinations and a separate Ask action', () => {
   const Home = load('app/assistant/learner-home.tsx', uiDeps).default;
-  const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels }));
+  const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels, onAsk() {} }));
+  assert.ok(html.includes('Ask a Question') && html.includes('Type, speak, or send a photo.'), 'the Ask card on Home');
   for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));
   // Each tile has a one-line description (owner-approved layout, docs/Companion_Layout.md).
   for (const text of ['Step-by-step help with apps and your phone.', 'Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(html.includes(text));
@@ -109,10 +110,10 @@ test('Home has four described destinations and a separate Ask action', () => {
   const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
   let tree = f.render();
   assert.equal(chatOf(tree), undefined);
-  assert.equal(shellOf(tree).props.showAsk, true);
+  assert.equal(shellOf(tree).props.showAskWide, true);
   tree.find(node => node.type === 'learner-home').props.onHealth();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'health');
-  assert.equal(shellOf(tree).props.showAsk, true); assert.equal(shellOf(tree).props.back, undefined);
+  assert.equal(shellOf(tree).props.showAskWide, true); assert.equal(shellOf(tree).props.back, undefined);
   shellOf(tree).props.onSelect('home');
   tree = f.render(); tree.find(node => node.type === 'learner-home').props.onHousehold();
   tree = f.render(); assert.equal(tree.find(node => node.type === 'reference-information').props.kind, 'home');
@@ -217,10 +218,10 @@ test('menu items never discard a lesson: from the chat, Explore and Games return
 test('the shell owns the greeting and confirmed logout; Explore is a main screen without a back arrow', () => {
   const f = experience(); let tree = f.render(); [...f.effects].forEach(effect => effect());
   const shell = shellOf(tree);
-  assert.equal(shell.props.title, 'Hello, Daw Mya!'); assert.equal(shell.props.hasWideHeader, true);
-  assert.equal(shell.props.logout.type, 'options'); assert.equal(shell.props.logout.props.asNavItem, true);
+  assert.equal(shell.props.title, 'Hello, Daw Mya!'); assert.ok(!shell.props.hasWideHeader, 'Home draws its own greeting, so the shell adds none');
+  assert.equal(shell.props.logoutButton.type, 'options'); assert.equal(shell.props.logoutButton.props.asButton, true);
   assert.ok(!tree.some(node => node.type === 'logo'));
-  assert.equal(JSON.stringify(shell.props.items.map(item => item.id)), JSON.stringify(['home', 'explore', 'cards', 'health', 'household']));
+  assert.equal(JSON.stringify(shell.props.items.map(item => item.id)), JSON.stringify(['home', 'chat', 'explore']));
   tree.find(node => node.type === 'learner-home').props.onExplore();
   tree = f.render(); assert.equal(shellOf(tree).props.back, undefined); assert.equal(shellOf(tree).props.title, 'Explore');
   const explorer = tree.find(node => node.type === 'explore'); assert.equal(typeof explorer.props.onHome, 'function');
@@ -229,14 +230,14 @@ test('the shell owns the greeting and confirmed logout; Explore is a main screen
   assert.equal(viewOf(f.render()), 'explore');
 });
 
-test('sidebar and drawer navigation reach every screen; choosing the current screen keeps it (no restart)', () => {
+test('bottom bar and home tiles reach every screen; choosing the current screen keeps it (no restart)', () => {
   const f = experience(); let tree = f.render();
   for (const [id, view] of [['explore', 'explore'], ['cards', 'cards'], ['health', 'health'], ['household', 'household'], ['home', 'home']]) {
     shellOf(tree).props.onSelect(id); tree = f.render(); assert.equal(viewOf(tree), view); assert.equal(shellOf(tree).props.current, view);
   }
   shellOf(tree).props.onSelect('explore'); tree = f.render(); const key = tree.find(node => node.type === 'explore').key;
   shellOf(tree).props.onSelect('explore'); tree = f.render(); assert.equal(tree.find(node => node.type === 'explore').key, key);
-  shellOf(tree).props.onAsk(); tree = f.render(); assert.equal(shellOf(tree).props.showAsk, false); assert.equal(shellOf(tree).props.back.label, exploreCopy.getExploreCopy().backGuide);
+  shellOf(tree).props.onAsk(); tree = f.render(); assert.equal(shellOf(tree).props.showAskWide, false); assert.equal(shellOf(tree).props.back.label, exploreCopy.getExploreCopy().backGuide);
   shellOf(tree).props.back.onClick(); tree = f.render(); assert.equal(viewOf(tree), 'explore'); assert.equal(tree.find(node => node.type === 'explore').key, key);
 });
 
@@ -256,8 +257,8 @@ test('every learner destination keeps one confirmed logout in the shell, no bran
    const f = experience({ language }); let tree=f.render();
    tree.find(n=>n.type==='learner-home').props[destination](); tree=f.render();
    assert.ok(!tree.some(n=>n.type==='logo')); assert.ok(!tree.some(n=>n.type==='options'));
-   assert.equal(shellOf(tree).props.logout.props.asNavItem, true);
-   assert.equal(shellOf(tree).props.showAsk, destination !== 'onExplore'); // Explore keeps its lesson on screen without the Ask bar
+   assert.equal(shellOf(tree).props.logoutButton.props.asButton, true);
+   assert.equal(shellOf(tree).props.showAskWide, true); // the laptop Ask button stays on every screen but the chat
   }
  }
 });

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mail } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
+import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
@@ -18,6 +19,7 @@ import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import PushToggle from "@/app/push-toggle";
 import CompanionBack from "./companion-back";
+import { IconTile } from "./learner-home";
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
 type Thread = {
@@ -30,7 +32,7 @@ type Thread = {
 const COPY = {
   en: {
     tile: "Messages from my caregiver", tileDetail: "Replies to your help requests.", newReplies: "new",
-    banner: "You have a new message from your caregiver", bannerMany: "new messages from your caregiver", open: "Open",
+    update: "Caregiver update", banner: "You have a new message from your caregiver", bannerMany: "new messages from your caregiver", open: "Open",
     title: "Messages from my caregiver", empty: "No messages yet. In a lesson, tap “Ask my caregiver” to send one.",
     loading: "Loading messages…", error: "Messages could not be loaded. Please try again.", retry: "Try again",
     back: "All messages", step: "Step", of: "of", you: "You", caregiver: "Your caregiver", resolved: "Finished",
@@ -39,7 +41,7 @@ const COPY = {
   },
   my: {
     tile: "စောင့်ရှောက်သူ၏ စာများ", tileDetail: "သင့်အကူအညီတောင်းချက်များအတွက် အဖြေများ။", newReplies: "အသစ်",
-    banner: "စောင့်ရှောက်သူထံမှ စာအသစ် ရောက်နေပါသည်", bannerMany: "စောင့်ရှောက်သူထံမှ စာအသစ်များ", open: "ဖွင့်မယ်",
+    update: "Caregiver update", banner: "စောင့်ရှောက်သူထံမှ စာအသစ် ရောက်နေပါသည်", bannerMany: "စောင့်ရှောက်သူထံမှ စာအသစ်များ", open: "ဖွင့်မယ်",
     title: "စောင့်ရှောက်သူ၏ စာများ", empty: "စာ မရှိသေးပါ။ သင်ခန်းစာထဲတွင် “စောင့်ရှောက်သူကို မေးမယ်” ကို နှိပ်ပြီး ပို့နိုင်ပါသည်။",
     loading: "စာများ ဖွင့်နေသည်…", error: "စာများကို မဖွင့်နိုင်ပါ။ ထပ်ကြိုးစားပါ။", retry: "ထပ်ကြိုးစားမယ်",
     back: "စာအားလုံး", step: "အဆင့်", of: "/", you: "သင်", caregiver: "စောင့်ရှောက်သူ", resolved: "ပြီးဆုံးပြီ",
@@ -90,20 +92,33 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
   }, []);
   if (variant === "banner") {
     if (!unread) return null;
-    return <Banner status="info" collapsible={false} title={unread === 1 ? t.banner : `${unread} ${t.bannerMany}`} icon={<Icon icon={Mail} />} endContent={<Button variant="primary" label={t.open} onClick={onOpen} />} data-caregiver-messages-banner />;
+    return (
+      <Card padding={5} elevation="low" role="status" data-caregiver-messages-banner>
+        <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
+          <HStack gap={4} vAlign="center">
+            <IconTile icon={Mail} />
+            <VStack gap={1}>
+              <Text type="supporting" weight="bold" color="accent" className="uppercase tracking-wide">{t.update}</Text>
+              <Text type="large" weight="bold">{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</Text>
+            </VStack>
+          </HStack>
+          <Button variant="primary" size="lg" endContent={<Icon icon={ArrowRight} />} label={t.open} onClick={onOpen} />
+        </HStack>
+      </Card>
+    );
   }
   return (
     <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} height="100%" data-caregiver-messages-tile>
       <HStack gap={4} vAlign="center" hAlign="between" height="100%">
         <HStack gap={4} vAlign="center">
-          <Icon icon={Mail} size="lg" color="accent" className="lg:size-14" />
+          <IconTile icon={Mail} />
           <VStack gap={1}>
             <Text type="large" weight="bold">{t.tile}</Text>
             <Text color="secondary">{t.tileDetail}</Text>
           </VStack>
         </HStack>
         <HStack gap={2} vAlign="center">
-          {unread > 0 && <Badge label={unread} variant="error" />}
+          {unread > 0 && <Badge label={`${unread} ${t.newReplies}`} variant="teal" />}
           <Icon icon="chevronRight" color="secondary" />
         </HStack>
       </HStack>
