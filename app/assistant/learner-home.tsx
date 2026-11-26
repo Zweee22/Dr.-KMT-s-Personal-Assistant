@@ -76,15 +76,17 @@ function HomeGreeting({ name, labels }: { name: string; labels: LearnerLabels })
   );
 }
 
-type FeaturedLesson = { id: string; title: string; task: string; steps: number };
+type FeaturedLesson = { id: string; title: string; task: string; steps?: number };
+/** Explore's own suggested tasks (Maps, Grab, Wi-Fi): shown when there are no featured lessons to load, so the area is never empty. */
+export type SuggestedTask = { id: string; title: string; task: string };
 
 /**
  * Laptops: the newest published Explore lessons, so a parent can start one without first opening Explore
  * (owner, 2026-11-26). Loaded after the page appears; shows nothing if there are none or the request fails.
  * Tapping a lesson starts it straight away (see lib/explore-start.ts).
  */
-function FeaturedLessons({ labels, onStart, onSeeAll }: { labels: LearnerLabels; onStart: (task: string) => void; onSeeAll: () => void }) {
-  const [lessons, setLessons] = useState<FeaturedLesson[]>([]);
+function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSeeAll }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onStart: (task: string) => void; onSeeAll: () => void }) {
+  const [lessons, setLessons] = useState<FeaturedLesson[] | null>(null);
   useEffect(() => {
     if (!window.matchMedia("(min-width: 1024px)").matches) return; // phones do not show this area
     const controller = new AbortController();
@@ -92,26 +94,29 @@ function FeaturedLessons({ labels, onStart, onSeeAll }: { labels: LearnerLabels;
       try {
         const response = await fetch("/api/companion/explore/featured", { cache: "no-store", credentials: "same-origin", signal: controller.signal });
         const body = response.ok ? await response.json() : null;
-        if (Array.isArray(body?.lessons) && !controller.signal.aborted) setLessons(body.lessons.slice(0, 3));
-      } catch { /* the Ask area works without it */ }
+        if (!controller.signal.aborted) setLessons(Array.isArray(body?.lessons) ? body.lessons.slice(0, 3) : []);
+      } catch { if (!controller.signal.aborted) setLessons([]); }
     })();
     return () => controller.abort();
   }, []);
-  if (!lessons.length) return null;
+  if (lessons === null) return null; // still loading
+  const isFeatured = lessons.length > 0;
+  const shown: FeaturedLesson[] = isFeatured ? lessons : suggestions;
+  if (!shown.length) return null;
   return (
     <VStack gap={4} className="border-t border-(--color-border) pt-6" as="section" aria-labelledby="featured-lessons-title" data-featured-lessons>
       <HStack hAlign="between" vAlign="center" gap={3}>
-        <Heading level={3} accessibilityLevel={3} id="featured-lessons-title" className="text-lg tracking-tight">{labels.featured}</Heading>
+        <Heading level={3} accessibilityLevel={3} id="featured-lessons-title" className="text-lg tracking-tight">{isFeatured ? labels.featured : suggestionsTitle}</Heading>
         <Button variant="ghost" size="sm" label={labels.seeAll} endContent={<Icon icon="chevronRight" />} onClick={onSeeAll} data-featured-see-all />
       </HStack>
       <Grid columns={3} gap={4}>
-        {lessons.map(lesson => (
+        {shown.map(lesson => (
           <ClickableCard key={lesson.id} label={`${labels.startLesson}: ${lesson.title}`} onClick={() => onStart(lesson.task)} padding={4} className="rounded-2xl bg-(--color-background-muted)" data-featured-lesson={lesson.id}>
             <VStack gap={3} height="100%">
               <IconTile icon={BookOpen} />
               <VStack gap={0.5} className="min-w-0">
                 <Text weight="semibold" className="text-base leading-snug">{lesson.title}</Text>
-                <Text color="secondary" className="text-sm">{lesson.steps} {labels.stepsWord}</Text>
+                {lesson.steps !== undefined && <Text color="secondary" className="text-sm">{lesson.steps} {labels.stepsWord}</Text>}
               </VStack>
             </VStack>
           </ClickableCard>
@@ -125,7 +130,7 @@ function FeaturedLessons({ labels, onStart, onSeeAll }: { labels: LearnerLabels;
  * The Ask a Question area. Phones and tablets: a dark card with three ways to ask; the whole card opens the chat.
  * Laptops: a white card with an "Ask AI for help" button and, below it, the featured Explore lessons.
  */
-function AskCard({ labels, onAsk, onStartLesson, onSeeAll, showFeatured }: { labels: LearnerLabels; onAsk: () => void; onStartLesson: (task: string) => void; onSeeAll: () => void; showFeatured: boolean }) {
+function AskCard({ labels, suggestions, suggestionsTitle, onAsk, onStartLesson, onSeeAll, showFeatured }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onAsk: () => void; onStartLesson: (task: string) => void; onSeeAll: () => void; showFeatured: boolean }) {
   const ways: [LucideIcon, string][] = [[Keyboard, labels.askType], [Mic, labels.speak], [Camera, labels.photo]];
   return (
     <>
@@ -164,22 +169,23 @@ function AskCard({ labels, onAsk, onStartLesson, onSeeAll, showFeatured }: { lab
               <Button variant="primary" size="lg" icon={<Icon icon={MessageCircle} color="inherit" />} label={labels.askButton} onClick={onAsk} data-home-ask />
             </VStack>
           </HStack>
-          {showFeatured && <FeaturedLessons labels={labels} onStart={onStartLesson} onSeeAll={onSeeAll} />}
+          {showFeatured && <FeaturedLessons labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onStart={onStartLesson} onSeeAll={onSeeAll} />}
         </VStack>
       </Card>
     </>
   );
 }
 
-export default function LearnerHome({ name, labels, onAsk, onStartLesson, onExplore, onGames, onHealth, onHousehold, showExplore = true, showGames = true, messagesTile = null, messagesBanner = null }: {
+export default function LearnerHome({ name, labels, suggestions = [], suggestionsTitle = "", onAsk, onStartLesson, onExplore, onGames, onHealth, onHousehold, showExplore = true, showGames = true, messagesTile = null, messagesBanner = null }: {
   name: string; labels: LearnerLabels; showExplore?: boolean; showGames?: boolean; messagesTile?: React.ReactNode; messagesBanner?: React.ReactNode;
+  /** Explore's suggested tasks, shown when there are no featured lessons. */ suggestions?: SuggestedTask[]; suggestionsTitle?: string;
   onAsk: () => void; onStartLesson: (task: string) => void; onExplore: () => void; onGames: () => void; onHealth: () => void; onHousehold: () => void;
 }) {
   return (
     <VStack gap={5} className="lg:gap-8 lg:pt-6" data-learning-home aria-labelledby="learning-home-title" as="section">
       <HomeGreeting name={name} labels={labels} />
       {messagesBanner}
-      <AskCard labels={labels} onAsk={onAsk} onStartLesson={onStartLesson} onSeeAll={onExplore} showFeatured={showExplore} />
+      <AskCard labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onAsk={onAsk} onStartLesson={onStartLesson} onSeeAll={onExplore} showFeatured={showExplore} />
       <Grid columns={1} gap={3} className="lg:grid-cols-3 lg:gap-6">
         {showExplore && <Tile icon={Compass} label={labels.explore} description={labels.exploreDetail} onClick={onExplore} />}
         {showGames && <Tile icon={Layers} label={labels.games} description={labels.exploreGamesDetail} onClick={onGames} />}
