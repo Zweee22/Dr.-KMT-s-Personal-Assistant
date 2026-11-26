@@ -27,6 +27,7 @@ import Link from "next/link";
 import ExploreNoResults from "./explore-no-results";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
+import { takeExploreStartTask } from "@/lib/explore-start";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
@@ -182,6 +183,13 @@ export default function Explore({ language, active, onHome, scope, caregiverHelp
   }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
   const [adaptive, setAdaptive] = useState(false);
   useEffect(() => { if (scope) { const stored = readAdaptiveState(scope); if (stored && !stored.lessonId) queueMicrotask(() => setAdaptive(true)); } }, [scope]);
+  // A featured lesson tapped on Home starts straight away (lib/explore-start.ts); taken once, after the saved-guide check.
+  useEffect(() => {
+    if (!active || (scope && !resumeChecked)) return;
+    const startTask = takeExploreStartTask();
+    if (startTask) queueMicrotask(() => void generate(startTask));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, scope, resumeChecked]);
   const recordProgress = useCallback((next: number, complete: boolean) => { setIndex(next); setFinished(complete); }, [setIndex, setFinished]);
   const step = result?.steps[index];
   const guideUnchecked = result?.kind === "guide" && result.sources.length === 0;

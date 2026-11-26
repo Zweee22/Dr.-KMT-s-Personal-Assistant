@@ -181,3 +181,10 @@ logo (`app/companion-logo.tsx`) instead of Stitch's.
   is set on the content inside it (`*:max-w-5xl`), and the top bar, back button and content share the same edge.
 - **Legacy:** removed the cream background and 18px font from `parent-chat.css`'s root rule.
 - **Checked** (390 and 1280px): every main page, axe clean, no sideways scroll. Not checked: real phone, signed-in account.
+
+## 10. Featured lessons on the laptop Home (owner, 2026-11-26)
+
+- The laptop **Ask a Question** area is now a white card with an "Ask AI for help" button and, below it, **Featured lessons**: the 3 newest published Explore lessons (one per lesson, newest edition), so parents can start a lesson without opening Explore first. "See all lessons" opens Explore. Phones/tablets keep the dark Ask card (no lessons list; nothing is fetched there).
+- **Source:** new read-only `GET /api/companion/explore/featured` (`lib/explore-featured.ts`): newest rows of `explore_lesson_editions` that a parent could open now (valid, media reviewed, not past review date, has a matching request/alias to start it). If fewer than 3, the built-in lessons (Maps, Translate; English only) fill the rest. No database change.
+- **Tap = start straight away:** Home stores the lesson's request (`lib/explore-start.ts`), opens a fresh Explore, which takes it once and runs it exactly as if typed (same published-lesson routing and saved-guide handling).
+- Later option (not built): an admin "Featured" tick in the lesson CMS, which needs a migration.

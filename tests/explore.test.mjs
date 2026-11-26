@@ -133,11 +133,11 @@ test('text-only guides and essential clarification work without fabricated sourc
 
 const nodes = astryxNodes;
 const savedRow = (tree, label) => tree.find(n => n.type === 'div' && n.props.onClick && textOf(n) === label);
-function ui({ language, replies = [result], scope } = {}) {
+function ui({ language, replies = [result], scope, startTask = '' } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
-    fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
+  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-start': { takeExploreStartTask: () => { const t = startTask; startTask = ''; return t; } }, './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+    queueMicrotask, fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
   const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onHelp: (...args) => help.push(args) })); };
   return { render, requests, help, states, effects };
@@ -1481,4 +1481,14 @@ test('all common concept illustrations have no inherited app caption or embedded
    assert.equal(url.pathname, asset.path); assert.ok(url.search, 'changed SVG display gets a fresh cache key');
   }
  }
+});
+
+test('a lesson tapped on Home starts straight away on the new Explore screen (once, only when active)', async () => {
+  const f = ui({ startTask: 'How do I use Google Maps?' }); f.render(); // active: the effects take the one-shot task
+  f.effects.forEach(effect => effect()); await tick(); await tick();
+  const lessonRequests = r => r.filter(request => request.options?.method === 'POST');
+  assert.equal(lessonRequests(f.requests).length, 1); assert.equal(JSON.parse(lessonRequests(f.requests)[0].options.body).task, 'How do I use Google Maps?');
+  const hidden = ui({ startTask: 'How do I use Google Maps?' }); hidden.render(false); // the hidden copy mounted at page load must not start it
+  hidden.effects.forEach(effect => effect()); await tick(); await tick();
+  assert.equal(lessonRequests(hidden.requests).length, 0);
 });
