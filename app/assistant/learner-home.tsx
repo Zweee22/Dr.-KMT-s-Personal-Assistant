@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { BookOpen, Camera, Compass, Heart, Headphones, Keyboard, Layers, MessageCircle, Mic, Sofa, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { Camera, Compass, Heart, Headphones, Keyboard, Layers, MessageCircle, Mic, Sofa, Sun, type LucideIcon } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -104,21 +104,21 @@ function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSee
   const shown: FeaturedLesson[] = isFeatured ? lessons : suggestions;
   if (!shown.length) return null;
   return (
-    <VStack gap={4} className="border-t border-(--color-border) pt-6" as="section" aria-labelledby="featured-lessons-title" data-featured-lessons>
+    <VStack gap={3} className="border-t border-(--color-border) pt-4" as="section" aria-labelledby="featured-lessons-title" data-featured-lessons>
       <HStack hAlign="between" vAlign="center" gap={3}>
         <Heading level={3} accessibilityLevel={3} id="featured-lessons-title" className="text-lg tracking-tight">{isFeatured ? labels.featured : suggestionsTitle}</Heading>
         <Button variant="ghost" size="sm" label={labels.seeAll} endContent={<Icon icon="chevronRight" />} onClick={onSeeAll} data-featured-see-all />
       </HStack>
-      <Grid columns={3} gap={4}>
+      <Grid columns={3} gap={3}>
         {shown.map(lesson => (
-          <ClickableCard key={lesson.id} label={`${labels.startLesson}: ${lesson.title}`} onClick={() => onStart(lesson.task)} padding={4} className="rounded-2xl bg-(--color-background-muted)" data-featured-lesson={lesson.id}>
-            <VStack gap={3} height="100%">
-              <IconTile icon={BookOpen} />
+          <ClickableCard key={lesson.id} label={`${labels.startLesson}: ${lesson.title}`} onClick={() => onStart(lesson.task)} padding={4} className="rounded-2xl border-0 bg-(--color-accent) text-(--color-on-accent) shadow-xs" data-featured-lesson={lesson.id}>
+            <HStack gap={3} vAlign="center" hAlign="between" height="100%">
               <VStack gap={0.5} className="min-w-0">
-                <Text weight="semibold" className="text-base leading-snug">{lesson.title}</Text>
-                {lesson.steps !== undefined && <Text color="secondary" className="text-sm">{lesson.steps} {labels.stepsWord}</Text>}
+                <Text color="inherit" weight="semibold" className="text-base leading-snug">{lesson.title}</Text>
+                {lesson.steps !== undefined && <Text color="inherit" className="text-sm opacity-80">{lesson.steps} {labels.stepsWord}</Text>}
               </VStack>
-            </VStack>
+              <Icon icon="chevronRight" color="inherit" />
+            </HStack>
           </ClickableCard>
         ))}
       </Grid>
@@ -128,7 +128,7 @@ function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSee
 
 /**
  * The Ask a Question area. Phones and tablets: a dark card with three ways to ask; the whole card opens the chat.
- * Laptops: a white card with an "Ask AI for help" button and, below it, the featured Explore lessons.
+ * Laptops: a compact white card with an "Ask AI for help" button and, below it, the featured Explore lessons.
  */
 function AskCard({ labels, suggestions, suggestionsTitle, onAsk, onStartLesson, onSeeAll, showFeatured }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onAsk: () => void; onStartLesson: (task: string) => void; onSeeAll: () => void; showFeatured: boolean }) {
   const ways: [LucideIcon, string][] = [[Keyboard, labels.askType], [Mic, labels.speak], [Camera, labels.photo]];
@@ -150,24 +150,14 @@ function AskCard({ labels, suggestions, suggestionsTitle, onAsk, onStartLesson, 
           </Grid>
         </VStack>
       </ClickableCard>
-      <Card padding={8} className="hidden rounded-3xl shadow-xs lg:block" data-home-ask-area>
-        <VStack gap={6}>
+      <Card padding={6} className="hidden rounded-3xl shadow-xs lg:block" data-home-ask-area>
+        <VStack gap={4}>
           <HStack gap={6} vAlign="center" hAlign="between">
-            <VStack gap={3} className="max-w-xl">
-              <HStack gap={1.5} vAlign="center" className="self-start rounded-full border border-(--color-border) bg-(--color-background-muted) px-3 py-1">
-                <Icon icon={Sparkles} size="sm" color="accent" /><Text weight="semibold" className="text-xs">{labels.aiHelper}</Text>
-              </HStack>
-              <Heading level={2} className="text-3xl tracking-tight">{labels.ask}</Heading>
-              <Text color="secondary" className="text-base leading-relaxed">{labels.askLong}</Text>
+            <VStack gap={0.5}>
+              <Heading level={2} className="text-2xl tracking-tight">{labels.ask}</Heading>
+              <Text color="secondary" className="text-base">{labels.askHow}</Text>
             </VStack>
-            <VStack gap={3} hAlign="end">
-              <HStack gap={2} aria-hidden="true">
-                {ways.map(([icon, label]) => <HStack key={label} gap={2} vAlign="center" className="rounded-full border border-(--color-border) bg-(--color-background-muted) px-3 py-1.5">
-                  <Icon icon={icon} size="sm" color="accent" /><Text weight="medium" className="text-sm">{label}</Text>
-                </HStack>)}
-              </HStack>
-              <Button variant="primary" size="lg" icon={<Icon icon={MessageCircle} color="inherit" />} label={labels.askButton} onClick={onAsk} data-home-ask />
-            </VStack>
+            <Button variant="primary" size="lg" icon={<Icon icon={MessageCircle} color="inherit" />} label={labels.askButton} onClick={onAsk} data-home-ask />
           </HStack>
           {showFeatured && <FeaturedLessons labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onStart={onStartLesson} onSeeAll={onSeeAll} />}
         </VStack>
