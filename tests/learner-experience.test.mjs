@@ -104,6 +104,7 @@ test('Home has four described destinations and a separate Ask action', () => {
   const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels, onAsk() {} }));
   assert.ok(html.includes('Ask a Question') && html.includes('Type, speak, or send a photo.'), 'the Ask card on Home');
   assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('isFeatured ? lessons : suggestions'), 'with no featured lessons, Explore\'s suggested tasks fill the area');
+  assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('data-featured-loading'), 'skeleton placeholders while the tasks load');
   for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));
   // Each tile has a one-line description (owner-approved layout, docs/Companion_Layout.md).
   for (const text of ['Step-by-step help with apps and your phone.', 'Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(html.includes(text));

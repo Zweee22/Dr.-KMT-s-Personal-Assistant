@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Camera, Compass, Heart, Headphones, Keyboard, Layers, MessageCircle, Mic, Sofa, Sun, type LucideIcon } from "lucide-react";
+import { Compass, Heart, Layers, MessageCircle, Sofa, Sun, type LucideIcon } from "lucide-react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
@@ -7,6 +7,7 @@ import { Grid } from "@astryxdesign/core/Grid";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
 import type { LearnerLabels } from "@/lib/learner-copy";
@@ -81,14 +82,12 @@ type FeaturedLesson = { id: string; title: string; task: string; steps?: number 
 export type SuggestedTask = { id: string; title: string; task: string };
 
 /**
- * Laptops: the newest published Explore lessons, so a parent can start one without first opening Explore
- * (owner, 2026-11-26). Loaded after the page appears; shows nothing if there are none or the request fails.
- * Tapping a lesson starts it straight away (see lib/explore-start.ts).
+ * The newest published Explore lessons (or Explore's suggested tasks), so a parent can start one without first opening
+ * Explore (owner, 2026-11-26). Skeleton cards while loading. Tapping a task starts it straight away (lib/explore-start.ts).
  */
 function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSeeAll }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onStart: (task: string) => void; onSeeAll: () => void }) {
   const [lessons, setLessons] = useState<FeaturedLesson[] | null>(null);
   useEffect(() => {
-    if (!window.matchMedia("(min-width: 1024px)").matches) return; // phones do not show this area
     const controller = new AbortController();
     void (async () => {
       try {
@@ -99,7 +98,12 @@ function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSee
     })();
     return () => controller.abort();
   }, []);
-  if (lessons === null) return null; // still loading
+  if (lessons === null) return ( // loading: three placeholders where the task cards will be
+    <VStack gap={3} className="border-t border-(--color-border) pt-4" role="status" aria-label={labels.loading} data-featured-loading>
+      <Skeleton height={24} width={160} />
+      <Grid columns={1} gap={3} className="lg:grid-cols-3"><Skeleton height={52} /><Skeleton height={52} index={1} /><Skeleton height={52} index={2} /></Grid>
+    </VStack>
+  );
   const isFeatured = lessons.length > 0;
   const shown: FeaturedLesson[] = isFeatured ? lessons : suggestions;
   if (!shown.length) return null;
@@ -109,7 +113,7 @@ function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSee
         <Heading level={3} accessibilityLevel={3} id="featured-lessons-title" className="text-lg tracking-tight">{isFeatured ? labels.featured : suggestionsTitle}</Heading>
         <Button variant="ghost" size="sm" label={labels.seeAll} endContent={<Icon icon="chevronRight" />} onClick={onSeeAll} data-featured-see-all />
       </HStack>
-      <Grid columns={3} gap={3}>
+      <Grid columns={1} gap={3} className="lg:grid-cols-3">
         {shown.map(lesson => (
           <ClickableCard key={lesson.id} label={`${labels.startLesson}: ${lesson.title}`} onClick={() => onStart(lesson.task)} padding={4} className="rounded-2xl border-0 bg-(--color-accent) text-(--color-on-accent) shadow-xs" data-featured-lesson={lesson.id}>
             <HStack gap={3} vAlign="center" hAlign="between" height="100%">
@@ -126,43 +130,21 @@ function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSee
   );
 }
 
-/**
- * The Ask a Question area. Phones and tablets: a dark card with three ways to ask; the whole card opens the chat.
- * Laptops: a compact white card with an "Ask AI for help" button and, below it, the featured Explore lessons.
- */
+/** The Ask a Question area (same on every screen size): the title, an "Ask AI for help" button and the task cards below. */
 function AskCard({ labels, suggestions, suggestionsTitle, onAsk, onStartLesson, onSeeAll, showFeatured }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onAsk: () => void; onStartLesson: (task: string) => void; onSeeAll: () => void; showFeatured: boolean }) {
-  const ways: [LucideIcon, string][] = [[Keyboard, labels.askType], [Mic, labels.speak], [Camera, labels.photo]];
   return (
-    <>
-      <ClickableCard label={labels.ask} onClick={onAsk} padding={5} className="rounded-3xl border-0 bg-(--color-text-primary) text-white shadow-lg lg:hidden" data-home-ask>
-        <VStack gap={4}>
-          <HStack hAlign="between" vAlign="start" gap={3}>
-            <VStack gap={1}>
-              <Heading level={2} className="text-xl tracking-tight text-inherit">{labels.ask}</Heading>
-              <Text color="inherit" className="text-sm opacity-60">{labels.askHow}</Text>
-            </VStack>
-            <HStack hAlign="center" vAlign="center" className="size-10 shrink-0 rounded-full bg-white/10"><Icon icon={Headphones} size="sm" color="inherit" /></HStack>
-          </HStack>
-          <Grid columns={3} gap={2}>
-            {ways.map(([icon, label]) => <VStack key={label} gap={1.5} hAlign="center" className="rounded-2xl bg-white/10 py-3">
-              <Icon icon={icon} size="sm" color="inherit" /><Text color="inherit" weight="medium" className="text-xs">{label}</Text>
-            </VStack>)}
-          </Grid>
-        </VStack>
-      </ClickableCard>
-      <Card padding={6} className="hidden rounded-3xl shadow-xs lg:block" data-home-ask-area>
-        <VStack gap={4}>
-          <HStack gap={6} vAlign="center" hAlign="between">
-            <VStack gap={0.5}>
-              <Heading level={2} className="text-2xl tracking-tight">{labels.ask}</Heading>
-              <Text color="secondary" className="text-base">{labels.askHow}</Text>
-            </VStack>
-            <Button variant="primary" size="lg" icon={<Icon icon={MessageCircle} color="inherit" />} label={labels.askButton} onClick={onAsk} data-home-ask />
-          </HStack>
-          {showFeatured && <FeaturedLessons labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onStart={onStartLesson} onSeeAll={onSeeAll} />}
-        </VStack>
-      </Card>
-    </>
+    <Card padding={5} className="rounded-3xl shadow-xs lg:p-6" data-home-ask-area>
+      <VStack gap={4}>
+        <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
+          <VStack gap={0.5}>
+            <Heading level={2} className="text-xl tracking-tight lg:text-2xl">{labels.ask}</Heading>
+            <Text color="secondary" className="text-sm lg:text-base">{labels.askHow}</Text>
+          </VStack>
+          <Button variant="primary" size="lg" icon={<Icon icon={MessageCircle} color="inherit" />} label={labels.askButton} onClick={onAsk} className="w-full lg:w-auto" data-home-ask />
+        </HStack>
+        {showFeatured && <FeaturedLessons labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onStart={onStartLesson} onSeeAll={onSeeAll} />}
+      </VStack>
+    </Card>
   );
 }
 
