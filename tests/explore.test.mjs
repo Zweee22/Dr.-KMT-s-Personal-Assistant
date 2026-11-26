@@ -1508,3 +1508,12 @@ test('when a guide cannot be made, "Ask the AI instead" opens the chat with the 
   assert.ok(!limit.render().some(node => node.props?.['data-explore-ask-ai'] !== undefined));
   assert.equal(ui().render().some(node => node.props?.['data-explore-ask-ai'] !== undefined), false, 'no handler, no button');
 });
+
+test('on the ask screen the error message sits right under the question box, above the suggested tasks (seen without scrolling)', async () => {
+  const f = ui({ replies: [new Error('down')] });
+  let tree = f.render();
+  tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I send a photo?' } });
+  tree = f.render(); submitTask(tree); await tick(); tree = f.render();
+  const order = tree.map(node => node.props?.role === 'alert' && node.props?.status === 'error' ? 'error' : node.props?.['data-explore-suggestions'] !== undefined ? 'suggestions' : node.props?.['data-explore-saved'] !== undefined ? 'saved' : null).filter(Boolean);
+  assert.equal(JSON.stringify([...new Set(order)]), JSON.stringify(['error', 'suggestions', 'saved']));
+});
