@@ -5,9 +5,10 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as crypto from 'node:crypto';
 import * as jsx from 'react/jsx-runtime';
+import { astryxModule, nodes as astryxNodes } from './helpers/astryx-fakes.mjs';
 function load(file, deps = {}, extra = {}) {
  const exports = {};
- vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name],Buffer,TextEncoder,Request,Response,URL,AbortController,AbortSignal,setTimeout,clearTimeout,Date,process:{env:{COMPANION_ACCESS_CODE_HMAC_KEY:'synthetic-session-test-key-'.repeat(3)}},requestAnimationFrame:fn=>fn(),...extra});
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:name=>deps[name]??astryxModule(name),Buffer,TextEncoder,Request,Response,URL,AbortController,AbortSignal,setTimeout,clearTimeout,Date,process:{env:{COMPANION_ACCESS_CODE_HMAC_KEY:'synthetic-session-test-key-'.repeat(3)}},requestAnimationFrame:fn=>fn(),...extra});
  return exports;
 }
 const visual = load('lib/explore-visuals.ts');
@@ -51,12 +52,12 @@ test('restore validates mapped identity, scope and signed content with no AI/adm
  assert.ok(!/openai|admit_companion_ai_message|createPrivilegedSupabaseClient|\.rpc\(/.test(fs.readFileSync('app/api/companion/explore/active/route.ts','utf8')));
 });
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
-function nodes(n){return n&&typeof n==='object'?[n,...[n.props?.children].flat(Infinity).flatMap(nodes)]:[];}
+const nodes=astryxNodes;
 function viewer(store, { failOnce = false } = {}) {
  const values=[],deps=[],cleanup=[],pending=[];let cursor=0;const requests=[];let active=true;
  const react={useCallback:fn=>fn,useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return[values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}]},useRef(initial){const i=cursor++;return values[i]??=( {current:initial})},useEffect(fn,next){const i=cursor++;if(!deps[i]||next.some((v,j)=>!Object.is(v,deps[i][j]))){deps[i]=next;pending.push(()=>{cleanup[i]?.();cleanup[i]=fn();});}}};
  const s=session(store),api=endpoint();
- const Component=load('app/assistant/explore.tsx',{'@/lib/explore-clarification': load('lib/explore-clarification.ts'), './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, react,'react/jsx-runtime':jsx,'./explore-adaptive':{default:'adaptive'},'@/lib/explore-session':s,'@/lib/explore-adaptive':load('lib/explore-adaptive.ts'),'@/lib/explore-copy':exploreCopy,'@/lib/learner-copy':copy,'@/lib/explore':guide,'@/lib/explore-visuals':visual,'./step-listen':{default:'listen'},'./explore-visual':{default:'visual'},'./voice-input':{default:'voice'}},{fetch:async(url,options)=>{requests.push(url);if(url.endsWith('/active') && failOnce) { failOnce = false; return Response.json({code:'unavailable'},{status:503}); } if(url.endsWith('/active'))return api.post(JSON.parse(options.body));if(url.endsWith('/saved'))return Response.json(options.method==='GET'?{guides:[]}:{ok:true});return Response.json({...content,saveEnvelope:saved.issueSavedGuide(content,'profile','my','unknown')});}}).default;
+ const Component=load('app/assistant/explore.tsx',{'@/lib/explore-start':{takeExploreStartTask:()=>''},'@/lib/explore-clarification': load('lib/explore-clarification.ts'), './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, react,'react/jsx-runtime':jsx,'./explore-adaptive':{default:'adaptive'},'@/lib/explore-session':s,'@/lib/explore-adaptive':load('lib/explore-adaptive.ts'),'@/lib/explore-copy':exploreCopy,'@/lib/learner-copy':copy,'@/lib/explore':guide,'@/lib/explore-visuals':visual,'./step-listen':{default:'listen'},'./explore-visual':{default:'visual'},'./voice-input':{default:'voice'}},{fetch:async(url,options)=>{requests.push(url);if(url.endsWith('/active') && failOnce) { failOnce = false; return Response.json({code:'unavailable'},{status:503}); } if(url.endsWith('/active'))return api.post(JSON.parse(options.body));if(url.endsWith('/saved'))return Response.json(options.method==='GET'?{guides:[]}:{ok:true});return Response.json({...content,saveEnvelope:saved.issueSavedGuide(content,'profile','my','unknown')});}}).default;
  const render=()=>{cursor=0;const tree=nodes(Component({scope,active,language:'English',onHome(){s.clearActiveGuide();}}));while(pending.length)pending.shift()();return tree;};
  return {render,requests,async settle(){for(let i=0;i<3;i++){render();await tick();}return render();},active(v){active=v},unmount(){cleanup.forEach(fn=>fn?.())}};
 }
@@ -68,14 +69,14 @@ test('refresh/remount restores exact step, safety and language without generatio
  f.active(false);tree=await f.settle();assert.ok(tree.some(n=>n.props.children==='Second'));assert.ok(!tree.some(n=>n.type==='listen'));
  f.active(true);tree=await f.settle();assert.ok(tree.some(n=>n.props.children==='Second'));f.unmount();
  const refreshed=viewer(store);tree=await refreshed.settle();assert.ok(tree.some(n=>n.props.children==='Second'));assert.equal(s.readActiveGuide(scope).index,1);
- tree.find(n=>n.type==='button'&&n.props.children==='Back to Explore').props.onClick();await refreshed.settle();assert.equal(s.readActiveGuide(scope),null);
+ tree.find(n=>n.type==='companion-back'&&n.props.label==='Back to Explore').props.onClick();await refreshed.settle();assert.equal(s.readActiveGuide(scope),null);
 });
 test('step changes persist; completion restores; explicit Home clears temporary state',async()=>{
  const store=storage(),s=session(store);s.writeActiveGuide({...record(),index:0});const f=viewer(store);let tree=await f.settle();
  tree.find(n=>n.type==='button'&&n.props.children==='Next Step').props.onClick();tree=await f.settle();assert.equal(s.readActiveGuide(scope).index,1);
  tree.find(n=>n.type==='button'&&n.props.children==='End of Guide').props.onClick();await f.settle();assert.equal(s.readActiveGuide(scope).finished,true);f.unmount();
  const refreshed=viewer(store);tree=await refreshed.settle();assert.ok(tree.some(n=>n.props.children==='You have reached the end of the guide.'));
- tree.find(n=>n.props['aria-label']==='Go to Learning Home').props.onClick();assert.equal(s.readActiveGuide(scope),null);
+ tree.find(n=>n.type==='companion-back').props.onClick();assert.equal(s.readActiveGuide(scope),null); // leaving the lesson clears the temporary state (Home itself is the shell menu)
 });
 
 test('temporary validation failure keeps snapshot and offers a retry without regeneration', async () => {

@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
+import { astryxModule, nodes as walk, textOf } from './helpers/astryx-fakes.mjs';
 function load(file, deps = {}, globals = {}) {
- const exports = {}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n],...globals}); return exports;
+ const exports = {}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n]??astryxModule(n),...globals}); return exports;
 }
 const copy=load('lib/learner-copy.ts'), labels=load('lib/explore-copy.ts',{'./learner-copy':copy});
-function nodes(n){return n&&typeof n==='object'?[n,...[n.props?.children].flat(Infinity).flatMap(nodes)]:[];}
+const nodes=walk;
 function fixture({language='English', voices=[{lang:'en-GB',localService:true}],unsupported=false}={}){
  const states=[],refs=[],slots=[],events={},docEvents={},spoken=[],timers=new Map();let s=0,r=0,e=0,cancelled=0,id=0;
  const synth={getVoices:()=>voices,speak:u=>spoken.push(u),cancel:()=>cancelled++,addEventListener:(name,fn)=>events[name]=fn,removeEventListener:name=>delete events[name]};
@@ -24,19 +25,19 @@ const button=tree=>tree.find(n=>n.type==='button');const flush=()=>new Promise(r
 test('English Listen reads title, instruction and safety only on demand, supports Stop and ignores stale events',async()=>{
  const f=fixture();let tree=f.render();await flush();assert.equal(f.spoken.length,0);
  button(tree).props.onClick();assert.equal(f.spoken.length,1);const u=f.spoken[0];assert.equal(u.lang,'en-GB');assert.ok(u.text.includes('Find a place. Type a destination. Stay still.'));
- u.onstart();tree=f.render();assert.equal(button(tree).props['aria-pressed'],true);assert.ok(nodes(button(tree)).some(n=>n.type==='svg'));
+ u.onstart();tree=f.render();assert.equal(button(tree).props['aria-pressed'],true);assert.ok(tree.some(n=>n.type?.__astryxFake==='Button'&&n.props.icon),'the button carries a speaker/stop icon');
  button(tree).props.onClick();assert.equal(f.cancelled(),2);assert.equal(button(f.render()).props['aria-pressed'],false);
- u.onerror();assert.ok(!f.render().some(n=>n.props.children===labels.getExploreCopy().audioUnavailable));f.unmount();
+ u.onerror();assert.ok(!f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();
 });
 
 test('Burmese uses only a Burmese voice and never falls back to English',async()=>{
- const f=fixture({language:'Burmese'});button(f.render()).props.onClick();await flush();assert.equal(f.spoken.length,0);assert.ok(f.render().some(n=>n.props.children===labels.getExploreCopy('Burmese').noBurmeseVoice));
+ const f=fixture({language:'Burmese'});button(f.render()).props.onClick();await flush();assert.equal(f.spoken.length,0);assert.ok(f.render().some(n=>textOf(n)===labels.getExploreCopy('Burmese').noBurmeseVoice));
  f.voices.push({lang:'my-MM',localService:true});f.events.voiceschanged();button(f.render()).props.onClick();assert.equal(f.spoken[0].lang,'my-MM');f.spoken[0].onstart();f.unmount();
  const mixed=fixture();button(mixed.render({instruction:'နေရာကို ရှာပါ။'})).props.onClick();assert.equal(mixed.spoken.length,0);mixed.unmount();
 });
 
 test('unsupported browser and delayed voice lists give clear feedback without autoplay',async()=>{
- const f=fixture({unsupported:true});button(f.render()).props.onClick();await flush();assert.ok(f.render().some(n=>n.props.children===labels.getExploreCopy().audioUnavailable));f.unmount();
+ const f=fixture({unsupported:true});button(f.render()).props.onClick();await flush();assert.ok(f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();
  const g=fixture({voices:[]});g.render();await flush();assert.equal(g.spoken.length,0);g.voices.push({lang:'en-US',localService:false});g.events.voiceschanged();assert.equal(g.spoken.length,0);button(g.render()).props.onClick();assert.equal(g.spoken[0].lang,'en-US');g.spoken[0].onend();assert.equal(button(g.render()).props['aria-pressed'],false);g.unmount();
 });
 
@@ -50,12 +51,12 @@ test('step/language changes, leaving Explore, opening chatbot and backgrounding 
 });
 
 test('speech errors and failure to start restore Listen with unavailable feedback',()=>{
- for(const mode of ['error','timeout']){const f=fixture();button(f.render()).props.onClick();if(mode==='error')f.spoken[0].onerror();else [...f.timers.values()][0]();assert.equal(button(f.render()).props['aria-pressed'],false);assert.ok(f.render().some(n=>n.props.children===labels.getExploreCopy().audioUnavailable));f.unmount();}
+ for(const mode of ['error','timeout']){const f=fixture();button(f.render()).props.onClick();if(mode==='error')f.spoken[0].onerror();else [...f.timers.values()][0]();assert.equal(button(f.render()).props['aria-pressed'],false);assert.ok(f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();}
 });
 test('icon-only control retains localized accessible Listen/Stop labels, native button and identical playback',()=>{
  for(const language of ['English','Burmese']) {
   const f=fixture({language,voices:[{lang:language==='Burmese'?'my-MM':'en-GB',localService:true}]});const c=labels.getExploreCopy(language);
-  let tree=f.render({iconOnly:true});let control=button(tree);assert.equal(control.props['aria-label'],c.listen);assert.equal(control.props.title,c.listen);assert.equal(control.props.type,'button');
+  let tree=f.render({iconOnly:true});let control=button(tree);assert.equal(control.props['aria-label'],c.listen);assert.equal(control.props.type,'button');assert.ok(tree.some(n=>n.type?.__astryxFake==='Button'&&n.props.isIconOnly===true&&n.props.label===c.listen),'icon-only Astryx button; its label is also its tooltip');
   assert.ok(!nodes(control).some(n=>n.props.children===c.listen));control.props.onClick();assert.equal(f.spoken.length,1);
   tree=f.render();control=button(tree);assert.equal(control.props['aria-label'],c.stopAudio);assert.equal(control.props['aria-pressed'],true);control.props.onClick();assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
  }

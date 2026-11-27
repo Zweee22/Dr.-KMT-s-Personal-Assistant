@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import sharp from 'sharp';
 import * as jsxRuntime from 'react/jsx-runtime';
+import { astryxModule, nodes as walkNodes, textOf } from './helpers/astryx-fakes.mjs';
 
 const manifest = JSON.parse(fs.readFileSync('data/card-image-manifest.json', 'utf8'));
 const library = JSON.parse(fs.readFileSync('data/care_companion_card_library.json', 'utf8'));
@@ -33,10 +34,9 @@ function componentFixture() {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/assistant/learning-card-preview.tsx', 'utf8'), {
     compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-  }).outputText, { exports, require: name => name === 'react' ? { useState: () => [failed, value => { failed = value; }] } : jsxRuntime });
+  }).outputText, { exports, require: name => name === 'react' ? { useState: () => [failed, value => { failed = value; }] } : name === 'react/jsx-runtime' ? jsxRuntime : (name.startsWith('./') ? { default: () => null } : astryxModule(name)) });
   const card = { ...manifest.images.find(image => image.id === 'clubs-10'), name: 'Clubs 10 — Staying Connected' };
-  const nodes = node => node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)] : [];
-  return () => nodes(exports.default({ card }));
+  return () => walkNodes(exports.default({ card }));
 }
 
 test('card image reserves its dimensions and provides an accessible full-size link', () => {
@@ -50,7 +50,7 @@ test('card image reserves its dimensions and provides an accessible full-size li
   assert.equal(image.props.width, 1000);
   assert.equal(image.props.height, 1400);
   assert.equal(image.props.loading, 'lazy');
-  assert.ok(nodes.some(node => node.props?.style?.aspectRatio === '1000 / 1400'));
+  assert.ok(nodes.some(node => node.type?.__astryxFake === 'AspectRatio' && node.props.ratio === 1000 / 1400), 'the image box keeps its 1000 x 1400 proportions');
 });
 
 test('a failed image has a visible fallback without removing the full-size link', () => {
@@ -58,6 +58,6 @@ test('a failed image has a visible fallback without removing the full-size link'
   render().find(node => node.type === 'img').props.onError();
   const nodes = render();
   assert.ok(!nodes.some(node => node.type === 'img'));
-  assert.ok(nodes.some(node => node.props?.role === 'status' && node.props.children.includes('Card preview unavailable')));
+  assert.ok(nodes.some(node => node.props?.role === 'status' && textOf(node).includes('Card preview unavailable')));
   assert.ok(nodes.some(node => node.type === 'a' && node.props.href.endsWith('/clubs-10.webp')));
 });

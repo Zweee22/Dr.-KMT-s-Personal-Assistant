@@ -23,10 +23,10 @@ test('malformed and foreign-profile cursors cannot select another profile',async
 test('prepend scroll adjustment preserves viewport offset and accounts for current position',()=>{
  const element={scrollHeight:1500,scrollTop:40};restorePrependedScroll(element,{height:900,top:40});assert.equal(element.scrollTop,640);
 });
-test('parent loading is revealed only after layout positioning and photos reserve fixed space',()=>{
- const ui=fs.readFileSync('app/assistant/assistant-client.tsx','utf8'),css=fs.readFileSync('app/assistant/parent-chat.css','utf8');
- assert.match(ui,/useLayoutEffect/);assert.ok(ui.indexOf('conversation.current.scrollTop = conversation.current.scrollHeight')<ui.indexOf('setAttribute("data-history-ready", "true")'));
- assert.match(css,/data-history-ready="false".*data-history-content.*visibility: hidden/);
- assert.match(css,/data-historical-photo.*height: 23rem/);
- assert.match(css,/overflow-anchor: none/);
+test('parent history opens at the newest message once and keeps the reading place when earlier messages are added',()=>{
+ // The scroll box is the Astryx ChatLayout (found through the chat root); positioning and prepend restore run before paint.
+ const ui=fs.readFileSync('app/assistant/assistant-client.tsx','utf8');
+ assert.match(ui,/useLayoutEffect/);assert.match(ui,/querySelector<HTMLElement>\("\.astryx-chat-layout"\)/);
+ assert.ok(ui.indexOf('box.scrollTop = box.scrollHeight')>-1);assert.match(ui,/restorePrependedScroll\(box, prepend\.current\)/);
+ assert.ok(!/data-history-ready|data-history-loading/.test(ui),'the old reveal-after-positioning markup is gone');
 });

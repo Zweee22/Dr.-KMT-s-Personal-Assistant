@@ -2,6 +2,13 @@
 import { PermissionHelp } from "@/app/ui/states/permission-help";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Mic } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 const MAX_BYTES = 2 * 1024 * 1024;
 
 export default function VoiceInput({ onTranscript, disabled, label, language }: { language?: string | null; onTranscript: (text: string) => void; disabled: boolean; label?: string }) {
@@ -107,16 +114,18 @@ export default function VoiceInput({ onTranscript, disabled, label, language }: 
         : "Could not start recording. Please check your microphone or type your message.");
     }
   }
-  return <div data-voice-input>
-    <button type="button" data-voice-record aria-label={label || "Record a voice message"} disabled={disabled || status !== 'idle'} onClick={() => void start()}><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="2" width="6" height="13" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" /></svg>{label && <span>{label}</span>}</button>
-    {status !== 'idle' && <div data-voice-status>
-      <p role="status">{status === 'recording' ? isBurmese ? `အသံဖမ်းနေသည် · ${seconds}s / 60s` : `Recording · ${seconds}s / 60s` : status === 'starting' ? t('Opening microphone…') : t('Transcribing…')}</p>
-      {status === 'recording' && <button type="button" onClick={() => { if (recorder.current?.state === "recording") recorder.current.stop(); }}>{t("Stop")}</button>}
-      <button type="button" onClick={cancel}>{t("Cancel")}</button>
-    </div>}
-    {error && <p role="alert" data-voice-error>{t(error)}</p>}
+  return <VStack gap={2} hAlign="start" data-voice-input>
+    <Button size="lg" data-voice-record icon={<Icon icon={Mic} />} label={label || "Record a voice message"} isIconOnly={!label} isDisabled={disabled || status !== 'idle'} onClick={() => void start()} />
+    {status !== 'idle' && <VStack gap={2} data-voice-status>
+      <Text role="status">{status === 'recording' ? isBurmese ? `အသံဖမ်းနေသည် · ${seconds}s / 60s` : `Recording · ${seconds}s / 60s` : status === 'starting' ? t('Opening microphone…') : t('Transcribing…')}</Text>
+      <HStack gap={2}>
+        {status === 'recording' && <Button size="lg" variant="primary" label={t("Stop")} onClick={() => { if (recorder.current?.state === "recording") recorder.current.stop(); }} />}
+        <Button size="lg" label={t("Cancel")} onClick={cancel} />
+      </HStack>
+    </VStack>}
+    {error && <Banner role="alert" status="error" title={t(error)} collapsible={false} data-voice-error />}
     {error.startsWith("Microphone permission was denied") && <PermissionHelp kind="microphone" language={isBurmese ? "my" : "en"} />}
-  </div>;
+  </VStack>;
 }
 
 const voiceBurmese: Record<string, string> = {

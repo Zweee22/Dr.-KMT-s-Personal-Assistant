@@ -1,5 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Square, Volume2 } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { getLearnerCopy } from "@/lib/learner-copy";
 
@@ -73,11 +78,9 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
       synthesis.cancel(); synthesis.speak(speech);
     } catch { stop(); setFeedback(c.audioUnavailable); }
   }
-  return <div className="explore-listen">
-    <button type="button" className={`explore-secondary${iconOnly ? " explore-listen-icon" : ""}`} aria-label={iconOnly ? playing ? c.stopAudio : c.listen : undefined} title={iconOnly ? playing ? c.stopAudio : c.listen : undefined} onClick={listen} disabled={!active} aria-pressed={playing}>
-      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">{playing ? <path d="M6 6h12v12H6z" /> : <><path d="M3 9h4l5-4v14l-5-4H3z" /><path d="M16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14" /></>}</svg>
-      {!iconOnly && (playing ? c.stopAudio : c.listen)}
-    </button>
-    {feedback && <p role="status" className="explore-note">{feedback}</p>}
-  </div>;
+  const label = playing ? c.stopAudio : c.listen;
+  return <VStack gap={2} hAlign="start">
+    <Button size="lg" icon={<Icon icon={playing ? Square : Volume2} />} label={label} isIconOnly={iconOnly} isDisabled={!active} aria-pressed={playing} onClick={listen} />
+    {feedback && <Text role="status" type="supporting" color="secondary">{feedback}</Text>}
+  </VStack>;
 }

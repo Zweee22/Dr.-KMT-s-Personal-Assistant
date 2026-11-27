@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Mail } from "lucide-react";
-import { Badge } from "@astryxdesign/core/Badge";
+import { ArrowRight, Mail } from "lucide-react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Icon } from "@astryxdesign/core/Icon";
@@ -17,6 +16,8 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { Token } from "@astryxdesign/core/Token";
 import { VStack } from "@astryxdesign/core/VStack";
 import PushToggle from "@/app/push-toggle";
+import CompanionBack from "./companion-back";
+import { IconTile, Tile } from "./learner-home";
 
 type Message = { id: string; from: "parent" | "caregiver"; body: string; createdAt: string };
 type Thread = {
@@ -29,21 +30,21 @@ type Thread = {
 const COPY = {
   en: {
     tile: "Messages from my caregiver", tileDetail: "Replies to your help requests.", newReplies: "new",
-    banner: "You have a new message from your caregiver", bannerMany: "new messages from your caregiver", open: "Open",
+    update: "Caregiver update", banner: "You have a new message from your caregiver", bannerMany: "new messages from your caregiver", open: "Open",
     title: "Messages from my caregiver", empty: "No messages yet. In a lesson, tap “Ask my caregiver” to send one.",
     loading: "Loading messages…", error: "Messages could not be loaded. Please try again.", retry: "Try again",
     back: "All messages", step: "Step", of: "of", you: "You", caregiver: "Your caregiver", resolved: "Finished",
     reply: "Write a reply", send: "Send", sending: "Sending…", failed: "Not sent. Tap Send to try again.",
-    waiting: "Your caregiver will reply when they can.", newReply: "New reply",
+    waiting: "Your caregiver will reply when they can.", newReply: "New reply", choose: "Choose a message to read it.",
   },
   my: {
     tile: "စောင့်ရှောက်သူ၏ စာများ", tileDetail: "သင့်အကူအညီတောင်းချက်များအတွက် အဖြေများ။", newReplies: "အသစ်",
-    banner: "စောင့်ရှောက်သူထံမှ စာအသစ် ရောက်နေပါသည်", bannerMany: "စောင့်ရှောက်သူထံမှ စာအသစ်များ", open: "ဖွင့်မယ်",
+    update: "Caregiver update", banner: "စောင့်ရှောက်သူထံမှ စာအသစ် ရောက်နေပါသည်", bannerMany: "စောင့်ရှောက်သူထံမှ စာအသစ်များ", open: "ဖွင့်မယ်",
     title: "စောင့်ရှောက်သူ၏ စာများ", empty: "စာ မရှိသေးပါ။ သင်ခန်းစာထဲတွင် “စောင့်ရှောက်သူကို မေးမယ်” ကို နှိပ်ပြီး ပို့နိုင်ပါသည်။",
     loading: "စာများ ဖွင့်နေသည်…", error: "စာများကို မဖွင့်နိုင်ပါ။ ထပ်ကြိုးစားပါ။", retry: "ထပ်ကြိုးစားမယ်",
     back: "စာအားလုံး", step: "အဆင့်", of: "/", you: "သင်", caregiver: "စောင့်ရှောက်သူ", resolved: "ပြီးဆုံးပြီ",
     reply: "ပြန်စာ ရေးရန်", send: "ပို့မယ်", sending: "ပို့နေသည်…", failed: "မပို့ရသေးပါ။ ထပ်ပို့ရန် “ပို့မယ်” ကို နှိပ်ပါ။",
-    waiting: "စောင့်ရှောက်သူက အဆင်ပြေသည့်အချိန် ပြန်ဖြေပါမည်။", newReply: "ပြန်စာအသစ်",
+    waiting: "စောင့်ရှောက်သူက အဆင်ပြေသည့်အချိန် ပြန်ဖြေပါမည်။", newReply: "ပြန်စာအသစ်", choose: "Choose a message to read it.",
   },
 } as const;
 type Lang = keyof typeof COPY;
@@ -89,18 +90,23 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
   }, []);
   if (variant === "banner") {
     if (!unread) return null;
-    return <Banner status="info" collapsible={false} title={unread === 1 ? t.banner : `${unread} ${t.bannerMany}`} icon={<Icon icon={Mail} />} endContent={<Button variant="primary" label={t.open} onClick={onOpen} />} data-caregiver-messages-banner />;
+    return (
+      <Card padding={5} className="rounded-3xl shadow-xs lg:px-6" role="status" data-caregiver-messages-banner>
+        <HStack gap={4} vAlign="center" hAlign="between" className="flex-col items-stretch lg:flex-row lg:items-center">
+          <HStack gap={4} vAlign="start" className="lg:items-center">
+            <IconTile icon={Mail} tone="teal" />
+            <VStack gap={0.5}>
+              <Text weight="bold" color="accent" className="text-xs tracking-wider uppercase">{t.update}</Text>
+              <Text weight="semibold" className="text-base lg:text-lg lg:font-medium">{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</Text>
+            </VStack>
+          </HStack>
+          <Button variant="primary" size="lg" endContent={<Icon icon={ArrowRight} />} label={t.open} onClick={onOpen} className="w-full lg:w-auto" />
+        </HStack>
+      </Card>
+    );
   }
-  return (
-    <ClickableCard label={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} onClick={onOpen} padding={5} data-caregiver-messages-tile>
-      <HStack gap={4} vAlign="center">
-        <Icon icon={Mail} size="lg" color="accent" />
-        <Text type="large" weight="bold">{t.tile}</Text>
-        {unread > 0 && <Badge label={unread} variant="error" />}
-        <Icon icon="chevronRight" color="secondary" />
-      </HStack>
-    </ClickableCard>
-  );
+  return <Tile icon={Mail} label={t.tile} description={t.tileDetail} onClick={onOpen} isWide badge={unread > 0 ? `${unread} ${t.newReplies}` : undefined}
+    accessibleLabel={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} data-caregiver-messages-tile />;
 }
 
 export default function CaregiverMessages({ language }: { language: Lang }) {
@@ -118,6 +124,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
       const response = await fetch("/api/companion/help", { cache: "no-store" });
       if (!response.ok) throw new Error();
       const body = await response.json();
+      if (!Array.isArray(body.threads)) throw new Error(); // a malformed reply shows the error message, not a crash
       setThreads(body.threads);
       setError(false);
     } catch {
@@ -177,37 +184,11 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
       : <VStack gap={2}><Text role="status" color="secondary">{t.loading}</Text><Skeleton height={120} /></VStack>;
   }
 
-  if (thread) {
-    return (
-      <VStack gap={5} as="section" aria-labelledby="caregiver-thread-title">
-        <HStack><Button variant="ghost" label={t.back} icon={<Icon icon="chevronLeft" />} onClick={() => setOpenId(null)} /></HStack>
-        <VStack gap={2}>
-          <Heading level={2} id="caregiver-thread-title" tabIndex={-1}>{thread.context.lessonTitle}</Heading>
-          <Text color="secondary">{t.step} {thread.context.step} {t.of} {thread.context.stepCount}: {thread.context.question}</Text>
-        </VStack>
-        <ChatMessageList aria-live="polite">
-          {thread.messages.map(message => (
-            <ChatMessage key={message.id} sender={message.from === "parent" ? "user" : "assistant"} name={message.from === "parent" ? t.you : t.caregiver}>
-              <ChatMessageBubble>{message.body}</ChatMessageBubble>
-            </ChatMessage>
-          ))}
-        </ChatMessageList>
-        {thread.messages.at(-1)?.from === "parent" && <Text color="secondary">{t.waiting}</Text>}
-        <form noValidate onSubmit={event => { event.preventDefault(); void reply(); }}>
-          <VStack gap={3}>
-            <TextArea label={t.reply} rows={3} maxLength={1000} value={text} isDisabled={sending}
-              description={language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."} onChange={setText} />
-            {failed && <Banner role="alert" status="error" title={t.failed} collapsible={false} />}
-            <Button type="submit" variant="primary" size="lg" width="100%" isLoading={sending} isDisabled={!text.trim()} label={t.send} />
-          </VStack>
-        </form>
-      </VStack>
-    );
-  }
-
-  return (
-    <VStack gap={5} as="section" aria-labelledby="caregiver-messages-title">
-      <Heading level={2} id="caregiver-messages-title" tabIndex={-1}>{t.title}</Heading>
+  // Two panes on laptops (list | message, as in the Inbox template); on tablets and phones one at a time, and the
+  // open message gets the shell's back arrow. CSS (`lg:`, 1024px) decides which pane shows.
+  const list = (
+    <VStack gap={5} as="section" aria-labelledby="caregiver-messages-title" className={`w-full lg:w-96 lg:shrink-0 ${thread ? "hidden lg:flex" : ""}`}>
+      <Heading level={2} id="caregiver-messages-title" tabIndex={-1} className="max-lg:sr-only">{t.title}</Heading>
       <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
       {error && <Banner role="alert" status="error" title={t.error} collapsible={false} />}
       {threads.length === 0 ? <Text>{t.empty}</Text> : (
@@ -215,6 +196,7 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
           {threads.map(item => (
             <ListItem
               key={item.id}
+              isSelected={item.id === openId}
               onClick={() => void openThread(item)}
               label={item.context.lessonTitle}
               description={<VStack gap={1}>
@@ -231,4 +213,30 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
       )}
     </VStack>
   );
+  const detail = thread ? (
+    <VStack gap={5} as="section" aria-labelledby="caregiver-thread-title" className="min-w-0 flex-1">
+      <CompanionBack mobileOnly title={thread.context.lessonTitle} label={t.back} onClick={() => setOpenId(null)} />
+      <VStack gap={2}>
+        <Heading level={2} id="caregiver-thread-title" tabIndex={-1} className="max-lg:sr-only">{thread.context.lessonTitle}</Heading>
+        <Text color="secondary">{t.step} {thread.context.step} {t.of} {thread.context.stepCount}: {thread.context.question}</Text>
+      </VStack>
+      <ChatMessageList aria-live="polite">
+        {thread.messages.map(message => (
+          <ChatMessage key={message.id} sender={message.from === "parent" ? "user" : "assistant"} name={message.from === "parent" ? t.you : t.caregiver}>
+            <ChatMessageBubble>{message.body}</ChatMessageBubble>
+          </ChatMessage>
+        ))}
+      </ChatMessageList>
+      {thread.messages.at(-1)?.from === "parent" && <Text color="secondary">{t.waiting}</Text>}
+      <form noValidate onSubmit={event => { event.preventDefault(); void reply(); }}>
+        <VStack gap={3}>
+          <TextArea label={t.reply} rows={3} maxLength={1000} value={text} isDisabled={sending}
+            description={language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."} onChange={setText} />
+          {failed && <Banner role="alert" status="error" title={t.failed} collapsible={false} />}
+          <Button type="submit" variant="primary" size="lg" width="100%" isLoading={sending} isDisabled={!text.trim()} label={t.send} />
+        </VStack>
+      </form>
+    </VStack>
+  ) : <VStack className="hidden min-w-0 flex-1 lg:flex"><Text color="secondary">{t.choose}</Text></VStack>;
+  return <HStack gap={8} vAlign="start">{list}{detail}</HStack>;
 }

@@ -19,7 +19,7 @@ const h = React.createElement;
 const pick = (props, keys) => Object.fromEntries(keys.filter(k => props[k] !== undefined).map(k => [k, props[k]]));
 const passthrough = props => ({
   ...Object.fromEntries(Object.entries(props).filter(([k]) => k.startsWith('data-') || k.startsWith('aria-'))),
-  ...pick(props, ['id', 'role', 'lang', 'ref', 'className', 'hidden', 'tabIndex', 'title']),
+  ...pick(props, ['id', 'role', 'lang', 'ref', 'className', 'hidden', 'tabIndex', 'title', 'onSubmit', 'onScroll']),
 });
 
 const field = (tag, props, extra = {}) => h('label', null, props.label,
@@ -67,24 +67,36 @@ const FAKES = {
   TimeInput: props => field('input', { ...props, type: 'time', onChange: (value, e) => props.onChange?.(value || undefined, e) }),
   Heading: props => h(`h${props.accessibilityLevel ?? props.level ?? 2}`, passthrough(props), props.children),
   Text: props => h(props.as ?? 'span', passthrough(props), props.children),
-  Link: props => h('a', { ...passthrough(props), ...pick(props, ['href', 'target', 'rel', 'onClick']) }, props.children ?? props.label),
+  Link: props => h('a', { ...passthrough(props), ...pick(props, ['href', 'target', 'rel', 'onClick']), 'aria-label': props.label ?? props['aria-label'] }, props.children ?? props.label),
+  AspectRatio: props => h('div', passthrough(props), props.children),
+  Lightbox: props => props.isOpen ? h('div', { role: 'dialog', 'aria-label': props.media?.alt }) : null,
   Banner: props => h('div', passthrough(props), props.title, props.description, props.children, props.endContent),
+  BottomSheet: props => props.isOpen ? h('div', { ...passthrough(props), role: 'dialog', 'aria-label': props.label }, props.children) : null,
+  ChatMessage: props => h('div', passthrough(props), props.name ? h('span', null, props.name) : null, props.children),
+  ChatMessageBubble: props => h('p', passthrough(props), props.children),
   Dialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.children),
   AlertDialog: props => h('dialog', { ...passthrough(props), open: props.isOpen }, props.title, props.description, props.children),
   Badge: props => h('span', passthrough(props), props.label),
   Token: props => h('span', passthrough(props), props.label),
-  AppShell: props => h('div', null, props.topNav, props.sideNav, h('main', null, props.children)),
-  SideNav: props => h('nav', null, props.header, props.children, props.footer),
+  TopNav: props => h('header', null, props.heading, props.startContent, props.children, props.centerContent, props.endContent),
+  // The chat composer: the input, voice (sendActions) and the send button as plain elements.
+  ChatLayout: props => h('div', null, props.children, props.composer),
+  ChatComposer: props => h('div', null, props.drawer, props.headerActions, props.input, props.sendActions, props.sendButton),
+  ChatComposerInput: props => h('textarea', { id: props.id, placeholder: props.placeholder, value: props.value ?? '', disabled: props.isDisabled, 'aria-label': props.label, 'data-max-rows': props.maxRows, onChange: e => props.onChange?.(e.target.value) }),
+  Layout: props => h('div', null, props.header, props.content, props.footer),
+  AppShell: props => h('div', null, props.topNav, props.sideNav, props.mobileNav?.content, h('main', null, props.children)),
+  SideNav: props => h('nav', null, props.header, props.topContent, props.children, props.footer),
   ClickableCard: props => h(props.href ? 'a' : 'button', { ...passthrough(props), href: props.href, type: props.href ? undefined : 'button', onClick: props.onClick, 'aria-label': props.label }, props.children),
-  List: props => h('ul', passthrough(props), props.header, props.children),
+  List: props => h(props.listStyle === 'decimal' ? 'ol' : 'ul', { ...passthrough(props), start: props.start }, props.header, props.children),
   ListItem: props => h('li', passthrough(props), props.href ? h('a', { href: props.href }, props.label) : props.onClick ? h('div', { onClick: props.onClick }, props.label) : props.label, props.description, props.endContent),
   Collapsible: props => h('div', passthrough(props), props.trigger, props.children),
   MetadataList: props => h('dl', passthrough(props), props.children),
   MetadataListItem: props => h('div', passthrough(props), h('dt', null, props.label), h('dd', null, props.children)),
+  ProgressBar: props => h('progress', { value: props.value ?? 0, max: props.max ?? 100, 'aria-label': props.label }),
   Icon: () => null,
 };
 
-const generic = props => h('div', passthrough(props), props.children);
+const generic = props => h(typeof props.as === 'string' ? props.as : 'div', passthrough(props), props.children);
 const cache = new Map();
 
 function fake(name) {
@@ -102,6 +114,8 @@ function fake(name) {
 export function astryxModule(path) {
   // Icon glyphs used with Astryx's <Icon> render nothing in tests.
   if (path === 'lucide-react') return new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : typeof name === 'string' ? () => null : undefined) });
+  // The shell's back arrow (<CompanionBack/>) is a plain element in tests: tests find it and read or call its props.
+  if (path === './companion-back') return { __esModule: true, default: 'companion-back', useCompanionBackValue: () => null };
   if (typeof path !== 'string' || !path.startsWith('@astryxdesign/')) return undefined;
   return new Proxy({}, {
     get: (_, name) => (name === '__esModule' ? true : typeof name === 'string' ? fake(name) : undefined),

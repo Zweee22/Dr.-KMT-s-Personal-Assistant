@@ -1,28 +1,27 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { ClickableCard } from "@astryxdesign/core/ClickableCard";
+import { Lightbox } from "@astryxdesign/core/Lightbox";
+import { Text } from "@astryxdesign/core/Text";
+import { VStack } from "@astryxdesign/core/VStack";
 import type { LearningCardPreview } from "@/lib/learning-cards";
 import { getLearnerCopy } from "@/lib/learner-copy";
 
+/** A card picture that opens full size in a lightbox (zoomable, closes on Escape or a tap outside). */
 export default function CardImageViewer({ card, language }: { card: LearningCardPreview; language?: string | null }) {
   const { labels } = getLearnerCopy(language);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
   const [failed, setFailed] = useState(false);
-  function close() { dialog.current?.close(); opener.current?.focus(); }
-  return <div className="learning-card-image">
-    <button type="button" ref={opener} className="learning-enlarge" aria-label={`${labels.enlarge}: ${card.name}`} onClick={() => dialog.current?.showModal()}>
-      {failed ? <span role="status">{labels.unavailable}</span> : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={card.url} alt={card.name} width={card.width} height={card.height} loading="lazy" onError={() => setFailed(true)} />
-      )}
-      <span>{labels.enlarge}</span>
-    </button>
-    <dialog ref={dialog} className="learning-card-dialog" aria-label={`${labels.enlarge}: ${card.name}`} onCancel={event => { event.preventDefault(); close(); }}>
-      <div className="learning-dialog-bar"><p>{card.name}</p><button type="button" autoFocus onClick={close}>{labels.close}</button></div>
-      {failed ? <p>{labels.unavailable}</p> : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={card.url} alt={card.name} width={card.width} height={card.height} onError={() => setFailed(true)} />
-      )}
-    </dialog>
-  </div>;
+  const [open, setOpen] = useState(false);
+  return <>
+    <ClickableCard label={`${labels.enlarge}: ${card.name}`} padding={2} onClick={() => setOpen(true)}>
+      <VStack gap={2}>
+        {failed ? <Text role="status">{labels.unavailable}</Text> : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={card.url} alt={card.name} width={card.width} height={card.height} loading="lazy" className="block h-auto w-full" onError={() => setFailed(true)} />
+        )}
+        <Text weight="semibold" color="accent" justify="center">{labels.enlarge}</Text>
+      </VStack>
+    </ClickableCard>
+    {!failed && <Lightbox isOpen={open} onOpenChange={setOpen} hasZoom media={{ src: card.url, alt: card.name }} />}
+  </>;
 }

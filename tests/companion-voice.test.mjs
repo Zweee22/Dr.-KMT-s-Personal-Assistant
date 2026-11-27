@@ -5,11 +5,12 @@ import vm from 'node:vm';
 import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+import { astryxModule, nodes as walk } from './helpers/astryx-fakes.mjs';
 const settingsDeps = appSettingsDeps();
 function load(file, deps, globals = {}) {
   const exports = {};
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-    { exports, require: name => deps[name] ?? settingsDeps[name], Request, Response, File, Buffer, Blob, AbortSignal, AbortController, DOMException, ...globals });
+    { exports, require: name => deps[name] ?? settingsDeps[name] ?? astryxModule(name), Request, Response, File, Buffer, Blob, AbortSignal, AbortController, DOMException, ...globals });
   return exports;
 }
 function route(options = {}) {
@@ -77,7 +78,7 @@ function recorderFixture({ denied=false, unsupported=false, pendingTranscript=fa
     fetch:async(url)=>{requests.push(url);if(pendingTranscript)await new Promise(resolve=>{finish=resolve;});return Response.json({text:'spoken words'});},
   });
   const render=()=>{index=0;refIndex=0;return component.default({disabled:false,onTranscript:text=>transcripts.push(text)});};
-  const elements=node=>node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(elements)]:[];
+  const elements=walk;
   const button=label=>elements(render()).find(n=>n.type==='button'&&(n.props['aria-label']===label||n.props.children===label));
   render(); effects[0]();
   return {states,transcripts,requests,button,recording:()=>instance,advance:()=>{now=60000;tick();},stopped:()=>stopped,finish:()=>finish()};
