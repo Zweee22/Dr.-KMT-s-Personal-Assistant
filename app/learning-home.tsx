@@ -21,10 +21,11 @@ const sampleCourses = [
   { title: "Booking a Grab ride", illustration: CarFront },
 ];
 
-export default function LearningHome({ signedIn, approved, administrator, children }: {
+export default function LearningHome({ signedIn, approved, administrator, languageControl, children }: {
   signedIn: boolean;
   approved: boolean;
   administrator: boolean;
+  languageControl: React.ReactNode;
   children: React.ReactNode;
 }) {
   return <Theme theme={themes["care-large"]} mode="light">
@@ -36,6 +37,7 @@ export default function LearningHome({ signedIn, approved, administrator, childr
             <Text type="large" weight="bold">Care Companion</Text>
           </HStack>
           <HStack as="nav" aria-label="Main navigation" gap={2} wrap="wrap">
+            {languageControl}
             {signedIn ? <>
               <Button href="/" variant="primary" aria-current="page" label="Course Library" />
               <Button href="/dashboard" variant="ghost" label={approved ? "People" : "Caregiver access"} />
@@ -52,10 +54,6 @@ export default function LearningHome({ signedIn, approved, administrator, childr
           <VStack gap={3}>
             <Heading level={1}>Learn with Care Companion</Heading>
             <Text>Explore published lessons and practise at your own pace.</Text>
-            <HStack gap={2} wrap="wrap">
-              <Button href="/learn" variant="primary" label="Browse lessons" />
-              {approved && <Button href="/dashboard?library=1" label="Preview and share with your household" />}
-            </HStack>
           </VStack>
           <VStack as="section" aria-labelledby="featured-lessons" gap={3}>
             <Heading id="featured-lessons" level={2}>Featured lesson samples</Heading>

@@ -88,6 +88,8 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
      'lucide-react': { CarFront: 'car', Languages: 'translate', MapPin: 'map' },
      './companion-logo': { default: 'logo' },
      './home-account': { default: 'home-account' },
+     './learn/course-language': { default: 'course-language' },
+     './learn/catalogue-query': { catalogueFilters: params => ({ search: params.q ?? '', language: params.language ?? '' }) },
      './learn/public-catalogue': { PublicCatalogue: 'public-catalogue' },
      '../astryx-themes': { themes: { 'care-large': 'large' } },
      '@/lib/caregiver-approval': { isApprovedCaregiver: async () => approved },
@@ -97,10 +99,12 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
    }[name] });
    load('app/learning-home.tsx', view);
    load('app/page.tsx', exports, { './learning-home': view });
-   const page = await exports.default({ searchParams: Promise.resolve({}) });
+   const page = await exports.default({ searchParams: Promise.resolve({ q: 'maps', language: 'my' }) });
    const home = walk(view.default(page.props));
    const link = href => home.find(node => node.type === 'a' && node.props.href === href);
-   assert.ok(link('/learn'), role);
+   assert.equal(link('/learn'), undefined, role);
+   const header = home.find(node => node.type === 'header');
+   assert.equal(walk(header).find(node => node.type === 'course-language').props.language, 'my');
    assert.ok(home.some(node => node.type === 'public-catalogue'), role);
    assert.deepEqual(home.filter(node => node.type === 'h3').map(node => node.props.children),
      ['Using Google Translate', 'Using Google Maps', 'Booking a Grab ride']);
@@ -108,11 +112,41 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
    assert.equal(!!link('/login'), !user || user.is_anonymous);
    assert.equal(!!link('/login?mode=signup'), !user || user.is_anonymous);
    assert.equal(link('/dashboard')?.props.children, approved ? 'People' : role === 'pending' ? 'Caregiver access' : undefined);
-   assert.equal(!!link('/dashboard?library=1'), approved);
+   assert.equal(link('/dashboard?library=1'), undefined);
    assert.equal(!!link('/admin'), role === 'administrator');
    assert.equal(link('/companion'), undefined);
    assert.deepEqual(redirects, []);
    await assert.rejects(exports.default({ searchParams: Promise.resolve({ next: '/admin' }) }), /redirect/);
    assert.deepEqual(redirects, ['/login?next=%2Fadmin']);
+ }
+});
+
+test('a public lesson offers household sharing only to an approved caregiver and pins its edition', async () => {
+ const source = ts.transpileModule(fs.readFileSync('app/learn/[language]/[lessonId]/page.tsx', 'utf8'), {
+   compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+ }).outputText;
+ for (const approved of [false, true]) {
+   const exports = {};
+   vm.runInNewContext(source, { exports, require: name => astryxModule(name) ?? {
+     'react/jsx-runtime': jsx,
+     'next/navigation': { notFound: () => { throw new Error('not found'); } },
+     '@/app/ui/entry-page': { default: 'entry-page' },
+     './public-lesson-viewer': { default: 'lesson-viewer' },
+     './household-share': { default: 'household-share' },
+     '@/lib/caregiver-approval': { resolveCourseLibraryCaregiver: async () => approved ? { id: 'caregiver' } : null },
+     '@/lib/supabase/server': { createServerSupabaseClient: async () => ({}) },
+     '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({}) },
+     '@/lib/explore-public': {
+       publicCourseIdentity: () => true,
+       publicLesson: async (_db, _language, id) => id === 'maps' ? { version: 2, guide: { title: 'Maps' } } : null,
+     },
+   }[name] });
+   const render = lessonId => exports.default({ params: Promise.resolve({ language: 'en', lessonId }) });
+   const tree = walk(await render('maps'));
+   const share = tree.find(node => node.type === 'household-share');
+   assert.equal(!!share, approved);
+   if (share) assert.deepEqual({ ...share.props }, { lessonId: 'maps', version: 2, language: 'en' });
+   assert.ok(tree.some(node => node.type === 'lesson-viewer'));
+   await assert.rejects(render('withdrawn'), /not found/);
  }
 });
