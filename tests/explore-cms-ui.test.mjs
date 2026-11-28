@@ -17,7 +17,7 @@ function screen(mode='create',options={}){
  if(init?.method==='POST'){const body=JSON.parse(init.body);return Response.json(body.action==='validate'?{lesson:body.lesson,preview:{...body.lesson.guide,sources:[]}}:body.action==='save'?{revision:8}:{version:4});}
  if(String(url).includes('?id='))return Response.json({content:example(),revision:String(url).includes('&version=')?0:7});
  return Response.json({drafts:options.drafts??[],editions:options.editions??[],visuals:[],draftHasMore:false,editionHasMore:false});};
- const Component=load('app/admin/explore/lesson-cms.tsx',{react,'react/jsx-runtime':jsx,'next/link':{default:'a'},'@/lib/explore-cms-format':format,'@/lib/explore-cms-editor':editor,'@/app/assistant/explore-adaptive':{default:'lesson-preview'},'./photo-keywords-field':{default:'photo-keywords-field'}},{fetch,crypto:{randomUUID:()=>`00000000-0000-0000-0000-${String(++sequence).padStart(12,'0')}`},window:{addEventListener(){},removeEventListener(){}},setTimeout:fn=>{const id=++sequence;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),structuredClone}).default;
+ const Component=load('app/admin/explore/lesson-cms.tsx',{'./public-edition-control':{default:'public-edition-control'},react,'react/jsx-runtime':jsx,'next/link':{default:'a'},'@/lib/explore-cms-format':format,'@/lib/explore-cms-editor':editor,'@/app/assistant/explore-adaptive':{default:'lesson-preview'},'./photo-keywords-field':{default:'photo-keywords-field'}},{fetch,crypto:{randomUUID:()=>`00000000-0000-0000-0000-${String(++sequence).padStart(12,'0')}`},window:{addEventListener(){},removeEventListener(){}},setTimeout:fn=>{const id=++sequence;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),structuredClone}).default;
  return {calls,render(){cursor=0;const tree=nodes(Component({mode}));pending.splice(0).forEach(f=>f());return tree;},async settle(){await tick();return this.render();},async import(lesson=example()){const tree=this.render();await tree.find(n=>n.type==='input'&&n.props.hidden).props.onChange({target:{files:[{name:'lesson.json',size:100,text:async()=>JSON.stringify(lesson)}],value:''}});await tick();return this.render();},async automaticValidation(){for(const f of timers.values())f();timers.clear();await tick();return this.render();}};
 }
 test('Explore administration lists its CMS actions and Course Library under the protected layout',async()=>{
@@ -81,7 +81,7 @@ test('admin layout wraps short and long content in one Astryx shell, and shows n
   const Layout=load('app/admin/layout.tsx',{'react/jsx-runtime':jsx,'@/lib/explore-admin':{resolveExploreAdmin:async()=>allowed?{user:{email:'admin@example.invalid'}}:null},'./admin-nav':{default:()=>'ADMIN NAVIGATION'}}).default;
   const markup=renderToStaticMarkup(await Layout({children:content}));
   assert.equal(markup.includes(content),allowed);assert.equal(markup.includes('ADMIN NAVIGATION'),allowed);
-  assert.equal(markup.includes('Administrator access required'),!allowed);if(!allowed){assert.ok(markup.includes('/dashboard'));assert.ok(markup.includes('/?next=%2Fadmin'));}
+  assert.equal(markup.includes('Administrator access required'),!allowed);if(!allowed){assert.ok(markup.includes('/dashboard'));assert.ok(markup.includes('/login?next=%2Fadmin'));}
  }
 });
 test('caregiver dashboard and administration share one explicit light, Astryx-themed surface without changing parent routes',()=>{

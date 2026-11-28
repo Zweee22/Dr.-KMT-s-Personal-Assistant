@@ -1,4 +1,5 @@
 'use client';
+import PublicEditionControl from "./public-edition-control";
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronLeft } from 'lucide-react';
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
@@ -158,6 +159,7 @@ const status=(key:string)=>errors[key]?{type:'error' as const,message:errors[key
   {back(headings[mode],()=>leave())}
   <Heading level={1} tabIndex={-1} ref={editorHeading}>{readOnly?'Review lesson':'Lesson editor'}</Heading>
   {readOnly&&<Banner status="info" collapsible={false} title={edition?`You are reviewing published edition ${edition}. Its contents cannot be changed.`:'Previewing your saved draft.'} endContent={<HStack gap={2} wrap="wrap">{edition?<Button isDisabled={busy} onClick={()=>void draftFromEdition()} label="Create draft from edition"/>:<Button isDisabled={busy} onClick={()=>{setReadOnly(false);setPreview(null);}} label="Continue Editing"/>}<Button isDisabled={busy} onClick={()=>void operation('validate')} label="Preview"/></HStack>}/>}
+  {readOnly && edition && <PublicEditionControl key={`${lesson.id}:${lesson.language}:${edition}`} lessonId={lesson.id} language={lesson.language} version={edition} reviewDue={lesson.reviewDue} />}
   <form noValidate onSubmit={e=>{e.preventDefault();void operation('save');}} onBlur={()=>setShowErrors(true)}>
    <VStack gap={5}>
    <fieldset disabled={busy||readOnly}><VisuallyHidden><legend>Lesson content</legend></VisuallyHidden>

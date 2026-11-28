@@ -57,7 +57,7 @@ export default function ForgotPasswordPage() {
           {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
           {message && <Banner role="status" status="success" title={message} collapsible={false} />}
           <Button type="submit" variant="primary" size="lg" width="100%" isLoading={busy} label="Send reset link" />
-          <Button href="/" variant="ghost" icon={<Icon icon="chevronLeft" />} label="Back to log in" />
+          <Button href="/login" variant="ghost" icon={<Icon icon="chevronLeft" />} label="Back to log in" />
         </VStack>
       </form>
     </EntryPage>

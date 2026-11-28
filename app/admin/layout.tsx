@@ -19,7 +19,7 @@ export default async function AdministrationLayout({ children }: { children: Rea
           </VStack>
           <VStack gap={2}>
             <Button href="/dashboard" variant="primary" size="lg" width="100%" label="Go to my dashboard" />
-            <Button href="/?next=%2Fadmin" size="lg" width="100%" label="Sign in as administrator" />
+            <Button href="/login?next=%2Fadmin" size="lg" width="100%" label="Sign in as administrator" />
           </VStack>
         </VStack>
       </EntryPage>

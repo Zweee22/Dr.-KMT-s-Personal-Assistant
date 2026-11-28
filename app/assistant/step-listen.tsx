@@ -8,16 +8,17 @@ import { VStack } from "@astryxdesign/core/VStack";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { getLearnerCopy } from "@/lib/learner-copy";
 
-export function selectStepVoice(voices: SpeechSynthesisVoice[], lang: string) {
+export function selectStepVoice(voices: SpeechSynthesisVoice[], lang: string, localOnly = false) {
   const matching = voices.filter(voice => {
+    if (localOnly && !voice.localService) return false;
     const base = voice.lang.toLowerCase().replace(/_/g, "-").split("-")[0];
     return lang === "my" ? base === "my" || base === "bur" : base === "en";
   });
   return matching.find(voice => voice.localService) ?? matching[0] ?? null;
 }
 
-export default function StepListen({ title, instruction, safetyNote = "", language, active, iconOnly = false }: {
-  title: string; instruction: string; safetyNote?: string; language?: string | null; active: boolean; iconOnly?: boolean;
+export default function StepListen({ title, instruction, safetyNote = "", language, active, iconOnly = false, localOnly = false }: {
+  title: string; instruction: string; safetyNote?: string; language?: string | null; active: boolean; iconOnly?: boolean; localOnly?: boolean;
 }) {
   const c = getExploreCopy(language);
   const lang = /[\u1000-\u109f]/.test(title + instruction + safetyNote) ? "my" : getLearnerCopy(language).lang;
@@ -33,7 +34,7 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
     const available = () => {
       if (!mounted || !active) return;
       const supported = !!synthesis && typeof window.SpeechSynthesisUtterance === "function";
-      try { setFeedback(!supported ? c.audioUnavailable : selectStepVoice(synthesis.getVoices(), lang) ? "" : lang === "my" ? c.noBurmeseVoice : c.noEnglishVoice); }
+      try { setFeedback(!supported ? c.audioUnavailable : selectStepVoice(synthesis.getVoices(), lang, localOnly) ? "" : lang === "my" ? c.noBurmeseVoice : c.noEnglishVoice); }
       catch { setFeedback(c.audioUnavailable); }
     };
     queueMicrotask(available);
@@ -50,7 +51,7 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
       synthesis?.removeEventListener?.("voiceschanged", available);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [active, lang, title, instruction, safetyNote, c.audioUnavailable, c.noBurmeseVoice, c.noEnglishVoice]);
+  }, [active, lang, localOnly, title, instruction, safetyNote, c.audioUnavailable, c.noBurmeseVoice, c.noEnglishVoice]);
 
   function stop() {
     attempt.current++;
@@ -64,7 +65,7 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
     const synthesis = window.speechSynthesis;
     if (!synthesis || typeof window.SpeechSynthesisUtterance !== "function") { setFeedback(c.audioUnavailable); return; }
     try {
-      const voice = selectStepVoice(synthesis.getVoices(), lang);
+      const voice = selectStepVoice(synthesis.getVoices(), lang, localOnly);
       if (!voice) { setFeedback(lang === "my" ? c.noBurmeseVoice : c.noEnglishVoice); return; }
       const current = ++attempt.current;
       const speech = new window.SpeechSynthesisUtterance([title, instruction, safetyNote].filter(Boolean).map(text => /[.!?။]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`).join(" "));

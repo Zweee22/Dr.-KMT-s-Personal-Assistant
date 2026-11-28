@@ -13,7 +13,7 @@ export default async function AssistantPage({ searchParams }: AssistantPageProps
   if (typeof profileId !== "string" || !profileId) redirect("/dashboard");
 
   const access = await resolveCompanionAccess(profileId);
-  if (!access.ok) redirect(access.status === 401 ? "/" : "/dashboard");
+  if (!access.ok) redirect(access.status === 401 ? "/login" : "/dashboard");
   if (access.mode !== "caregiver") redirect("/");
   const profile = access.profile;
   const publicSettings = toPublicSettings(await getAppSettings(), "caregivers");

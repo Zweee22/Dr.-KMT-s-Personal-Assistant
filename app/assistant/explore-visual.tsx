@@ -8,7 +8,7 @@ import { getExploreVisual } from "@/lib/explore-visuals";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreCopy } from "@/lib/explore-copy";
 
-export default function ExploreVisual({ id, language, media, previewLanguage }: { previewLanguage?: "en" | "my"; media?: LessonMedia; id: string | null | undefined; language?: string | null }) {
+export default function ExploreVisual({ id, language, media, previewLanguage, publicMediaBase }: { previewLanguage?: "en" | "my"; publicMediaBase?: string; media?: LessonMedia; id: string | null | undefined; language?: string | null }) {
   const asset = getExploreVisual(id);
   const { lang } = getLearnerCopy(language), c = getExploreCopy(language);
   const [failed, setFailed] = useState(false);
@@ -18,7 +18,7 @@ export default function ExploreVisual({ id, language, media, previewLanguage }: 
   if (media) return <VStack gap={2} as="figure" data-explore-visual="example-screen">
     <AspectRatio ratio={media.width / media.height} fit="contain">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/api/companion/explore/media/${media.key}${previewLanguage ? `?previewLanguage=${encodeURIComponent(previewLanguage)}` : ""}`} width={media.width} height={media.height} alt={media.alt} onError={() => setFailed(true)} />
+      <img src={publicMediaBase ? `${publicMediaBase}/${media.key}` : `/api/companion/explore/media/${media.key}${previewLanguage ? `?previewLanguage=${encodeURIComponent(previewLanguage)}` : ""}`} width={media.width} height={media.height} alt={media.alt} onError={() => setFailed(true)} />
     </AspectRatio>
     <figcaption><Text type="supporting" color="secondary">{c.exampleScreen} {media.attribution}</Text></figcaption></VStack>;
   if (!asset) return null;

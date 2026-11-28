@@ -33,7 +33,7 @@ export default function ResetPasswordPage(){
     </VStack>
    </form>
    :<><Text color="secondary" justify="center">Open the private link from your password-recovery email. If it expired or has already been used, request a new one.</Text><Button href="/auth/forgot-password" variant="primary" size="lg" width="100%" label="Request a new reset link"/></>}
-   <Button href="/" variant="ghost" icon={<Icon icon="chevronLeft"/>} label="Return to sign in"/>
+   <Button href="/login" variant="ghost" icon={<Icon icon="chevronLeft"/>} label="Return to sign in"/>
   </VStack>
  </EntryPage>;
 }

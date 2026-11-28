@@ -57,7 +57,7 @@ test('drafts survive in this tab only and return links stay on this site', () =>
   broken.saveDraft('chat', 'x'); assert.equal(broken.readDraft('chat'), '', 'storage failures never break the page');
   for (const bad of ['https://evil.example', '//evil.example', '/\\evil', 'dashboard', null, '/x\u0000y']) assert.equal(drafts.safeNextPath(bad), '/dashboard', String(bad));
   assert.equal(drafts.safeNextPath('/dashboard?tab=photos'), '/dashboard?tab=photos');
-  assert.equal(drafts.signInHref('/admin/settings'), '/?next=%2Fadmin%2Fsettings');
+  assert.equal(drafts.signInHref('/admin/settings'), '/login?next=%2Fadmin%2Fsettings');
 });
 
 test('state views: empty gives a reason and one step, errors say whose fault with retry, success says what happens next, skeletons are labelled', () => {

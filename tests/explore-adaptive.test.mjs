@@ -197,3 +197,25 @@ test('popups render only their own registered illustration; legacy lessons do no
   assert.equal(v.requests.length, 0);
  }
 });
+
+test('a public visitor completes the existing viewer with local listening and without learner data or account actions', async () => {
+ const store = new Map([[model.ADAPTIVE_KEY, 'original paired-session state']]);
+ const v = viewer(store, 'en', {
+   envelope: undefined, publicMediaBase: '/api/learn/en/maps/media',
+   lessonPhotos: true, caregiverHelp: true,
+ });
+ v.render(); await tick();
+ let tree = v.render();
+ assert.ok(tree.some(node => node.type === 'listen' && node.props.localOnly));
+ for (let index = 0; index < model.adaptiveCheckpoints('en').length; index++) {
+   button(tree, 'Yes').props.onClick();
+   tree = v.render();
+   assert.equal(button(tree, 'Still need help'), undefined);
+   assert.ok(!tree.some(node => node.type === 'ask-caregiver' || node.type === 'caregiver-step-photo'));
+   button(tree, 'Okay').props.onClick();
+   tree = v.render();
+ }
+ assert.ok(tree.some(node => node.props.children === 'Lesson complete'));
+ assert.equal(store.get(model.ADAPTIVE_KEY), 'original paired-session state');
+ assert.deepEqual(v.requests, []);
+});

@@ -11,7 +11,7 @@ function load(path, deps = {}) {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   vm.runInNewContext(code, {
-    exports, require: name => deps[name], Buffer, AbortSignal, structuredClone,
+    exports, require: name => deps[name], Buffer, AbortSignal, structuredClone, Request, Response, URL,
     process: { env: { COMPANION_ACCESS_CODE_HMAC_KEY: 'phase-one-test-secret-'.repeat(3) } },
   });
   return exports;
@@ -149,4 +149,123 @@ test('published media requires the same approved content validation and learner 
   assert.equal(await published.canOpenPublishedMedia(media.key, 'en', catalog([{ ...row, version: 5 }])), false);
   content.guide.steps[0].media.reviewed = false;
   assert.equal(await published.canOpenPublishedMedia(media.key, 'en', catalog([row])), false);
+});
+
+const publicApi = load('lib/explore-public.ts', {
+  './explore-cms': cms, './explore-published': published,
+});
+const approval = { lesson_id: edition.lesson_id, language: 'en', version: 4, withdrawn_at: null, edition };
+function publicDb(rows) {
+  return { from(table) {
+    assert.equal(table, 'explore_public_editions');
+    const filters = {};
+    let from = 0, to = 99;
+    const matches = () => rows.filter(row => Object.entries(filters).every(([key, val]) => row[key] === val));
+    const q = {
+      select(query) { assert.match(query, /edition:explore_lesson_editions/); return q; },
+      eq(key, value) { filters[key] = value; return q; },
+      is(key, value) { filters[key] = value; return q; },
+      order: () => q, range(a, b) { from = a; to = b; return q; }, abortSignal: () => q,
+      async maybeSingle() { return { data: matches()[0] ?? null }; },
+      then(resolve) { return Promise.resolve(resolve({ data: matches().slice(from, to + 1) })); },
+    };
+    return q;
+  } };
+}
+
+test('anonymous catalogue and stable URLs follow only the explicit public edition pointer', async () => {
+  const rows = [];
+  const db = publicDb(rows);
+  assert.equal((await publicApi.publicCourses(db, '', '', 0)).items.length, 0);
+  assert.equal(await publicApi.publicLesson(db, 'en', edition.lesson_id), null);
+  rows.push(approval);
+  assert.equal((await publicApi.publicCourses(db, 'google translate', 'en', 0)).items[0].id, edition.lesson_id);
+  assert.equal((await publicApi.publicCourses(db, 'google translate', 'my', 0)).items.length, 0);
+  assert.equal((await publicApi.publicCourses(db, 'unrelated query', '', 0)).items.length, 0);
+  const open = () => publicApi.publicLesson(db, 'en', edition.lesson_id);
+  assert.equal((await open()).version, 4);
+  const newer = { ...edition, version: 5, content: { ...edition.content, version: 5 } };
+  rows[0] = { ...approval, edition: newer };
+  assert.equal(await open(), null, 'a join to a revision that lacks explicit approval fails closed');
+  rows[0] = { ...approval, version: 5, edition: newer };
+  assert.equal((await open()).version, 5, 'the same URL follows the newly approved pointer');
+  rows[0] = { ...approval, edition: { ...edition, content: { ...edition.content, reviewDue: '2000-01-01' } } };
+  assert.equal(await open(), null);
+  assert.equal((await publicApi.publicCourses(db, '', '', 0)).items.length, 0);
+  rows[0] = { ...approval, withdrawn_at: '2026-11-28T00:00:00Z' };
+  assert.equal(await open(), null);
+  assert.equal((await publicApi.publicCourses(db, '', '', 0)).items.length, 0);
+});
+
+test('public media checks current approval, course scope, review and response bytes before serving', async () => {
+  const key = '12345678-1234-1234-1234-123456789abc.webp';
+  const wrongKey = '12345678-1234-1234-1234-123456789abd.webp';
+  let visible = true, reviewed = true, validBytes = true, downloads = 0;
+  const db = { storage: { from(bucket) {
+    assert.equal(bucket, 'explore-lesson-media');
+    return { download: async requested => {
+      assert.equal(requested, key);
+      downloads++;
+      return { data: new Blob([validBytes ? 'RIFF1234WEBPdata' : 'This is not an image']) };
+    } };
+  } } };
+  const route = load('app/api/learn/[language]/[lessonId]/media/[key]/route.ts', {
+    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => db },
+    '@/lib/explore-public': { publicLesson: async (_db, language, lessonId) =>
+      visible && language === 'en' && lessonId === 'approved' ? { guide: { steps: [{ media: { key, reviewed } }] } } : null },
+  });
+  const fetch = (lessonId = 'approved', k = key) => route.GET(new Request('https://example.test'), {
+    params: Promise.resolve({ language: 'en', lessonId, key: k }),
+  });
+  assert.equal((await fetch('unapproved')).status, 404);
+  assert.equal((await fetch('approved', wrongKey)).status, 404);
+  reviewed = false;
+  assert.equal((await fetch()).status, 404);
+  assert.equal(downloads, 0);
+  reviewed = true;
+  const media = await fetch();
+  assert.equal(media.status, 200);
+  assert.equal(media.headers.get('cache-control'), 'no-store');
+  validBytes = false;
+  assert.equal((await fetch()).status, 404);
+  visible = false;
+  assert.equal((await fetch()).status, 404);
+  assert.equal(downloads, 2);
+});
+
+test('public approval requires a same-origin administrator and exact confirmed edition', async () => {
+  let administrator = false;
+  const calls = [];
+  const db = {};
+  const route = load('app/api/admin/explore/public/route.ts', {
+    '@/lib/explore-admin': { resolveExploreAdmin: async () => administrator ? {
+      supabase: { rpc: async (name, args) => { calls.push([name, args]); return { data: true }; } },
+    } : null },
+    '@/lib/companion-request-origin': { isSameOriginCompanionRequest: request => request.headers.get('origin') === 'https://example.test' },
+    '@/lib/explore-recommendations': {
+      parseEditionKey: value => value?.lessonId === 'reviewed-translation' && Number.isInteger(value.version) ? value : null,
+      findCourseEdition: async (client, language, key) => {
+        assert.equal(client, db);
+        return language === 'en' && key.version === 4 ? edition.content : null;
+      },
+    },
+    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => db },
+    '@/lib/help-threads': { readJsonBody: request => request.json() },
+  });
+  const input = { lessonId: edition.lesson_id, language: 'en', version: 4, action: 'approve', reviewed: true };
+  const post = (body = input, origin = 'https://example.test') => route.POST(new Request('https://example.test/api/admin/explore/public', {
+    method: 'POST', body: JSON.stringify(body), headers: { origin, 'Content-Type': 'application/json' },
+  }));
+  assert.equal((await post()).status, 403);
+  administrator = true;
+  assert.equal((await post(input, 'https://foreign.test')).status, 403);
+  assert.equal((await post({ ...input, reviewed: false })).status, 409);
+  assert.equal((await post({ ...input, version: 5 })).status, 409);
+  assert.equal(calls.length, 0);
+  assert.equal((await post()).status, 200);
+  assert.equal((await post({ ...input, action: 'withdraw', reviewed: false })).status, 200);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ['set_explore_public_edition', { p_lesson_id: edition.lesson_id, p_language: 'en', p_version: 4, p_make_public: true, p_review_confirmed: true }],
+    ['set_explore_public_edition', { p_lesson_id: edition.lesson_id, p_language: 'en', p_version: 4, p_make_public: false, p_review_confirmed: false }],
+  ]);
 });

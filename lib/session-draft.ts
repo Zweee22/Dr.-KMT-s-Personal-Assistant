@@ -18,5 +18,5 @@ export function safeNextPath(value: unknown, fallback = "/dashboard"): string {
   return value.slice(0, 512);
 }
 export function signInHref(nextPath: string): string {
-  return `/?next=${encodeURIComponent(safeNextPath(nextPath))}`;
+  return `/login?next=${encodeURIComponent(safeNextPath(nextPath))}`;
 }

@@ -21,7 +21,7 @@ export default function LinkInvalidPage() {
           <ListItem label={<Text>If you were resetting your password, request a new link.</Text>} />
         </List>
         <VStack gap={2}>
-          <Button href="/" variant="primary" size="lg" width="100%" label="Go to log in" />
+          <Button href="/login" variant="primary" size="lg" width="100%" label="Go to log in" />
           <Button href="/auth/forgot-password" size="lg" width="100%" label="Request a new reset link" />
         </VStack>
       </VStack>

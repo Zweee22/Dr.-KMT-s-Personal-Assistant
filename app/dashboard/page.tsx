@@ -13,7 +13,7 @@ export default async function DashboardPage() {
   const caregiverId = data.user?.id;
 
   if (error || typeof caregiverId !== "string" || data.user?.is_anonymous !== false) {
-    redirect("/?next=%2Fdashboard");
+    redirect("/login?next=%2Fdashboard");
   }
 
   // Independent checks run together (each is a database round trip).
