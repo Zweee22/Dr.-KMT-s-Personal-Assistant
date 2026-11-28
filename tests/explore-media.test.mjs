@@ -28,8 +28,34 @@ test('authorized upload returns an unreviewed immutable reference and rejects ov
  assert.equal((await route.POST(new Request('https://test',{method:'POST',headers:{'content-type':'image/png'},body:'long'}))).status,413);
  const sql=fs.readFileSync('supabase/migrations/20261110180000_explore_cms_media.sql','utf8');assert.ok(sql.includes("false,5242880"));assert.ok(sql.includes("a->'reviewed' IS DISTINCT FROM 'true'::jsonb"));assert.ok(fs.readFileSync('lib/explore-media-server.ts','utf8').includes('upsert:false'));
 });
-test('parent media reader requires a real session and respects storage authorization failures',async()=>{
- for(const authenticated of [false,true]){const route=load('app/api/companion/explore/media/[key]/route.ts',{'@/lib/supabase/server':{createServerSupabaseClient:async()=>({auth:{getUser:async()=>({data:{user:authenticated?{}:null}})},storage:{from:()=>({download:async()=>({error:{}})})}})}});assert.equal((await route.GET(new Request('https://test'),{params:Promise.resolve({key:media.key})})).status,404);}
+test('media checks learner pairing and approved catalog before using storage, while CMS preview still works', async () => {
+ const cases = [
+  { mode: null, status: 404 }, { mode: 'caregiver', status: 404 },
+  { mode: 'end-user', approved: false, status: 404 },
+  { mode: 'end-user', approved: true, status: 200 },
+  { mode: 'end-user', approved: true, missing: true, status: 404 },
+  { mode: null, admin: true, status: 200 },
+ ];
+ for (const config of cases) {
+  let downloads = 0;
+  const db = { storage: { from: bucket => ({ download: async key => {
+   downloads++; assert.equal(bucket, 'explore-lesson-media'); assert.equal(key, media.key);
+   return config.missing ? { error: {} } : { data: new Blob(['image']) };
+  } }) } };
+  const route = load('app/api/companion/explore/media/[key]/route.ts', {
+   '@/lib/companion-authorization': { resolveCompanionAccess: async () => ({ ok: Boolean(config.mode), mode: config.mode, profile: { language: 'my' } }) },
+   '@/lib/explore-admin': { resolveExploreAdmin: async () => config.admin ? { supabase: db } : null },
+   '@/lib/explore-approved-server': { exploreLanguage: language => language },
+   '@/lib/explore-published': { canOpenPublishedMedia: async (key, language, client) => {
+    assert.equal(client, db); assert.equal(key, media.key); assert.equal(language, 'my'); return config.approved;
+   } },
+   '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => db },
+  });
+  const response = await route.GET(new Request('https://test'), { params: Promise.resolve({ key: media.key }) });
+  assert.equal(response.status, config.status);
+  assert.equal(downloads, config.approved || config.admin ? 1 : 0);
+  assert.match(response.headers.get('Cache-Control'), /no-store/);
+ }
 });
 test('uploaded image renders in the existing frame with accessible description and private route',()=>{
  const component=load('app/assistant/explore-visual.tsx',{react:React,'react/jsx-runtime':jsx,'@/lib/explore-visuals':visuals,'@/lib/learner-copy':{getLearnerCopy:()=>({lang:'en'})},'@/lib/explore-copy':{getExploreCopy:()=>({exampleScreen:'Example screen'})}}).default;

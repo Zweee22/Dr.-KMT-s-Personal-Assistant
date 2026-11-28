@@ -16,7 +16,8 @@ const sources = load('lib/explore-sources.ts');
 const matching = load('lib/explore-visual-matching.ts', { './explore-visuals': visuals });
 const saved = load('lib/explore-saved-server.ts', { 'node:crypto': crypto, './explore': guide, './explore-sources': sources, './explore-visual-matching': matching, './explore-saved': { MAX_SNAPSHOT_BYTES: 262144 } });
 const content = { kind: 'guide', title: 'Search', question: '', notice: '', steps: [{ heading: 'Search', instruction: 'Type a destination.', safetyNote: 'Stop before using your phone.', sourceIds: [], action: 'search', application: 'google-maps', visualId: 'action-search-v1' }], sources: [] };
-const envelope = () => saved.issueSavedGuide(content, 'owned', 'my', 'iphone');
+const provenance = { id: 'search-lesson', version: 1, startingPoint: 'beginning' };
+const envelope = () => saved.issueSavedGuide(content, 'owned', 'my', 'iphone', provenance);
 test('signed provenance binds profile and exact content; invalid, oversized and non-guide payloads fail', () => {
   const e = envelope(); assert.ok(saved.verifySavedGuide(e, 'owned'));
   assert.equal(saved.verifySavedGuide(e, 'stranger'), null);
@@ -40,24 +41,30 @@ test('snapshot preserves saved language, safety and historical sources; withdraw
 });
 function endpoint({ mode = 'end-user', origin = true } = {}) {
   const rows = new Map(); let rpcCalls = 0;
-  const client = { from(table) {
-    assert.equal(table, 'explore_saved_guides');
-    let id, profile, remove = false;
-    const q = { select() { return q; }, delete() { remove = true; return q; }, eq(k, v) { if (k === 'id') id = v; if (k === 'profile_id') profile = v; return q; }, order() { return q; }, limit() { return q; }, maybeSingle() { return q; }, then(resolve) {
-      assert.equal(profile, 'owned');
-      if (remove) { rows.delete(id); return Promise.resolve(resolve({ data: null })); }
-      return Promise.resolve(resolve({ data: id ? rows.get(id) ?? null : [...rows.values()].map(row => ({ id: row.guide.id, title: row.guide.guide.title, language: row.guide.language })) }));
-    } }; return q;
+  const client = { async rpc(name, args) {
+    assert.equal(args.p_profile_id, 'owned');
+    assert.equal(args.p_auth_user_id, 'session');
+    if (name === 'read_explore_guides') {
+      const data = [...rows.entries()].filter(([id, row]) => row.guide.curated && (!args.p_id || args.p_id === id))
+        .map(([id, row]) => ({ id, guide: row.guide, saved_at: '2026-11-28' }));
+      return { data };
+    }
+    if (name === 'remove_explore_guide') {
+      if (rows.get(args.p_id)?.guide.curated) rows.delete(args.p_id);
+      return { data: true };
+    }
+    assert.equal(name, 'save_explore_guide');
+    rpcCalls++;
+    if ([...rows.values()].filter(row => row.guide.curated).length >= 30 && !rows.has(args.p_guide.id)) return { data: 'limit' };
+    rows.set(args.p_guide.id, { guide: structuredClone(args.p_guide) });
+    return { data: 'saved' };
   } };
   const route = load('app/api/companion/explore/saved/route.ts', {
     '@/lib/companion-authorization': { resolveCompanionAccess: async () => ({ ok: true, mode, profile: { id: 'owned' }, user: { id: 'session' }, supabase: client }) },
     '@/lib/companion-request-origin': { isSameOriginCompanionRequest: () => origin },
     '@/lib/explore-saved-server': saved,
-    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, args) => {
-      rpcCalls++; assert.equal(name, 'save_explore_guide'); assert.equal(args.p_profile_id, 'owned'); assert.equal(args.p_auth_user_id, 'session');
-      if (rows.size >= 30 && !rows.has(args.p_guide.id)) return { data: 'limit' };
-      rows.set(args.p_guide.id, { guide: structuredClone(args.p_guide) }); return { data: 'saved' };
-    } }) },
+    '@/lib/explore-approved-server': { approvedSnapshot: async value => value?.curated ? saved.parseSavedSnapshot(value) : null, exploreLanguage: () => 'my' },
+    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => client },
   });
   const request = (method, body, query = '') => new Request(`https://example.test/api/companion/explore/saved${query}`, { method, ...(body ? { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } } : {}) });
   return { route, rows, request, calls: () => rpcCalls };
@@ -70,7 +77,7 @@ test('explicit save/list/reopen/delete persists snapshot, is idempotent and neve
   const reopened = await (await f.route.GET(f.request('GET', null, `?id=${e.snapshot.id}`))).json();
   assert.equal(reopened.snapshot.language, 'my'); assert.equal(reopened.snapshot.guide.steps.length, 1);
   assert.ok(saved.verifySavedGuide(reopened.saveEnvelope, 'owned'));
-  assert.equal(f.calls(), 2); // Save RPC only. Read/reopen cannot touch any RPC or AI client.
+  assert.equal(f.calls(), 2); // Only the scoped save/read/remove RPCs are available in the fixture.
   assert.equal((await f.route.DELETE(f.request('DELETE', { id: e.snapshot.id }))).status, 200);
   assert.equal(f.rows.size, 0);
 });
@@ -168,7 +175,7 @@ test('shared route illustration intents reopen through the existing signed snaps
 test('adaptive metadata survives v1 snapshot signing/storage; legacy signatures remain valid and progress stays separate',async()=>{
  const legacy=envelope();assert.ok(saved.verifySavedGuide(legacy,'owned'));assert.equal(saved.parseSavedSnapshot(legacy.snapshot).guide.steps[0].checkpoint,undefined);
  const dynamic={...content,steps:[{...content.steps[0],checkpoint:{version:1,noInstruction:'Look for the search field again.',completion:true}}]};
- const signed=saved.issueSavedGuide(dynamic,'owned','my','unknown');assert.equal(signed.snapshot.version,1);assert.ok(saved.verifySavedGuide(signed,'owned'));
+ const signed=saved.issueSavedGuide(dynamic,'owned','my','unknown',provenance);assert.equal(signed.snapshot.version,1);assert.ok(saved.verifySavedGuide(signed,'owned'));
  const normalized=saved.parseSavedSnapshot(signed.snapshot);assert.equal(normalized.guide.steps[0].checkpoint.noInstruction,dynamic.steps[0].checkpoint.noInstruction);assert.equal(normalized.language,'my');assert.ok(!('index' in normalized));
  const api=endpoint();const request=(method,body)=>new Request('https://example.test/api/companion/explore/saved',{method,headers:{'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
  assert.equal((await api.route.POST(request('POST',signed))).status,200);
@@ -220,4 +227,18 @@ test('older signed snapshots stay valid while optional popup references are chec
  assert.equal(parsed.guide.steps[0].popupVisuals.no.visualId, null);
  const changed = structuredClone(e); changed.snapshot.guide.steps[0].popupVisuals.yes.visualId = 'concept-power-v1';
  assert.equal(saved.verifySavedGuide(changed, 'owned'), null);
+});
+
+test('legacy generated rows stay stored but are hidden, cannot reopen and cannot be saved again', async () => {
+  const f = endpoint();
+  const legacy = saved.issueSavedGuide(content, 'owned', 'my', 'iphone');
+  const approved = envelope();
+  f.rows.set(legacy.snapshot.id, { guide: legacy.snapshot });
+  f.rows.set(approved.snapshot.id, { guide: approved.snapshot });
+  const { guides } = await (await f.route.GET(f.request('GET'))).json();
+  assert.deepEqual(guides.map(guide => guide.id), [approved.snapshot.id]);
+  assert.equal((await f.route.GET(f.request('GET', null, `?id=${legacy.snapshot.id}`))).status, 404);
+  assert.equal((await f.route.POST(f.request('POST', legacy))).status, 400);
+  assert.equal(f.calls(), 0);
+  assert.equal(f.rows.size, 2);
 });

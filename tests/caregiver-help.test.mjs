@@ -19,7 +19,7 @@ const THREAD = '11111111-0000-4000-8000-000000000001', REQ = '22222222-0000-4000
 
 // A signed lesson as the server would verify it (signature checked by the mocked verifier).
 const guide = { kind: 'guide', title: 'Send a photo on WhatsApp', notice: '', sources: [], steps: [0, 1, 2].map(i => ({ heading: `Question ${i + 1}?`, instruction: `Yes path ${i + 1}`, checkpoint: { version: 1, noInstruction: `No path ${i + 1}` }, sourceIds: [] })) };
-const snapshot = { version: 1, id: '33333333-0000-4000-8000-000000000003', language: 'en', generatedAt: '2026-11-16T00:00:00Z', device: 'iphone', guide };
+const snapshot = { curated: { id: 'test-lesson' }, version: 1, id: '33333333-0000-4000-8000-000000000003', language: 'en', generatedAt: '2026-11-16T00:00:00Z', device: 'iphone', guide };
 const savedServer = {
   verifySavedGuide: (envelope, profile) => envelope?.signature === 'valid' && profile === PROFILE ? envelope.snapshot : null,
   parseSavedSnapshot: value => value,
@@ -27,16 +27,10 @@ const savedServer = {
 const helpThreads = load('lib/help-threads.ts', { 'server-only': {}, 'node:crypto': { randomUUID: () => REQ }, './explore-adaptive': adaptive, './explore-saved-server': savedServer });
 
 // ---------- context & parsing ----------
-test('lesson context comes only from a signed lesson issued to this profile or the built-in lesson', () => {
-  const context = helpThreads.buildHelpContext({ envelope: { snapshot, signature: 'valid' }, checkpoint: 'step-1', answer: 'no' }, PROFILE, 'en');
-  assert.deepEqual(clone(context), { lessonId: snapshot.id, lessonTitle: 'Send a photo on WhatsApp', stepIndex: 1, stepCount: 3, stepQuestion: 'Question 2?', answer: 'no', shownInstruction: 'No path 2', language: 'en', device: 'iphone' });
-  assert.equal(helpThreads.buildHelpContext({ envelope: { snapshot, signature: 'forged' }, checkpoint: 'step-1', answer: 'no' }, PROFILE, 'en'), null, 'tampered');
-  assert.equal(helpThreads.buildHelpContext({ envelope: { snapshot, signature: 'valid' }, checkpoint: 'step-1', answer: 'no' }, OTHER, 'en'), null, 'issued to another profile');
-  assert.equal(helpThreads.buildHelpContext({ envelope: { snapshot, signature: 'valid' }, checkpoint: 'step-9', answer: null }, PROFILE, 'en'), null, 'unknown step');
-  const builtIn = helpThreads.buildHelpContext({ checkpoint: 'directions', answer: null }, PROFILE, 'my');
-  assert.equal(builtIn.lessonId, 'built-in-google-maps'); assert.equal(builtIn.language, 'my'); assert.equal(builtIn.shownInstruction, null);
-  assert.equal(builtIn.stepIndex, 5); assert.equal(builtIn.stepCount, 9);
-  assert.equal(helpThreads.buildHelpContext({ checkpoint: 'step-0', answer: null }, PROFILE, 'en'), null, 'guide step ids need an envelope');
+test('lesson context is reconstructed from the approved snapshot and its checkpoint', () => {
+  const context = helpThreads.buildHelpContext({ checkpoint: 'step-1', answer: 'no' }, snapshot);
+  assert.deepEqual(clone(context), { lessonId: snapshot.curated.id, lessonTitle: 'Send a photo on WhatsApp', stepIndex: 1, stepCount: 3, stepQuestion: 'Question 2?', answer: 'no', shownInstruction: 'No path 2', language: 'en', device: 'iphone' });
+  assert.equal(helpThreads.buildHelpContext({ checkpoint: 'step-9', answer: null }, snapshot), null);
 });
 
 test('help requests require a 1–1000 character message, a request id and a valid answer', () => {
@@ -101,6 +95,8 @@ function world({ feature = true, origin = true, parentAccess = true, approved = 
     '@/lib/help-access': access,
     '@/lib/server-timing': serverTiming,
     '@/lib/help-threads': helpThreads,
+    '@/lib/explore-saved-server': savedServer,
+    '@/lib/explore-approved-server': { approvedSnapshot: async value => value?.curated ? value : null },
     '@/lib/help-notify': { notifyHelpMessage: n => notifications.push(n) },
   };
   const threadGuard = load('lib/help-caregiver-thread.ts', { 'server-only': {}, './supabase/admin': common['@/lib/supabase/admin'], './help-access': access, './help-threads': helpThreads, './companion-request-origin': common['@/lib/companion-request-origin'] });
@@ -115,7 +111,7 @@ function world({ feature = true, origin = true, parentAccess = true, approved = 
   return { routes, calls, notifications };
 }
 const json = (url, body) => new Request(`http://localhost${url}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-const createBody = { checkpoint: 'directions', answer: 'no', message: 'I cannot find Directions', requestId: REQ, stepQuestion: 'INJECTED CONTEXT' };
+const createBody = { envelope: { snapshot, signature: 'valid' }, checkpoint: 'step-1', answer: 'no', message: 'I cannot find Directions', requestId: REQ, stepQuestion: 'INJECTED CONTEXT' };
 
 test('parent help requests are refused when switched off, cross-origin, or not paired — before any database work', async () => {
   for (const [options, status] of [[{ feature: false }, 503], [{ origin: false }, 403], [{ parentAccess: false }, 403]]) {
@@ -135,11 +131,14 @@ test('the server builds the context itself; client-supplied context text is igno
   assert.equal(name, 'create_help_thread');
   assert.equal(args.p_profile_id, PROFILE, 'profile from the verified pairing');
   assert.equal(args.p_auth_user_id, PARENT);
-  assert.equal(args.p_context.stepQuestion, adaptive.adaptiveCheckpoints('en')[5].question);
+  assert.equal(args.p_context.stepQuestion, snapshot.guide.steps[1].heading);
   assert.ok(!JSON.stringify(args).includes('INJECTED'));
   assert.deepEqual(clone(w.notifications), [{ profileId: PROFILE, from: 'parent' }]);
   const unverifiable = world();
-  assert.equal((await unverifiable.routes.parent.POST(json('/api/companion/help', { ...createBody, checkpoint: 'step-2' }))).status, 400);
+  assert.equal((await unverifiable.routes.parent.POST(json('/api/companion/help', { ...createBody, checkpoint: 'step-99' }))).status, 400);
+  for (const envelope of [undefined, { snapshot, signature: 'forged' }, { snapshot: { ...snapshot, curated: undefined }, signature: 'valid' }]) {
+    assert.equal((await unverifiable.routes.parent.POST(json('/api/companion/help', { ...createBody, envelope }))).status, 400);
+  }
   assert.equal(unverifiable.calls.filter(c => c[0] === 'rpc').length, 0);
 });
 

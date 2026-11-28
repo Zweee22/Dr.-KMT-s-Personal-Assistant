@@ -22,7 +22,6 @@ import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explo
 import ExploreVisual from "./explore-visual";
 import CompanionBack from "./companion-back";
 import CaregiverStepPhoto from "./caregiver-step-photo";
-import GenerationProgress from "./generation-progress";
 import Link from "next/link";
 import ExploreNoResults from "./explore-no-results";
 import { getLearnerCopy } from "@/lib/learner-copy";
@@ -31,7 +30,7 @@ import { takeExploreStartTask } from "@/lib/explore-start";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
-import { readAdaptiveState, guideCheckpoints } from "@/lib/explore-adaptive";
+import { guideCheckpoints } from "@/lib/explore-adaptive";
 
 export default function Explore({ language, active, onHome, onAskAi, scope, caregiverHelp = false, lessonPhotos = false }: {
   /** "Ask the AI instead": opens the chat with this question ready to review (the guide could not be made). */ onAskAi?: (question: string) => void;
@@ -59,7 +58,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
   useEffect(() => { if (active) focus(); }, [active]);
 
   function cancel() { request.current?.abort(); request.current = null; setBusy(false); }
-  async function generate(nextTask = task, clarification = "") {
+  async function search(nextTask = task, clarification = "") {
     if (request.current || savedRequest.current || !nextTask.trim()) return;
     const continuing = result?.kind === "clarification" && nextTask === task && Boolean(clarification.trim());
     const combined = continuing ? appendClarification(clarifications, result.question, clarification) : "";
@@ -182,13 +181,11 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
     if (!resumeChecked || !scope || result?.kind !== "guide" || !saveEnvelope) return;
     writeActiveGuide({ scope, envelope: saveEnvelope, index, finished, savedId, historical, updatedAt: Date.now() });
   }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
-  const [adaptive, setAdaptive] = useState(false);
-  useEffect(() => { if (scope) { const stored = readAdaptiveState(scope); if (stored && !stored.lessonId) queueMicrotask(() => setAdaptive(true)); } }, [scope]);
   // A featured lesson tapped on Home starts straight away (lib/explore-start.ts); taken once, after the saved-guide check.
   useEffect(() => {
     if (!active || (scope && !resumeChecked)) return;
     const startTask = takeExploreStartTask();
-    if (startTask) queueMicrotask(() => void generate(startTask));
+    if (startTask) queueMicrotask(() => void search(startTask));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, scope, resumeChecked]);
   const recordProgress = useCallback((next: number, complete: boolean) => { setIndex(next); setFinished(complete); }, [setIndex, setFinished]);
@@ -206,11 +203,10 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
     {historical && <Text as="p" color="secondary" data-explore-note>{c.historical}</Text>}
     {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
   </VStack>} />;
-  if (adaptive && scope) return <AdaptiveExplore scope={scope} language={language} active={active} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} onExit={() => setAdaptive(false)} />;
   // The error sits right under the question box when there is no guide yet (so it is seen without scrolling), else at the end.
   const errorBanner = error ? <Banner role="alert" status="error" title={error} collapsible={false} endContent={error === c.access
       ? <Link href="/companion">{c.reconnect}</Link>
-      : <HStack gap={3} wrap="wrap"><Button size="lg" label={c.retry} onClick={() => void generate(task, result?.kind === "clarification" ? answer : "")} />
+      : <HStack gap={3} wrap="wrap"><Button size="lg" label={c.retry} onClick={() => void search(task, result?.kind === "clarification" ? answer : "")} />
         {onAskAi && error === c.error && task.trim() && <Button size="lg" label={c.askAiInstead} onClick={() => onAskAi(task.trim())} data-explore-ask-ai />}</HStack>} /> : null;
   return <section data-explore-guide aria-labelledby="howto-title" aria-busy={busy}><VStack gap={4} maxWidth={900}>
     {/* A lesson is an inner screen: the shell shows its back arrow and title, so the heading is for screen readers only. */}
@@ -219,15 +215,15 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
     {!result && <Text as="p" color="secondary" data-explore-subtitle>{c.headingHelp}</Text>}
     {!result && <>
       <VStack gap={6} data-explore-ask>
-        <ChatComposer isDisabled={busy} onSubmit={() => void generate()}
-          input={<ChatComposerInput id="explore-task" label={c.heading} placeholder={c.placeholder} value={task} isDisabled={busy} maxRows={4} onChange={value => setTask(value.slice(0, 1000))} onSubmit={() => void generate()} />}
+        <ChatComposer isDisabled={busy} onSubmit={() => void search()}
+          input={<ChatComposerInput id="explore-task" label={c.heading} placeholder={c.placeholder} value={task} isDisabled={busy} maxRows={4} onChange={value => setTask(value.slice(0, 1000))} onSubmit={() => void search()} />}
           sendActions={active ? <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} /> : undefined}
-          sendButton={<Button type="submit" variant="primary" size="lg" isDisabled={busy || !task.trim()} label={c.show} onClick={() => void generate()} />} />
+          sendButton={<Button type="submit" variant="primary" size="lg" isDisabled={busy || !task.trim()} label={c.show} onClick={() => void search()} />} />
         {errorBanner}
         <Text as="p" color="secondary" data-explore-note>{c.voice}</Text>
         <VStack gap={3}>
           <Heading level={3} accessibilityLevel={3}>{c.suggestions}</Heading>
-          <Grid columns={{ minWidth: 260 }} gap={3} data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.grab, "How do I book a Grab taxi?"], [c.wifi, "How do I connect to Wi-Fi?"]].map(([label, query]) => <ClickableCard key={query} label={label} padding={4} isDisabled={busy} onClick={() => void generate(query)}><Text type="large" weight="bold">{label}</Text></ClickableCard>)}</Grid>
+          <Grid columns={{ minWidth: 260 }} gap={3} data-explore-suggestions>{[[c.maps, "How do I use Google Maps?"], [c.translate, "How do I use Google Translate?"]].map(([label, query]) => <ClickableCard key={query} label={label} padding={4} isDisabled={busy} onClick={() => void search(query)}><Text type="large" weight="bold">{label}</Text></ClickableCard>)}</Grid>
         </VStack>
         <Text as="p" color="secondary" data-explore-note>{c.privacy}</Text>
       </VStack>
@@ -239,14 +235,14 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
       </VStack></section>
     </>}
     {result?.notice && (result.kind !== "guide" || result.legacyNotice) && <Banner status="info" role="status" title={result.notice} collapsible={false} data-explore-notice />}
-    {result?.kind === "clarification" && <VStack as="form" gap={3} onSubmit={(event: FormEvent) => { event.preventDefault(); void generate(task, answer); }}>
+    {result?.kind === "clarification" && <VStack as="form" gap={3} onSubmit={(event: FormEvent) => { event.preventDefault(); void search(task, answer); }}>
       <Heading level={3} accessibilityLevel={3}>{c.clarification}</Heading><Text as="p">{result.question}</Text>
       <TextArea id="explore-answer" label={c.answer} rows={2} value={answer} isDisabled={busy} isRequired onChange={value => setAnswer(value.slice(0, 1000))} />
       {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setAnswer(current => `${current} ${text}`.trim().slice(0, 1000))} />}
       <Button type="submit" variant="primary" size="lg" isDisabled={busy || !answer.trim()} label={c.continue} />
     </VStack>}
     {result?.kind === "unavailable" && <><Heading level={3} accessibilityLevel={3}>{c.unavailable}</Heading><Text as="p">{result.question}</Text>
-      <ExploreNoResults task={task} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} onSearch={query => void generate(query)} onNewSearch={backToExplore} />
+      <ExploreNoResults task={task} language={getLearnerCopy(contentLanguage ?? language).lang === "my" ? "my" : "en"} onSearch={query => void search(query)} onNewSearch={backToExplore} />
       {onAskAi && task.trim() && <HStack><Button size="lg" label={c.askAiInstead} onClick={() => onAskAi(task.trim())} data-explore-ask-ai /></HStack>}</>}
     {savedMessage && <Text as="p" role={savedFailed ? "alert" : "status"}>{savedMessage}</Text>}
     {result?.kind === "guide" && step && <>
@@ -271,7 +267,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
           <HStack gap={3} wrap="wrap" data-explore-pagination><Button size="lg" isDisabled={index === 0} label={c.previous} onClick={() => move(index - 1)} /><Button variant="primary" size="lg" label={index === result.steps.length - 1 ? c.finish : c.next} onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }} /></HStack>
         </VStack></article>}
     </>}
-    {busy && <GenerationProgress language={language} onCancel={cancel} onReadyMade={() => { cancel(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>("[data-explore-suggestions] button")?.focus()); }} />}
+    {busy && <HStack gap={3}><Text role="status">{c.searching}</Text><Button size="lg" label={c.cancel} onClick={cancel} /></HStack>}
     {result && errorBanner}
   </VStack></section>;
 }

@@ -6,6 +6,8 @@ This is a source-code review and a proposal, not an implementation or a live-sys
 
 For future product decisions, use the agreed vision as the baseline. Older documents such as `Project_Scope.md`, `CARE_COMPANION_MASTER.md`, `learning-focused-ux.md`, and `interactive-card-game.md` remain useful implementation/history references, but their older navigation and milestone proposals should not override it. They have not been rewritten in this review.
 
+For future Explore work, follow the [confirmed decisions of 28 November 2026](#confirmed-decisions-for-future-explore-work). The sections below retain the earlier review and proposal.
+
 ## Current alignment
 
 | Area | Evidence in current source | Recommendation |
@@ -77,3 +79,18 @@ Test on real phones with older adults: can they find a relevant guide, follow a 
 ## Immediate proposed next step
 
 Approve a design-only Explore specification and one sourced Google Maps example before feature implementation. Resolve the target test device/country, screenshot acquisition method, source-review owner, and exact placement of optional card activities through that concrete design review. No application changes are authorized by this report.
+
+
+## Confirmed decisions for future Explore work
+
+Confirmed 28 November 2026.
+
+- Older adults receive human-published lessons only.
+- Authorized caregivers can publish private lessons directly to their own household without external approval.
+- Public community lessons require peer review and formal approval before publication.
+- Caregiver content creation is optional. Caregivers can browse, share, request, rate, and provide feedback on existing lessons.
+- Sharing a public lesson references the original course and keeps a single copy.
+- AI can assist with course development. Publication requires an authorized person.
+- Preserve the existing UI and UX, visuals, design patterns, and reusable components. The developer responsible for visual design owns future UI and UX improvements.
+
+These decisions guide subsequent development. Phase 2 requires a separate start decision.

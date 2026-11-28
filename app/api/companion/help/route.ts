@@ -1,3 +1,5 @@
+import { approvedSnapshot } from "@/lib/explore-approved-server";
+import { verifySavedGuide } from "@/lib/explore-saved-server";
 import { withServerTiming } from "@/lib/server-timing";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
@@ -37,9 +39,12 @@ export const POST = withServerTiming(async function POST(request: Request) {
   if ("response" in parent) return parent.response;
   const input = parseHelpCreate(await readJsonBody(request, HELP_REQUEST_MAX_BYTES));
   if (!input) return helpJson({ error: "Write a short message (up to 1000 characters) and try again." }, 400);
-  const context = buildHelpContext(input, parent.profileId, parent.language);
-  if (!context) return helpJson({ error: "This lesson step could not be verified. Please reopen the lesson." }, 400);
+
   try {
+    const snapshot = verifySavedGuide(input.envelope, parent.profileId);
+    const approved = snapshot && await approvedSnapshot(snapshot, createPrivilegedSupabaseClient(), parent.language);
+    const context = approved && buildHelpContext(input, approved);
+    if (!context) return helpJson({ error: "This lesson step could not be verified. Please reopen the lesson." }, 400);
     const result = await createPrivilegedSupabaseClient().rpc("create_help_thread", {
       p_profile_id: parent.profileId, p_auth_user_id: parent.userId, p_context: context, p_body: input.message, p_request_id: input.requestId,
     });

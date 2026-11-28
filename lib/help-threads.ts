@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { adaptiveCheckpoints, guideCheckpoints } from "./explore-adaptive";
-import { parseSavedSnapshot, verifySavedGuide } from "./explore-saved-server";
+import { guideCheckpoints } from "./explore-adaptive";
+import type { SavedSnapshot } from "./explore-saved";
 
 /** Stage 2 "Ask my caregiver": request parsing, trusted lesson context and response shapes. */
 export const HELP_BODY_MAX = 1000;
@@ -10,9 +10,6 @@ export const HELP_REPLY_MAX_BYTES = 4 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: unknown): value is string => typeof value === "string" && UUID.test(value);
 export const newRequestId = () => randomUUID();
-
-/** Title used for the built-in Google Maps lesson (it has no signed envelope). */
-const BUILT_IN_TITLE = { en: "Find directions with Google Maps", my: "Google Maps ဖြင့် လမ်းကြောင်းရှာခြင်း" } as const;
 
 export type HelpContext = {
   lessonId: string | null;
@@ -43,46 +40,22 @@ export function parseHelpCreate(value: unknown): HelpCreateInput | null {
   return { envelope: v.envelope, checkpoint: v.checkpoint, answer: (v.answer ?? null) as "yes" | "no" | null, message, requestId: v.requestId };
 }
 
-/**
- * Rebuilds what the parent saw from trusted data only: a signed lesson envelope issued to this
- * profile, or the built-in Maps lesson. Client-supplied text never becomes context.
- */
-export function buildHelpContext(input: Pick<HelpCreateInput, "envelope" | "checkpoint" | "answer">, profileId: string, profileLanguage: "en" | "my"): HelpContext | null {
-  if (input.envelope !== undefined && input.envelope !== null) {
-    let signed;
-    try { signed = verifySavedGuide(input.envelope, profileId); } catch { return null; }
-    const snapshot = signed && parseSavedSnapshot(signed);
-    const checkpoints = snapshot && guideCheckpoints(snapshot.guide);
-    if (!snapshot || !checkpoints) return null;
-    const stepIndex = checkpoints.findIndex(item => item.id === input.checkpoint);
-    if (stepIndex < 0) return null;
-    const step = checkpoints[stepIndex];
-    return {
-      lessonId: snapshot.curated?.id ?? snapshot.id,
-      lessonTitle: snapshot.guide.title.slice(0, 300) || BUILT_IN_TITLE[snapshot.language],
-      stepIndex,
-      stepCount: checkpoints.length,
-      stepQuestion: step.question.slice(0, 1000),
-      answer: input.answer,
-      shownInstruction: input.answer ? step[input.answer].slice(0, 4000) : null,
-      language: snapshot.language,
-      device: snapshot.device,
-    };
-  }
-  const checkpoints = adaptiveCheckpoints(profileLanguage);
-  const stepIndex = checkpoints.findIndex(item => item.id === input.checkpoint);
-  if (stepIndex < 0) return null;
+/** Rebuild the checkpoint context from a snapshot the caller has verified and approved. */
+export function buildHelpContext(input: Pick<HelpCreateInput, "checkpoint" | "answer">, snapshot: SavedSnapshot): HelpContext | null {
+  const checkpoints = guideCheckpoints(snapshot.guide);
+  const stepIndex = checkpoints?.findIndex(item => item.id === input.checkpoint) ?? -1;
+  if (!checkpoints || stepIndex < 0) return null;
   const step = checkpoints[stepIndex];
   return {
-    lessonId: "built-in-google-maps",
-    lessonTitle: BUILT_IN_TITLE[profileLanguage],
+    lessonId: snapshot.curated?.id ?? snapshot.id,
+    lessonTitle: snapshot.guide.title.slice(0, 300),
     stepIndex,
     stepCount: checkpoints.length,
-    stepQuestion: step.question,
+    stepQuestion: step.question.slice(0, 1000),
     answer: input.answer,
-    shownInstruction: input.answer ? step[input.answer] : null,
-    language: profileLanguage,
-    device: "unknown",
+    shownInstruction: input.answer ? step[input.answer].slice(0, 4000) : null,
+    language: snapshot.language,
+    device: snapshot.device,
   };
 }
 

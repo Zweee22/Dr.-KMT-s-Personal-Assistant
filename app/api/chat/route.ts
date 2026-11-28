@@ -1,3 +1,5 @@
+import { approvedChatLesson } from "@/lib/explore-chat";
+import { exploreLanguage } from "@/lib/explore-approved-server";
 import { measure, withServerTiming } from "@/lib/server-timing";
 import { buildCardLearningInstructions, getLearningCardPreviews, getHistoryCardPreviews } from "@/lib/learning-cards";
 import { validateCompanionImage, createCompanionDisplayImage } from "@/lib/companion-image-server";
@@ -353,7 +355,8 @@ export const POST = withServerTiming(async function POST(request: Request) {
   catch { return json({ error: "Could not read the prepared image. Please choose another JPEG, PNG or WebP image." }, 400); }
 
   try {
-    const admission = await createPrivilegedSupabaseClient().rpc("admit_companion_ai_message", {
+    const privileged = createPrivilegedSupabaseClient();
+    const admission = await privileged.rpc("admit_companion_ai_message", {
       p_profile_id: profileId,
       p_auth_user_id: owned.user.id,
     });
@@ -362,6 +365,13 @@ export const POST = withServerTiming(async function POST(request: Request) {
     }
     if (!admission.data) {
       return json({ code: "daily_ai_limit", error: "Care Companion has reached today's message limit. Please come back tomorrow." }, 429);
+    }
+    if (owned.mode === "end-user" && !imageDataUrl) {
+      const reply = await approvedChatLesson(textValue, exploreLanguage(owned.profile.language), privileged, settings.features.explore);
+      if (reply) {
+        await saveExchange(owned, textValue, reply, null);
+        return json({ reply });
+      }
     }
     // One deadline across all model/tool rounds, including SDK retries.
     const modelSignal = AbortSignal.timeout(settings.ai.chat.timeoutSeconds * 1000);
@@ -400,6 +410,10 @@ export const POST = withServerTiming(async function POST(request: Request) {
       settings.behavior.chat.knowledge,
     );
     const instructions = `${buildReferencePhotoInstructions(profileInstructions, referencePhotos)}\n\n${buildCompanionClock(profile.timezone)}\n\n${settings.behavior.chat.knowledge.learningCards ? buildCardLearningInstructions(textValue, history) : ""}${settings.features.caregiverHelp ? `\n\n${CAREGIVER_HELP_GUIDANCE}` : ""}`;
+    const learnerLessonPolicy = owned.mode === "end-user"
+      ? "\n\nAnswer general informational questions in chat. Never create, simulate, name, link to, or claim availability of a Care Companion lesson in chat."
+        + (settings.features.explore ? " If asked for an interactive lesson, direct the learner to search Explore." : " If asked for an interactive lesson, offer general information.")
+      : "";
     const useWeb = settings.features.webSearch && needsWebSearch(textValue);
     const tools = [
       ...(useWeb ? [{ type: "web_search_preview" as const }] : []),
@@ -431,7 +445,7 @@ export const POST = withServerTiming(async function POST(request: Request) {
       max_output_tokens: settings.ai.chat.maxOutputTokens,
       store: false,
       tools: responseTools,
-      instructions,
+      instructions: instructions + learnerLessonPolicy,
       input,
     }, { signal: modelSignal, timeout: settings.ai.chat.timeoutSeconds * 1000 }));
 
@@ -485,7 +499,7 @@ export const POST = withServerTiming(async function POST(request: Request) {
         max_output_tokens: settings.ai.chat.maxOutputTokens,
         store: false,
         tools: responseTools,
-        instructions,
+        instructions: instructions + learnerLessonPolicy,
         input,
       }, { signal: modelSignal, timeout: settings.ai.chat.timeoutSeconds * 1000 }));
     }

@@ -7,7 +7,7 @@ export const curatedLessons = [
   { id: 'google-translate-text', version: 2, language: 'en', reviewedOn: '2026-11-09', reviewDue: '2027-02-09', guide: translate as GuideContent },
 ] as const;
 
-// Narrow routing, not an application-name catch-all. Ambiguity stays with AI.
+// Narrow routing, not an application-name catch-all. Ambiguous requests have no built-in match.
 export function selectCuratedLesson(input: ExploreRequest, language: 'en' | 'my', now = new Date()) {
   if (language !== 'en') return null; // no reviewed Burmese edition yet
   const text = `${input.task} ${input.clarification}`.toLowerCase().replace(/[’]/g, "'");

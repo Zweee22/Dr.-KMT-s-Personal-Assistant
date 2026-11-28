@@ -1,3 +1,4 @@
+import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { getAppSettings } from "@/lib/app-settings";
 import { getLearnerCopy } from "@/lib/learner-copy";
@@ -12,6 +13,6 @@ export async function GET() {
     const access = await resolveCompanionAccess();
     if (!access.ok || access.mode !== "end-user") return json({ code: "access" }, 403);
     const { lang } = getLearnerCopy(access.profile.language);
-    return json({ lessons: await featuredLessons(lang === "my" ? "my" : "en", access.supabase) });
+    return json({ lessons: await featuredLessons(lang === "my" ? "my" : "en", createPrivilegedSupabaseClient()) });
   } catch { return json({ lessons: [] }); }
 }

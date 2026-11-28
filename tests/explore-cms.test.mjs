@@ -44,9 +44,9 @@ test('JSON import/export and checkpoint reordering preserve the fixed adaptive t
 });
 test('learner selection ignores drafts, accepts only valid published language/version, and preserves fallback',async()=>{
  const db=database(),input={task:'How do I translate a short text?',device:'unknown',country:'',clarification:''};db.drafts.set('draft',{content:lesson()});assert.equal(await published.selectPublishedLesson(input,'en',db),null);
- db.editions.push({lesson_id:'google-translate-text',language:'en',version:3,content:lesson(),published_at:new Date().toISOString()});let picked=await published.selectPublishedLesson(input,'en',db);assert.equal(picked.provenance.version,3);assert.equal(picked.guide.steps.length,6);
+ db.editions.push({lesson_id:'google-translate-text',language:'en',version:3,content:{...lesson(),version:3},published_at:new Date().toISOString()});let picked=await published.selectPublishedLesson(input,'en',db);assert.equal(picked.provenance.version,3);assert.equal(picked.guide.steps.length,6);
  assert.equal(await published.selectPublishedLesson({...input,task:'How do I share live location in Google Maps?'},'en',db),null);assert.equal(await published.selectPublishedLesson(input,'my',db),null);
- db.editions.push({lesson_id:'unrelated-lesson',language:'en',version:99,content:{...lesson(),id:'unrelated-lesson',aliases:['How do I use Google Translate?']},published_at:new Date().toISOString()});const exactMatch=await published.selectPublishedLesson({...input,task:'How do I use Google Translate?'},'en',db);assert.equal(exactMatch.provenance.id,'unrelated-lesson');
+ db.editions.push({lesson_id:'unrelated-lesson',language:'en',version:99,content:{...lesson(),version:99,id:'unrelated-lesson',aliases:['How do I use Google Translate?']},published_at:new Date().toISOString()});const exactMatch=await published.selectPublishedLesson({...input,task:'How do I use Google Translate?'},'en',db);assert.equal(exactMatch.provenance.id,'unrelated-lesson');
  assert.ok(db.calls.every(([table])=>table==='explore_lesson_editions'));assert.equal(registry.selectCuratedLesson({...input,task:'How do I use Google Translate?'},'en').provenance.version,2);
 });
 test('CMS migration grants no role self-assignment or direct edition writes and guards publishing/immutability',()=>{
@@ -74,7 +74,7 @@ test('alias keys use database-compatible case folding and edge whitespace',()=>{
 test('published selection reaches lessons beyond the first hundred editions',async()=>{
  const db=database(),input={task:'A uniquely requested lesson',device:'unknown',country:'',clarification:''};
  for(let i=0;i<105;i++)db.editions.push({lesson_id:`other-${i}`,language:'en',version:2,content:{...lesson(),id:`other-${i}`,aliases:[`Other request ${i}`]}});
- db.editions.push({lesson_id:'target-lesson',language:'en',version:1,content:{...lesson(),id:'target-lesson',aliases:[input.task]}});
+ db.editions.push({lesson_id:'target-lesson',language:'en',version:1,content:{...lesson(),version:1,id:'target-lesson',aliases:[input.task]}});
  const found=await published.selectPublishedLesson(input,'en',db);assert.equal(found.provenance.id,'target-lesson');assert.ok(db.calls.length>=2);
 });
 test('library pagination returns bounded draft and edition pages with continuation',async()=>{

@@ -99,7 +99,7 @@ function fixture(options = {}) {
   } }; } }
   const photoHelper = load('lib/companion-reference-photo.ts', { 'server-only': {} });
   const historicalRoute = load('app/api/chat/messages/[messageId]/reference-photo/route.ts', { '@/lib/companion-photo-cache': load('lib/companion-photo-cache.ts', { 'server-only': {}, 'node:crypto': nodeCryptoModule }), '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-authorization': auth, '@/lib/companion-reference-photo': photoHelper });
-  const route = load('app/api/chat/route.ts', { '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
+  const route = load('app/api/chat/route.ts', { '@/lib/explore-chat': { approvedChatLesson: options.approvedChatLesson ?? (async () => null) }, '@/lib/explore-approved-server': { exploreLanguage: () => 'en' }, '@/lib/companion-image-server': options.displayFailure ? { ...imageServer, createCompanionDisplayImage: async () => { throw new Error('private'); }, createCompanionDisplayWebp: async () => { throw new Error('private'); } } : imageServer, '@/lib/companion-reference-photo': photoHelper, openai: { default: OpenAI }, '@/lib/router': { needsWebSearch: () => false }, '@/lib/buildContext': context, '@/lib/supabase/server': {}, '@/lib/companion-authorization': auth, '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => admin }, ...(options.settings ? { '@/lib/app-settings': appSettingsFake(options.settings) } : {}), ...(options.webSearch ? { '@/lib/router': { needsWebSearch: () => true } } : {}) }, { process: { env: {} } });
   function post({ profileId, message = 'Question', image } = {}) {
     const body = new FormData(); body.append('message', message);
     if (profileId !== undefined) body.append('profileId', profileId);
@@ -687,4 +687,23 @@ test('knowledge switches keep switched-off caregiver data and photo tools out of
   for (const hidden of ['MEDICAL INFORMATION', 'EMERGENCY CONTACTS', 'INTERNET / WI-FI', 'MEMORIES AND PERSONAL CONTEXT']) assert.ok(!sent.instructions.includes(hidden), hidden);
   assert.ok(!(sent.tools ?? []).some(tool => tool.name === 'get_reference_photo_image'), 'no photo tool');
   assert.ok(sent.instructions.includes('COMPANION PROFILE'));
+});
+
+test('learner course requests use the authorized selector while ordinary chat retains informational replies', async () => {
+  const requests = [];
+  const f = fixture({
+    approvedChatLesson: async (message, language, supabase, enabled) => {
+      requests.push({ message, language, enabled, hasPrivilegedClient: typeof supabase.rpc === 'function' });
+      return message.startsWith('Find a lesson') ? 'You can find the approved lesson in Explore.' : null;
+    },
+  });
+  const request = 'Find a lesson on text translation';
+  const selected = await f.post({ message: request });
+  assert.deepEqual(await selected.json(), { reply: 'You can find the approved lesson in Explore.' });
+  assert.deepEqual(requests[0], { message: request, language: 'en', enabled: true, hasPrivilegedClient: true });
+  assert.equal(f.modelInputs.length, 0);
+  const general = await f.post({ message: 'What is text translation?' });
+  assert.equal((await general.json()).reply, 'Safe reply');
+  assert.match(f.modelInputs[0].instructions, /Answer general informational questions in chat/);
+  assert.match(f.modelInputs[0].instructions, /Never create, simulate, name, link to, or claim availability/);
 });

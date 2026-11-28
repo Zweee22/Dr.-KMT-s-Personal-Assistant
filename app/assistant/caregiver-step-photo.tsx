@@ -17,13 +17,13 @@ const TTL = 120_000;
 const matchCache = new Map<string, { at: number; value: Promise<Match[]> }>();
 const photoUrl = (id: string) => `/api/companion/explore/photo/${encodeURIComponent(id)}`;
 
-function loadMatches(envelope: SaveEnvelope | undefined, language: string): Promise<Match[]> {
-  const key = envelope ? envelope.snapshot.id : `built-in-google-maps:${language}`;
+function loadMatches(envelope: SaveEnvelope): Promise<Match[]> {
+  const key = envelope.snapshot.id;
   const hit = matchCache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.value;
   const value = fetch('/api/companion/explore/photo-matches', {
     method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(envelope ? { envelope } : { builtIn: 'google-maps' }),
+    body: JSON.stringify({ envelope }),
   }).then(async response => {
     if (!response.ok) throw new Error();
     const data = await response.json() as { matches?: Match[] };
@@ -41,15 +41,16 @@ export default function CaregiverStepPhoto({ envelope, step, language }: { envel
   // Per photo id, so the same photo on consecutive steps stays visible without reloading.
   const [loaded, setLoaded] = useState<Record<string, 'shown' | 'failed'>>({});
   useEffect(() => {
+    if (!envelope) return;
     let live = true;
-    void loadMatches(envelope, language).then(matches => {
+    void loadMatches(envelope).then(matches => {
       const found = matches.find(item => item.step === step);
       if (live) setMatch(found ? { ...found, forStep: step } : null);
     });
     return () => { live = false; };
-  }, [envelope, step, language]);
+  }, [envelope, step]);
   const state = match ? loaded[match.photoId] : undefined;
-  if (!match || match.forStep !== step || state === 'failed') return null;
+  if (!envelope || !match || match.forStep !== step || state === 'failed') return null;
   const my = language === 'my';
   return <figure data-state={state ?? 'loading'} hidden={state !== 'shown'}><VStack gap={2}>
     <AspectRatio ratio={4 / 3} fit="contain">

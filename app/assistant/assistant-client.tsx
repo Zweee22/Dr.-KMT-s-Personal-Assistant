@@ -25,7 +25,6 @@ import LearnerChat from "./learner-chat";
 import type { ChatComposerInputHandle } from "@astryxdesign/core/Chat";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
-import { readAdaptiveState } from "@/lib/explore-adaptive";
 import { clearActiveGuide, readActiveGuide } from "@/lib/explore-session";
 import { setExploreStartTask } from "@/lib/explore-start";
 import Explore from "./explore";
@@ -174,7 +173,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     if (window.history?.state?.careCompanionView === "explore") window.history.replaceState({ ...window.history.state, careCompanionView: "home" }, "");
     const pop = (event: PopStateEvent) => {
       const view = event.state?.careCompanionView === "explore" ? "explore" : "home";
-      if (!(view === "explore" && exploreScope && readAdaptiveState(exploreScope))) { clearActiveGuide(); setExploreSession(current => current + 1); }
+      if (!(view === "explore" && exploreScope && readActiveGuide(exploreScope))) { clearActiveGuide(); setExploreSession(current => current + 1); }
       setLearnerView(view);
       requestAnimationFrame(() => document.getElementById(view === "home" ? "learning-home-title" : "howto-title")?.focus());
     };
@@ -201,7 +200,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   useEffect(() => {
     if (mode !== "end-user" || !exploreScope) return;
     let cancelled = false;
-    const stored = readActiveGuide(exploreScope) || readAdaptiveState(exploreScope);
+    const stored = readActiveGuide(exploreScope);
     Promise.resolve().then(() => { if (!cancelled && stored) { setLearnerView("explore"); window.history?.replaceState({ ...window.history.state, careCompanionView: "explore" }, ""); } });
     return () => { cancelled = true; };
   }, [mode, exploreScope]);

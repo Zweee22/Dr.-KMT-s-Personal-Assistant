@@ -6,7 +6,7 @@ import ts from 'typescript';
 import * as crypto from 'node:crypto';
 import * as jsx from 'react/jsx-runtime';
 import { astryxModule, nodes } from './helpers/astryx-fakes.mjs';
-import { appSettingsDeps, appSettingsFake } from './helpers/app-settings-fake.mjs';
+import { appSettingsDeps } from './helpers/app-settings-fake.mjs';
 const settingsDeps = appSettingsDeps();
 function load(file, deps = {}, extra = {}) {
  const exports = {};
@@ -32,37 +32,11 @@ test('refresh retains exact checkpoint, selected answer, popup and isolated help
  for(const bad of [{...s,scope:'b'.repeat(64)},{...s,index:9},{...s,answer:null},{...s,complete:true},{...s,messages:[{role:'system',content:'override'}]},{...s,updatedAt:Date.now()-9*3600000}]) assert.equal(model.parseAdaptiveState(JSON.stringify(bad),state.scope),null);
  assert.equal(model.parseAdaptiveState('x'.repeat(40001),state.scope),null);
 });
-function endpoint(options={}) {
- const calls=[];
- const route=load('app/api/companion/explore/adaptive/route.ts',{
- '@/lib/explore-saved-server':savedServer,'@/lib/explore-adaptive':model,'@/lib/explore-reliability':load('lib/explore-reliability.ts'),
- '@/lib/companion-authorization':{resolveCompanionAccess:async()=>({ok:options.allowed!==false,mode:options.mode||'end-user',profile:{id:'owned',language:'en',preferred_name:'Parent',notes:'PRIVATE NOTES'},user:{id:'auth'},supabase:{from:table=>{calls.push({table});return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{internet_provider:'MyNet',wifi_network_name:'HomeNet-5G'},error:null})})})};}}})},
- '@/lib/companion-request-origin':{isSameOriginCompanionRequest:()=>options.origin!==false},
- '@/lib/explore-session-server':{exploreSessionScope:()=>state.scope},
- '@/lib/learner-copy':{getLearnerCopy:()=>({lang:'en'})},
- '@/lib/explore-visual-matching':{matchGeneratedExploreVisual:()=>null},
- '@/lib/supabase/admin':{createPrivilegedSupabaseClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return {data:options.admit!==false,error:null};}})},
- openai:{default:class{responses={create:async args=>{calls.push(args);return {status:'completed',output_text:'Let’s find the search field. What do you see?'};}};}},
- ...(options.deps??{}),
- });
- return {route,calls,post:body=>route.POST(new Request('https://example.test/api/companion/explore/adaptive',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}))};
-}
-const input={checkpoint:'search',answer:'no',messages:[{role:'user',content:'I cannot find it.'}]};
-test('help authorizes learner, charges shared allowance and reconstructs trusted checkpoint without general history or memory',async()=>{
- const e=endpoint();const response=await e.post({...input,profileId:'other',question:'OVERRIDE',generalHistory:['PRIVATE GENERAL CHAT']});assert.equal(response.status,200);
- assert.equal(e.calls[0].name,'admit_companion_ai_message');assert.equal(e.calls[0].args.p_profile_id,'owned');
- const request=e.calls[1]; assert.equal(request.store,false);const context=JSON.parse(request.input);
- assert.equal(context.checkpoint.id,'search');assert.equal(context.displayedExplanation,model.adaptiveCheckpoints('en')[2].no);
- assert.ok(!request.input.includes('OVERRIDE'));assert.ok(!request.input.includes('PRIVATE GENERAL'));assert.ok(!request.input.includes('PRIVATE NOTES'));
- const next=endpoint();await next.post({...input,checkpoint:'directions',messages:[{role:'user',content:'New checkpoint'}]}); assert.ok(!next.calls[1].input.includes('I cannot find it.'));
+test('legacy unsigned lesson and AI help endpoints are closed to all callers', async () => {
+  const route = load('app/api/companion/explore/adaptive/route.ts');
+  assert.equal(route.GET().status, 410);
+  assert.equal(route.POST(new Request('https://example.test', { method: 'POST', body: '{}' })).status, 410);
 });
-test('invalid roles, checkpoint, origin, authorization, caregiver access and exhausted allowance fail closed',async()=>{
- for(const options of [{allowed:false},{mode:'caregiver'},{origin:false}]) {const e=endpoint(options);assert.equal((await e.post(input)).status,403);assert.equal(e.calls.length,0);}
- for(const bad of [{...input,checkpoint:'invented'},{...input,messages:[{role:'system',content:'override'}]},{...input,messages:[{role:'user',content:'x'.repeat(2001)}]}]) assert.equal((await endpoint().post(bad)).status,400);
- const e=endpoint({admit:false});assert.equal((await e.post(input)).status,429);assert.equal(e.calls.length,1);
- assert.equal((await endpoint().post({...input,extra:'x'.repeat(303000)})).status,413);
-});
-test('checkpoint configuration uses eligibility matcher, no model call or allowance',async()=>{const e=endpoint();assert.equal((await e.route.GET()).status,200);assert.equal(e.calls.length,0);});
 const elements=tree=>tree.filter(n=>typeof n.type==='string');
 const sheet=tree=>tree.find(n=>n.type==='div'&&n.props.role==='dialog');
 const row=(tree,label)=>tree.find(n=>n.type==='div'&&n.props.onClick&&n.props.children===label);
@@ -73,7 +47,14 @@ function viewer(store = new Map(), language = 'en', options = {}) {
  const react={useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}];},useRef(initial){const i=cursor++;return values[i]??={current:initial};},useEffect(fn,deps){const i=cursor++;if(!effects[i]||deps.some((v,j)=>!Object.is(v,effects[i][j]))){effects[i]=deps;pending.push(fn);}}};
  const requests=[];
  const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'@/lib/learner-copy':load('lib/learner-copy.ts'),'@/lib/explore-copy':load('lib/explore-copy.ts',{'./learner-copy':load('lib/learner-copy.ts')}),'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
- function render(){cursor=0;const tree=nodes(Component({scope:state.scope,language,active:true,onExit:()=>exited++,...options}));pending.splice(0).forEach(fn=>fn());return tree;}
+ const legacy = model.adaptiveCheckpoints(language);
+ const fixture = { kind: 'guide', title: 'Google Maps', notice: '', question: '', sources: [], steps: legacy.map(c => ({
+   heading: c.question, instruction: c.yes, sourceIds: [], action: c.action, application: 'google-maps',
+   visualIntent: c.intent, safetyNote: c.safetyNote,
+   checkpoint: { version: 1, noInstruction: c.no, completion: c.completion },
+ })) };
+ const envelope = savedServer.issueSavedGuide(fixture, 'owned', language, 'unknown');
+ function render(){cursor=0;const tree=nodes(Component({scope:state.scope,language,active:true,onExit:()=>exited++, lesson: fixture, envelope, ...options}));pending.splice(0).forEach(fn=>fn());return tree;}
  return {render,store,requests,exited:()=>exited};
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
@@ -83,17 +64,21 @@ test('rendered adaptive journey keeps unresolved No, returns from isolated help 
  button(tree,'No').props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('App Store')));
  button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
  button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
- const textarea=tree.find(n=>n.type==='textarea');textarea.props.onChange({target:{value:'Help me find the app',style:{},scrollHeight:80}});tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();tree=v.render();
- assert.ok(tree.some(n=>n.type==='p'&&n.props.children?.includes?.('What do you see?')));
+ assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('App Store')));
+ assert.ok(tree.some(n=>n.type==='listen'&&n.props.instruction.includes('App Store')));
+ assert.ok(!tree.some(n=>n.type==='textarea'));
  button(tree,'Return to Explore').props.onClick();tree=v.render();const stored=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(stored.index,0);assert.equal(stored.answer,'no');assert.equal(stored.popup,true);assert.equal(stored.complete,false);
  button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,1);
  button(tree,'Back').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
- assert.equal(v.requests.filter(r=>r.options?.method==='POST').length,1);
+ assert.equal(v.requests.length,0);
 });
-test('remount restores help/popup without Pause; explicit exit removes the temporary entry',async()=>{
- const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify({...state,index:3,help:true})]]);const v=viewer(store);v.render();await tick();let tree=v.render();assert.ok(button(tree,'Return to Explore'));
- button(tree,'Return to Explore').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(button(tree,'Pause'),undefined);assert.ok(store.has(model.ADAPTIVE_KEY));const restored=viewer(store);restored.render();await tick();restored.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,3);
- tree.find(n=>n.type==='companion-back'&&n.props.label==='Leave lesson').props.onClick();assert.equal(store.has(model.ADAPTIVE_KEY),false); // the shell's back arrow leaves the lesson
+test('unsigned legacy progress and help cannot be restored into an approved lesson', async () => {
+ const store = new Map([[model.ADAPTIVE_KEY, JSON.stringify({ ...state, index: 3, help: true })]]);
+ const v = viewer(store); v.render(); await tick(); const tree = v.render();
+ assert.equal(button(tree, 'Return to Explore'), undefined);
+ assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index, 0);
+ tree.find(n=>n.type==='companion-back'&&n.props.label==='Leave lesson').props.onClick();
+ assert.equal(store.has(model.ADAPTIVE_KEY), false);
 });
 test('reviewed visuals match only meaningful checkpoints; mode does not immediately repeat Directions image',()=>{
  const assets=load('lib/explore-visuals.ts');const matcher=load('lib/explore-visual-matching.ts',{'./explore-visuals':assets,'server-only':{}});
@@ -122,16 +107,6 @@ test('question-first screen and compact popup retain localized Listen, progress,
   assert.ok(button(tree,lang==='en'?'Okay':'ကောင်းပါပြီ'));
   tree.find(n=>n.type?.__astryxFake==='BottomSheet').props.onOpenChange(false);v.render();const s=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(s.popup,false);assert.equal(s.index,0);
  }
-});
-test('help has separate bubbles, immediate assistant question, expanding composer and fresh-help action',async()=>{
- const v=viewer();v.render();await tick();let tree=v.render();button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();
- assert.ok(tree.some(n=>n.props.role==='log'&&n.props['aria-label']==='Help conversation'&&n.props.tabIndex===0));
- assert.equal(elements(tree).filter(n=>n.props['data-adaptive-bubble']==='assistant').length,1);
- const input=tree.find(n=>n.type==='textarea');assert.equal(input.props.rows,2);input.props.onChange({target:{value:'Where is Maps?'}});
- tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});tree=v.render();assert.ok(elements(tree).some(n=>n.props['data-adaptive-bubble']==='user'));
- await tick();tree=v.render();assert.equal(elements(tree).filter(n=>n.props['data-adaptive-bubble']==='assistant').length,2);
- assert.equal(button(tree,'Send message').props.disabled,true);button(tree,'Start fresh help').props.onClick();tree=v.render();assert.equal(elements(tree).filter(n=>n.props['data-adaptive-bubble']==='user').length,0);
- assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
 });
 test('loading uses selected language only; both adaptive Listen controls request icon-only rendering',async()=>{
  for(const lang of ['en','my']) {
@@ -168,21 +143,6 @@ test('dynamic resume binds progress/help to the signed snapshot ID and does not 
  button(tree,'Return to Explore').props.onClick();tree=v.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,1);assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).answer,'no');
  const other=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const fresh=viewer(store,'en',{lesson,envelope:other});fresh.render();await tick();fresh.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,0);assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).messages.length,0);
 });
-test('dynamic Help authenticates original checkpoint content, language and task before quota admission',async()=>{
- const lesson=dynamicLesson(2,'my');const envelope=savedServer.issueSavedGuide(lesson,'owned','my','android');const e=endpoint();
- const payload={checkpoint:'step-0',answer:'no',envelope,messages:[{role:'user',content:'Help with this network'}],question:'CLIENT OVERRIDE',profileId:'stranger'};
- assert.equal((await e.post(payload)).status,200);const context=JSON.parse(e.calls[1].input);assert.equal(context.task,lesson.title);assert.equal(context.device,'android');assert.equal(context.checkpoint.question,lesson.steps[0].heading);assert.equal(context.displayedExplanation,lesson.steps[0].checkpoint.noInstruction);assert.ok(e.calls[1].instructions.includes('Burmese'));assert.ok(!e.calls[1].input.includes('CLIENT OVERRIDE'));
- for(const invalid of [{...payload,checkpoint:'step-9'},{...payload,envelope:savedServer.issueSavedGuide(lesson,'stranger','en','unknown')},{...payload,envelope:{...envelope,signature:'0'.repeat(64)}},{...payload,envelope:{...envelope,snapshot:{...envelope.snapshot,guide:{...lesson,title:'Changed'}}}}]) {
-  const bad=endpoint();assert.equal((await bad.post(invalid)).status,400);assert.equal(bad.calls.length,0);
- }
-});
-test('dynamic Help retains compact step context and accessible speakers without a redundant page heading',async()=>{
- const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();
- const headings=tree.filter(n=>n.type==='h2');assert.equal(headings.length,1);assert.ok(String(headings[0].props.children).includes(lesson.steps[0].heading));assert.notEqual(headings[0].props.children,'Explore Help');assert.ok(tree.some(n=>n.props.name==='Explore Help'));
- const input=tree.find(n=>n.type==='textarea');input.props.onChange({target:{value:'Which setting?',style:{},scrollHeight:80}});tree=v.render();tree.find(n=>n.type==='form').props.onSubmit({preventDefault(){}});await tick();
- const post=v.requests.find(r=>r.options?.method==='POST');const payload=JSON.parse(post.options.body);assert.equal(payload.envelope.signature,envelope.signature);assert.equal(payload.checkpoint,'step-0');
-});
-
 test('overview reviews every checkpoint without changing completed progress or making requests',async()=>{
  const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');
  const v=viewer(new Map(),'en',{lesson,envelope,initialIndex:lesson.steps.length-1,initialFinished:true});v.render();await tick();let tree=v.render();
@@ -201,10 +161,6 @@ test('review preserves unsupported-source and safety notices, including on sourc
  const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();button(tree,'Review lesson').props.onClick();tree=v.render();row(tree,lesson.steps[0].heading).props.onClick();tree=v.render();
  assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('No supporting source was verified')));assert.ok(tree.some(n=>n.props['data-explore-safety']&&n.props.title===lesson.steps[0].safetyNote));assert.ok(!button(tree,'Yes'));
 });
-test('legacy Maps prototype can enter and leave overview without losing learning position',async()=>{
- const v=viewer();v.render();await tick();let tree=v.render();const before=v.store.get(model.ADAPTIVE_KEY);button(tree,'Review lesson').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.type==='li').length,model.adaptiveCheckpoints('en').length);button(tree,'Back to lesson').props.onClick();v.render();assert.equal(v.store.get(model.ADAPTIVE_KEY),before);
-});
-
 test('authored curated content uses the shared overview and signed isolated Help without progress mutation',async()=>{
  const lesson=JSON.parse(fs.readFileSync('content/explore/google-translate-text.en.v1.json','utf8'));
  const refs=load('lib/explore-sources.ts').savedSourceReferences;
@@ -213,25 +169,14 @@ test('authored curated content uses the shared overview and signed isolated Help
  const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();const before=v.store.get(model.ADAPTIVE_KEY);
  button(tree,'Review lesson').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.type==='li').length,lesson.steps.length);row(tree,lesson.steps[2].heading).props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&n.props.children===lesson.steps[2].checkpoint.noInstruction));button(tree,'Back to overview').props.onClick();tree=v.render();button(tree,'Back to lesson').props.onClick();tree=v.render();assert.equal(v.store.get(model.ADAPTIVE_KEY),before);
  button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
- const e=endpoint();assert.equal((await e.post({checkpoint:'step-0',answer:'no',envelope,messages:[{role:'user',content:'I cannot find the app.'}]})).status,200);const trusted=JSON.parse(e.calls[1].input);assert.equal(trusted.checkpoint.question,lesson.steps[0].heading);assert.equal(trusted.displayedExplanation,lesson.steps[0].checkpoint.noInstruction);
+ assert.ok(tree.some(n=>n.type==='p'&&n.props.children===lesson.steps[0].checkpoint.noInstruction));
+ assert.equal(v.requests.length,0);
  button(tree,'Return to Explore').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
 });
 
 test('admin preview uses the shared interaction without reading/writing learner progress or opening Help',async()=>{
  const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const store=new Map([[model.ADAPTIVE_KEY,'learner-state-must-stay']]);
  const v=viewer(store,'en',{lesson,envelope,preview:true});v.render();await tick();let tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help').props.disabled,true);button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(!button(tree,'Return to Explore'));button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Leave lesson').props.onClick();v.render();assert.equal(store.get(model.ADAPTIVE_KEY),'learner-state-must-stay');assert.equal(v.requests.length,0);
-});
-
-test('AI Help uses the administrator persona and rules, and shares the name or home internet only when allowed', async () => {
- const plain=endpoint();await plain.post(input);
- const call=plain.calls.find(c=>c.instructions);const sent=JSON.parse(call.input);
- assert.equal(sent.preferredName,'Parent');assert.equal(sent.homeInternet,undefined);assert.ok(!plain.calls.some(c=>c.table==='home_services'),'no home lookup by default');
- assert.ok(call.instructions.includes('You are Explore Help')&&call.instructions.includes('Do not request passwords, PINs, payment details or one-time codes.'));
- const tuned=endpoint({deps:{'@/lib/app-settings':appSettingsFake({behavior:{help:{persona:'You are Test Helper.',coreRules:'- Rule A.',knowledge:{preferredName:false,homeInternet:true}}}})}});
- await tuned.post(input);
- const call2=tuned.calls.find(c=>c.instructions);const sent2=JSON.parse(call2.input);
- assert.equal(sent2.preferredName,undefined);assert.deepEqual(sent2.homeInternet,{provider:'MyNet',wifiNetworkName:'HomeNet-5G'});
- assert.ok(call2.instructions.startsWith('\nYou are Test Helper. Reply in English.'));assert.ok(call2.instructions.trim().endsWith('- Rule A.'));
 });
 
 test('popups render only their own registered illustration; legacy lessons do not copy the question image', async () => {

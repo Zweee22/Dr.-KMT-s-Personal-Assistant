@@ -1,12 +1,10 @@
 'use client';
 import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { BottomSheet } from '@astryxdesign/core/BottomSheet';
 import { Button } from '@astryxdesign/core/Button';
-import { ChatMessage, ChatMessageBubble } from '@astryxdesign/core/Chat';
 import { Heading } from '@astryxdesign/core/Heading';
 import { HStack } from '@astryxdesign/core/HStack';
 import { Icon } from '@astryxdesign/core/Icon';
@@ -15,7 +13,6 @@ import { ProgressBar } from '@astryxdesign/core/ProgressBar';
 import CompanionBack from './companion-back';
 import { Skeleton } from '@astryxdesign/core/Skeleton';
 import { Text } from '@astryxdesign/core/Text';
-import { TextArea } from '@astryxdesign/core/TextArea';
 import { VStack } from '@astryxdesign/core/VStack';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
@@ -38,11 +35,9 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  const [review, setReview] = useState<'overview' | number | null>(null);
  const [config, setConfig] = useState<Config | null>(null);
  const [state, setState] = useState<AdaptiveState | null>(null);
- const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const [text, setText] = useState('');
- const controller = useRef<AbortController | null>(null); const heading = useRef<HTMLHeadingElement>(null); const answerButton = useRef<HTMLButtonElement>(null);
+ const [error, setError] = useState('');
+ const heading = useRef<HTMLHeadingElement>(null); const answerButton = useRef<HTMLButtonElement>(null);
  const noAnswerButton = useRef<HTMLButtonElement>(null);
- const conversation = useRef<HTMLDivElement>(null);
- const followMessages = useRef(true);
  const initial = useRef({ index: initialIndex, finished: initialFinished });
  const c = getExploreCopy(language);
  const my = getLearnerCopy(config?.language ?? language).lang === 'my'; const t = (en: string, bur: string) => my ? bur : en;
@@ -54,21 +49,16 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
    const restored = stored?.lessonId === envelope.snapshot.id && checkpoints && stored.index < checkpoints.length && (!stored.complete || stored.index === checkpoints.length - 1) ? stored : null;
    if (checkpoints) queueMicrotask(() => { if (!abort.signal.aborted) {
      setConfig({ title: lesson.title, scope, language: envelope.snapshot.language, checkpoints: checkpoints.map(c => ({ ...c, visualId: c.visualId ?? null })) });
-     setState(restored || { scope, lessonId: envelope.snapshot.id, index: initial.current.index, complete: initial.current.finished, answer: initial.current.finished ? 'yes' : null, popup: false, help: false, messages: [], updatedAt: Date.now() });
+     setState(restored ? { ...restored, messages: [] } : { scope, lessonId: envelope.snapshot.id, index: initial.current.index, complete: initial.current.finished, answer: initial.current.finished ? 'yes' : null, popup: false, help: false, messages: [], updatedAt: Date.now() });
    } });
    else queueMicrotask(() => { if (!abort.signal.aborted) setError('load'); });
-   return () => { abort.abort(); controller.current?.abort(); };
+   return () => { abort.abort(); };
  }
- fetch('/api/companion/explore/adaptive', { cache: 'no-store', signal: abort.signal }).then(async response => {
- if (!response.ok) throw new Error(); const data: Config = await response.json(); if (data.scope !== scope) throw new Error();
- const stored = preview ? null : readAdaptiveState(scope);
- if (!abort.signal.aborted) { setConfig(data); setState((stored && !stored.lessonId ? stored : null) || { scope, index: 0, answer: null, popup: false, help: false, complete: false, messages: [], updatedAt: Date.now() }); }
- }).catch(() => { if (!abort.signal.aborted) setError('load'); });
- return () => { abort.abort(); controller.current?.abort(); };
+ queueMicrotask(() => { if (!abort.signal.aborted) setError('load'); });
+ return () => abort.abort();
  }, [scope, lesson, envelope, preview]);
  useEffect(() => { if (state && !preview) { try { sessionStorage.setItem(ADAPTIVE_KEY, JSON.stringify({ ...state, updatedAt: Date.now() })); } catch { /* In-memory navigation still works. */ } } }, [state, preview]);
  useEffect(() => { if (state && !preview) onProgress?.(state.index, state.complete); }, [state, onProgress, preview]);
- useEffect(() => { if (!active) controller.current?.abort(); }, [active]);
  useEffect(() => {
  if (!(state?.popup && !state.help && active)) { if (state?.help || !state?.answer) heading.current?.focus(); else (state.answer === 'no' ? noAnswerButton : answerButton).current?.focus(); }
  }, [state?.popup, state?.help, state?.index, state?.answer, active]);
@@ -78,25 +68,10 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  window.addEventListener('popstate', back);
  return () => window.removeEventListener('popstate', back);
  }, []);
- useEffect(() => {
- if (state?.help && followMessages.current) conversation.current?.scrollTo({ top: conversation.current.scrollHeight });
- }, [state?.help, state?.messages, busy]);
- function openHelp() { if (preview) return; window.history.pushState({ ...window.history.state, careCompanionView: 'explore', careCompanionAdaptiveHelp: true }, ''); followMessages.current = true; update({ help: true }); }
- function returnToExplore() { controller.current?.abort(); update({ help: false }); if (window.history.state?.careCompanionAdaptiveHelp) window.history.back(); }
- function update(change: Partial<AdaptiveState>) { if (change.index !== undefined || (change.answer && change.answer !== state?.answer)) setText(''); setState(s => s ? { ...s, ...change } : s); setError(''); }
- function exit(clear: boolean) { controller.current?.abort(); if (clear && !preview) { try { sessionStorage.removeItem(ADAPTIVE_KEY); } catch {} } onExit(); }
- async function send() {
- if (preview || !state || !text.trim() || controller.current) return;
- const messages = [...state.messages, { role: 'user' as const, content: text.trim() }];
- if (messages.length > 15) { setError(t('This help session is full. Return to Explore and try again, or start fresh.', 'အကူအညီစကားဝိုင်း ပြည့်နေပါပြီ။ Explore သို့ ပြန်သွားပါ သို့မဟုတ် အသစ်စပါ။')); return; }
- const abort = new AbortController(); controller.current = abort; followMessages.current = true; setBusy(true); setError('');
- try {
- const response = await fetch('/api/companion/explore/adaptive', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checkpoint: config!.checkpoints[state.index].id, answer: state.answer, messages, ...(envelope ? { envelope } : {}) }), signal: AbortSignal.any([abort.signal, AbortSignal.timeout(55000)]) });
- const data = await response.json(); if (!response.ok) throw new Error(data.code === 'daily_ai_limit' ? 'limit' : 'request');
- if (!abort.signal.aborted) { update({ messages: [...messages, { role: 'assistant', content: data.reply }] }); setText(''); }
- } catch (e) { if (!abort.signal.aborted) setError(e instanceof Error && e.message === 'limit' ? t('Today’s AI limit has been reached. You can still return to the lesson.', 'ယနေ့ AI အသုံးပြုမှု ပြည့်နေပါပြီ။ သင်ခန်းစာသို့ ပြန်နိုင်ပါသည်။') : t('Help is unavailable. Please try again.', 'အကူအညီ မရသေးပါ။ ပြန်စမ်းပါ။')); }
- finally { if (controller.current === abort) { controller.current = null; setBusy(false); } }
- }
+ function openHelp() { if (preview) return; window.history.pushState({ ...window.history.state, careCompanionView: 'explore', careCompanionAdaptiveHelp: true }, ''); update({ help: true }); }
+ function returnToExplore() { update({ help: false }); if (window.history.state?.careCompanionAdaptiveHelp) window.history.back(); }
+ function update(change: Partial<AdaptiveState>) { setState(s => s ? { ...s, ...change } : s); setError(''); }
+ function exit(clear: boolean) { if (clear && !preview) { try { sessionStorage.removeItem(ADAPTIVE_KEY); } catch {} } onExit(); }
  const lessonTitle = config?.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်');
  // In the companion shell, leaving the lesson is the shell's back arrow (titled with the lesson). The admin preview
  // (no shell) keeps its own button.
@@ -140,18 +115,11 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
    <Button variant="primary" size="lg" icon={<Icon icon={ArrowLeft} />} label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore} />
    <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{t('Step','အဆင့်')} {state.index+1}: {checkpoint.question}</Heading>
  </VStack>
- <VStack as="div" gap={3} role="log" aria-label={t('Help conversation','အကူအညီစကားဝိုင်း')} aria-live="polite" aria-relevant="additions text" ref={conversation} tabIndex={0} data-adaptive-conversation className="max-h-96 overflow-y-auto" onScroll={event => { const node = event.currentTarget; followMessages.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }}>
-   <ChatMessage sender="assistant" name={t('Explore Help','Explore အကူအညီ')} data-adaptive-bubble="assistant"><ChatMessageBubble>{t('Let’s work on this together. What do you see on your screen right now?','အတူလုပ်ကြည့်ကြပါစို့။ ယခု မျက်နှာပြင်တွင် ဘာကိုတွေ့ပါသလဲ။')}</ChatMessageBubble></ChatMessage>
-   {state.messages.map((m,i) => <ChatMessage sender={m.role} name={m.role === 'user' ? t('You','သင်') : t('Explore Help','Explore အကူအညီ')} data-adaptive-bubble={m.role} key={i}><ChatMessageBubble>{m.content}</ChatMessageBubble></ChatMessage>)}
-   {busy && <><ChatMessage sender="user" name={t('You','သင်')} data-adaptive-bubble="user"><ChatMessageBubble>{text.trim()}</ChatMessageBubble></ChatMessage><Text as="p" role="status" color="secondary">{t('Thinking…','စဉ်းစားနေသည်…')}</Text></>}
- </VStack>
- <VStack as="form" gap={3} onSubmit={(e: FormEvent) => { e.preventDefault(); void send(); }} data-adaptive-composer>
-   <TextArea label={t('Your message','သင့်စာ')} id="adaptive-help-input" rows={2} value={text} isDisabled={busy} isRequired onChange={value => setText(value.slice(0, 2000))} />
-   <Button type="submit" variant="primary" size="lg" aria-label={t('Send message','စာပို့ရန်')} label={t('Send','ပို့ရန်')} isDisabled={busy || !text.trim()} />
- </VStack>
- <Text as="p" color="secondary" data-adaptive-privacy>{t('Do not send passwords, PINs or one-time codes.','စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။')}</Text>
+ <Text as="p">{explanation}</Text>
+ {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
+ <StepListen safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction={explanation} language={config.language} active={active} />
+ <Text as="p" color="secondary">{t('If your screen looks different, you can review the lesson or ask someone you trust for help.','သင့်မျက်နှာပြင် ကွာခြားနေပါက သင်ခန်းစာကို ပြန်ကြည့်ပါ သို့မဟုတ် ယုံကြည်ရသူထံ အကူအညီတောင်းပါ။')}</Text>
  {caregiverHelp && !preview && <AskCaregiver {...askProps} />}
- {state.messages.length > 0 && <Button size="lg" isDisabled={busy} label={t('Start fresh help','အကူအညီစကားဝိုင်း အသစ်စရန်')} onClick={() => update({ messages: [] })} />}
  </> : <>
  <Text as="p" data-adaptive-lesson-title className={preview ? undefined : "sr-only"}>{lessonTitle}</Text>
  {controls}
