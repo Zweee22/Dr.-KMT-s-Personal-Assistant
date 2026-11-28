@@ -60,7 +60,7 @@ type AboutForm = {
   notes: string;
 };
 
-type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications" | "courses";
+type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications";
 
 const EMPTY_ABOUT_FORM: AboutForm = {
   name: "",
@@ -92,6 +92,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   const supabase = createBrowserSupabaseClient();
   const [profiles, setProfiles] = useState<EndUserProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [section, setSection] = useState<DashboardSection>("about");
   const [aboutForm, setAboutForm] = useState<AboutForm>(EMPTY_ABOUT_FORM);
   const [isLoading, setIsLoading] = useState(true);
@@ -321,7 +322,6 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     ["home", "Home & Services", House],
     ["photos", "Reference Photos", ImageIcon],
     ["access", "Companion Access", Key],
-    ["courses", "Course Library", BookOpen],
   ] as const).filter(([id]) => id !== "help" || caregiverHelp);
 
   const aboutFields = (form: AboutForm, set: (field: keyof AboutForm, value: string) => void, notesRows: number) => (
@@ -364,10 +364,16 @@ export default function DashboardClient({ caregiverId, administrator = false, no
         padding={4}
         content={
           <LayoutContent padding={2}>
-            <VStack gap={5}>
+            {showLibrary ? <VStack gap={5}>
+              <HStack><Button variant="ghost" label="Back to People" onClick={() => setShowLibrary(false)} /></HStack>
+              <CourseLibrarySection />
+            </VStack> : <VStack gap={5}>
               <HStack gap={3} vAlign="center" wrap="wrap" justify="between">
                 <Heading level={1}>People</Heading>
-                {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
+                <HStack gap={3} wrap="wrap">
+                  {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
+                  <Button variant="ghost" label="Course Library" icon={<Icon icon={BookOpen} />} onClick={() => setShowLibrary(true)} />
+                </HStack>
               </HStack>
 
               {logoutError && <Banner role="alert" status="error" title={`Could not log out: ${logoutError}`} collapsible={false} />}
@@ -424,8 +430,6 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                     <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
                   ) : section === "medications" ? (
                     <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
-                  ) : section === "courses" ? (
-                    <CourseLibrarySection profileId={selectedProfile.id} />
                   ) : section === "about" ? (
                     <VStack gap={5}>
                       <Card padding={6}>
@@ -478,7 +482,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                   />
                 </VStack>
               ) : null}
-            </VStack>
+            </VStack>}
           </LayoutContent>
         }
       />

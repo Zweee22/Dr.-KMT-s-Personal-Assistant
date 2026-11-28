@@ -115,3 +115,53 @@ test('the caregiver library presents the latest valid published editions for the
     { lessonId: 'directions', version: 3, title: 'Directions', topic: 'google maps' },
   ]);
 });
+
+test('the shared library can browse and preview without a selected person and lists only owned recipients', async () => {
+  let allowed = true;
+  const requestedProfiles = [];
+  const client = {
+    from(table) {
+      assert.equal(table, 'profiles');
+      const query = {
+        select: () => query,
+        eq(column, id) { assert.equal(column, 'caregiver_id'); assert.equal(id, 'caregiver'); return query; },
+        order: async () => ({ data: [{ id: 'owned', name: 'Learner', preferred_name: null, language: 'Burmese' }] }),
+      };
+      return query;
+    },
+  };
+  const route = load('app/api/explore/course-library/route.ts', {
+    '@/lib/caregiver-approval': { resolveCourseLibraryCaregiver: async session => {
+      assert.equal(session, client);
+      return allowed ? { id: 'caregiver' } : null;
+    } },
+    '@/lib/supabase/server': { createServerSupabaseClient: async () => client },
+    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({}) },
+    '@/lib/explore-approved-server': { exploreLanguage: value => value === 'Burmese' ? 'my' : 'en' },
+    '@/lib/explore-cms': { materializeCmsLesson: value => value },
+    '@/lib/explore-recommendations': { ...helper,
+      courseLibrary: async (_db, language) => [{ title: language }],
+      findCourseEdition: async (_db, language, key) => {
+        assert.equal(language, 'en');
+        assert.equal(key.lessonId, 'directions');
+        return edition.content.guide;
+      },
+      listRecommendations: async (_db, profile) => {
+        requestedProfiles.push(profile);
+        return [{ id, edition }];
+      },
+    },
+  });
+  const call = (query = '') => route.GET(new Request(`https://example.test/api/explore/course-library${query}`));
+  const catalog = await call('?profileId=foreign');
+  const body = await catalog.json();
+  assert.deepEqual(body.courses.map(course => course.language), ['en', 'my']);
+  assert.deepEqual(body.recipients, [{ id: 'owned', name: 'Learner', language: 'my' }]);
+  assert.deepEqual(requestedProfiles, ['owned']);
+  assert.equal(body.recommendations[0].profileId, 'owned');
+  assert.equal((await call('?lessonId=directions&version=2&language=en')).status, 200);
+  assert.equal((await call('?lessonId=directions&version=2&language=other')).status, 400);
+  allowed = false;
+  assert.equal((await call()).status, 403);
+  assert.deepEqual(requestedProfiles, ['owned']);
+});

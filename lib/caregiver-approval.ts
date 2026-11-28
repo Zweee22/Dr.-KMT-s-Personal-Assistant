@@ -20,3 +20,10 @@ export async function caregiverAccessMessage(session: SupabaseClient): Promise<s
  } catch { /* Fail closed without exposing account metadata. */ }
  return 'Caregiver approval is required, or your access could not be verified. Please contact the administrator.';
 }
+
+/** Catalog browsing does not require a selected learner. Sharing still requires profile ownership. */
+export async function resolveCourseLibraryCaregiver(session: SupabaseClient) {
+  const { data, error } = await session.auth.getUser();
+  const user = data?.user;
+  return !error && user?.is_anonymous === false && await isApprovedCaregiver(session) ? user : null;
+}

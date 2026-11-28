@@ -25,9 +25,9 @@ import type { SaveEnvelope } from '@/lib/explore-saved';
 import type { ReactNode } from 'react';
 
 type Config = { title?: string; scope: string; language: string; checkpoints: (AdaptiveCheckpoint & { visualId: string | null })[] };
-export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, previewProfileId, caregiverHelp = false, lessonPhotos = false }: {
+export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, previewLanguage, caregiverHelp = false, lessonPhotos = false }: {
  scope: string; active: boolean; onExit: () => void; language?: string | null; lesson?: ExploreResult; envelope?: SaveEnvelope;
- initialIndex?: number; initialFinished?: boolean; onProgress?: (index: number, finished: boolean) => void; controls?: ReactNode; preview?: boolean; previewProfileId?: string;
+ initialIndex?: number; initialFinished?: boolean; onProgress?: (index: number, finished: boolean) => void; controls?: ReactNode; preview?: boolean; previewLanguage?: "en" | "my";
  /** Stage 2: show "Ask my caregiver" (admin switch features.caregiverHelp). */ caregiverHelp?: boolean;
  /** Stage 3: the parent's own matching photo above the lesson image (features.lessonPhotos). */ lessonPhotos?: boolean;
 }) {
@@ -92,7 +92,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</Heading>
  {selected ? <>
  {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={review as number} language={my ? 'my' : 'en'} />}
- <ExploreVisual media={selected.media} previewProfileId={preview ? previewProfileId : undefined} id={selected.visualId} language={config.language} />
+ <ExploreVisual media={selected.media} previewLanguage={preview ? previewLanguage : undefined} id={selected.visualId} language={config.language} />
  {lesson && lesson.sources.length > 0 && !lesson.steps[review as number].sourceIds.length && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
  <Heading level={3} accessibilityLevel={3}>{t('If Yes','ဟုတ်ပါက')}</Heading><Text as="p">{selected.yes}</Text>
  <Heading level={3} accessibilityLevel={3}>{t('If No','မဟုတ်ပါက')}</Heading><Text as="p">{selected.no}</Text>
@@ -128,7 +128,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  <VStack gap={2}><Text as="p" aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {config.checkpoints.length}</Text><ProgressBar value={state.index+1} max={config.checkpoints.length} label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} isLabelHidden /></VStack>
  <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading} data-adaptive-question>{checkpoint.question}</Heading>
  {lessonPhotos && !preview && <CaregiverStepPhoto envelope={envelope} step={state.index} language={my ? 'my' : 'en'} />}
- <ExploreVisual key={checkpoint.id} media={checkpoint.media} previewProfileId={preview ? previewProfileId : undefined} id={checkpoint.visualId} language={config.language} />
+ <ExploreVisual key={checkpoint.id} media={checkpoint.media} previewLanguage={preview ? previewLanguage : undefined} id={checkpoint.visualId} language={config.language} />
  {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
  {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <Text as="p" color="secondary" data-explore-note>{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</Text>}
  <StepListen iconOnly safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} />

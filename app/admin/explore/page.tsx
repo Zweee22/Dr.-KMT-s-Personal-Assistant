@@ -13,6 +13,7 @@ export default function ExploreAdminPage() {
    <ListItem href="/admin/explore/create" label="Create Lessons" description="Start a new lesson or import one." endContent={<Icon icon="chevronRight" />} />
    <ListItem href="/admin/explore/edit" label="Edit Lessons" description="Review published editions and make a draft from one." endContent={<Icon icon="chevronRight" />} />
    <ListItem href="/admin/explore/drafts" label="Review Drafts" description="Continue, preview or delete unpublished drafts." endContent={<Icon icon="chevronRight" />} />
+   <ListItem href="/admin/explore/library" label="Course Library" description="Browse, preview and share published lessons." endContent={<Icon icon="chevronRight" />} />
   </List>
  </VStack></AdminPage>;
 }
