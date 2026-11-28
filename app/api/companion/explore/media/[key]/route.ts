@@ -5,14 +5,15 @@ import { canOpenPublishedMedia } from '@/lib/explore-published';
 import { createPrivilegedSupabaseClient } from '@/lib/supabase/admin';
 
 export const runtime = 'nodejs';
-export async function GET(_request: Request, context: { params: Promise<{ key: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ key: string }> }) {
   const unavailable = () => Response.json({ error: 'Image unavailable.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   try {
     const { key } = await context.params;
     if (!/^[a-f0-9-]{36}\.webp$/.test(key)) return unavailable();
-    const access = await resolveCompanionAccess();
+    const profileId = new URL(request.url).searchParams.get("profileId");
+    const access = await resolveCompanionAccess(profileId);
     let db;
-    if (access.ok && access.mode === 'end-user') {
+    if (access.ok && (access.mode === 'end-user' || (access.mode === 'caregiver' && profileId))) {
       db = createPrivilegedSupabaseClient();
       if (!await canOpenPublishedMedia(key, exploreLanguage(access.profile.language), db)) return unavailable();
     } else {

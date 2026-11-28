@@ -1,4 +1,5 @@
 "use client";
+import SharedLessons from "./shared-lessons";
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { FormEvent } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -58,7 +59,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
   useEffect(() => { if (active) focus(); }, [active]);
 
   function cancel() { request.current?.abort(); request.current = null; setBusy(false); }
-  async function search(nextTask = task, clarification = "") {
+  async function search(nextTask = task, clarification = "", recommendationId?: string) {
     if (request.current || savedRequest.current || !nextTask.trim()) return;
     const continuing = result?.kind === "clarification" && nextTask === task && Boolean(clarification.trim());
     const combined = continuing ? appendClarification(clarifications, result.question, clarification) : "";
@@ -69,11 +70,11 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
     setTask(nextTask); setBusy(true); setError("");
     try {
       const response = await fetch("/api/companion/explore", { method: "POST", credentials: "same-origin", cache: "no-store",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: nextTask, device, country, clarification: combined }),
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ task: recommendationId ? "Open shared lesson" : nextTask, device, country, clarification: combined, recommendationId }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]) });
       if (!response.headers.get("content-type")?.includes("application/json")) throw new Error(c.error);
       const data = await response.json();
-      if (!response.ok) throw new Error(data.code === "daily_ai_limit" ? c.limit : data.code === "access" ? c.access : data.code === "input" ? c.input : c.error);
+      if (!response.ok) throw new Error(data.code === "missing" ? c.sharedMissing : data.code === "daily_ai_limit" ? c.limit : data.code === "access" ? c.access : data.code === "input" ? c.input : c.error);
       // Validate the response before rendering; sources always originate from the server registry.
       if (!Array.isArray(data.sources) || data.sources.length > 4 || !data.sources.every((source: Record<string, unknown>) =>
         typeof source.id === "string" && typeof source.label === "string" && typeof source.checkedAt === "string"
@@ -88,7 +89,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
       setSaveEnvelope(data.saveEnvelope ?? null); setSavedId(null); setContentLanguage(data.saveEnvelope?.snapshot.language ?? language ?? "en"); setHistorical(false); setSavedMessage("");
       setClarifications(combined); setResult({ ...content, steps, sources: data.sources }); setIndex(0); setFinished(false); setAnswer(""); focus();
     } catch (failure) {
-      if (request.current === controller && !controller.signal.aborted) setError(failure instanceof Error && [c.error, c.limit, c.access, c.input].includes(failure.message) ? failure.message : c.error);
+      if (request.current === controller && !controller.signal.aborted) setError(failure instanceof Error && [c.error, c.limit, c.access, c.input, c.sharedMissing].includes(failure.message) ? failure.message : c.error);
     } finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }
   function move(next: number) { setIndex(next); setFinished(false); focus(); }
@@ -227,6 +228,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
         </VStack>
         <Text as="p" color="secondary" data-explore-note>{c.privacy}</Text>
       </VStack>
+      {active && scope && <SharedLessons language={language} busy={busy || savedBusy} onOpen={(id, title) => void search(title, "", id)} />}
       <section aria-labelledby="saved-guides-heading" data-explore-saved><VStack gap={3}>
         <Heading level={3} accessibilityLevel={3} id="saved-guides-heading">{c.savedHeading}</Heading>
         {savedBusy ? <VStack gap={2} role="status" aria-label={c.savedLoading}><Skeleton height={56} /><Skeleton height={56} index={1} /></VStack> : !savedList.length && !savedFailed ? <Text as="p">{c.savedEmpty}</Text> : null}

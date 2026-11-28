@@ -167,7 +167,7 @@ const savedRow = (tree, label) => tree.find(n => n.type === 'div' && n.props.onC
 function ui({ language, replies = [result], scope, startTask = '', onAskAi } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { '@/lib/explore-start': { takeExploreStartTask: () => { const t = startTask; startTask = ''; return t; } }, './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+  const Component = load('app/assistant/explore.tsx', { './shared-lessons': { default: 'shared-lessons' }, '@/lib/explore-start': { takeExploreStartTask: () => { const t = startTask; startTask = ''; return t; } }, './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     queueMicrotask, fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
   const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onAskAi, onHelp: (...args) => help.push(args) })); };
@@ -1487,4 +1487,46 @@ test('unknown topics and legacy clarification requests get a localized no-match 
   const f = endpoint({ useCurated: true });
   assert.equal((await (await f.post({ ...input, clarification })).json()).kind, 'unavailable');
   assert.deepEqual(f.events, ['auth']);
+});
+
+test('a recommendation opens the exact edition through Explore and never falls back to a task match', async () => {
+  const id = '332bda8a-cc23-4800-9ea0-d768ace396b0';
+  const expected = { ...structuredClone(curated.curatedLessons[0].guide), title: 'Exact shared edition' };
+  let visible = true;
+  const fixture = endpoint({ deps: {
+    '@/lib/explore-saved-server': {
+      validSavedId: value => value === id,
+      issueSavedGuide: (_result, profile, language, device, provenance) => ({ profile, language, device, provenance }),
+    },
+    '@/lib/explore-published': { selectPublishedLesson: () => assert.fail('a recommendation must not route by alias') },
+    '@/lib/explore-recommendations': { findRecommendation: async (_db, profile, language, recommendation) => {
+      assert.equal(profile, 'owned');
+      assert.equal(language, 'en');
+      assert.equal(recommendation, id);
+      return visible ? { id: 'exact-edition', version: 7, guide: expected } : null;
+    } },
+    '@/lib/explore-cms': { materializeCmsLesson: lesson => lesson.guide },
+  } });
+  const open = await fixture.post({ ...input, recommendationId: id, profileId: 'other-household' });
+  assert.equal(open.status, 200);
+  const loaded = await open.json();
+  assert.equal(loaded.title, expected.title);
+  assert.deepEqual(loaded.saveEnvelope.provenance, { id: 'exact-edition', version: 7, startingPoint: 'beginning' });
+  visible = false;
+  assert.equal((await fixture.post({ ...input, recommendationId: id })).status, 404);
+  assert.equal((await fixture.post({ ...input, recommendationId: 'bad id' })).status, 400);
+});
+
+test('the shared lesson row sends the recommendation ID to the existing Explore viewer', async () => {
+  const id = '332bda8a-cc23-4800-9ea0-d768ace396b0';
+  const f = ui({ scope: 'example-scope' });
+  f.render();
+  f.effects.find(effect => String(effect).includes('readActiveGuide'))();
+  await tick();
+  const shared = f.render().find(node => node.type === 'shared-lessons');
+  shared.props.onOpen(id, 'Shared edition');
+  await tick();
+  const request = JSON.parse(f.requests[0].options.body);
+  assert.equal(request.recommendationId, id);
+  assert.equal(request.task, 'Open shared lesson');
 });

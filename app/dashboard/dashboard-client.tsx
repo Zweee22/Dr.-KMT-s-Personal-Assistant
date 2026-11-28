@@ -1,8 +1,9 @@
 "use client";
 
+import CourseLibrarySection from "./course-library-section";
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Heart, House, Image as ImageIcon, Key, LayoutDashboard, LogOut, MessageSquare, Pill, Plus, Settings, User, Users } from "lucide-react";
+import { BookOpen, Heart, House, Image as ImageIcon, Key, LayoutDashboard, LogOut, MessageSquare, Pill, Plus, Settings, User, Users } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
@@ -59,7 +60,7 @@ type AboutForm = {
   notes: string;
 };
 
-type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications";
+type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications" | "courses";
 
 const EMPTY_ABOUT_FORM: AboutForm = {
   name: "",
@@ -320,6 +321,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     ["home", "Home & Services", House],
     ["photos", "Reference Photos", ImageIcon],
     ["access", "Companion Access", Key],
+    ["courses", "Course Library", BookOpen],
   ] as const).filter(([id]) => id !== "help" || caregiverHelp);
 
   const aboutFields = (form: AboutForm, set: (field: keyof AboutForm, value: string) => void, notesRows: number) => (
@@ -422,6 +424,8 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                     <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
                   ) : section === "medications" ? (
                     <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
+                  ) : section === "courses" ? (
+                    <CourseLibrarySection profileId={selectedProfile.id} />
                   ) : section === "about" ? (
                     <VStack gap={5}>
                       <Card padding={6}>

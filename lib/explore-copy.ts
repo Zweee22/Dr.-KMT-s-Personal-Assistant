@@ -1,5 +1,6 @@
 import { getLearnerCopy } from "./learner-copy";
 const en = {
+  sharedMissing: "This shared lesson is no longer available.",
   resumeUnavailable: "We couldn’t restore your guide. Check your connection and try again.",
   restoringGuide: "Restoring your guide…",
   exampleScreen: "Example screen — yours may look different.", illustrativeIcon: "Illustrative icon — look for the app named Google Translate.",
@@ -13,6 +14,7 @@ const en = {
   clarification: "One detail first", answer: "Your answer", continue: "Continue", previous: "Previous", next: "Next Step", help: "Help with this guide", all: "View All Steps", step: "Step", of: "of", finish: "End of Guide", end: "You have reached the end of the guide.", endNote: "Check the app or service to confirm the actual result.", review: "Review the Last Step", back: "Back to Explore", sources: "Supporting resources", sourceNote: "These official pages were retrieved and checked for the expected topic. The AI used them for the steps indicated. This does not verify every instruction or match your app version. Resources are in English.", noSources: "No supporting sources could be checked for these instructions. This guide may be incomplete or out of date. Ask for help if your screen differs.", partial: "This step has no checked supporting source. Your screen may differ.", textOnly: "This guide uses text only. We do not have reliable screenshots for this task.", checked: "Page checked", supported: "Resources for this step", backGuide: "Back to Guide", unavailable: "No matching lesson", draftReady: "Your guide question is ready to edit. Nothing has been sent.", draftKept: "Your draft is kept. The guide question was added below it. Nothing has been sent.",
 };
 const my: typeof en = {
+  sharedMissing: "ဤမျှဝေထားသော သင်ခန်းစာကို ယခု ဖွင့်၍ မရပါ။",
   resumeUnavailable: "သင့်လမ်းညွှန်ကို ပြန်မဖွင့်နိုင်ပါ။ အင်တာနက်ချိတ်ဆက်မှုကို စစ်ပြီး ပြန်ကြိုးစားပါ။ လမ်းညွှန်အသစ် ထပ်လုပ်ရန် မလိုပါ။",
   restoringGuide: "သင့်လမ်းညွှန်ကို ပြန်ဖွင့်နေပါသည်…",
   exampleScreen: "ဤသည် နမူနာမျက်နှာပြင်ဖြစ်သည်။ သင့်မျက်နှာပြင်နှင့် ကွဲပြားနိုင်ပါသည်။", illustrativeIcon: "ဤသည် နမူနာအိုင်ကွန်ဖြစ်သည်။ Google Translate ဟု အမည်ရသော အက်ပ်ကို ရှာပါ။",

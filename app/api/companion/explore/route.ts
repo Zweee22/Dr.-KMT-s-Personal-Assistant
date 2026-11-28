@@ -1,8 +1,10 @@
+import { findRecommendation } from "@/lib/explore-recommendations";
+import { materializeCmsLesson } from "@/lib/explore-cms";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { measure, withServerTiming } from "@/lib/server-timing";
 import { selectPublishedLesson } from '@/lib/explore-published';
 import { selectCuratedLesson } from '@/lib/explore-curated';
-import { issueSavedGuide } from "@/lib/explore-saved-server";
+import { issueSavedGuide, validSavedId } from "@/lib/explore-saved-server";
 import { resolveCompanionAccess } from "@/lib/companion-authorization";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { getAppSettings } from "@/lib/app-settings";
@@ -34,9 +36,14 @@ export const POST = withServerTiming(async function POST(request: Request) {
       }
     } finally { reader.releaseLock(); }
     let input;
-    try { input = parseExploreRequest(JSON.parse(Buffer.concat(chunks).toString("utf8"))); }
+    let recommendationId: unknown;
+    try {
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      recommendationId = body?.recommendationId;
+      input = parseExploreRequest(body);
+    }
     catch { return json({ code: "input" }, 400); }
-    if (!input) return json({ code: "input" }, 400);
+    if (!input || (recommendationId !== undefined && !validSavedId(recommendationId))) return json({ code: "input" }, 400);
     // Only learner answers enter lexical heuristics; model questions/alternatives are not facts.
     const routingInput = { ...input, clarification: clarificationAnswers(input.clarification) };
     // Explicit learner answers can supply the device after a clarification round.
@@ -50,8 +57,14 @@ export const POST = withServerTiming(async function POST(request: Request) {
     const { lang } = getLearnerCopy(access.profile.language);
     const guideLanguage = lang === "my" ? "my" : "en";
     // Old clarification transcripts cannot establish a new approved match.
-    const curated = hasClarificationTurns(input.clarification) ? null
-      : await selectPublishedLesson(routingInput, guideLanguage, createPrivilegedSupabaseClient()) ?? selectCuratedLesson(routingInput, guideLanguage);
+    const db = createPrivilegedSupabaseClient();
+    const shared = typeof recommendationId === "string"
+      ? await findRecommendation(db, access.profile.id, guideLanguage, recommendationId) : null;
+    if (recommendationId !== undefined && !shared) return json({ code: "missing" }, 404);
+    const curated = shared
+      ? { guide: materializeCmsLesson(shared), provenance: { id: shared.id, version: shared.version, startingPoint: "beginning" as const } }
+      : hasClarificationTurns(input.clarification) ? null
+        : await selectPublishedLesson(routingInput, guideLanguage, db) ?? selectCuratedLesson(routingInput, guideLanguage);
     if (curated) {
       const ids = [...new Set(curated.guide.steps.flatMap(step => step.sourceIds))];
       const parsed = parseGuide(curated.guide, savedSourceReferences.map(source => source.id));
