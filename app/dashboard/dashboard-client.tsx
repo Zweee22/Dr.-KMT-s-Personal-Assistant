@@ -87,12 +87,12 @@ function profileToAboutForm(profile: EndUserProfile): AboutForm {
   };
 }
 
-export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false }: { caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean }) {
+export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false, initialLibrary = false }: { caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean; initialLibrary?: boolean }) {
   const router = useRouter();
   const supabase = createBrowserSupabaseClient();
   const [profiles, setProfiles] = useState<EndUserProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
-  const [showLibrary, setShowLibrary] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(initialLibrary);
   const [section, setSection] = useState<DashboardSection>("about");
   const [aboutForm, setAboutForm] = useState<AboutForm>(EMPTY_ABOUT_FORM);
   const [isLoading, setIsLoading] = useState(true);
@@ -343,6 +343,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
         <TopNav
           label="Caregiver navigation"
           heading={<TopNavHeading heading="Care Companion" subheading="Caregiver" logo={<Icon icon={CompanionLogo} size="lg" />} />}
+          startContent={<Button href="/" variant="ghost" label="Course Library" />}
           endContent={
             <DropdownMenu
               button={{ label: "Account", variant: "ghost", icon: <Icon icon={User} />, isIconOnly: true }}
@@ -365,14 +366,14 @@ export default function DashboardClient({ caregiverId, administrator = false, no
         content={
           <LayoutContent padding={2}>
             {showLibrary ? <VStack gap={5}>
-              <HStack><Button variant="ghost" label="Back to People" onClick={() => setShowLibrary(false)} /></HStack>
+              <HStack><Button variant="ghost" label="Back to People" onClick={() => { if (initialLibrary) router.replace("/dashboard"); else setShowLibrary(false); }} /></HStack>
               <CourseLibrarySection />
             </VStack> : <VStack gap={5}>
               <HStack gap={3} vAlign="center" wrap="wrap" justify="between">
                 <Heading level={1}>People</Heading>
                 <HStack gap={3} wrap="wrap">
                   {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
-                  <Button variant="ghost" label="Course Library" icon={<Icon icon={BookOpen} />} onClick={() => setShowLibrary(true)} />
+                  <Button variant="ghost" label="Preview and share lessons" icon={<Icon icon={BookOpen} />} onClick={() => setShowLibrary(true)} />
                 </HStack>
               </HStack>
 

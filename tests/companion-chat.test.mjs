@@ -218,8 +218,8 @@ test('attachments are bounded and MIME/signature validated before model or persi
 test('dashboard and assistant explicitly exclude anonymous sessions without rendering caregiver UI', async () => {
   const redirect = path => { throw new Error('redirect:' + path); };
   const f = fixture();
-  const dashboard = load('app/dashboard/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect }, '@/lib/supabase/server': { createServerSupabaseClient: async () => f.session }, './dashboard-client': { default: () => null } });
-  await assert.rejects(dashboard.default(), /redirect:\//);
+  const dashboard = load('app/dashboard/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect }, '@/lib/supabase/server': { createServerSupabaseClient: async () => f.session }, './dashboard-client': { default: () => null }, '@/lib/session-draft': { signInHref: next => `/login?next=${encodeURIComponent(next)}` } });
+  await assert.rejects(dashboard.default({ searchParams: Promise.resolve({ library: "1" }) }), /redirect:\/login\?next=%2Fdashboard%3Flibrary%3D1/);
   const assistant = load('app/assistant/page.tsx', { 'react/jsx-runtime': jsxRuntime, 'next/navigation': { redirect }, '@/lib/companion-authorization': f.auth, './assistant-client': { default: () => null } });
   await assert.rejects(assistant.default({ searchParams: Promise.resolve({ profileId: 'profile-a' }) }), /redirect:\//);
 });

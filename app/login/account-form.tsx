@@ -15,10 +15,10 @@ import { safeNextPath } from "@/lib/session-draft";
 import EntryPage from "@/app/ui/entry-page";
 import PasswordField from "@/app/ui/password-field";
 
-/** Where to go after sign-in: a same-site `?next=` path (e.g. after a session expired), else the dashboard. */
+/** Where to go after sign-in: a same-site `?next=` path (e.g. after a session expired), else the Course Library. */
 function returnPath() {
   const match = /[?&]next=([^&]*)/.exec(typeof window !== "undefined" ? window.location.search ?? "" : "");
-  try { return safeNextPath(match ? decodeURIComponent(match[1]) : null); } catch { return "/dashboard"; }
+  try { return safeNextPath(match ? decodeURIComponent(match[1]) : null, "/"); } catch { return "/"; }
 }
 const PASSWORD_HINT = "Use a password of at least 8 characters.";
 const MISSING = "Enter your email address and password.";
