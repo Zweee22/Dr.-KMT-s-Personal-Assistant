@@ -23,7 +23,7 @@ export function verifySharpTrace(traceFile, runtime, projectRoot = root) {
 
 export async function verifySharpRuntime() {
   const runtime = `${process.platform === 'linux' && process.report.getReport().header.glibcVersionRuntime === undefined ? 'linuxmusl' : process.platform}-${process.arch}`;
-  for (const route of ['api/chat', 'api/chat/messages/[messageId]/reference-photo', 'api/companion/explore/photo/[photoId]', 'api/admin/explore/media']) {
+  for (const route of ['api/chat', 'api/chat/messages/[messageId]/reference-photo', 'api/companion/explore/photo/[photoId]', 'api/admin/explore/media', 'api/explore/drafts/[id]']) {
     verifySharpTrace(path.join(root, '.next/server/app', route, 'route.js.nft.json'), runtime);
   }
   // Decode/encode on the build platform as well as checking deployment traces.

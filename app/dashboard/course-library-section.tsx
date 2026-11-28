@@ -23,7 +23,7 @@ const catalog = "/api/explore/course-library";
 const recipientUrl = (id: string) => `/api/profiles/${encodeURIComponent(id)}/explore`;
 const languageName = { en: "English", my: "Burmese" };
 
-export default function CourseLibrarySection() {
+export default function CourseLibrarySection({ sharedOnly = false }: { sharedOnly?: boolean }) {
   const [library, setLibrary] = useState<Library | null>(null);
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<{ course: Course; envelope: SaveEnvelope } | null>(null);
@@ -85,7 +85,7 @@ export default function CourseLibrarySection() {
   const recipient = recipients.find(person => person.id === recipientId);
 
   return <VStack gap={4}>
-    <Heading level={3} accessibilityLevel={2}>Course Library</Heading>
+    <Heading level={3} accessibilityLevel={2}>{sharedOnly ? "Shared courses" : "Course Library"}</Heading>
     {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
     {message && <Text role="status">{message}</Text>}
     {preview ? <VStack gap={4}>
@@ -115,15 +115,15 @@ export default function CourseLibrarySection() {
           onExit={() => setPreview(null)} />
       </section>
     </VStack> : <>
-      <TextInput label="Search by title, topic or language" value={filter} onChange={setFilter} />
+      {!sharedOnly && <TextInput label="Search by title, topic or language" value={filter} onChange={setFilter} />}
       {!library && (error
         ? <Button label="Try again" onClick={() => { setError(""); setReload(current => current + 1); }} />
         : <Text role="status">Loading lessons…</Text>)}
-      {library && matches.length === 0 && <Text>No matching published lessons.</Text>}
+      {!sharedOnly && <>{library && matches.length === 0 && <Text>No matching published lessons.</Text>}
       <List listStyle="none">{matches.map(course => <ListItem key={`${course.lessonId}:${course.language}`} label={course.title}
         description={`${course.topic} · ${languageName[course.language]}`}
         endContent={<Button label="Preview" aria-label={`Preview ${course.title}`} isDisabled={busy} onClick={() => void openPreview(course)} />} />)}</List>
-      <Heading level={3} accessibilityLevel={3}>Shared lessons</Heading>
+      <Heading level={3} accessibilityLevel={3}>Shared lessons</Heading></>}
       {library && !library.recommendations.length && <Text>No lessons shared yet.</Text>}
       <List listStyle="none">{library?.recommendations.map(course => <ListItem key={course.id} label={course.title}
         description={`${course.recipient} · Edition ${course.version}`}

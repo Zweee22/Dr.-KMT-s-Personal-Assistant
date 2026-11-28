@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     "/api/chat": ["./node_modules/@img/sharp-*/**/*"],
     "/api/chat/messages/*/reference-photo": ["./node_modules/@img/sharp-*/**/*"],
     "/api/companion/explore/photo/*": ["./node_modules/@img/sharp-*/**/*"],
+    "/api/explore/drafts/*": ["./node_modules/@img/sharp-*/**/*"],
     "/api/admin/explore/media": ["./node_modules/@img/sharp-*/**/*"],
   },
   allowedDevOrigins: process.env.NODE_ENV === "development"

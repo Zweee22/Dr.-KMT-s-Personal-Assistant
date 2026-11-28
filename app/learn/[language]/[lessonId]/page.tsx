@@ -3,6 +3,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { VStack } from "@astryxdesign/core/VStack";
 import EntryPage from "@/app/ui/entry-page";
+import DraftStart from "@/app/courses/draft-start";
 import HouseholdShare from "./household-share";
 import { resolveCourseLibraryCaregiver } from "@/lib/caregiver-approval";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -22,6 +23,7 @@ export default async function PublicLessonPage({ params }: { params: Promise<{ l
     <Button href="/learn" variant="ghost" label={language === "my" ? "သင်ခန်းစာများ" : "Browse lessons"} />
     <Heading level={1}>{edition.guide.title}</Heading>
     {caregiver && <HouseholdShare key={edition.version} lessonId={lessonId} version={edition.version} language={language} />}
+    {caregiver && <DraftStart source={{ lessonId, version: edition.version, language }} />}
     <PublicLessonViewer key={edition.version} language={language} lessonId={lessonId} lesson={edition.guide} />
   </VStack></EntryPage>;
 }

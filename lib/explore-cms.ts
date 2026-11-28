@@ -48,7 +48,7 @@ export function materializeCmsLesson(lesson: CmsLesson): ExploreResult {
  return {...guide,sources:savedSourceReferences.filter(s=>ids.has(s.id)).map(({id,label,url})=>({id,label,url,checkedAt:'2026-11-09T00:00:00.000Z'})),steps:guide.steps.map(s=>({...s,visualId:s.visualId === null ? null : s.visualId === undefined ? matchGeneratedExploreVisual(s.action!,{application:s.application!,device:'unknown',visualIntent:s.visualIntent}) : validExploreVisualId(s.visualId,s.action!,{application:s.application!,device:'unknown',visualIntent:s.visualIntent})}))};
 }
 export function cmsVisualOptions() {
- return exploreVisuals.filter(asset=>visualApplications.some(application=>visualActions.some(action=>visualIntents.some(visualIntent=>eligibleExploreVisual(asset,action,{application,device:'unknown',visualIntent}))))).map(a=>({id:a.id,label:`${a.application} · ${a.category} · ${a.description.en}`,application:a.application,action:a.compatibleActions?.[0] ?? a.action,intent:a.visualIntent ?? 'none'}));
+ return exploreVisuals.filter(asset=>visualApplications.some(application=>visualActions.some(action=>visualIntents.some(visualIntent=>eligibleExploreVisual(asset,action,{application,device:'unknown',visualIntent}))))).map(a=>({id:a.id,label:`${a.application} · ${a.category} · ${a.description.en}`,application:a.application,action:a.compatibleActions?.[0] ?? a.action,intent:a.visualIntent ?? ('none' as const)}));
 }
 export async function readCmsBody(request: Request) {
  if (!request.headers.get('content-type')?.includes('application/json') || !request.body) return null;

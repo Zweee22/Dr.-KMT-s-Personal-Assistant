@@ -13,6 +13,7 @@ import { themes } from "../astryx-themes";
 import { VStack } from "@astryxdesign/core/VStack";
 import { CarFront, Languages, MapPin } from "lucide-react";
 import CompanionLogo from "./companion-logo";
+import DraftStart from "./courses/draft-start";
 import HomeAccount from "./home-account";
 
 const sampleCourses = [
@@ -51,6 +52,12 @@ export default function LearningHome({ signedIn, approved, administrator, langua
         </HStack>
 
         <VStack as="main" gap={6}>
+          {approved && <HStack as="nav" aria-label="Course Library" gap={2} wrap="wrap">
+            <Button href="/" variant="primary" aria-current="page" label="Explore" />
+            <Button href="/courses" variant="ghost" label="My courses" />
+            <Button href="/courses?section=shared" variant="ghost" label="Shared courses" />
+            <DraftStart />
+          </HStack>}
           <VStack gap={3}>
             <Heading level={1}>Learn with Care Companion</Heading>
             <Text>Explore published lessons and practise at your own pace.</Text>

@@ -88,7 +88,7 @@ test('edition to draft preserves existing draft until explicit confirmed revisio
  const current=await (await e.route.GET(new Request('https://example.test/api/admin/explore?id=google-translate-text&language=en'))).json();assert.equal(current.revision,1);
  assert.equal((await e.route.POST(e.request({action:'save',lesson:edition.content,revision:0}))).status,409);
  const updated={...edition.content,guide:{...edition.content.guide,title:'Reviewed next draft'}};assert.equal((await e.route.POST(e.request({action:'save',lesson:updated,revision:current.revision}))).status,200);assert.notEqual(e.db.editions[0].content.guide.title,updated.guide.title);
- const ui=fs.readFileSync('app/admin/explore/lesson-cms.tsx','utf8');assert.ok(ui.includes('Create draft from edition'));assert.ok(ui.includes('A draft already exists.'));assert.ok(ui.includes('setAsk('));assert.ok(!ui.includes('window.confirm'));assert.ok(ui.includes('disabled={busy||readOnly}'));
+ const ui=fs.readFileSync('app/admin/explore/lesson-cms.tsx','utf8');assert.ok(ui.includes('Create draft from edition'));assert.ok(ui.includes('A draft already exists.'));assert.ok(ui.includes('setAsk('));assert.ok(!ui.includes('window.confirm'));assert.ok(fs.readFileSync('app/ui/lesson-editor/fields.tsx','utf8').includes('disabled={busy||readOnly}'));
 });
 test('media publication requires explicit review and existing private objects; preview retains references',async()=>{
  const media={key:'12345678-1234-1234-1234-123456789abc.webp',width:640,height:480,alt:'Search field example',attribution:'Original project artwork',reviewed:false};const e=endpoint(),l=lesson();l.guide.steps[0].media=media;

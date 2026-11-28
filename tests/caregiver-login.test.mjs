@@ -87,6 +87,7 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
      'next/navigation': { redirect: path => { redirects.push(path); throw new Error('redirect'); } },
      'lucide-react': { CarFront: 'car', Languages: 'translate', MapPin: 'map' },
      './companion-logo': { default: 'logo' },
+     './courses/draft-start': { default: 'draft-start' },
      './home-account': { default: 'home-account' },
      './learn/course-language': { default: 'course-language' },
      './learn/catalogue-query': { catalogueFilters: params => ({ search: params.q ?? '', language: params.language ?? '' }) },
@@ -132,6 +133,7 @@ test('a public lesson offers household sharing only to an approved caregiver and
      'next/navigation': { notFound: () => { throw new Error('not found'); } },
      '@/app/ui/entry-page': { default: 'entry-page' },
      './public-lesson-viewer': { default: 'lesson-viewer' },
+     '@/app/courses/draft-start': { default: 'draft-start' },
      './household-share': { default: 'household-share' },
      '@/lib/caregiver-approval': { resolveCourseLibraryCaregiver: async () => approved ? { id: 'caregiver' } : null },
      '@/lib/supabase/server': { createServerSupabaseClient: async () => ({}) },
@@ -145,6 +147,7 @@ test('a public lesson offers household sharing only to an approved caregiver and
    const tree = walk(await render('maps'));
    const share = tree.find(node => node.type === 'household-share');
    assert.equal(!!share, approved);
+   assert.equal(tree.some(node => node.type === 'draft-start'), approved);
    if (share) assert.deepEqual({ ...share.props }, { lessonId: 'maps', version: 2, language: 'en' });
    assert.ok(tree.some(node => node.type === 'lesson-viewer'));
    await assert.rejects(render('withdrawn'), /not found/);
