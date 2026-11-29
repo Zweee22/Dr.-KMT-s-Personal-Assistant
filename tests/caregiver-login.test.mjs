@@ -37,7 +37,7 @@ test('login mode offers a Forgot password link to the self-service recovery page
 test('sign-in returns to a same-site ?next= path only; problems are explained in plain words', async () => {
   const back = fixture({ search: '?next=%2Fadmin%2Fsettings' }); await back.submit();
   assert.deepEqual(back.calls, [['full', '/admin/settings']]);
-  for (const path of ['/dashboard?library=1', '/companion?pair=example']) {
+  for (const path of ['/dashboard?library=1', '/dashboard?view=shared', '/courses?section=shared', '/companion?pair=example']) {
     const deepLink = fixture({ search: `?next=${encodeURIComponent(path)}` });
     await deepLink.submit();
     assert.deepEqual(deepLink.calls, [['full', path]]);
@@ -75,6 +75,7 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
  for (const role of ['visitor', 'learner', 'pending', 'caregiver', 'administrator']) {
    const exports = {};
    const view = {};
+   const headerView = {};
    const redirects = [];
    const drafts = { signInHref: next => `/login?next=${encodeURIComponent(next)}` };
    const user = role === 'visitor' ? null : { id: role, is_anonymous: role === 'learner' };
@@ -86,9 +87,10 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
      'react/jsx-runtime': jsx,
      'next/navigation': { redirect: path => { redirects.push(path); throw new Error('redirect'); } },
      'lucide-react': { CarFront: 'car', Languages: 'translate', MapPin: 'map' },
-     './companion-logo': { default: 'logo' },
+     '@/app/companion-logo': { default: 'logo' },
      './courses/draft-start': { default: 'draft-start' },
-     './home-account': { default: 'home-account' },
+     '@/app/home-account': { default: 'home-account' },
+     './ui/caregiver-header': { default: 'caregiver-header' },
      './learn/course-language': { default: 'course-language' },
      './learn/catalogue-query': { catalogueFilters: params => ({ search: params.q ?? '', language: params.language ?? '' }) },
      './learn/public-catalogue': { PublicCatalogue: 'public-catalogue' },
@@ -98,23 +100,32 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
      '@/lib/session-draft': drafts,
      '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user } }) } }) },
    }[name] });
+   load('app/ui/caregiver-header.tsx', headerView);
    load('app/learning-home.tsx', view);
    load('app/page.tsx', exports, { './learning-home': view });
    const page = await exports.default({ searchParams: Promise.resolve({ q: 'maps', language: 'my' }) });
    const home = walk(view.default(page.props));
    const link = href => home.find(node => node.type === 'a' && node.props.href === href);
    assert.equal(link('/learn'), undefined, role);
-   const header = home.find(node => node.type === 'header');
-   assert.equal(walk(header).find(node => node.type === 'course-language').props.language, 'my');
-   assert.ok(home.some(node => node.type === 'public-catalogue'), role);
+   const header = home.find(node => node.type === 'caregiver-header');
+   const nav = walk(headerView.default(header.props));
+   const navLink = href => nav.find(node => node.type === 'a' && node.props.href === href);
+   const catalogue = home.find(node => node.type === 'public-catalogue');
+   assert.equal(catalogue.props.params.language, 'my');
+   assert.equal(catalogue.props.params.q, 'maps');
    assert.deepEqual(home.filter(node => node.type === 'h3').map(node => node.props.children),
      ['Using Google Translate', 'Using Google Maps', 'Booking a Grab ride']);
-   assert.equal(home.some(node => node.type === 'home-account'), !!user && !user.is_anonymous);
-   assert.equal(!!link('/login'), !user || user.is_anonymous);
-   assert.equal(!!link('/login?mode=signup'), !user || user.is_anonymous);
-   assert.equal(link('/dashboard')?.props.children, approved ? 'People' : role === 'pending' ? 'Caregiver access' : undefined);
-   assert.equal(link('/dashboard?library=1'), undefined);
-   assert.equal(!!link('/admin'), role === 'administrator');
+   assert.equal(nav.some(node => node.type === 'home-account'), !!user && !user.is_anonymous);
+   assert.equal(!!navLink('/login'), !user || user.is_anonymous);
+   assert.equal(navLink('/login?mode=signup')?.props.children, !user || user.is_anonymous ? 'Register' : undefined);
+   assert.equal(navLink('/dashboard')?.props.children, approved ? 'My people' : undefined);
+   assert.equal(navLink('/courses')?.props.children, approved ? 'My courses' : undefined);
+   assert.equal(navLink('/')?.props['aria-current'], approved ? 'page' : undefined);
+   assert.equal(link('/dashboard?library=1')?.props.children, approved ? 'Browse caregiver lesson catalogue' : undefined);
+   assert.equal(home.some(node => node.type === 'draft-start'), approved);
+   assert.equal(nav.some(node => node.type === 'draft-start'), false);
+   assert.equal(navLink('/admin'), undefined);
+   assert.equal(nav.find(node => node.type === 'home-account')?.props.administrator, user && !user.is_anonymous ? role === 'administrator' : undefined);
    assert.equal(link('/companion'), undefined);
    assert.deepEqual(redirects, []);
    await assert.rejects(exports.default({ searchParams: Promise.resolve({ next: '/admin' }) }), /redirect/);

@@ -1,17 +1,14 @@
-import { Button } from "@astryxdesign/core/Button";
 import { Center } from "@astryxdesign/core/Center";
-import { HStack } from "@astryxdesign/core/HStack";
 import { VStack } from "@astryxdesign/core/VStack";
+import { resolveExploreAdmin } from "@/lib/explore-admin";
+import CaregiverHeader from "@/app/ui/caregiver-header";
 
-export default function CourseFrame({ section, children }: { section: "mine" | "shared"; children: React.ReactNode }) {
+export default async function CourseFrame({ children }: { children: React.ReactNode }) {
+  const administrator = await resolveExploreAdmin();
   return <Center axis="horizontal">
-    <VStack as="main" width="100%" maxWidth={960} padding={4} gap={5}>
-      <HStack as="nav" aria-label="Course Library" gap={2} wrap="wrap">
-        <Button href="/" label="Explore" variant="ghost" />
-        <Button href="/courses" label="My courses" variant={section === "mine" ? "primary" : "ghost"} aria-current={section === "mine" ? "page" : undefined} />
-        <Button href="/courses?section=shared" label="Shared courses" variant={section === "shared" ? "primary" : "ghost"} aria-current={section === "shared" ? "page" : undefined} />
-      </HStack>
-      {children}
+    <VStack width="100%" maxWidth={960} padding={4} gap={5}>
+      <CaregiverHeader active="courses" administrator={!!administrator} />
+      <VStack as="main" gap={5}>{children}</VStack>
     </VStack>
   </Center>;
 }

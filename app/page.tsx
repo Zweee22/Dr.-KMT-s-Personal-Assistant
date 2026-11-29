@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import CourseLanguage from "./learn/course-language";
-import { catalogueFilters, type CatalogueParams } from "./learn/catalogue-query";
+import { type CatalogueParams } from "./learn/catalogue-query";
 import LearningHome from "./learning-home";
 import { PublicCatalogue } from "./learn/public-catalogue";
 import { isApprovedCaregiver } from "@/lib/caregiver-approval";
@@ -19,8 +18,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Cat
     ? await Promise.all([isApprovedCaregiver(supabase), resolveExploreAdmin()])
     : [false, null];
 
-  const { search, language } = catalogueFilters(params);
-  return <LearningHome languageControl={<CourseLanguage path="/" search={search} language={language} />} signedIn={signedIn} approved={approved} administrator={!!administrator}>
+  return <LearningHome signedIn={signedIn} approved={approved} administrator={!!administrator}>
     <PublicCatalogue params={params} path="/" />
   </LearningHome>;
 }

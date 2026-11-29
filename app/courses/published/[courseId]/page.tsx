@@ -30,13 +30,13 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
       .in("private_edition_id", editions.map(edition => edition.id)),
     getCaregiverDraft(access.session, access.owner, courseId),
   ]);
-  if (profiles.error || shares.error) return <CourseFrame section="mine"><Text role="alert">Could not load household access.</Text></CourseFrame>;
+  if (profiles.error || shares.error) return <CourseFrame><Text role="alert">Could not load household access.</Text></CourseFrame>;
   const recipients = profiles.data.map(person => {
     const share = shares.data.find(row => row.profile_id === person.id);
     return { id: person.id as string, name: person.preferred_name || person.name || "Household member",
       language: exploreLanguage(person.language), grant: share?.id ?? null, editionId: share?.private_edition_id ?? null };
   });
-  return <CourseFrame section="mine">
+  return <CourseFrame>
     <Heading level={1}>{editions[0].title}</Heading>
     <PublishedCourse courseId={courseId} editions={editions} recipients={recipients} hasDraft={!!draft} />
   </CourseFrame>;

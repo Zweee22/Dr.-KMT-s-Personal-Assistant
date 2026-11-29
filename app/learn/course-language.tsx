@@ -17,5 +17,5 @@ export default function CourseLanguage({ path, search, language }: {
 }) {
   const router = useRouter();
   return <Selector label="Lesson language" options={options} value={language || "all"}
-    onChange={value => router.push(catalogueHref(path, search, value === "en" || value === "my" ? value : ""))} />;
+    onChange={value => router.push(catalogueHref(path, search, value === "en" || value === "my" ? value : ""), { scroll: path !== "/" })} />;
 }

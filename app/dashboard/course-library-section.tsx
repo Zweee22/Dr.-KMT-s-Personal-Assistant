@@ -23,7 +23,7 @@ const catalog = "/api/explore/course-library";
 const recipientUrl = (id: string) => `/api/profiles/${encodeURIComponent(id)}/explore`;
 const languageName = { en: "English", my: "Burmese" };
 
-export default function CourseLibrarySection({ sharedOnly = false }: { sharedOnly?: boolean }) {
+export default function CourseLibrarySection({ sharedOnly = false, profileId, title = "Course Library" }: { sharedOnly?: boolean; profileId?: string; title?: string }) {
   const [library, setLibrary] = useState<Library | null>(null);
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<{ course: Course; envelope: SaveEnvelope } | null>(null);
@@ -78,6 +78,7 @@ export default function CourseLibrarySection({ sharedOnly = false }: { sharedOnl
     finally { setBusy(false); }
   }
 
+  const recommendations = library?.recommendations.filter(item => !profileId || item.profileId === profileId);
   const query = filter.trim().toLowerCase();
   const matches = library?.courses.filter(course =>
     `${course.title} ${course.topic} ${languageName[course.language]}`.toLowerCase().includes(query)) ?? [];
@@ -85,7 +86,7 @@ export default function CourseLibrarySection({ sharedOnly = false }: { sharedOnl
   const recipient = recipients.find(person => person.id === recipientId);
 
   return <VStack gap={4}>
-    <Heading level={3} accessibilityLevel={2}>{sharedOnly ? "Shared courses" : "Course Library"}</Heading>
+    <Heading level={3} accessibilityLevel={2}>{sharedOnly ? "Recommended lessons" : title}</Heading>
     {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
     {message && <Text role="status">{message}</Text>}
     {preview ? <VStack gap={4}>
@@ -124,8 +125,8 @@ export default function CourseLibrarySection({ sharedOnly = false }: { sharedOnl
         description={`${course.topic} · ${languageName[course.language]}`}
         endContent={<Button label="Preview" aria-label={`Preview ${course.title}`} isDisabled={busy} onClick={() => void openPreview(course)} />} />)}</List>
       <Heading level={3} accessibilityLevel={3}>Shared lessons</Heading></>}
-      {library && !library.recommendations.length && <Text>No lessons shared yet.</Text>}
-      <List listStyle="none">{library?.recommendations.map(course => <ListItem key={course.id} label={course.title}
+      {library && !recommendations?.length && <Text>No lessons shared yet.</Text>}
+      <List listStyle="none">{recommendations?.map(course => <ListItem key={course.id} label={course.title}
         description={`${course.recipient} · Edition ${course.version}`}
         endContent={<Button label="Withdraw" aria-label={`Withdraw ${course.title} for ${course.recipient}`} isDisabled={busy}
           onClick={() => void updateRecommendation(course.profileId, "DELETE", { id: course.id }, course.recipient)} />} />)}</List>

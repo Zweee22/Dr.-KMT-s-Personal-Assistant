@@ -1,17 +1,17 @@
 "use client";
 
 import CourseLibrarySection from "./course-library-section";
+import SharedLessonsSection from "./shared-lessons-section";
+import type { PrivateSharedLesson } from "./private-shares";
+import CaregiverHeader from "@/app/ui/caregiver-header";
 import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { BookOpen, Heart, House, Image as ImageIcon, Key, LayoutDashboard, LogOut, MessageSquare, Pill, Plus, Settings, User, Users } from "lucide-react";
+import { BookOpen, Heart, House, Image as ImageIcon, Key, MessageSquare, Pill, Plus, User, Users } from "lucide-react";
 import { AppShell } from "@astryxdesign/core/AppShell";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { DateInput } from "@astryxdesign/core/DateInput";
 import type { ISODateString } from "@astryxdesign/core/Calendar";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { FormLayout } from "@astryxdesign/core/FormLayout";
 import { Heading } from "@astryxdesign/core/Heading";
@@ -24,7 +24,6 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { TextInput } from "@astryxdesign/core/TextInput";
-import { TopNav, TopNavHeading } from "@astryxdesign/core/TopNav";
 import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import HealthHealthcareSection from "./health-healthcare-section";
@@ -33,8 +32,6 @@ import ReferencePhotosSection from "./reference-photos-section";
 import MedicationsSection from "./medications-section";
 import TimezoneSection from "./timezone-section";
 import CompanionAccessSection from "./companion-access-section";
-import ChangePassword from "./change-password";
-import CompanionLogo from "@/app/companion-logo";
 import HelpRequestsSection, { HelpRequestsBadge } from "./help-requests-section";
 
 type EndUserProfile = {
@@ -60,7 +57,7 @@ type AboutForm = {
   notes: string;
 };
 
-type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications";
+type DashboardSection = "about" | "help" | "health" | "home" | "photos" | "access" | "medications" | "shared";
 
 const EMPTY_ABOUT_FORM: AboutForm = {
   name: "",
@@ -87,12 +84,13 @@ function profileToAboutForm(profile: EndUserProfile): AboutForm {
   };
 }
 
-export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false, initialLibrary = false }: { caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean; initialLibrary?: boolean }) {
-  const router = useRouter();
+export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false, initialLibrary = false, sharedOverview = false, initialProfileId, privateShares = null }: {
+  caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean;
+  initialLibrary?: boolean; sharedOverview?: boolean; initialProfileId?: string; privateShares?: PrivateSharedLesson[] | null;
+}) {
   const supabase = createBrowserSupabaseClient();
   const [profiles, setProfiles] = useState<EndUserProfile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
-  const [showLibrary, setShowLibrary] = useState(initialLibrary);
   const [section, setSection] = useState<DashboardSection>("about");
   const [aboutForm, setAboutForm] = useState<AboutForm>(EMPTY_ABOUT_FORM);
   const [isLoading, setIsLoading] = useState(true);
@@ -103,12 +101,11 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   const [createForm, setCreateForm] = useState<AboutForm>(EMPTY_ABOUT_FORM);
   const [error, setError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
-  const [logoutError, setLogoutError] = useState("");
-  const [isAccountOpen, setIsAccountOpen] = useState(false);
 
   const selectedProfile = profiles.find((profile) => profile.id === selectedProfileId) || null;
 
   useEffect(() => {
+    if (initialLibrary || sharedOverview) return;
     let active = true;
 
     const loadProfiles = async () => {
@@ -131,7 +128,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
         const ownedProfiles = (data || []) as EndUserProfile[];
         setProfileLoadFailed(false);
         setProfiles(ownedProfiles);
-        const initialProfile = ownedProfiles[0] || null;
+        const initialProfile = ownedProfiles.find(person => person.id === initialProfileId) ?? ownedProfiles[0] ?? null;
         setSelectedProfileId(initialProfile?.id || null);
         setAboutForm(initialProfile ? profileToAboutForm(initialProfile) : EMPTY_ABOUT_FORM);
       }
@@ -144,7 +141,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     return () => {
       active = false;
     };
-  }, [caregiverId, supabase]);
+  }, [caregiverId, supabase, initialProfileId, initialLibrary, sharedOverview]);
 
   const updateCreateField = (field: keyof AboutForm, value: string) => {
     setCreateForm((current) => ({ ...current, [field]: value }));
@@ -279,19 +276,6 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     setIsSaving(false);
   };
 
-  const logOut = async () => {
-    setLogoutError("");
-    const { error: signOutError } = await supabase.auth.signOut();
-
-    if (signOutError) {
-      setLogoutError(signOutError.message);
-      return;
-    }
-
-    router.replace("/");
-    router.refresh();
-  };
-
   const personName = (profile: EndUserProfile) => profile.preferred_name || profile.name;
 
   const selectPerson = (profile: EndUserProfile) => {
@@ -299,7 +283,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     setAboutForm(profileToAboutForm(profile));
     setSaveMessage("");
     setIsCreateFormOpen(false);
-    setSection("about");
+    setSection(current => current === "shared" ? current : "about");
     setError("");
   };
 
@@ -322,6 +306,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     ["home", "Home & Services", House],
     ["photos", "Reference Photos", ImageIcon],
     ["access", "Companion Access", Key],
+    ["shared", "Shared lessons", BookOpen],
   ] as const).filter(([id]) => id !== "help" || caregiverHelp);
 
   const aboutFields = (form: AboutForm, set: (field: keyof AboutForm, value: string) => void, notesRows: number) => (
@@ -339,45 +324,28 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   return (
     <AppShell
       height="fill"
-      topNav={
-        <TopNav
-          label="Caregiver navigation"
-          heading={<TopNavHeading heading="Care Companion" subheading="Caregiver" logo={<Icon icon={CompanionLogo} size="lg" />} />}
-          startContent={<Button href="/" variant="ghost" label="Course Library" />}
-          endContent={
-            <DropdownMenu
-              button={{ label: "Account", variant: "ghost", icon: <Icon icon={User} />, isIconOnly: true }}
-              hasChevron={false}
-              placement="below"
-              alignment="end"
-              items={[
-                { label: "Account settings", icon: Settings, onClick: () => setIsAccountOpen(true) },
-                ...(administrator ? [{ label: "Administration", icon: LayoutDashboard, href: "/admin" }] : []),
-                { label: "Log out", icon: LogOut, onClick: () => void logOut() },
-              ]}
-            />
-          }
-        />
-      }
+      topNav={<CaregiverHeader active={initialLibrary ? "explore" : "people"} administrator={administrator} />}
     >
       <Layout
         contentWidth={960}
         padding={4}
         content={
           <LayoutContent padding={2}>
-            {showLibrary ? <VStack gap={5}>
-              <HStack><Button variant="ghost" label="Back to People" onClick={() => { if (initialLibrary) router.replace("/dashboard"); else setShowLibrary(false); }} /></HStack>
-              <CourseLibrarySection />
+            {initialLibrary ? <VStack gap={5}>
+              <HStack><Button variant="ghost" label="Back to Explore" href="/" /></HStack>
+              <CourseLibrarySection title="Caregiver lesson catalogue" />
+            </VStack> : sharedOverview ? <VStack gap={5}>
+              <HStack><Button variant="ghost" label="Back to My people" href="/dashboard" /></HStack>
+              <Heading level={1}>Shared courses</Heading>
+              <SharedLessonsSection privateShares={privateShares} />
             </VStack> : <VStack gap={5}>
               <HStack gap={3} vAlign="center" wrap="wrap" justify="between">
-                <Heading level={1}>People</Heading>
+                <Heading level={1}>My people</Heading>
                 <HStack gap={3} wrap="wrap">
                   {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
-                  <Button variant="ghost" label="Preview and share lessons" icon={<Icon icon={BookOpen} />} onClick={() => setShowLibrary(true)} />
+                  <Button variant="ghost" label="Shared courses" icon={<Icon icon={BookOpen} />} href="/dashboard?view=shared" />
                 </HStack>
               </HStack>
-
-              {logoutError && <Banner role="alert" status="error" title={`Could not log out: ${logoutError}`} collapsible={false} />}
               {notice && <Banner role="status" status="warning" title={notice} collapsible={false} />}
 
               {isLoading ? (
@@ -429,6 +397,8 @@ export default function DashboardClient({ caregiverId, administrator = false, no
                   <VStack key={`${selectedProfile.id}:${section}`}>
                   {section === "help" && caregiverHelp ? (
                     <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
+                  ) : section === "shared" ? (
+                    <SharedLessonsSection profileId={selectedProfile.id} privateShares={privateShares} />
                   ) : section === "medications" ? (
                     <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
                   ) : section === "about" ? (
@@ -488,10 +458,6 @@ export default function DashboardClient({ caregiverId, administrator = false, no
         }
       />
 
-      <Dialog isOpen={isAccountOpen} onOpenChange={setIsAccountOpen} width={480} purpose="form">
-        <DialogHeader title="Account settings" subtitle="Change your caregiver password" onOpenChange={setIsAccountOpen} />
-        <ChangePassword />
-      </Dialog>
     </AppShell>
   );
 }

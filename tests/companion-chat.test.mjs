@@ -16,7 +16,7 @@ function load(file, deps, extra = {}) {
   if (deps.react) deps.react.useLayoutEffect ??= deps.react.useEffect;
   const exports = {};
   const source = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2017, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
-  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name] ?? uiDeps[name] ?? astryxModule(name), Response, Request, FormData, File, URL, Buffer, Set, AbortSignal, setTimeout, clearTimeout, document: { addEventListener() {}, removeEventListener() {}, hidden: false, getElementById: () => null }, requestAnimationFrame: fn => fn(), ...extra });
+  vm.runInNewContext(source, { exports, require: name => deps[name] ?? imageDeps[name] ?? uiDeps[name] ?? astryxModule(name), Response, Request, FormData, File, URL, URLSearchParams, Buffer, Set, AbortSignal, setTimeout, clearTimeout, document: { addEventListener() {}, removeEventListener() {}, hidden: false, getElementById: () => null }, requestAnimationFrame: fn => fn(), ...extra });
   return exports;
 }
 const imageDeps = { '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; } }, '@/lib/explore-session-server': { exploreSessionScope: (profile, user) => createHash('sha256').update(JSON.stringify(['explore-session-v1', profile, user])).digest('hex') }, '../install-instructions': { default: 'install-instructions' }, '@/app/companion-logo': { default: 'companion-logo' } };

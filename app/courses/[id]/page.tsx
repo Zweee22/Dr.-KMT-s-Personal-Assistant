@@ -24,7 +24,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const allowed = await sourceImages(createPrivilegedSupabaseClient(), draft).catch(() => new Set<string>());
   const missingImages = draft.content.guide.steps.flatMap(step =>
     step.media && !draft.owned_media.includes(step.media.key) && !allowed.has(step.media.key) ? [step.media.key] : []);
-  return <CourseFrame section="mine">
+  return <CourseFrame>
     <DraftEditor initial={draft.content} initialRevision={draft.revision} visuals={cmsVisualOptions()}
       missingImages={missingImages} sourceTitle={draft.source_title} sourceVersion={draft.source_version} />
   </CourseFrame>;
