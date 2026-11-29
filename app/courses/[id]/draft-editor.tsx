@@ -9,6 +9,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { HStack } from "@astryxdesign/core/HStack";
 import { Text } from "@astryxdesign/core/Text";
 import { VStack } from "@astryxdesign/core/VStack";
+import StepSuggestions from "./step-suggestions";
 import AdaptiveExplore from "@/app/assistant/explore-adaptive";
 import LessonEditorFields, { type EditorVisual } from "@/app/ui/lesson-editor/fields";
 import type { CmsLesson } from "@/lib/explore-cms";
@@ -19,13 +20,14 @@ import "@/app/assistant/parent-chat.css";
 
 type DraftReply = { revision?: number; lesson?: CmsLesson; preview?: ExploreResult; missing?: number[]; details?: string[]; error?: string };
 
-export default function DraftEditor({ initial, initialRevision, visuals, missingImages, sourceTitle, sourceVersion }: {
+export default function DraftEditor({ initial, initialRevision, visuals, missingImages, sourceTitle, sourceVersion, aiGenerated = false }: {
   initial: CmsLesson;
   initialRevision: number;
   visuals: EditorVisual[];
   missingImages: string[];
   sourceTitle: string | null;
   sourceVersion: number | null;
+  aiGenerated?: boolean;
 }) {
   const router = useRouter();
   const [lesson, setLesson] = useState(initial);
@@ -137,6 +139,7 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
   return <VStack gap={4}>
     <Heading level={1}>{preview ? "Lesson preview" : "Edit lesson draft"}</Heading>
     {sourceTitle && <Text color="secondary">Adapted from {sourceTitle}, edition {sourceVersion}.</Text>}
+    {aiGenerated && <Banner status="info" title="Started with AI" description="Review every instruction and illustration before publishing. AI output may be inaccurate." collapsible={false} />}
     {message && <Text role="status">{message}</Text>}
     {error && <Banner role="alert" title={error} status="error" collapsible={false} />}
     {preview ? <>
@@ -151,6 +154,12 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
         uploadImage={uploadImage} visuals={visuals} mediaBase={`${endpoint}/media`}
         missingImages={[...missingImages, ...failedImages]}
         onImageError={key => setFailedImages(keys => keys.includes(key) ? keys : [...keys, key])} busy={busy} errors={showErrors ? cmsEditorErrors(lesson) : {}} />
+      <StepSuggestions lesson={lesson} revision={revision} dirty={dirty} disabled={busy}
+        onAccept={(index, step) => {
+          setLesson(current => ({ ...current, guide: { ...current.guide, steps: current.guide.steps.map((item, i) => i === index ? step : item) } }));
+          setDirty(true);
+          setMessage("Suggestion added to your unsaved changes.");
+        }} />
       <HStack gap={2} wrap="wrap">
         <Button label="Save draft" variant="primary" isDisabled={busy} onClick={() => void perform("save")} />
         <Button label="Preview" isDisabled={busy} onClick={() => void perform("preview")} />

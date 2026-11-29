@@ -21,11 +21,15 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   </VStack></EntryPage>;
   const draft = await getCaregiverDraft(access.session, access.owner, id);
   if (!draft) notFound();
-  const allowed = await sourceImages(createPrivilegedSupabaseClient(), draft).catch(() => new Set<string>());
+  const db = createPrivilegedSupabaseClient();
+  const [allowed, origin] = await Promise.all([
+    sourceImages(db, draft).catch(() => new Set<string>()),
+    db.rpc("explore_draft_started_with_ai", { p_owner: access.owner, p_id: draft.id }),
+  ]);
   const missingImages = draft.content.guide.steps.flatMap(step =>
     step.media && !draft.owned_media.includes(step.media.key) && !allowed.has(step.media.key) ? [step.media.key] : []);
   return <CourseFrame>
     <DraftEditor initial={draft.content} initialRevision={draft.revision} visuals={cmsVisualOptions()}
-      missingImages={missingImages} sourceTitle={draft.source_title} sourceVersion={draft.source_version} />
+      missingImages={missingImages} sourceTitle={draft.source_title} sourceVersion={draft.source_version} aiGenerated={!origin.error && origin.data === true} />
   </CourseFrame>;
 }

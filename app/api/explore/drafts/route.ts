@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
 import { readCmsBody } from "@/lib/explore-cms";
+import { isAuthoringTopic } from "@/lib/explore-authoring-input";
 import { newCmsLesson } from "@/lib/explore-cms-editor";
 import { adaptationSource, caregiverDraftSession } from "@/lib/caregiver-drafts-server";
 import { draftContent } from "@/lib/caregiver-draft-content";
@@ -17,6 +18,10 @@ export async function POST(request: Request) {
     }
     const id = `draft-${randomUUID()}`;
     const blank = newCmsLesson(id);
+    if (body.action === "create") {
+      if (isAuthoringTopic(body.topic)) blank.topic = body.topic;
+      if (body.language === "en" || body.language === "my") blank.language = body.language;
+    }
     const db = createPrivilegedSupabaseClient();
     const args = { p_owner: access.owner, p_id: id, p_revision: 0, p_content: blank };
     let provenance = {};

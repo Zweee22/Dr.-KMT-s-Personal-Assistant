@@ -5,7 +5,10 @@ import { useRouter } from "next/navigation";
 import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 
-export default function DraftStart({ source }: { source?: { lessonId: string; version: number; language: string } }) {
+export default function DraftStart({ source, manual }: {
+  source?: { lessonId: string; version: number; language: string };
+  manual?: { topic?: string; language?: string };
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -15,7 +18,7 @@ export default function DraftStart({ source }: { source?: { lessonId: string; ve
     try {
       const response = await fetch("/api/explore/drafts", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(source ? { action: "adapt", ...source } : { action: "create" }),
+        body: JSON.stringify(source ? { action: "adapt", ...source } : { action: "create", ...manual }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
@@ -25,8 +28,9 @@ export default function DraftStart({ source }: { source?: { lessonId: string; ve
       setBusy(false);
     }
   }
+  if (!source && !manual) return <Button href="/courses/create" label="Create a lesson" variant="primary" />;
   return <>
-    <Button label={source ? "Adapt this lesson" : "Create a lesson"} variant={source ? undefined : "primary"} isDisabled={busy} onClick={start} />
+    <Button label={source ? "Adapt this lesson" : "Create from scratch"} variant={source ? undefined : "primary"} isDisabled={busy} onClick={start} />
     {error && <Text role="alert">{error}</Text>}
   </>;
 }

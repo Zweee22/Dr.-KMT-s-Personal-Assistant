@@ -1,0 +1,189 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+import ts from 'typescript';
+import * as crypto from 'node:crypto';
+import * as jsx from 'react/jsx-runtime';
+import { astryxModule, nodes } from './helpers/astryx-fakes.mjs';
+
+const id = '00000000-0000-0000-0000-000000000001';
+const draftId = 'draft-00000000-0000-0000-0000-000000000002';
+const settings = { ai: { explore: { model: 'test-model', timeoutSeconds: 90, maxOutputTokens: 9999 } } };
+const step = { heading: 'See the map?', instruction: 'Look at the map.', checkpoint: { version: 1, noInstruction: 'Open the map.', completion: true } };
+const draft = { id: draftId, revision: 2, content: { id: draftId, language: 'en', topic: 'google-maps', guide: { steps: [step] } } };
+
+function load(path, deps, env = {}, extras = {}) {
+ const exports = {};
+ vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'), {
+   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
+ }).outputText, { exports, require: name => deps[name] ?? astryxModule(name), ...extras, Request, Response, URL, AbortSignal, Buffer,
+   process: { env: { OPENAI_API_KEY: 'fixture-only', COMPANION_ACCESS_CODE_HMAC_KEY: 'fixture-key'.repeat(4), ...env } } });
+ return exports;
+}
+const inputs = load('lib/explore-authoring-input.ts', { './explore-cms-editor': { categoryLabels: { 'google-maps': 'Google Maps', grab: 'Grab' } } });
+function fixture({ approved = true, household = true, state = 'admitted', output = { kind:'guide' }, suggest = 'Read the map.', ownDraft = true, staleAfter = false, venue = false } = {}) {
+ const events = [];
+ let draftReads = 0;
+ const server = {
+   authoringLimits: () => ({ owner: 8, global: 100 }),
+   aiDraft: (newId, topic, language, result) => result.kind === 'guide' ? { id: newId, topic, language } : null,
+   suggestExploreStep: async (...args) => { events.push(['suggest', args[1], args[2].value]); return suggest; },
+ };
+ const query = {
+   select(columns) { events.push(['select', columns]); return this; },
+   eq(field, value) { events.push(['scope', field, value]); return this; },
+   async maybeSingle() { return { data: household ? { id: 'person', full_record: 'PRIVATE' } : null }; },
+ };
+ const route = load('app/api/explore/drafts/assist/route.ts', {
+   'node:crypto': { ...crypto, randomUUID: () => draftId.slice(6) },
+   '@/lib/app-settings': { getAppSettings: async () => settings },
+   '@/lib/caregiver-drafts-server': {
+     caregiverDraftSession: async () => approved ? { owner:'owner', session: { from: () => query } } : null,
+     getCaregiverDraft: async (_session, owner, requested) => {
+       assert.equal(owner, 'owner');
+       return ownDraft && requested === draftId ? { ...draft, revision: ++draftReads > 1 && staleAfter ? 3 : 2 } : null;
+     },
+   },
+   '@/lib/companion-request-origin': { isSameOriginCompanionRequest: req => req.headers.get('origin') === 'https://test.invalid' },
+   '@/lib/explore-authoring-input': inputs, '@/lib/explore-authoring-server': server,
+   '@/lib/explore-cms': { validateCmsLesson: lesson => ({ lesson }) },
+   '@/lib/explore-draft-server': { generateExploreDraft: async (input, _routing, language, configuration, _signal, home, authoring) => {
+     events.push(['model', input, language, configuration, home, authoring]);
+     if (output instanceof Error) throw output;
+     return output;
+   } },
+   '@/lib/explore-reliability': { serviceLocationQuestion: input => venue && !input.country ? 'Which city?' : null },
+   '@/lib/explore-saved-server': { validSavedId: value => value === id || value === draftId.slice(6) },
+   '@/lib/help-threads': { readJsonBody: request => request.json() },
+   '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ rpc: async (name, args) => {
+     events.push([name, args]);
+     return { data: name === 'admit_explore_authoring' ? { state, draftId: state === 'done' ? draftId : undefined } : true };
+   } }) },
+ });
+ const post = (body, origin = 'https://test.invalid') => route.POST(new Request('https://test.invalid', {
+   method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({ requestId:id, ...body }),
+ }));
+ return { events, post };
+}
+
+const generate = { action:'generate', topic:'google-maps', language:'en', task:'Teach directions in Google Maps' };
+const suggest = { action:'suggest', draftId, revision:2, stepIndex:0, mode:'simplify' };
+
+test('AI route refuses unapproved accounts, cross-origin, out-of-scope categories and unsolicited household data', async () => {
+ const denied = fixture({ approved:false });
+ assert.equal((await denied.post(generate)).status,403);
+ assert.deepEqual(denied.events,[]);
+ const f = fixture({ household:false });
+ assert.equal((await f.post(generate,'https://other.invalid')).status,403);
+ assert.equal((await f.post({ ...generate, topic:'unrelated' })).status,400);
+ assert.equal((await f.post({ ...generate, topic:'grab' })).status,400);
+ assert.equal((await f.post({ ...generate, profileId:'person' })).status,403);
+ assert.ok(f.events.every(([event]) => event === 'select' || event === 'scope'));
+});
+
+test('general and personalized generation pass only selected values and finalize a private draft', async () => {
+ for (const personal of [false,true]) {
+   const f = fixture();
+   const request = { ...generate, fullProfile:'PRIVATE', conversation:'PRIVATE', homeInternet:'PRIVATE',
+     ...(personal ? {profileId:'person',device:'android',pace:'slow',startingPoint:'app-open',confirmPreferences:true} : {}) };
+   const response = await f.post(request);
+   assert.equal(response.status,201);
+   assert.equal((await response.json()).id,draftId);
+   const model = f.events.find(([event]) => event === 'model');
+   assert.equal(model[4],undefined);
+   assert.equal(JSON.stringify(model).includes('PRIVATE'),false);
+   assert.equal(JSON.stringify(model).includes('"person"'),false);
+   assert.deepEqual(JSON.parse(JSON.stringify(model[5].preferences)), personal ? {device:'android',pace:'slow',startingPoint:'app-open'} : {});
+   assert.equal(model[3].ai.explore.timeoutSeconds,65);
+   assert.equal(model[3].ai.explore.maxOutputTokens,6500);
+   assert.equal(f.events.at(-1)[1].p_content.id,draftId);
+   assert.equal(JSON.stringify(f.events.find(([event]) => event === 'admit_explore_authoring')).includes(generate.task),false);
+ }
+});
+
+test('focused clarification is bounded and local preflight is free of model calls', async () => {
+ const local = fixture({ venue:true });
+ assert.deepEqual(await (await local.post(generate)).json(),{question:'Which city?'});
+ assert.deepEqual(local.events,[]);
+ const output = { kind:'clarification',question:'Which starting screen are you using?' };
+ const first = fixture({ output });
+ assert.equal((await (await first.post(generate)).json()).question,output.question);
+ assert.equal(first.events.at(-1)[1].p_state,'clarify');
+ const repeated = fixture({ output });
+ assert.equal((await repeated.post({ ...generate, question:output.question, answer:'The home screen' })).status,422);
+ assert.equal(repeated.events.at(-1)[1].p_state,'failed');
+});
+
+test('duplicates and quota never call the model, and provider failure releases the request', async () => {
+ for (const [state,status] of [['done',200],['inflight',409],['limit',429],['conflict',409]]) {
+   const f=fixture({state});
+   assert.equal((await f.post(generate)).status,status);
+   assert.equal(f.events.length,1);
+ }
+ const failed=fixture({output:new Error('timeout')});
+ assert.equal((await failed.post(generate)).status,503);
+ assert.equal(failed.events.at(-1)[1].p_state,'failed');
+});
+
+test('suggestion never writes lesson content and rejects a changed or unowned draft', async () => {
+ const f=fixture();
+ const response=await f.post(suggest);
+ assert.equal(response.status,200);
+ assert.deepEqual(await response.json(),{text:'Read the map.',original:step.instruction,revision:2});
+ assert.equal('p_content' in f.events.at(-1)[1],false);
+ assert.equal((await fixture({staleAfter:true}).post(suggest)).status,409);
+ assert.equal((await fixture({ownDraft:false}).post(suggest)).status,404);
+});
+
+test('draft and step input reject common personal data and links without rejecting normal teaching guidance', () => {
+ for (const value of ['learner@example.invalid','password: teaching123','+49 123 456789','https://test.invalid']) {
+   assert.equal(inputs.safeAuthoringText(value,800),null);
+ }
+ assert.equal(inputs.safeAuthoringText('  Review the map before starting.  ',800),'Review the map before starting.');
+});
+
+test('step suggestions require explicit acceptance, reject a changed source and never save', async () => {
+ let slot = 0;
+ const values = [];
+ const calls = [];
+ const accepted = [];
+ const component = load('app/courses/[id]/step-suggestions.tsx', {
+   'react/jsx-runtime': jsx,
+   react: {
+     useState: initial => {
+       const key = slot++;
+       if (!(key in values)) values[key] = initial;
+       return [values[key], value => { values[key] = value; }];
+     },
+     useRef: initial => {
+       const key = slot++;
+       if (!(key in values)) values[key] = { current: initial };
+       return values[key];
+     },
+   },
+   '@/lib/explore-authoring-input': inputs,
+ }, {}, { crypto, fetch: async (_, request) => { calls.push(JSON.parse(request.body));
+   return Response.json({ text: 'Read the map.', original: step.instruction, revision: 2 }); } }).default;
+ const render = (lesson = draft.content, revision = 2) => {
+   slot = 0;
+   return nodes(component({ lesson, revision, dirty: false, disabled: false, onAccept: (...args) => accepted.push(args) }));
+ };
+ const find = (tree, label) => tree.find(node => node.type === 'button' && node.props.children === label);
+ async function request() {
+   find(render(), 'Get suggestion').props.onClick();
+   await new Promise(resolve => setImmediate(resolve));
+ }
+ await request();
+ assert.equal(accepted.length,0);
+ const changed = { ...draft.content, guide: { steps: [{ ...step, heading: 'See the route?' }] } };
+ assert.equal(find(render(changed),'Accept suggestion').props.disabled,true);
+ find(render(changed),'Reject suggestion').props.onClick();
+ assert.equal(accepted.length,0);
+ await request();
+ find(render(),'Accept suggestion').props.onClick();
+ assert.equal(accepted.length,1);
+ assert.equal(accepted[0][1].instruction,'Read the map.');
+ assert.equal(step.instruction,'Look at the map.');
+ assert.ok(calls.every(call => call.action === 'suggest'));
+});
