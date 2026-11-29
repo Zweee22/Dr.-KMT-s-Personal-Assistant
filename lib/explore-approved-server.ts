@@ -7,6 +7,7 @@ import { approvedPublishedLesson } from "./explore-published";
 import { materializeCmsLesson } from "./explore-cms";
 import { parseGuide, type GuideContent } from "./explore";
 import { savedSourceReferences } from "./explore-sources";
+import { resolvePrivateGrant } from "./explore-private";
 import { getLearnerCopy } from "./learner-copy";
 
 export function exploreLanguage(language?: string | null): "en" | "my" {
@@ -16,16 +17,20 @@ export function exploreLanguage(language?: string | null): "en" | "my" {
 // Call after profile-scoped retrieval or signature verification. A signature proves origin,
 // while current approval comes from the reviewed bundle or the exact accessible CMS edition.
 export async function approvedSnapshot(
-  raw: unknown, supabase: SupabaseClient, language: "en" | "my",
+  raw: unknown, supabase: SupabaseClient, language: "en" | "my", profileId?: string,
 ): Promise<SavedSnapshot | null> {
   const snapshot = parseSavedSnapshot(raw);
   if (!snapshot?.curated || snapshot.language !== language) return null;
-  const { id, version, startingPoint } = snapshot.curated;
+  const { id, version, startingPoint, privateGrant } = snapshot.curated;
   const today = new Date().toISOString().slice(0, 10);
   // The CMS publisher reserves the built-in IDs' first two version numbers.
   const builtIn = curatedLessons.find(lesson => lesson.id === id && lesson.version === version && lesson.language === language);
   let approved: GuideContent;
-  if (builtIn) {
+  if (privateGrant) {
+    const resolved = profileId && await resolvePrivateGrant(supabase, profileId, privateGrant, language);
+    if (!resolved || resolved.edition.course_id !== id || resolved.edition.version !== version) return null;
+    approved = materializeCmsLesson(resolved.lesson);
+  } else if (builtIn) {
     if (builtIn.reviewedOn > today || builtIn.reviewDue < today) return null;
     approved = builtIn.guide;
   } else {

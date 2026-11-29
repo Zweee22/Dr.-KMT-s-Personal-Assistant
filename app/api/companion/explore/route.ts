@@ -1,3 +1,4 @@
+import { resolvePrivateGrant } from "@/lib/explore-private";
 import { findRecommendation } from "@/lib/explore-recommendations";
 import { materializeCmsLesson } from "@/lib/explore-cms";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
@@ -60,8 +61,14 @@ export const POST = withServerTiming(async function POST(request: Request) {
     const db = createPrivilegedSupabaseClient();
     const shared = typeof recommendationId === "string"
       ? await findRecommendation(db, access.profile.id, guideLanguage, recommendationId) : null;
-    if (recommendationId !== undefined && !shared) return json({ code: "missing" }, 404);
-    const curated = shared
+    const privateShare = !shared && typeof recommendationId === "string"
+      ? await resolvePrivateGrant(db, access.profile.id, recommendationId, guideLanguage) : null;
+    if (recommendationId !== undefined && !shared && !privateShare) return json({ code: "missing" }, 404);
+    const curated = privateShare && typeof recommendationId === "string"
+      ? { guide: materializeCmsLesson(privateShare.lesson), provenance: {
+          id: privateShare.edition.course_id, version: privateShare.edition.version, startingPoint: "beginning" as const, privateGrant: recommendationId,
+        } }
+      : shared
       ? { guide: materializeCmsLesson(shared), provenance: { id: shared.id, version: shared.version, startingPoint: "beginning" as const } }
       : hasClarificationTurns(input.clarification) ? null
         : await selectPublishedLesson(routingInput, guideLanguage, db) ?? selectCuratedLesson(routingInput, guideLanguage);

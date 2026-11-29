@@ -1,6 +1,16 @@
 # Care Companion — Roadmap
 
-Last updated: 16 November 2026 (after Release 2). Sources: `docs/Care_Companion_Developer_Handover.md` §12 (stage sequence) and §5–§9 (details); `docs/TAKEOVER_REVIEW.md` (code review findings).
+Learning roadmap updated 29 November 2026. The older delivery stages below retain their original numbering. See `docs/Care_Companion_Developer_Handover.md` and `docs/TAKEOVER_REVIEW.md` for that stage history.
+
+## Learning platform phases
+
+| Phase | Scope | Status |
+|---|---|---|
+| 1–3 | Approved learning content, household recommendations, and the public learning platform | Deployed under protection |
+| 4 | Manual caregiver course authoring and adaptation into private drafts | Deployed under protection at `fe44656ce4fc67a122db05bbc24962285a0da847`; live verification remains open |
+| 5 | Private Household Publishing | Planning; caregiver-reviewed private editions and explicit household access |
+| 6 | AI-assisted Course Creation | Planned; uses the caregiver draft format and editor |
+| 7 | Public submission, review, and publication | Planned |
 
 The foundations already exist: caregiver dashboard, parent QR/PIN pairing, Companion chat, adaptive Explore lessons, Saved Guides, lesson CMS and caregiver User Management. **Don't rebuild them.** Each stage below ends with a written record in `docs/acceptance/`.
 

@@ -1,5 +1,7 @@
 # Caregiver course drafts
 
+The [learning roadmap](ROADMAP.md#learning-platform-phases) schedules Private Household Publishing for Phase 5, AI-assisted Course Creation for Phase 6, and public submission and review for Phase 7.
+
 Phase 4 adds private manual authoring for approved caregivers. Open **Course Library → My courses** to create or reopen a draft, or use **Adapt this lesson** on a currently approved public edition. **Shared courses** manages existing household recommendations separately. Creating or editing a draft does not require a learner profile.
 
 Drafts may be incomplete. Preview validates the same lesson structure and safety rules used for CMS lessons, then renders the existing Yes/No learner viewer with local listening and without account actions. Selecting an illustration upload saves any pending editor changes first so the upload attaches to the correct step and revision. A draft can be deleted after confirmation. For concurrent edits, reopen the draft after a revision conflict.

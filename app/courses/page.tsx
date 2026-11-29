@@ -23,18 +23,27 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
     <Text>An approved caregiver account is required.</Text>
     <Button href={signInHref(shared ? "/courses?section=shared" : "/courses")} label="Sign in" />
   </VStack></EntryPage>;
-  if (shared) return <CourseFrame section="shared"><CourseLibrarySection sharedOnly /></CourseFrame>;
   const page = typeof params.page === "string" && /^\d{1,3}$/.test(params.page) ? Number(params.page) : 0;
-  const { data, error } = await access.session.from("explore_caregiver_drafts").select("id,updated_at,content").eq("owner_id", access.owner)
-    .order("updated_at", { ascending: false }).order("id").range(page * LIMIT, (page + 1) * LIMIT);
-  const rows = data ?? [];
+  const { data, error } = await access.session.rpc("list_explore_owned_courses", { p_offset: page * LIMIT });
+  const rows = (data ?? []) as { id: string; title: string; updated_at: string; state: string; draft: unknown; has_shares: boolean }[];
+  if (shared) return <CourseFrame section="shared">
+    <CourseLibrarySection sharedOnly />
+    <Heading level={2}>Private courses</Heading>
+    {error ? <Text role="alert">Could not load private courses.</Text> : <List hasDividers>
+      {rows.slice(0, LIMIT).filter(row => row.has_shares).map(row =>
+        <ListItem key={row.id} href={`/courses/published/${row.id}`} label={row.title} />)}
+    </List>}
+    {rows.length > LIMIT && <Button href="/courses" label="See all in My courses" />}
+  </CourseFrame>;
   return <CourseFrame section="mine">
     <Heading level={1}>My courses</Heading>
     <HStack gap={2}><DraftStart /></HStack>
     {error ? <Text role="alert">Could not load your drafts.</Text> : rows.length ? <List hasDividers>
-      {rows.slice(0, LIMIT).map(row => <ListItem key={row.id} href={`/courses/${row.id}`}
-        label={row.content.guide.title.trim() || "Untitled lesson"}
-        description={`${validateCmsLesson(row.content).lesson ? "Draft" : "Needs attention"} · Last modified ${new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(row.updated_at))}`} />)}
+      {rows.slice(0, LIMIT).map(row => <ListItem key={row.id}
+        href={row.state === "draft" ? `/courses/${row.id}` : `/courses/published/${row.id}`}
+        label={row.title?.trim() || "Untitled lesson"}
+        description={`${row.state === "archived" ? "Archived" : row.state === "active" ? "Published privately"
+          : validateCmsLesson(row.draft).lesson ? "Draft" : "Needs attention"} · Last modified ${new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(row.updated_at))}`} />)}
     </List> : <Text>{page ? "No more drafts." : "You haven’t created any drafts yet."}</Text>}
     <HStack gap={2}>
       {page > 0 && <Button href={`/courses?page=${page - 1}`} label="Previous page" />}

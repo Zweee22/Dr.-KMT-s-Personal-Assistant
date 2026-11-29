@@ -1,6 +1,7 @@
 import { caregiverDraftSession, DRAFT_BUCKET, draftMediaPath, getCaregiverDraft, sourceImages } from "@/lib/caregiver-drafts-server";
 import { draftMediaPattern } from "@/lib/caregiver-draft-content";
 import { LESSON_MEDIA_BUCKET, LESSON_MEDIA_BYTES } from "@/lib/explore-media-server";
+import { PRIVATE_EDITION_BUCKET } from "@/lib/explore-private";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -17,8 +18,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const db = createPrivilegedSupabaseClient();
     const owned = draft.owned_media.includes(key);
     if (!owned && !(await sourceImages(db, draft)).has(key)) return unavailable();
-    const { data, error } = await db.storage.from(owned ? DRAFT_BUCKET : LESSON_MEDIA_BUCKET)
-      .download(owned ? draftMediaPath(access.owner, id, key) : key);
+    const { data, error } = await db.storage.from(owned ? DRAFT_BUCKET : draft.private_base_id ? PRIVATE_EDITION_BUCKET : LESSON_MEDIA_BUCKET)
+      .download(owned ? draftMediaPath(access.owner, id, key) : draft.private_base_id ? `${draft.private_base_id}/${key}` : key);
     if (error || !data || data.size < 12 || data.size > LESSON_MEDIA_BYTES) return unavailable();
     const header = Buffer.from(await data.slice(0, 12).arrayBuffer());
     if (header.toString("ascii", 0, 4) !== "RIFF" || header.toString("ascii", 8, 12) !== "WEBP") return unavailable();

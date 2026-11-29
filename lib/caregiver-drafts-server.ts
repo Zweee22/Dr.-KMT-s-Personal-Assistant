@@ -6,14 +6,15 @@ import { resolveCourseLibraryCaregiver } from "./caregiver-approval";
 import type { CmsLesson } from "./explore-cms";
 import { publicLesson, publicCourseIdentity } from "./explore-public";
 import { approvedPublishedLesson } from "./explore-published";
+import { privateEdition, privateEditionLesson } from "./explore-private";
 import { draftIdPattern, draftMediaPattern } from "./caregiver-draft-content";
 
 export const DRAFT_BUCKET = "explore-caregiver-draft-media";
-export const draftColumns = "id,revision,content,updated_at,source_id,source_language,source_version,source_title,owned_media";
+export const draftColumns = "id,revision,content,updated_at,source_id,source_language,source_version,source_title,owned_media,private_base_id";
 export type DraftRow = {
   id: string; revision: number; content: CmsLesson; updated_at: string;
   source_id: string | null; source_language: string | null; source_version: number | null;
-  source_title: string | null; owned_media: string[];
+  source_title: string | null; owned_media: string[]; private_base_id: string | null;
 };
 
 export async function caregiverDraftSession() {
@@ -40,6 +41,11 @@ export async function adaptationSource(db: SupabaseClient, language: string, id:
 }
 
 export async function sourceImages(db: SupabaseClient, draft: DraftRow) {
+  if (draft.private_base_id) {
+    const edition = await privateEdition(db, draft.private_base_id);
+    const lesson = edition?.course_id === draft.id && privateEditionLesson(edition, true);
+    return new Set(lesson ? lesson.guide.steps.flatMap(step => step.media ? [step.media.key] : []) : []);
+  }
   if (!draft.source_id || !draft.source_language || !draft.source_version) return new Set<string>();
   const edition = await publicLesson(db, draft.source_language, draft.source_id);
   if (edition?.version !== draft.source_version) return new Set<string>();

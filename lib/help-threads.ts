@@ -46,14 +46,15 @@ export function buildHelpContext(input: Pick<HelpCreateInput, "checkpoint" | "an
   const stepIndex = checkpoints?.findIndex(item => item.id === input.checkpoint) ?? -1;
   if (!checkpoints || stepIndex < 0) return null;
   const step = checkpoints[stepIndex];
+  const privateLesson = !!snapshot.curated?.privateGrant;
   return {
     lessonId: snapshot.curated?.id ?? snapshot.id,
-    lessonTitle: snapshot.guide.title.slice(0, 300),
+    lessonTitle: privateLesson ? (snapshot.language === "my" ? "မျှဝေထားသော သင်ခန်းစာ" : "Shared lesson") : snapshot.guide.title.slice(0, 300),
     stepIndex,
     stepCount: checkpoints.length,
-    stepQuestion: step.question.slice(0, 1000),
+    stepQuestion: privateLesson ? (snapshot.language === "my" ? "သင်ခန်းစာ အဆင့်" : "Lesson step") : step.question.slice(0, 1000),
     answer: input.answer,
-    shownInstruction: input.answer ? step[input.answer].slice(0, 4000) : null,
+    shownInstruction: !privateLesson && input.answer ? step[input.answer].slice(0, 4000) : null,
     language: snapshot.language,
     device: snapshot.device,
   };

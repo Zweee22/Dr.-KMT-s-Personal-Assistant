@@ -24,7 +24,7 @@ export const POST = withServerTiming(async function POST(request: Request) {
     if (!body || typeof body !== "object") return json({ code: "input" }, 400);
 
     const signed = verifySavedGuide(body.envelope, access.profile.id);
-    const snapshot = signed && await approvedSnapshot(signed, createPrivilegedSupabaseClient(), exploreLanguage(access.profile.language));
+    const snapshot = signed && await approvedSnapshot(signed, createPrivilegedSupabaseClient(), exploreLanguage(access.profile.language), access.profile.id);
     if (!snapshot) return json({ code: "input" }, 400);
     const steps: MatchStep[] = snapshot.guide.steps.map(step => ({
       heading: step.heading, instruction: step.instruction, photoKeywords: cleanPhotoKeywords(step.photoKeywords),

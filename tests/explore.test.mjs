@@ -1499,6 +1499,7 @@ test('a recommendation opens the exact edition through Explore and never falls b
       issueSavedGuide: (_result, profile, language, device, provenance) => ({ profile, language, device, provenance }),
     },
     '@/lib/explore-published': { selectPublishedLesson: () => assert.fail('a recommendation must not route by alias') },
+    '@/lib/explore-private': { resolvePrivateGrant: async () => null },
     '@/lib/explore-recommendations': { findRecommendation: async (_db, profile, language, recommendation) => {
       assert.equal(profile, 'owned');
       assert.equal(language, 'en');
@@ -1529,4 +1530,29 @@ test('the shared lesson row sends the recommendation ID to the existing Explore 
   const request = JSON.parse(f.requests[0].options.body);
   assert.equal(request.recommendationId, id);
   assert.equal(request.task, 'Open shared lesson');
+});
+
+test('private recommendation opens only through the mapped profile and preserves the exact grant in the signed payload', async () => {
+  const grant = '332bda8a-cc23-4800-9ea0-d768ace396b0';
+  const expected = structuredClone(curated.curatedLessons[0].guide);
+  let granted = true;
+  const fixture = endpoint({ deps: {
+    '@/lib/explore-saved-server': {
+      validSavedId: value => value === grant,
+      issueSavedGuide: (_result, profile, _language, _device, provenance) => ({ profile, provenance }),
+    },
+    '@/lib/explore-published': { selectPublishedLesson: () => assert.fail('private lessons never route by alias') },
+    '@/lib/explore-recommendations': { findRecommendation: async () => null },
+    '@/lib/explore-private': { resolvePrivateGrant: async (_db, profile, languageGrant, language) => {
+      assert.deepEqual([profile, languageGrant, language], ['owned', grant, 'en']);
+      return granted ? { edition: { course_id: 'private-maps', version: 3 }, lesson: { guide: expected } } : null;
+    } },
+    '@/lib/explore-cms': { materializeCmsLesson: lesson => lesson.guide },
+  } });
+  const open = await fixture.post({ ...input, recommendationId: grant, profileId: 'other-household' });
+  assert.equal(open.status, 200);
+  assert.deepEqual((await open.json()).saveEnvelope.provenance,
+    { id: 'private-maps', version: 3, startingPoint: 'beginning', privateGrant: grant });
+  granted = false;
+  assert.equal((await fixture.post({ ...input, recommendationId: grant })).status, 404);
 });

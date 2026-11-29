@@ -32,6 +32,7 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
   const [revision, setRevision] = useState(initialRevision);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -89,6 +90,27 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
     } finally { setBusy(false); }
   }
 
+  async function publish() {
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await fetch(`/api/explore/private/${initial.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publish", revision, reviewed: true }),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error);
+      }
+      router.push(`/courses/published/${initial.id}`);
+      router.refresh();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not publish this lesson.");
+      setBusy(false);
+    }
+  }
+
   async function uploadImage(index: number, file: File) {
     if (file.size > 5 * 1024 * 1024 || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
       setError("Choose a PNG, JPEG or WebP image up to 5 MiB.");
@@ -132,8 +154,13 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
       <HStack gap={2} wrap="wrap">
         <Button label="Save draft" variant="primary" isDisabled={busy} onClick={() => void perform("save")} />
         <Button label="Preview" isDisabled={busy} onClick={() => void perform("preview")} />
+        <Button label="Publish privately" isDisabled={busy || dirty} onClick={() => setConfirmPublish(true)} />
         <Button label="Delete draft" variant="destructive" isDisabled={busy} onClick={() => setConfirmDelete(true)} />
       </HStack>
+      <Text color="secondary">Save changes before publishing. Publishing keeps the course private until you choose who to share it with.</Text>
+      <AlertDialog title="Publish this lesson privately?" description="Confirm that you reviewed the instructions and have permission to use the illustrations. Existing shares stay on their current editions."
+        actionLabel="Publish privately" isOpen={confirmPublish} onOpenChange={setConfirmPublish}
+        onAction={() => { setConfirmPublish(false); void publish(); }} />
       <AlertDialog title="Delete this draft?" description="This removes your draft and its private illustrations."
         actionLabel="Delete draft" actionVariant="destructive" isOpen={confirmDelete}
         onOpenChange={setConfirmDelete} onAction={() => { setConfirmDelete(false); void perform("delete"); }} />

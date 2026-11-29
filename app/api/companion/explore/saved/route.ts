@@ -22,11 +22,11 @@ export async function GET(request: Request) {
     const entries = (rows.data ?? []) as { id: string; saved_at: string; guide: unknown }[];
     if (id !== null) {
       const row = entries[0];
-      const snapshot = row && await approvedSnapshot(row.guide, db, language);
+      const snapshot = row && await approvedSnapshot(row.guide, db, language, access.profile.id);
       return snapshot ? json({ snapshot, saveEnvelope: signSavedSnapshot(snapshot, access.profile.id) }) : json({ code: "missing" }, 404);
     }
     const guides = await Promise.all(entries.map(async row => {
-      const snapshot = await approvedSnapshot(row.guide, db, language);
+      const snapshot = await approvedSnapshot(row.guide, db, language, access.profile.id);
       return snapshot ? { id: row.id, title: snapshot.guide.title, language: snapshot.language, saved_at: row.saved_at } : null;
     }));
     return json({ guides: guides.filter(Boolean) });
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
     if (!access.ok || access.mode !== "end-user") return json({ code: "access" }, 403);
     const raw = verifySavedGuide(await readSavedBody(request), access.profile.id);
     const db = createPrivilegedSupabaseClient();
-    const snapshot = raw && await approvedSnapshot(raw, db, exploreLanguage(access.profile.language));
+    const snapshot = raw && await approvedSnapshot(raw, db, exploreLanguage(access.profile.language), access.profile.id);
     if (!snapshot) return json({ code: "input" }, 400);
     const saved = await db.rpc("save_explore_guide", { p_profile_id: access.profile.id, p_auth_user_id: access.user.id, p_guide: snapshot });
     if (saved.error) return json({ code: "unavailable" }, 503);

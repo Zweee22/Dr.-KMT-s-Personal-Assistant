@@ -52,7 +52,9 @@ test('restore validates mapped identity, scope and signed content with no AI/adm
  const data=await response.json();assert.equal(data.snapshot.language,'my');assert.equal(data.snapshot.guide.steps[1].safetyNote,'Keep private details out.');assert.deepEqual(f.calls,['auth']);
  for(const options of [{identity:'new-user'},{mode:'caregiver'},{origin:false},{authorized:false}])assert.equal((await endpoint(options).post({scope,envelope:r.envelope})).status,403);
  r.envelope.snapshot.guide.steps[0].instruction='Tampered';assert.equal((await endpoint().post({scope,envelope:r.envelope})).status,400);
- assert.ok(!/openai|admit_companion_ai_message|\.rpc\(/.test(fs.readFileSync('app/api/companion/explore/active/route.ts','utf8')));
+ const source=fs.readFileSync('app/api/companion/explore/active/route.ts','utf8');
+ assert.ok(!/openai|admit_companion_ai_message/.test(source));
+ assert.deepEqual([...source.matchAll(/\.rpc\("([^"]+)"/g)].map(match=>match[1]),['read_explore_guides']);
 });
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const nodes=astryxNodes;
@@ -100,4 +102,39 @@ test('a properly signed legacy generated lesson cannot resume', async () => {
   const response = await endpoint().post({ scope, envelope });
   assert.equal(response.status, 400);
   assert.equal((await response.json()).snapshot, undefined);
+});
+
+test('private resume stores a grant and progress without storing the lesson body', () => {
+ const store = storage(), active = session(store);
+ const { envelope, ...progress } = record();
+ const grant = '332bda8a-cc23-4800-9ea0-d768ace396b0';
+ active.writeActiveGuide({ ...progress, privateGrant: grant });
+ assert.equal(active.readActiveGuide(scope).privateGrant, grant);
+ assert.equal(active.readActiveGuide(scope).envelope, undefined);
+ assert.equal(store.getItem(active.ACTIVE_GUIDE_KEY).includes(envelope.snapshot.guide.title), false);
+});
+
+test('private resume requires a current grant for the mapped household and performs no writes', async () => {
+ const grant = '332bda8a-cc23-4800-9ea0-d768ace396b0';
+ let allowed = true;
+ const route=load('app/api/companion/explore/active/route.ts',{
+  '@/lib/companion-authorization':{resolveCompanionAccess:async()=>({ok:true,mode:'end-user',profile:{id:'profile'},user:{id:'anonymous-user'}})},
+  '@/lib/companion-request-origin':{isSameOriginCompanionRequest:()=>true},
+  '@/lib/supabase/admin':{createPrivilegedSupabaseClient:()=>({})},
+  '@/lib/explore-approved-server':{exploreLanguage:()=> 'my'},
+  '@/lib/explore-saved-server':saved,'@/lib/explore-session-server':scopeModule,
+  '@/lib/explore-private':{resolvePrivateGrant:async(_db,profile,id,language)=>{
+    assert.deepEqual([profile,id,language],['profile',grant,'my']);
+    return allowed ? {edition:{course_id:'private-lesson',version:2},lesson:{guide:content}} : null;
+  }},
+  '@/lib/explore-cms':{materializeCmsLesson:lesson=>lesson.guide},
+ });
+ const post=target=>route.POST(new Request('https://example.test/api/companion/explore/active',{method:'POST',
+  headers:{'content-type':'application/json'},body:JSON.stringify({scope:target,privateGrant:grant,savedId:null})}));
+ assert.equal((await post('another scope')).status,403);
+ const first=await post(scope);
+ assert.equal(first.status,200);
+ assert.equal((await first.json()).snapshot.curated.privateGrant,grant);
+ allowed=false;
+ assert.equal((await post(scope)).status,400);
 });

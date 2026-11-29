@@ -4,9 +4,9 @@ import { approvedPublishedLesson } from "./explore-published";
 
 export type EditionKey = { lessonId: string; version: number };
 type Edition = { lesson_id: string; version: number; language: string; content: unknown };
-type Recommendation = { id: string; edition: Edition | null };
+type Recommendation = { id: string; private_edition_id?: string | null; edition: Edition | null };
 const editionColumns = "lesson_id,language,version,content";
-const recommendationColumns = `id,edition:explore_lesson_editions(${editionColumns})`;
+const recommendationColumns = `id,private_edition_id,edition:explore_lesson_editions(${editionColumns})`;
 // The service grant intentionally excludes the generated title column.
 export function recommendationTitle(edition: Edition): string {
   const title = (edition.content as { guide?: { title?: unknown } } | null)?.guide?.title;

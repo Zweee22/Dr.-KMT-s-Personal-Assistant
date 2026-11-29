@@ -19,7 +19,7 @@ import { appendClarification } from "@/lib/explore-clarification";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { parseGuide, type ExploreDevice, type ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope, SavedGuideSummary, SavedSnapshot } from "@/lib/explore-saved";
-import { clearActiveGuide, readActiveGuide, writeActiveGuide } from "@/lib/explore-session";
+import { clearActiveGuide, readActiveGuide, writeActiveGuide, type ActiveGuide } from "@/lib/explore-session";
 import ExploreVisual from "./explore-visual";
 import CompanionBack from "./companion-back";
 import CaregiverStepPhoto from "./caregiver-step-photo";
@@ -156,15 +156,17 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
   const [resumeChecked, setResumeChecked] = useState(false);
   const [resumeError, setResumeError] = useState(false);
   const [resumeAttempt, setResumeAttempt] = useState(0);
+  const privateProgress = useRef<ActiveGuide | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    const stored = scope ? readActiveGuide(scope) : null;
+    const fallback = privateProgress.current;
+    const stored = scope ? readActiveGuide(scope) ?? (fallback?.scope === scope ? fallback : null) : null;
     if (!stored) { Promise.resolve().then(() => { if (!controller.signal.aborted) setResumeChecked(true); }); return () => controller.abort(); }
     void (async () => {
       try {
-        const response = await fetch("/api/companion/explore/active", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scope, envelope: stored.envelope }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) });
+        const response = await fetch("/api/companion/explore/active", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(stored.privateGrant ? { scope, privateGrant: stored.privateGrant, savedId: stored.savedId } : { scope, envelope: stored.envelope }), signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) });
         if (controller.signal.aborted) return;
-        if (!response.ok) { if ([400, 401, 403].includes(response.status)) { clearActiveGuide(); return; } throw new Error("Resume unavailable"); }
+        if (!response.ok) { if ([400, 401, 403].includes(response.status)) { clearActiveGuide(); privateProgress.current = null; setResult(null); setSaveEnvelope(null); return; } throw new Error("Resume unavailable"); }
         const data = await response.json();
         const snapshot = data.snapshot as SavedSnapshot;
         const parsed = parseGuide(snapshot.guide, snapshot.guide.sources.map(source => source.id));
@@ -178,10 +180,31 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
     })();
     return () => controller.abort();
   }, [scope, resumeAttempt]);
+  const wasActive = useRef(active);
+  const activePrivateGrant = saveEnvelope?.snapshot.curated?.privateGrant;
   useEffect(() => {
+    const returning = active && !wasActive.current;
+    wasActive.current = active;
+    if (!activePrivateGrant || !active) return;
+    function recheck() {
+      if (document.visibilityState !== "visible") return;
+      setResumeChecked(false);
+      setResumeError(false);
+      setResumeAttempt(attempt => attempt + 1);
+    }
+    let cancelled = false;
+    if (returning) queueMicrotask(() => { if (!cancelled) recheck(); });
+    document.addEventListener("visibilitychange", recheck);
+    return () => { cancelled = true; document.removeEventListener("visibilitychange", recheck); };
+  }, [activePrivateGrant, active]);
+  useEffect(() => {
+    if (!activePrivateGrant) privateProgress.current = null;
     if (!resumeChecked || !scope || result?.kind !== "guide" || !saveEnvelope) return;
-    writeActiveGuide({ scope, envelope: saveEnvelope, index, finished, savedId, historical, updatedAt: Date.now() });
-  }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical]);
+    const progress = { scope, index, finished, savedId, historical, updatedAt: Date.now() };
+    const state = activePrivateGrant ? { ...progress, privateGrant: activePrivateGrant } : { ...progress, envelope: saveEnvelope };
+    if (activePrivateGrant) privateProgress.current = state;
+    writeActiveGuide(state);
+  }, [resumeChecked, scope, result, saveEnvelope, index, finished, savedId, historical, activePrivateGrant]);
   // A featured lesson tapped on Home starts straight away (lib/explore-start.ts); taken once, after the saved-guide check.
   useEffect(() => {
     if (!active || (scope && !resumeChecked)) return;

@@ -42,7 +42,7 @@ export const POST = withServerTiming(async function POST(request: Request) {
 
   try {
     const snapshot = verifySavedGuide(input.envelope, parent.profileId);
-    const approved = snapshot && await approvedSnapshot(snapshot, createPrivilegedSupabaseClient(), parent.language);
+    const approved = snapshot && await approvedSnapshot(snapshot, createPrivilegedSupabaseClient(), parent.language, parent.profileId);
     const context = approved && buildHelpContext(input, approved);
     if (!context) return helpJson({ error: "This lesson step could not be verified. Please reopen the lesson." }, 400);
     const result = await createPrivilegedSupabaseClient().rpc("create_help_thread", {

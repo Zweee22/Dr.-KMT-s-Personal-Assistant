@@ -23,7 +23,7 @@ export function parseSavedSnapshot(value: unknown): SavedSnapshot | null {
   if (!value || typeof value !== "object" || Buffer.byteLength(JSON.stringify(value)) > MAX_SNAPSHOT_BYTES) return null;
   const s = value as SavedSnapshot;
   if (s.curated !== undefined && (!s.curated || typeof s.curated.id !== 'string' || !/^[a-z][a-z0-9-]{0,79}$/.test(s.curated.id)
-    || !Number.isSafeInteger(s.curated.version) || s.curated.version < 1 || !['beginning', 'app-open'].includes(s.curated.startingPoint))) return null;
+    || !Number.isSafeInteger(s.curated.version) || s.curated.version < 1 || !['beginning', 'app-open'].includes(s.curated.startingPoint) || (s.curated.privateGrant !== undefined && (!validSavedId(s.curated.privateGrant) || s.curated.startingPoint !== 'beginning')))) return null;
   if (s.version !== 1 || !validSavedId(s.id) || !["en", "my"].includes(s.language)
     || !["unknown", "iphone", "android"].includes(s.device) || typeof s.generatedAt !== "string" || !Number.isFinite(Date.parse(s.generatedAt))
     || !s.guide || !Array.isArray(s.guide.sources) || s.guide.sources.length > 4) return null;
@@ -31,7 +31,7 @@ export function parseSavedSnapshot(value: unknown): SavedSnapshot | null {
     && savedSourceReferences.some(resource => resource.id === source.id && resource.url === source.url && resource.label === source.label))) return null;
   const guide = parseGuide(s.guide, s.guide.sources.map(source => source.id));
   if (!guide || guide.kind !== "guide") return null;
-  return { version: 1, ...(s.curated ? { curated: { id: s.curated.id, version: s.curated.version, startingPoint: s.curated.startingPoint } } : {}), id: s.id, language: s.language, generatedAt: s.generatedAt, device: s.device,
+  return { version: 1, ...(s.curated ? { curated: { id: s.curated.id, version: s.curated.version, startingPoint: s.curated.startingPoint, ...(s.curated.privateGrant ? { privateGrant: s.curated.privateGrant } : {}) } } : {}), id: s.id, language: s.language, generatedAt: s.generatedAt, device: s.device,
     guide: { ...guide, sources: s.guide.sources.map(({ id, label, url, checkedAt }) => ({ id, label, url, checkedAt })),
       steps: guide.steps.map((step, index) => ({ ...step, ...(step.popupVisuals ? { popupVisuals: Object.fromEntries((["yes", "no"] as const).map(branch => {
         const tag = step.popupVisuals![branch];
