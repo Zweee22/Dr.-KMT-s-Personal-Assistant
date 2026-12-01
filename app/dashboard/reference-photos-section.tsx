@@ -1,24 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { AspectRatio } from "@astryxdesign/core/AspectRatio";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { FileInput } from "@astryxdesign/core/FileInput";
-import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Checkbox, Confirm, Notice, TextAreaField, TextField } from "@/app/ui/portal/kit";
+import { ImageGlyph, PlusGlyph } from "@/app/ui/portal/line-art";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import LessonPhotosSwitch from "./lesson-photos-switch";
 import { prepareReferencePhotoUpload } from "@/lib/companion-image-client";
@@ -84,12 +68,14 @@ function optional(value: string) {
 }
 
 function Field({
+  id,
   label,
   value,
   onChange,
   multiline = false,
   required = false,
 }: {
+  id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
@@ -97,8 +83,8 @@ function Field({
   required?: boolean;
 }) {
   return multiline
-    ? <TextArea label={label} rows={3} isOptional value={value} onChange={onChange} />
-    : <TextInput label={label} isRequired={required} isOptional={!required} value={value} onChange={onChange} />;
+    ? <TextAreaField id={id} label={label} rows={3} optional value={value} onChange={onChange} />
+    : <TextField id={id} label={label} required={required} optional={!required} value={value} onChange={onChange} />;
 }
 
 export default function ReferencePhotosSection({
@@ -461,7 +447,7 @@ export default function ReferencePhotosSection({
     setNotice("");
   };
 
-  if (isLoading) return <VStack gap={2}><Text role="status" color="secondary">Loading reference photos…</Text><Skeleton height={160} /></VStack>;
+  if (isLoading) return <div className="pt-grid" aria-busy="true"><p className="pt-sr" role="status">Loading reference photos…</p><div className="pt-skel is-photo" /><div className="pt-skel is-photo" /></div>;
 
   async function toggleLessons(photo: ReferencePhoto) {
     setBusyPhotoId(photo.id);
@@ -498,109 +484,115 @@ export default function ReferencePhotosSection({
   }
   const startAdding = () => { setIsAdding(true); setError(""); setNotice(""); };
 
+  const off = busyPhotoId !== null;
   return (
-    <Card padding={6}>
-      <VStack gap={5}>
-        <HStack gap={3} vAlign="start" wrap="wrap" justify="between">
-          <VStack gap={1}>
-            <Heading level={3} accessibilityLevel={2}>Reference Photos</Heading>
-            <Text color="secondary">{photos.length} / {MAX_PHOTOS} photos</Text>
-          </VStack>
-          {photos.length < MAX_PHOTOS && !isAdding && <Button label="Add photo" onClick={startAdding} />}
-        </HStack>
-
+    <div className="pt-stack is-loose">
+      <section className="pt-panel pt-stack" aria-labelledby="photos-title">
+        <div className="pt-between">
+          <div className="pt-person-head">
+            <span className="pt-avatar"><ImageGlyph /></span>
+            <div className="pt-stack is-tight">
+              <h2 className="pt-h2" id="photos-title">Reference Photos</h2>
+              <p className="pt-meta">{photos.length} / {MAX_PHOTOS} photos</p>
+            </div>
+          </div>
+          {photos.length < MAX_PHOTOS && !isAdding && <button type="button" className="pt-btn is-primary" onClick={startAdding}><PlusGlyph />Add photo</button>}
+        </div>
         <LessonPhotosSwitch caregiverId={caregiverId} profileId={profileId} name={profileName} />
+        {error && <Notice tone="error" title={error} />}
+        {notice && <Notice tone="ok" title={notice} />}
+      </section>
 
-        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-        {notice && <Banner role="status" status="success" title={notice} collapsible={false} />}
+      {isAdding && photos.length < MAX_PHOTOS && (
+        <form noValidate onSubmit={(event) => void addPhoto(event)} className="pt-panel pt-form" aria-labelledby="add-photo-title">
+          <h3 className="pt-h2" id="add-photo-title">Add a reference photo</h3>
+          <div className="pt-field">
+            <label className="pt-label" htmlFor="photo-file">Photo</label>
+            <input id="photo-file" className="pt-input" type="file" required accept="image/jpeg,image/png,image/webp" aria-describedby="photo-file-hint"
+              onChange={(event) => onAddFileChange(event.target.files?.[0] ?? null)} />
+            <p className="pt-hint" id="photo-file-hint">JPEG, PNG, or WebP; up to 5 MB.</p>
+          </div>
+          <div className="pt-form-row">
+            <Field id="photo-name" label="Name" required value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
+            <Field id="photo-location" label="Location" value={form.location} onChange={(value) => setForm((current) => ({ ...current, location: value }))} />
+          </div>
+          <Field id="photo-description" label="Description" multiline value={form.description} onChange={(value) => setForm((current) => ({ ...current, description: value }))} />
+          {otherProfile && (
+            <fieldset className="pt-fieldset pt-stack">
+              <legend className="pt-label">Show this photo for</legend>
+              <label className="pt-check"><input type="radio" name="photo-share" checked={!form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: false }))} /><span>{profileName} only</span></label>
+              <label className="pt-check"><input type="radio" name="photo-share" checked={form.shareWithOther} onChange={() => setForm((current) => ({ ...current, shareWithOther: true }))} />
+                <span>Both {profileName} and {otherProfile.name}<br /><span className="pt-hint">For things they share, like the home router.</span></span></label>
+            </fieldset>
+          )}
+          <div className="pt-stack is-tight">
+            <Checkbox label="Use in lessons" checked={form.useInLessons} onChange={(checked) => setForm((current) => ({ ...current, useInLessons: checked }))} />
+            <p className="pt-hint">When a lesson step is about this item, show this photo in that step. Use clear names such as “Living room router” so lessons can find it.</p>
+          </div>
+          <div className="pt-row">
+            <button type="submit" className="pt-btn is-primary" disabled={isSaving || !selectedFile}>{isSaving ? "Saving…" : "Save photo"}</button>
+            <button type="button" className="pt-btn is-ghost" disabled={isSaving} onClick={cancelAdd}>Cancel</button>
+          </div>
+        </form>
+      )}
 
-        {isAdding && photos.length < MAX_PHOTOS && (
-          <form noValidate onSubmit={(event) => void addPhoto(event)}>
-            <VStack gap={5} maxWidth={640}>
-              <Heading level={4} accessibilityLevel={3}>Add a reference photo</Heading>
-              <FormLayout>
-                <FileInput label="Photo" isRequired description="JPEG, PNG, or WebP; up to 5 MB." accept="image/jpeg,image/png,image/webp" value={selectedFile} onChange={onAddFileChange} />
-                <Field label="Name" required value={form.name} onChange={(value) => setForm((current) => ({ ...current, name: value }))} />
-                <Field label="Location" value={form.location} onChange={(value) => setForm((current) => ({ ...current, location: value }))} />
-                <Field label="Description" multiline value={form.description} onChange={(value) => setForm((current) => ({ ...current, description: value }))} />
-                {otherProfile && (
-                  <RadioList label="Show this photo for" value={form.shareWithOther ? "both" : "one"} onChange={(value) => setForm((current) => ({ ...current, shareWithOther: value === "both" }))}>
-                    <RadioListItem value="one" label={`${profileName} only`} />
-                    <RadioListItem value="both" label={`Both ${profileName} and ${otherProfile.name}`} description="For things they share, like the home router." />
-                  </RadioList>
-                )}
-                <CheckboxInput label="Use in lessons" description="When a lesson step is about this item, show this photo in that step. Use clear names such as “Living room router” so lessons can find it." value={form.useInLessons} onChange={(checked) => setForm((current) => ({ ...current, useInLessons: checked }))} />
-              </FormLayout>
-              <HStack gap={2} wrap="wrap">
-                <Button type="submit" variant="primary" isLoading={isSaving} isDisabled={!selectedFile} label="Save photo" />
-                <Button isDisabled={isSaving} onClick={cancelAdd} label="Cancel" />
-              </HStack>
-            </VStack>
-          </form>
-        )}
-
-        {photos.length === 0 ? (
-          error ? null : (
-            <EmptyState
-              title={`No photos for ${profileName} yet`}
-              description="Photos of things at home — like the Wi-Fi router or the TV remote — let lessons and chat show their own devices instead of generic pictures."
-              actions={isAdding ? undefined : <Button variant="primary" label="Add the first photo" onClick={startAdding} />}
-            />
-          )
-        ) : (
-          <Grid columns={{ minWidth: 260 }} gap={4}>
-            {photos.map((photo) => (
-              <Card key={photo.id} padding={0}>
-                {photo.previewUrl ? (
-                  <AspectRatio ratio={4 / 3} fit="cover">
-                    {/* Signed URLs are short-lived and kept only in component state. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={photo.previewUrl} alt={photo.name} loading="lazy" referrerPolicy="no-referrer" />
-                  </AspectRatio>
-                ) : (
-                  <AspectRatio ratio={4 / 3}><Text color="secondary">Image unavailable</Text></AspectRatio>
-                )}
-                <VStack gap={3} padding={4}>
-                  <VStack gap={1}>
-                    <Heading level={4} accessibilityLevel={3}>{photo.name}</Heading>
-                    {photo.description && <Text color="secondary">{photo.description}</Text>}
-                    {photo.location && <Text type="supporting" color="secondary">Location: {photo.location}</Text>}
-                  </VStack>
-                  <CheckboxInput label="Use in lessons" value={photo.use_in_lessons} isDisabled={busyPhotoId !== null} onChange={() => void toggleLessons(photo)} />
-                  {otherProfile && <CheckboxInput label={`Also show for ${otherProfile.name}`} value={!!photo.sharedCopy} isDisabled={busyPhotoId !== null} onChange={() => void toggleShare(photo)} />}
-                  <HStack gap={2} wrap="wrap">
-                    <Button
-                      isDisabled={busyPhotoId !== null}
-                      isLoading={busyPhotoId === photo.id}
-                      onClick={() => {
-                        replaceTargetRef.current = photo;
-                        if (replaceInputRef.current) {
-                          replaceInputRef.current.value = "";
-                          replaceInputRef.current.click();
-                        }
-                      }}
-                      label="Replace photo"
-                    />
-                    <Button variant="destructive" isDisabled={busyPhotoId !== null} onClick={() => setRemoving(photo)} label="Remove" />
-                  </HStack>
-                </VStack>
-              </Card>
-            ))}
-          </Grid>
-        )}
-      </VStack>
+      {photos.length === 0 ? (
+        error ? null : (
+          <div className="pt-empty">
+            <ImageGlyph className="pt-empty-glyph" />
+            <h3 className="pt-h2">No photos for {profileName} yet</h3>
+            <p className="pt-lede">Photos of things at home — like the Wi-Fi router or the TV remote — let lessons and chat show their own devices instead of generic pictures.</p>
+            {!isAdding && <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={startAdding}><PlusGlyph />Add the first photo</button></div>}
+          </div>
+        )
+      ) : (
+        <ul className="pt-grid pt-photos" aria-label="Reference photos">
+          {photos.map((photo) => (
+            <li key={photo.id} className="pt-card">
+              <div className="pt-photo">
+                {photo.previewUrl
+                  /* Signed URLs are short-lived and kept only in component state. */
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={photo.previewUrl} alt={photo.name} loading="lazy" referrerPolicy="no-referrer" />
+                  : <p className="pt-meta">Image unavailable</p>}
+              </div>
+              <div className="pt-card-body pt-stack">
+                <div className="pt-stack is-tight">
+                  <h4 className="pt-h3">{photo.name}</h4>
+                  {photo.description && <p className="pt-meta">{photo.description}</p>}
+                  {photo.location && <p className="pt-meta">Location: {photo.location}</p>}
+                </div>
+                <Checkbox label="Use in lessons" checked={photo.use_in_lessons} disabled={off} onChange={() => void toggleLessons(photo)} />
+                {otherProfile && <Checkbox label={`Also show for ${otherProfile.name}`} checked={!!photo.sharedCopy} disabled={off} onChange={() => void toggleShare(photo)} />}
+                <div className="pt-row is-tight">
+                  <button type="button" className="pt-btn is-soft" disabled={off}
+                    onClick={() => {
+                      replaceTargetRef.current = photo;
+                      if (replaceInputRef.current) {
+                        replaceInputRef.current.value = "";
+                        replaceInputRef.current.click();
+                      }
+                    }}>{busyPhotoId === photo.id ? "Working…" : "Replace photo"}</button>
+                  <button type="button" className="pt-btn is-danger" disabled={off} onClick={() => setRemoving(photo)}>Remove</button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Opened by the Replace photo buttons, which pass the chosen photo through replaceTargetRef. */}
       <input ref={replaceInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => void onReplacementSelected(event)} />
 
-      <AlertDialog
-        isOpen={removing !== null}
-        onOpenChange={(open) => { if (!open) setRemoving(null); }}
+      <Confirm
+        open={removing !== null}
+        danger
         title="Remove this photo?"
         description={removing?.sharedCopy && otherProfile ? `Remove “${removing.name}” for ${profileName}? ${otherProfile.name} keeps their copy.` : `Remove “${removing?.name ?? ""}” and its image?`}
         actionLabel="Remove"
-        onAction={() => { const target = removing; setRemoving(null); if (target) void removePhoto(target); }}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => { const target = removing; setRemoving(null); if (target) void removePhoto(target); }}
       />
-    </Card>
+    </div>
   );
 }
