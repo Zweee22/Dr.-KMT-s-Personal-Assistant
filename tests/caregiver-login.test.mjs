@@ -71,9 +71,9 @@ test('a paired learner can open caregiver login without a redirect loop or chang
  assert.deepEqual(f.calls, []);
 });
 
-const lineArt = new Proxy({}, { get: (_, key) => String(key) });
+const lineArt = new Proxy({}, { get: (_, key) => key === 'topicSlug' ? (topic => topic) : String(key) });
 const portalKit = {
- Brand: 'brand',
+ Brand: 'brand', PublicHeader: 'public-header', Strip: 'strip',
  PortalPage: Object.assign(props => jsx.jsxs('div', { children: [props.header, props.children] }), { __astryxFake: true }),
 };
 
@@ -152,6 +152,9 @@ test('a public lesson offers household sharing only to an approved caregiver and
      'react/jsx-runtime': jsx,
      'next/navigation': { notFound: () => { throw new Error('not found'); } },
      '@/app/ui/entry-page': { default: 'entry-page' },
+     'next/link': { default: 'a' },
+     '@/app/ui/portal/kit': portalKit, '@/app/ui/portal/line-art': lineArt,
+     '@/app/ui/caregiver-header': { default: 'caregiver-header' },
      './public-lesson-viewer': { default: 'lesson-viewer' },
      '@/app/courses/draft-start': { default: 'draft-start' },
      './household-share': { default: 'household-share' },

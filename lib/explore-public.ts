@@ -29,7 +29,7 @@ export async function publicLesson(db: SupabaseClient, language: string, lessonI
   const lesson = row && eligible(row, language, lessonId);
   if (!lesson || !row) return null;
   const guide = materializeCmsLesson(lesson);
-  return { version: row.version, guide: {
+  return { version: row.version, topic: lesson.topic, guide: {
     ...guide, steps: guide.steps.map(step => ({ ...step, photoKeywords: undefined })),
   } };
 }

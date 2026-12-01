@@ -214,3 +214,10 @@ a.pt-list-item:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-
 @media (prefers-reduced-motion: reduce) {
   .pt-page *, .pt-page *::before { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Lesson page ---------- */
+.pt-lesson-hero { display: grid; grid-template-columns: 240px 1fr; gap: 28px; align-items: center; padding: 14px; background: var(--pt-surface); border-radius: var(--pt-radius); box-shadow: var(--pt-shadow); }
+.pt-lesson-hero .pt-pic { height: 180px; }
+.pt-lesson-hero .pt-h1 { font-size: clamp(30px, 4vw, 44px); }
+@media (max-width: 640px) { .pt-lesson-hero { grid-template-columns: 1fr; gap: 14px; } .pt-lesson-hero > .pt-stack { padding: 0 6px 8px; } }
+.pt-lesson { padding: clamp(12px, 2.5vw, 28px); }

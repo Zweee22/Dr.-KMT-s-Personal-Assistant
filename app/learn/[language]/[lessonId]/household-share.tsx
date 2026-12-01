@@ -1,11 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Notice, SelectField } from "@/app/ui/portal/kit";
+import { HeartGlyph, ShareArt } from "@/app/ui/portal/line-art";
 
 type Recipient = { id: string; name: string; language: string };
 
@@ -59,21 +56,33 @@ export default function HouseholdShare({ lessonId, version, language }: {
     }
   }
 
-  return <VStack gap={2}>
-    {recipients === null ? <HStack>
-      <Button label="Share with your household" isDisabled={busy} onClick={chooseRecipient} />
-    </HStack> : <>
-      {recipients.length > 1 && <Selector label="Share with" value={recipientId} isDisabled={busy}
-        options={recipients.map(person => ({ value: person.id, label: person.name }))}
-        onChange={id => setRecipientId(id ?? "")} />}
-      {!recipients.length && <Text>No one you manage uses this lesson’s language.</Text>}
-      <HStack gap={2} wrap="wrap">
-        <Button variant="primary" label={recipient ? `Share with ${recipient.name}` : "Share lesson"}
-          isDisabled={busy || !recipient} onClick={share} />
-        <Button label="Cancel" isDisabled={busy} onClick={() => { setRecipients(null); setError(""); }} />
-      </HStack>
-    </>}
-    {error && <Text role="alert">{error}</Text>}
-    {message && <Text role="status">{message}</Text>}
-  </VStack>;
+  return <section className="pt-panel is-tint" aria-labelledby="share-title">
+    <div className="pt-make">
+      <ShareArt />
+      <div className="pt-stack">
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h2" id="share-title">Share with someone you care for</h2>
+          <p className="pt-text">They will find it in their Care Companion lessons.</p>
+        </div>
+        {recipients === null ? <div className="pt-row">
+          <button type="button" className="pt-btn is-primary" disabled={busy} onClick={chooseRecipient}>
+            <HeartGlyph />{busy ? "Loading your household…" : "Share with your household"}
+          </button>
+        </div> : <>
+          {recipients.length > 1 && <SelectField label="Share with" value={recipientId} disabled={busy}
+            options={[{ value: "", label: "Choose a person" }, ...recipients.map(person => ({ value: person.id, label: person.name }))]}
+            onChange={setRecipientId} />}
+          {!recipients.length && <p className="pt-text">No one you manage uses this lesson’s language.</p>}
+          <div className="pt-row">
+            <button type="button" className="pt-btn is-primary" disabled={busy || !recipient} onClick={share}>
+              {recipient ? `Share with ${recipient.name}` : "Share lesson"}
+            </button>
+            <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => { setRecipients(null); setError(""); }}>Cancel</button>
+          </div>
+        </>}
+        {error && <Notice tone="error" title={error} />}
+        {message && <Notice tone="ok" title={message} />}
+      </div>
+    </div>
+  </section>;
 }
