@@ -63,11 +63,9 @@ test('rendered adaptive journey keeps unresolved No, returns from isolated help 
  const v=viewer();v.render();await tick();let tree=v.render();assert.ok(button(tree,'Yes'));
  button(tree,'No').props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('App Store')));
  button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
- button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
- assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('App Store')));
+ button(tree,'No').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help'),undefined);
  assert.ok(tree.some(n=>n.type==='listen'&&n.props.instruction.includes('App Store')));
- assert.ok(!tree.some(n=>n.type==='textarea'));
- button(tree,'Return to Explore').props.onClick();tree=v.render();const stored=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(stored.index,0);assert.equal(stored.answer,'no');assert.equal(stored.popup,true);assert.equal(stored.complete,false);
+ const stored=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(stored.index,0);assert.equal(stored.answer,'no');assert.equal(stored.popup,true);assert.equal(stored.complete,false);
  button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();button(tree,'Okay').props.onClick();tree=v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,1);
  button(tree,'Back').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
  assert.equal(v.requests.length,0);
@@ -139,8 +137,8 @@ test('generated lessons render variable checkpoint counts and explicit completio
 });
 test('dynamic resume binds progress/help to the signed snapshot ID and does not regenerate',async()=>{
  const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const stored={...state,lessonId:envelope.snapshot.id,index:1,popup:true,help:true,messages:[{role:'user',content:'Which network?'}]};
- const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify(stored)]]);const v=viewer(store,'en',{lesson,envelope,initialIndex:1});v.render();await tick();let tree=v.render();assert.ok(button(tree,'Return to Explore'));assert.equal(v.requests.length,0);
- button(tree,'Return to Explore').props.onClick();tree=v.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,1);assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).answer,'no');
+ const store=new Map([[model.ADAPTIVE_KEY,JSON.stringify(stored)]]);const v=viewer(store,'en',{lesson,envelope,initialIndex:1});v.render();await tick();let tree=v.render();assert.equal(button(tree,'Return to Explore'),undefined);assert.ok(button(tree,'Okay'));assert.equal(v.requests.length,0);
+ assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,1);assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).answer,'no');
  const other=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const fresh=viewer(store,'en',{lesson,envelope:other});fresh.render();await tick();fresh.render();assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).index,0);assert.equal(JSON.parse(store.get(model.ADAPTIVE_KEY)).messages.length,0);
 });
 test('overview reviews every checkpoint without changing completed progress or making requests',async()=>{
@@ -168,15 +166,15 @@ test('authored curated content uses the shared overview and signed isolated Help
  const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown',{id:'google-translate-text',version:1,startingPoint:'beginning'});
  const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();const before=v.store.get(model.ADAPTIVE_KEY);
  button(tree,'Review lesson').props.onClick();tree=v.render();assert.equal(tree.filter(n=>n.type==='li').length,lesson.steps.length);row(tree,lesson.steps[2].heading).props.onClick();tree=v.render();assert.ok(tree.some(n=>n.type==='p'&&n.props.children===lesson.steps[2].checkpoint.noInstruction));button(tree,'Back to overview').props.onClick();tree=v.render();button(tree,'Back to lesson').props.onClick();tree=v.render();assert.equal(v.store.get(model.ADAPTIVE_KEY),before);
- button(tree,'No').props.onClick();tree=v.render();button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(button(tree,'Return to Explore'));
+ button(tree,'No').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help'),undefined);
  assert.ok(tree.some(n=>n.type==='p'&&n.props.children===lesson.steps[0].checkpoint.noInstruction));
  assert.equal(v.requests.length,0);
- button(tree,'Return to Explore').props.onClick();v.render();assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
+ assert.equal(JSON.parse(v.store.get(model.ADAPTIVE_KEY)).index,0);
 });
 
 test('admin preview uses the shared interaction without reading/writing learner progress or opening Help',async()=>{
  const lesson=dynamicLesson();const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const store=new Map([[model.ADAPTIVE_KEY,'learner-state-must-stay']]);
- const v=viewer(store,'en',{lesson,envelope,preview:true});v.render();await tick();let tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help').props.disabled,true);button(tree,'Still need help').props.onClick();tree=v.render();assert.ok(!button(tree,'Return to Explore'));button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Leave lesson').props.onClick();v.render();assert.equal(store.get(model.ADAPTIVE_KEY),'learner-state-must-stay');assert.equal(v.requests.length,0);
+ const v=viewer(store,'en',{lesson,envelope,preview:true});v.render();await tick();let tree=v.render();button(tree,'Yes').props.onClick();tree=v.render();assert.equal(button(tree,'Still need help'),undefined);button(tree,'Okay').props.onClick();tree=v.render();button(tree,'Leave lesson').props.onClick();v.render();assert.equal(store.get(model.ADAPTIVE_KEY),'learner-state-must-stay');assert.equal(v.requests.length,0);
 });
 
 test('popups render only their own registered illustration; legacy lessons do not copy the question image', async () => {
@@ -218,4 +216,15 @@ test('a public visitor completes the existing viewer with local listening and wi
  assert.ok(tree.some(node => node.props.children === 'Lesson complete'));
  assert.equal(store.get(model.ADAPTIVE_KEY), 'original paired-session state');
  assert.deepEqual(v.requests, []);
+});
+
+test('introductory guidance shows on step 1 of caregiver lessons only', async () => {
+ const lesson = { ...dynamicLesson(), notice: 'Have your phone charged before you start.' };
+ const envelope = savedServer.issueSavedGuide(lesson, 'owned', 'en', 'unknown');
+ const intro = tree => tree.find(n => n.type === 'p' && n.props['data-adaptive-intro'] !== undefined);
+ for (const [scope, shown] of [['caregiver-draft-preview', true], ['private-edition-preview', true], ['admin-preview', false]]) {
+  const v = viewer(new Map(), 'en', { lesson, envelope, preview: true, scope }); v.render(); await tick(); let tree = v.render();
+  assert.equal(!!intro(tree), shown, scope);
+  if (shown) { button(tree, 'Yes').props.onClick(); tree = v.render(); button(tree, 'Okay').props.onClick(); tree = v.render(); assert.equal(intro(tree), undefined); }
+ }
 });

@@ -81,9 +81,14 @@ export default function CaregiverFields({ lesson, change, steps, uploadImage, vi
         </div>
 
         <div className={`pt-field${err(`${i}.upload`) ? " has-error" : ""}`}>
-          <label className="pt-label" htmlFor={id("upload")}>Instructional image <span className="pt-optional">(optional)</span></label>
-          <input id={id("upload")} className="pt-input" type="file" accept="image/png,image/jpeg,image/webp"
+          <p className="pt-label" id={id("upload-label")}>Instructional image <span className="pt-optional">(optional)</span></p>
+          {/* The browser's own picker says "No file chosen" after every upload, so a button shows the saved state instead. */}
+          <input id={id("upload")} className="pt-sr" type="file" accept="image/png,image/jpeg,image/webp" aria-labelledby={id("upload-label")}
             onChange={event => { const file = event.target.files?.[0]; if (file) void uploadImage(i, file); event.target.value = ""; }} />
+          <div className="pt-row">
+            <label className="pt-btn is-soft pt-file-btn" htmlFor={id("upload")}>{step.media ? "Replace image" : "Choose image"}</label>
+            <span className="pt-meta">{step.media ? "Image added" : "No image yet"}</span>
+          </div>
           <p className="pt-hint">PNG, JPEG or WebP, up to 5 MiB.</p>
           {err(`${i}.upload`) && <p className="pt-error-text">{err(`${i}.upload`)}</p>}
         </div>

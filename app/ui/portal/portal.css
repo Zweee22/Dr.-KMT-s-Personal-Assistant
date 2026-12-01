@@ -338,6 +338,8 @@ button.pt-list-item { width: 100%; border: 0; font: inherit; text-align: left; c
 .pt-switch input:checked + .pt-switch-track { background: var(--pt-teal); }
 .pt-switch input:checked + .pt-switch-track::after { transform: translateX(24px); }
 .pt-switch input:focus-visible + .pt-switch-track { outline: 3px solid var(--pt-teal); outline-offset: 3px; }
+input.pt-sr:focus-visible + .pt-row .pt-file-btn { outline: 3px solid var(--pt-teal); outline-offset: 3px; }
+.pt-file-btn { cursor: pointer; }
 .pt-switch input:disabled + .pt-switch-track { opacity: .5; }
 
 /* ---------- Album: lesson pictures as prints on an album page ---------- */
