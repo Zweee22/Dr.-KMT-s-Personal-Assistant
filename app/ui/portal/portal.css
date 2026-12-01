@@ -294,3 +294,15 @@ button.pt-list-item { width: 100%; border: 0; font: inherit; text-align: left; c
 .pt-chat li.is-me { justify-self: end; text-align: right; }
 .pt-bubble { margin: 0; padding: 12px 16px; border-radius: 18px; background: var(--pt-ground); text-align: left; white-space: pre-wrap; }
 .pt-chat li.is-me .pt-bubble { background: var(--pt-teal); color: #fff; }
+
+/* ---------- Medications ---------- */
+.pt-inline { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; }
+.pt-med { display: grid; grid-template-columns: 56px 1fr; gap: 16px; align-items: start; }
+.pt-med-time { display: inline-block; margin-left: 8px; padding: 2px 10px; border-radius: 10px; background: var(--pt-teal-soft); color: var(--pt-teal); font-variant-numeric: tabular-nums; }
+.pt-dose { align-items: end; }
+.pt-dose .pt-field { width: 220px; }
+.pt-icon-btn.is-danger { background: var(--pt-danger-soft); color: var(--pt-danger); }
+.pt-days { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pt-day { min-width: 64px; min-height: 52px; padding: 0 14px; border-radius: 16px; border: 2px solid var(--pt-line); background: var(--pt-surface); font: 700 17px var(--pt-font); color: var(--pt-muted); cursor: pointer; }
+.pt-day[aria-pressed="true"] { background: var(--pt-teal); border-color: var(--pt-teal); color: #fff; }
+.pt-empty > svg.pt-empty-glyph { width: 56px; height: 56px; color: var(--pt-teal); }
