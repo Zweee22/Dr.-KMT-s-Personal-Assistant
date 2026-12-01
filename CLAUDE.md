@@ -19,7 +19,7 @@ Master's-thesis app: caregivers (email/password, admin-approved) manage profiles
 | `docs/Stage2_Burmese_Review.md` | Burmese strings awaiting native review (before the study) |
 | `docs/acceptance/Companion_Redesign.md` | **Companion (parent app) redesign in progress** — handoff: branch, decisions, milestones C1–C5, how to test, what's next |
 
-Current state (1 Dec 2026): `main` = `ed0ec5c` — Release 4 live (PR #6 merged, Vercel success): caregiver portal + My people redesign ("Photo Album", `DESIGN.md`). In progress: companion redesign on `design/companion-album` (C1–C3 done, C4 next) — see `docs/acceptance/Companion_Redesign.md`. Next candidates: Stage 2 iPhone acceptance, custom SMTP (Stage 1), Stage 1.5 foundation (CI, README/.env.example, logging), Stage 3/4.
+Current state (1 Dec 2026): `main` = `ed0ec5c` — Release 4 live (PR #6 merged, Vercel success): caregiver portal + My people redesign ("Photo Album", `DESIGN.md`). Release 5 (parent companion redesign, `docs/acceptance/Companion_Redesign.md`) is in a release PR. Next candidates: Stage 2 iPhone acceptance, custom SMTP (Stage 1), Stage 1.5 foundation (CI, README/.env.example, logging), Stage 3/4.
 
 ## Workflow
 1. **Plan non-trivial work** (plan mode) with milestones; each milestone ends working, tested and committed.

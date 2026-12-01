@@ -137,6 +137,15 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
+### 1 December 2026 — Release 5: parent companion app redesign (PR pending)
+- **The parent app now uses the portal's "Photo Album" look at learner scale** ("same album, held closer"): sizes 16·20·25·31·39, body 20px, 64px buttons; same spacing scale, 8px grid and concentric corners. Source of truth: `DESIGN.md` → "Companion". **No Astryx left in the parent app.**
+- **Navigation:** phones/tablets get a bottom bar (Home · Ask · Explore · Messages · My info); laptops a top pill nav (+ Games). One account menu holds Medications and Log out (with confirmation).
+- **Screens:** Home (shared lessons from the caregiver first), Ask (chat in the page, sticky message box), Explore ("How do I…?" box, saved guides, shared lessons), lesson player (question first, big Yes/No, Try this / Ask my caregiver sheets), Games, My info, Messages, Medications, pairing/PIN entry.
+- **Fixes found while checking:** screens open at the top; card viewer closes with Escape after zoom and the zoomed card scrolls fully; caregiver portal header uses the original thin logo. The caregiver dashboard's medication report shares the new markup.
+- **No database migration, no API or settings change.** Checked at 1440/820/390 with writes blocked; owner iPhone check pending (message box above the keyboard, sticky top bar, card pinch-zoom).
+
+Record: `docs/acceptance/Companion_Redesign.md`.
+
 ### 1 December 2026 — Release 4: caregiver portal + My people redesign (live: PR #6 merged as `ed0ec5c`, Vercel success)
 - **New look for the caregiver portal ("Photo Album", chosen with Impeccable):** snapshot lesson cards with line art in the logo's hand, tilted album prints, a checkpoint strip, two colour families (warm sand / teal), the lesson player restyled inside a portal frame (big Yes/No).
 - **Screens:** Explore and `/learn`, lesson pages, My courses, Create (AI / scratch), lesson editor, published course, and **My people** with all 8 sections (About, Help requests, Health, Medications, Home, Reference Photos, Companion Access, Shared lessons).
