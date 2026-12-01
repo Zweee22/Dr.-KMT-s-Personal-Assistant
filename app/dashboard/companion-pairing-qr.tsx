@@ -2,10 +2,6 @@
 
 import { useRef, useState } from "react";
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 
 // The QR code itself stays pure black on white (bgColor/fgColor): scanners need that contrast, and it
 // does not follow the theme.
@@ -41,7 +37,7 @@ export default function CompanionPairingQr({ pairingUrl, disabled }: { pairingUr
   }
 
   return (
-    <VStack gap={3} hAlign="start">
+    <figure className="pt-qr">
       <QRCodeSVG
         value={pairingUrl}
         size={288}
@@ -51,12 +47,12 @@ export default function CompanionPairingQr({ pairingUrl, disabled }: { pairingUr
         fgColor="#000000"
         title="Care Companion pairing QR code"
         role="img"
-        className="h-auto max-w-full"
+        className="pt-qr-code"
       />
       <QRCodeCanvas ref={canvas} value={pairingUrl} size={1024} level="Q" marginSize={4} bgColor="#ffffff" fgColor="#000000" className="hidden" aria-hidden="true" />
-      <Text type="supporting" color="secondary">Scan this QR code to open Care Companion. The PIN is still required to connect.</Text>
-      <Button onClick={() => void download()} isDisabled={disabled} label="Download QR (PNG)" />
-      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-    </VStack>
+      <figcaption className="pt-hint">Scan this QR code to open Care Companion. The PIN is still required to connect.</figcaption>
+      <button type="button" className="pt-btn is-soft is-block" onClick={() => void download()} disabled={disabled}>Download QR (PNG)</button>
+      {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+    </figure>
   );
 }

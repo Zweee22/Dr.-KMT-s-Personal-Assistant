@@ -1,18 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { VStack } from "@astryxdesign/core/VStack";
 import AdaptiveExplore from "@/app/assistant/explore-adaptive";
 import type { ExploreResult } from "@/lib/explore";
 import type { SaveEnvelope } from "@/lib/explore-saved";
+import { TopicArt, topicSlug } from "@/app/ui/portal/line-art";
 
 type Language = "en" | "my";
 type Course = { lessonId: string; version: number; title: string; topic: string; language: Language };
@@ -85,51 +77,69 @@ export default function CourseLibrarySection({ sharedOnly = false, profileId, ti
   const recipients = library?.recipients.filter(person => person.language === preview?.course.language) ?? [];
   const recipient = recipients.find(person => person.id === recipientId);
 
-  return <VStack gap={4}>
-    <Heading level={3} accessibilityLevel={2}>{sharedOnly ? "Recommended lessons" : title}</Heading>
-    {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-    {message && <Text role="status">{message}</Text>}
-    {preview ? <VStack gap={4}>
-      <HStack gap={3} wrap="wrap">
-        <Button label="Back to Course Library" isDisabled={busy} onClick={() => setPreview(null)} />
-        {!choosingRecipient && <Button variant="primary" label="Share lesson" isDisabled={busy} onClick={() => {
+  // Plain elements and portal classes only: the navigation test reads this tree directly.
+  const heading = sharedOnly ? "Recommended lessons" : title;
+  return <section className="pt-stack is-loose" aria-label={heading}>
+    <div className={sharedOnly ? "pt-panel pt-stack" : "pt-stack"}>
+      {sharedOnly ? <h2 className="pt-h2">{heading}</h2> : <h1 className="pt-h1">{heading}</h1>}
+      {!sharedOnly && !preview && <p className="pt-lede">Published lessons you can preview and recommend to the people you care for.</p>}
+      {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+      {message && <p className="pt-notice is-ok" role="status">{message}</p>}
+    </div>
+    {preview ? <div className="pt-stack">
+      <div className="pt-row">
+        <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => setPreview(null)}>Back to Course Library</button>
+        {!choosingRecipient && <button type="button" className="pt-btn is-primary" disabled={busy} onClick={() => {
           setRecipientId(recipients.length === 1 ? recipients[0].id : "");
           setChoosingRecipient(true);
-        }} />}
-      </HStack>
-      {choosingRecipient && <VStack gap={3}>
-        {recipients.length > 1 && <Selector label="Share with" value={recipientId} isDisabled={busy}
-          options={recipients.map(person => ({ value: person.id, label: person.name }))}
-          onChange={id => setRecipientId(id ?? "")} />}
-        {recipients.length === 1 && <Text>Share with {recipients[0].name}</Text>}
-        {!recipients.length && <Text>No one you manage uses this lesson’s language.</Text>}
-        <HStack gap={3} wrap="wrap">
-          <Button variant="primary" label={recipient ? `Share with ${recipient.name}` : "Share lesson"} isDisabled={busy || !recipient}
+        }}>Share lesson</button>}
+      </div>
+      {choosingRecipient && <div className="pt-panel is-tint pt-form">
+        {recipients.length > 1 && <div className="pt-field">
+          <label className="pt-label" htmlFor="library-recipient">Share with</label>
+          <select id="library-recipient" className="pt-select" value={recipientId} disabled={busy} onChange={event => setRecipientId(event.target.value)}>
+            <option value="">Choose a person</option>
+            {recipients.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </select>
+        </div>}
+        {recipients.length === 1 && <p className="pt-text">Share with {recipients[0].name}</p>}
+        {!recipients.length && <p className="pt-text">No one you manage uses this lesson’s language.</p>}
+        <div className="pt-row">
+          <button type="button" className="pt-btn is-primary" disabled={busy || !recipient}
             onClick={() => { if (recipient) void updateRecommendation(recipient.id, "POST",
-              { lessonId: preview.course.lessonId, version: preview.course.version }, recipient.name); }} />
-          <Button label="Cancel" isDisabled={busy} onClick={() => setChoosingRecipient(false)} />
-        </HStack>
-      </VStack>}
-      <section data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
+              { lessonId: preview.course.lessonId, version: preview.course.version }, recipient.name); }}>{recipient ? `Share with ${recipient.name}` : "Share lesson"}</button>
+          <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => setChoosingRecipient(false)}>Cancel</button>
+        </div>
+      </div>}
+      <section className="pt-panel pt-lesson" data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
         <AdaptiveExplore key={preview.envelope.snapshot.id} preview previewLanguage={preview.course.language} scope="caregiver-preview" active
           lesson={preview.envelope.snapshot.guide} envelope={preview.envelope} language={preview.course.language}
           onExit={() => setPreview(null)} />
       </section>
-    </VStack> : <>
-      {!sharedOnly && <TextInput label="Search by title, topic or language" value={filter} onChange={setFilter} />}
+    </div> : <>
+      {!sharedOnly && <div className="pt-field">
+        <label className="pt-label" htmlFor="library-filter">Search by title, topic or language</label>
+        <input id="library-filter" className="pt-input" type="search" value={filter} onChange={event => setFilter(event.target.value)} />
+      </div>}
       {!library && (error
-        ? <Button label="Try again" onClick={() => { setError(""); setReload(current => current + 1); }} />
-        : <Text role="status">Loading lessons…</Text>)}
-      {!sharedOnly && <>{library && matches.length === 0 && <Text>No matching published lessons.</Text>}
-      <List listStyle="none">{matches.map(course => <ListItem key={`${course.lessonId}:${course.language}`} label={course.title}
-        description={`${course.topic} · ${languageName[course.language]}`}
-        endContent={<Button label="Preview" aria-label={`Preview ${course.title}`} isDisabled={busy} onClick={() => void openPreview(course)} />} />)}</List>
-      <Heading level={3} accessibilityLevel={3}>Shared lessons</Heading></>}
-      {library && !recommendations?.length && <Text>No lessons shared yet.</Text>}
-      <List listStyle="none">{recommendations?.map(course => <ListItem key={course.id} label={course.title}
-        description={`${course.recipient} · Edition ${course.version}`}
-        endContent={<Button label="Withdraw" aria-label={`Withdraw ${course.title} for ${course.recipient}`} isDisabled={busy}
-          onClick={() => void updateRecommendation(course.profileId, "DELETE", { id: course.id }, course.recipient)} />} />)}</List>
+        ? <div className="pt-row"><button type="button" className="pt-btn is-soft" onClick={() => { setError(""); setReload(current => current + 1); }}>Try again</button></div>
+        : <p className="pt-meta" role="status">Loading lessons…</p>)}
+      {!sharedOnly && <>{library && matches.length === 0 && <p className="pt-meta">No matching published lessons.</p>}
+        <ul className="pt-list">{matches.map(course => <li key={`${course.lessonId}:${course.language}`} className="pt-list-item is-compact">
+          <span className="pt-pic" data-topic={topicSlug(course.topic)}><TopicArt topic={course.topic} /></span>
+          <span className="pt-stack is-tight"><span className="pt-h3" lang={course.language}>{course.title}</span>
+            <span className="pt-meta">{course.topic} · {languageName[course.language]}</span></span>
+          <button type="button" className="pt-btn is-soft" aria-label={`Preview ${course.title}`} disabled={busy} onClick={() => void openPreview(course)}>Preview</button>
+        </li>)}</ul>
+        <h2 className="pt-h2">Shared lessons</h2></>}
+      {library && !recommendations?.length && <p className="pt-meta">No lessons shared yet.</p>}
+      <ul className="pt-list">{recommendations?.map(course => <li key={course.id} className="pt-list-item is-compact">
+        <span className="pt-avatar is-large" aria-hidden="true">{course.version}</span>
+        <span className="pt-stack is-tight"><span className="pt-h3">{course.title}</span>
+          <span className="pt-meta">{course.recipient} · Edition {course.version}</span></span>
+        <button type="button" className="pt-btn is-ghost" aria-label={`Withdraw ${course.title} for ${course.recipient}`} disabled={busy}
+          onClick={() => void updateRecommendation(course.profileId, "DELETE", { id: course.id }, course.recipient)}>Withdraw</button>
+      </li>)}</ul>
     </>}
-  </VStack>;
+  </section>;
 }

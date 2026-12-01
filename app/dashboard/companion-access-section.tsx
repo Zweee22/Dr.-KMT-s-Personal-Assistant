@@ -1,16 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Divider } from "@astryxdesign/core/Divider";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Text } from "@astryxdesign/core/Text";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { Token } from "@astryxdesign/core/Token";
-import { VStack } from "@astryxdesign/core/VStack";
 import PasswordField from "@/app/ui/password-field";
 import CompanionPairingQr from "./companion-pairing-qr";
 
@@ -161,67 +151,65 @@ export default function CompanionAccessSection({ profileId }: Props) {
     }
   };
 
+  const off = isSaving || isRevoking;
   return (
-    <Card padding={6}>
-      <VStack gap={5}>
-        <VStack gap={1}>
-          <Heading level={3} accessibilityLevel={2}>Companion access</Heading>
-          <Text color="secondary">
+    <div className="pt-stack is-loose">
+      <section className="pt-panel pt-stack" aria-labelledby="access-title">
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h2" id="access-title">Companion access</h2>
+          <p className="pt-text">
             Set a PIN, then share this person’s Companion link. They will need the PIN to pair their device;
             the link alone does not grant access. Give the PIN to them privately.
             Their PIN is not shown again; if it is forgotten, set a new one.
-          </Text>
-        </VStack>
+          </p>
+        </div>
+        {message && <p className="pt-notice is-ok" role="status">{message}</p>}
+        {isLoading ? <p className="pt-meta" role="status">Checking access…</p>
+          : statusError ? <div className="pt-stack">
+            <p className="pt-notice is-error" role="alert">{statusError}</p>
+            <div className="pt-row"><button type="button" className="pt-btn is-soft" onClick={() => void loadStatus()}>Try again</button></div>
+          </div>
+          : hasAccessCode ? <div className="pt-access">
+            <div className="pt-stack">
+              <span className="pt-tag">Companion access is set up</span>
+              <div className="pt-field">
+                <label className="pt-label" htmlFor="pairing-link">Companion pairing link</label>
+                <input id="pairing-link" className="pt-input" readOnly value={pairingUrl} onChange={() => {}} onFocus={(event) => event.currentTarget.select()} />
+              </div>
+              <div className="pt-row"><button type="button" className="pt-btn is-soft" onClick={() => void copyLink()} disabled={off}>Copy link</button></div>
+              {copyMessage && <p className="pt-meta" role="status">{copyMessage}</p>}
+              <p className="pt-hint">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</p>
+            </div>
+            <CompanionPairingQr key={pairingUrl} pairingUrl={pairingUrl} disabled={off} />
+          </div> : null}
+      </section>
 
-        {message && <Banner role="status" status="success" title={message} collapsible={false} />}
-        {isLoading ? (
-          <Text role="status" color="secondary">Checking access…</Text>
-        ) : statusError ? (
-          <VStack gap={3} hAlign="start">
-            <Banner role="alert" status="error" title={statusError} collapsible={false} />
-            <Button onClick={() => void loadStatus()} label="Try again" />
-          </VStack>
-        ) : (
-          <>
-            {hasAccessCode && (
-              <VStack gap={3} hAlign="start">
-                <Token label="Companion access is configured." color="green" />
-                <TextInput label="Companion pairing link" isReadOnly width="100%" value={pairingUrl} onChange={() => {}} onFocus={(event) => (event.currentTarget as HTMLInputElement).select()} />
-                <Button onClick={() => void copyLink()} isDisabled={isSaving || isRevoking} label="Copy link" />
-                {copyMessage && <Text role="status" type="supporting" color="secondary">{copyMessage}</Text>}
-                <CompanionPairingQr key={pairingUrl} pairingUrl={pairingUrl} disabled={isSaving || isRevoking} />
-                <Text type="supporting" color="secondary">Changing the PIN keeps this link. Revoking access invalidates it; setting up access again creates a new link.</Text>
-              </VStack>
-            )}
-            {hasAccessCode && <Divider />}
-            <form onSubmit={savePin} noValidate>
-              <VStack gap={4} maxWidth={440}>
-                <PasswordField label={hasAccessCode ? "New PIN" : "Choose a PIN"} description="Use 4 to 6 numbers." inputMode="numeric" autoComplete="new-password" showLabel="Show PIN" size="md" value={pin} onChange={(value) => setPin(value.replace(/\D/g, "").slice(0, 6))} />
-                <PasswordField label="Confirm PIN" inputMode="numeric" autoComplete="new-password" showLabel="Show PIN" size="md" value={confirmation} onChange={(value) => setConfirmation(value.replace(/\D/g, "").slice(0, 6))} />
-                {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-                <HStack><Button type="submit" variant="primary" isLoading={isSaving} isDisabled={isRevoking} label={hasAccessCode ? "Set new PIN" : "Save PIN"} /></HStack>
-              </VStack>
-            </form>
+      {!isLoading && !statusError && <form onSubmit={savePin} noValidate className="pt-panel pt-form" aria-labelledby="pin-title">
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h3" id="pin-title">{hasAccessCode ? "Change the PIN" : "Set up access with a PIN"}</h2>
+          <p className="pt-hint">Use 4 to 6 numbers.</p>
+        </div>
+        <div className="pt-form-row">
+          <PasswordField label={hasAccessCode ? "New PIN" : "Choose a PIN"} inputMode="numeric" autoComplete="new-password" showLabel="Show PIN" size="md" value={pin} onChange={(value) => setPin(value.replace(/\D/g, "").slice(0, 6))} />
+          <PasswordField label="Confirm PIN" inputMode="numeric" autoComplete="new-password" showLabel="Show PIN" size="md" value={confirmation} onChange={(value) => setConfirmation(value.replace(/\D/g, "").slice(0, 6))} />
+        </div>
+        {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+        <div className="pt-row"><button type="submit" className="pt-btn is-primary" disabled={isRevoking || isSaving}>{hasAccessCode ? "Set new PIN" : "Save PIN"}</button></div>
+      </form>}
 
-            {hasAccessCode && (
-              <>
-                <Divider />
-                {isConfirmingRevoke ? (
-                  <VStack gap={3} hAlign="start">
-                    <Text>This immediately removes this person’s Companion access. Continue?</Text>
-                    <HStack gap={2}>
-                      <Button onClick={() => setIsConfirmingRevoke(false)} label="Cancel" />
-                      <Button variant="destructive" onClick={() => void revokeAccess()} isDisabled={isSaving} isLoading={isRevoking} label="Revoke access" />
-                    </HStack>
-                  </VStack>
-                ) : (
-                  <HStack><Button variant="destructive" onClick={() => setIsConfirmingRevoke(true)} isDisabled={isSaving || isRevoking} label="Revoke access" /></HStack>
-                )}
-              </>
-            )}
-          </>
-        )}
-      </VStack>
-    </Card>
+      {hasAccessCode && !isLoading && <section className="pt-panel pt-stack" aria-labelledby="revoke-title">
+        <h2 className="pt-h3" id="revoke-title">Revoke access</h2>
+        {isConfirmingRevoke ? <>
+          <p className="pt-text">This immediately removes this person’s Companion access. Continue?</p>
+          <div className="pt-row">
+            <button type="button" className="pt-btn is-ghost" onClick={() => setIsConfirmingRevoke(false)}>Cancel</button>
+            <button type="button" className="pt-btn is-danger" onClick={() => void revokeAccess()} disabled={off}>Revoke access</button>
+          </div>
+        </> : <>
+          <p className="pt-text">Their device will be disconnected and the link stops working.</p>
+          <div className="pt-row"><button type="button" className="pt-btn is-danger" onClick={() => setIsConfirmingRevoke(true)} disabled={off}>Revoke access</button></div>
+        </>}
+      </section>}
+    </div>
   );
 }
