@@ -1,8 +1,5 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { AspectRatio } from '@astryxdesign/core/AspectRatio';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
 import type { SaveEnvelope } from '@/lib/explore-saved';
 
 /**
@@ -52,12 +49,10 @@ export default function CaregiverStepPhoto({ envelope, step, language }: { envel
   const state = match ? loaded[match.photoId] : undefined;
   if (!envelope || !match || match.forStep !== step || state === 'failed') return null;
   const my = language === 'my';
-  return <figure data-state={state ?? 'loading'} hidden={state !== 'shown'}><VStack gap={2}>
-    <AspectRatio ratio={4 / 3} fit="contain">
-      {/* Display-sized copy made by our server from the caregiver's own photo. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img key={match.photoId} src={photoUrl(match.photoId)} alt={match.name} decoding="async" onLoad={() => setLoaded(current => ({ ...current, [match.photoId]: 'shown' }))} onError={() => setLoaded(current => ({ ...current, [match.photoId]: 'failed' }))} />
-    </AspectRatio>
-    <figcaption><VStack gap={1}><Text weight="bold">{my ? 'သင့်ဓာတ်ပုံ' : 'Your photo'}: {match.name}</Text><Text type="supporting" color="secondary">{my ? 'သင့်စောင့်ရှောက်သူက သိမ်းထားပေးသည်' : 'Saved by your caregiver'}</Text></VStack></figcaption>
-  </VStack></figure>;
+  return <figure className="pt-figure is-own-photo" data-state={state ?? 'loading'} hidden={state !== 'shown'}>
+    {/* Display-sized copy made by our server from the caregiver's own photo. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img key={match.photoId} src={photoUrl(match.photoId)} alt={match.name} decoding="async" onLoad={() => setLoaded(current => ({ ...current, [match.photoId]: 'shown' }))} onError={() => setLoaded(current => ({ ...current, [match.photoId]: 'failed' }))} />
+    <figcaption className="pt-stack is-tight"><span className="pt-tile-title">{my ? 'သင့်ဓာတ်ပုံ' : 'Your photo'}: {match.name}</span><span className="pt-meta">{my ? 'သင့်စောင့်ရှောက်သူက သိမ်းထားပေးသည်' : 'Saved by your caregiver'}</span></figcaption>
+  </figure>;
 }

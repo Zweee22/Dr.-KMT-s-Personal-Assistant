@@ -93,7 +93,7 @@ test('offline banner appears only when offline and says what still works; permis
 });
 
 test('Explore no-result view fixes the typo, suggests next searches and offers a new search', () => {
-  const view = load('app/assistant/explore-no-results.tsx', { 'react/jsx-runtime': jsx, '@/lib/search-suggest': suggest, ...Object.fromEntries(['Button','HStack','Text','VStack'].map(n => ['@astryxdesign/core/' + n, astryxModule('@astryxdesign/core/' + n)])) }).default;
+  const view = load('app/assistant/explore-no-results.tsx', { 'react/jsx-runtime': jsx, '@/lib/search-suggest': suggest }).default;
   const searched = [];
   const typo = html(React.createElement(view, { task: 'how to use googel maps', language: 'en', onSearch: q => searched.push(q), onNewSearch() {} }));
   assert.match(typo, /Did you mean<\/span><button[^>]*>Use Google Maps<\/button><span>\?<\/span>/);

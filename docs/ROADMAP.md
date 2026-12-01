@@ -137,7 +137,7 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 1 December 2026 — Release 4: caregiver portal + My people redesign (PR open, `release/2026-12-01`)
+### 1 December 2026 — Release 4: caregiver portal + My people redesign (live: PR #6 merged as `ed0ec5c`, Vercel success)
 - **New look for the caregiver portal ("Photo Album", chosen with Impeccable):** snapshot lesson cards with line art in the logo's hand, tilted album prints, a checkpoint strip, two colour families (warm sand / teal), the lesson player restyled inside a portal frame (big Yes/No).
 - **Screens:** Explore and `/learn`, lesson pages, My courses, Create (AI / scratch), lesson editor, published course, and **My people** with all 8 sections (About, Help requests, Health, Medications, Home, Reference Photos, Companion Access, Shared lessons).
 - **System (owner rules):** type scale 12·16·20·25·31·39, weights 400/600, line height 1.5/1.2 snapped to 8px, spacing 4–64, every edge on the 8px grid; Playwright-verified at 1440/820/390. Source of truth: `DESIGN.md` (+ `PRODUCT.md`).

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AlertGlyph, CheckGlyph, InfoGlyph, LogoArt } from "./line-art";
+import { AlertGlyph, CheckGlyph, InfoGlyph } from "./line-art";
+import CompanionLogo from "@/app/companion-logo";
 
 type Variant = "primary" | "soft" | "ghost" | "light" | "on-dark" | "danger";
 
@@ -43,12 +44,12 @@ export function TextField({ value, onChange, type = "text", maxLength, placehold
   </FieldFrame>;
 }
 
-export function TextAreaField({ value, onChange, maxLength, rows = 4, ...base }: FieldBase & {
-  value: string; onChange: (value: string) => void; maxLength?: number; rows?: number;
+export function TextAreaField({ value, onChange, maxLength, rows = 4, autoFocus, required, ...base }: FieldBase & {
+  value: string; onChange: (value: string) => void; maxLength?: number; rows?: number; autoFocus?: boolean; required?: boolean;
 }) {
   const id = base.id ?? fieldId(base.label);
   return <FieldFrame {...base} id={id}>
-    <textarea id={id} className="pt-textarea" value={value} maxLength={maxLength} rows={rows} disabled={base.disabled}
+    <textarea id={id} className="pt-textarea" value={value} maxLength={maxLength} rows={rows} disabled={base.disabled} autoFocus={autoFocus} required={required} aria-required={required || undefined}
       aria-invalid={!!base.error || undefined} aria-describedby={describedBy(id, base.hint, base.error)}
       onChange={event => onChange(event.target.value)} />
   </FieldFrame>;
@@ -122,13 +123,33 @@ export function Confirm({ open, title, description, actionLabel, danger = false,
   </dialog>;
 }
 
+/** Bottom sheet (centred dialog on laptops), without hooks: a child takes focus with autoFocus, Tab cycles
+ *  inside, Escape and the backdrop call onClose. Render it only while open. */
+export function Sheet({ label, onClose, children, ...data }: { label: string; onClose: () => void; children: React.ReactNode } & { [key: `data-${string}`]: string | boolean | undefined }) {
+  function keys(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); return; } // only the top sheet
+    if (event.key !== "Tab") return;
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])")];
+    const first = items[0], last = items[items.length - 1];
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  }
+  return <div className="pt-sheet-wrap">
+    <div className="pt-sheet-backdrop" onClick={onClose} aria-hidden="true" />
+    <div className="pt-sheet" role="dialog" aria-modal="true" aria-label={label} onKeyDown={keys} {...data}>
+      <span className="pt-sheet-grip" aria-hidden="true" />
+      {children}
+    </div>
+  </div>;
+}
+
 export function Brand({ href = "/" }: { href?: string }) {
-  return <Link href={href} className="pt-brand"><LogoArt />Care Companion</Link>;
+  return <Link href={href} className="pt-brand"><CompanionLogo className="pt-art" />Care Companion</Link>;
 }
 
 /** Page frame for every portal screen: off-white ground, header slot, main column. */
-export function PortalPage({ header, children, narrow = false }: { header: React.ReactNode; children: React.ReactNode; narrow?: boolean }) {
-  return <div className="pt-page">
+export function PortalPage({ header, children, narrow = false, learner = false }: { header: React.ReactNode; children: React.ReactNode; narrow?: boolean; /** Parent (learner) scale. */ learner?: boolean }) {
+  return <div className={`pt-page${learner ? " is-learner" : ""}`}>
     <div className="pt-wrap">
       {header}
       {/* Narrow pages keep the full-width header; only the reading column narrows. */}
@@ -155,6 +176,16 @@ export function PortalGate({ title, children, href }: { title: string; children:
         <p className="pt-text">{children}</p>
         <Btn href={href} label="Sign in" block />
       </section>
+    </main>
+  </div>;
+}
+
+/** Entry screens for learners (pairing, PIN): learner scale, brand above one centred panel. */
+export function LearnerEntry({ children }: { children: React.ReactNode }) {
+  return <div className="pt-page is-learner">
+    <main className="pt-gate">
+      <Brand />
+      <section className="pt-panel pt-stack">{children}</section>
     </main>
   </div>;
 }

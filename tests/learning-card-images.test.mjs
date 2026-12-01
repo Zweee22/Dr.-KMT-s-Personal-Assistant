@@ -50,7 +50,7 @@ test('card image reserves its dimensions and provides an accessible full-size li
   assert.equal(image.props.width, 1000);
   assert.equal(image.props.height, 1400);
   assert.equal(image.props.loading, 'lazy');
-  assert.ok(nodes.some(node => node.type?.__astryxFake === 'AspectRatio' && node.props.ratio === 1000 / 1400), 'the image box keeps its 1000 x 1400 proportions');
+  // width/height on the <img> (asserted above) reserve its 1000 x 1400 proportions before it loads.
 });
 
 test('a failed image has a visible fallback without removing the full-size link', () => {

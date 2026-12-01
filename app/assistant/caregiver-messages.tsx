@@ -1,20 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Mail } from "lucide-react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { Token } from "@astryxdesign/core/Token";
-import { VStack } from "@astryxdesign/core/VStack";
+import { ArrowRight, MailGlyph } from "@/app/ui/portal/line-art";
 import PushToggle from "@/app/push-toggle";
 import CompanionBack from "./companion-back";
 import { IconTile, Tile } from "./learner-home";
@@ -91,21 +78,17 @@ export function CaregiverMessagesTile({ language, onOpen, variant = "tile" }: { 
   if (variant === "banner") {
     if (!unread) return null;
     return (
-      <Card padding={5} className="rounded-3xl shadow-xs lg:px-6" role="status" data-caregiver-messages-banner>
-        <HStack gap={4} vAlign="center" hAlign="between" className="flex-col items-stretch lg:flex-row lg:items-center">
-          <HStack gap={4} vAlign="start" className="lg:items-center">
-            <IconTile icon={Mail} tone="teal" />
-            <VStack gap={0.5}>
-              <Text weight="bold" color="accent" className="text-xs tracking-wider uppercase">{t.update}</Text>
-              <Text weight="semibold" className="text-base lg:text-lg lg:font-medium">{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</Text>
-            </VStack>
-          </HStack>
-          <Button variant="primary" size="lg" endContent={<Icon icon={ArrowRight} />} label={t.open} onClick={onOpen} className="w-full lg:w-auto" />
-        </HStack>
-      </Card>
+      <section className="pt-update" role="status" data-caregiver-messages-banner>
+        <IconTile icon={MailGlyph} tone="teal" />
+        <div className="pt-stack is-tight">
+          <p className="pt-label">{t.update}</p>
+          <p className="pt-tile-title">{unread === 1 ? t.banner : `${unread} ${t.bannerMany}`}</p>
+        </div>
+        <button type="button" className="pt-btn is-primary" onClick={onOpen}>{t.open}<ArrowRight /></button>
+      </section>
     );
   }
-  return <Tile icon={Mail} label={t.tile} description={t.tileDetail} onClick={onOpen} isWide badge={unread > 0 ? `${unread} ${t.newReplies}` : undefined}
+  return <Tile icon={MailGlyph} label={t.tile} description={t.tileDetail} onClick={onOpen} isWide badge={unread > 0 ? `${unread} ${t.newReplies}` : undefined}
     accessibleLabel={unread > 0 ? `${t.tile} · ${unread} ${t.newReplies}` : t.tile} data-caregiver-messages-tile />;
 }
 
@@ -180,63 +163,65 @@ export default function CaregiverMessages({ language }: { language: Lang }) {
 
   if (threads === null) {
     return error
-      ? <Banner role="alert" status="error" title={t.error} endContent={<Button label={t.retry} onClick={() => void load()} />} collapsible={false} />
-      : <VStack gap={2}><Text role="status" color="secondary">{t.loading}</Text><Skeleton height={120} /></VStack>;
+      ? <div className="pt-stack"><p className="pt-notice is-error" role="alert">{t.error}</p>
+          <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={() => void load()}>{t.retry}</button></div></div>
+      : <div className="pt-stack" aria-busy="true"><p className="pt-meta" role="status">{t.loading}</p><div className="pt-skel is-row" /></div>;
   }
 
-  // Two panes on laptops (list | message, as in the Inbox template); on tablets and phones one at a time, and the
-  // open message gets the shell's back arrow. CSS (`lg:`, 1024px) decides which pane shows.
+  const when = (value: string) => new Date(value).toLocaleString(language === "my" ? "my-MM" : undefined, { dateStyle: "medium", timeStyle: "short" });
+  // Two panes on laptops (list | message); on tablets and phones one at a time, and the open message gets the
+  // shell's back arrow. CSS (1024px) decides which pane shows.
   const list = (
-    <VStack gap={5} as="section" aria-labelledby="caregiver-messages-title" className={`w-full lg:w-96 lg:shrink-0 ${thread ? "hidden lg:flex" : ""}`}>
-      <Heading level={2} id="caregiver-messages-title" tabIndex={-1} className="max-lg:sr-only">{t.title}</Heading>
+    <section aria-labelledby="caregiver-messages-title" className={`pt-inbox-list${thread ? " is-narrow-hidden" : ""}`}>
+      <h2 className="pt-h1" id="caregiver-messages-title" tabIndex={-1}>{t.title}</h2>
       <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
-      {error && <Banner role="alert" status="error" title={t.error} collapsible={false} />}
-      {threads.length === 0 ? <Text>{t.empty}</Text> : (
-        <List hasDividers edge="flush">
+      {error && <p className="pt-notice is-error" role="alert">{t.error}</p>}
+      {threads.length === 0 ? <p className="pt-empty-line">{t.empty}</p> : (
+        <ul className="pt-list">
           {threads.map(item => (
-            <ListItem
-              key={item.id}
-              isSelected={item.id === openId}
-              onClick={() => void openThread(item)}
-              label={item.context.lessonTitle}
-              description={<VStack gap={1}>
-                <Text color="secondary">{t.step} {item.context.step}: {item.context.question}</Text>
-                <HStack gap={2} vAlign="center" wrap="wrap">
-                  {item.unread && <Token label={t.newReply} color="orange" />}
-                  {item.status === "resolved" && <Token label={t.resolved} color="green" />}
-                  <Text type="supporting" color="secondary">{new Date(item.lastMessageAt).toLocaleString(language === "my" ? "my-MM" : undefined, { dateStyle: "medium", timeStyle: "short" })}</Text>
-                </HStack>
-              </VStack>}
-            />
+            <li key={item.id} aria-current={item.id === openId ? "true" : undefined}>
+              <button type="button" className={`pt-letter${item.unread ? " is-unread" : ""}`} onClick={() => void openThread(item)}>
+                <span className="pt-tile-title">{item.context.lessonTitle}</span>
+                <span className="pt-meta">{t.step} {item.context.step}: {item.context.question}</span>
+                <span className="pt-row is-tight">
+                  {item.unread && <span className="pt-tag is-warn">{t.newReply}</span>}
+                  {item.status === "resolved" && <span className="pt-tag">{t.resolved}</span>}
+                  <span className="pt-meta">{when(item.lastMessageAt)}</span>
+                </span>
+              </button>
+            </li>
           ))}
-        </List>
+        </ul>
       )}
-    </VStack>
+    </section>
   );
   const detail = thread ? (
-    <VStack gap={5} as="section" aria-labelledby="caregiver-thread-title" className="min-w-0 flex-1">
+    <section aria-labelledby="caregiver-thread-title" className="pt-inbox-detail">
       <CompanionBack mobileOnly title={thread.context.lessonTitle} label={t.back} onClick={() => setOpenId(null)} />
-      <VStack gap={2}>
-        <Heading level={2} id="caregiver-thread-title" tabIndex={-1} className="max-lg:sr-only">{thread.context.lessonTitle}</Heading>
-        <Text color="secondary">{t.step} {thread.context.step} {t.of} {thread.context.stepCount}: {thread.context.question}</Text>
-      </VStack>
-      <ChatMessageList aria-live="polite">
+      <div className="pt-stack is-tight">
+        <h2 className="pt-h2" id="caregiver-thread-title" tabIndex={-1}>{thread.context.lessonTitle}</h2>
+        <p className="pt-meta">{t.step} {thread.context.step} {t.of} {thread.context.stepCount}: {thread.context.question}</p>
+      </div>
+      <ol className="pt-chat is-learner-chat" aria-live="polite">
         {thread.messages.map(message => (
-          <ChatMessage key={message.id} sender={message.from === "parent" ? "user" : "assistant"} name={message.from === "parent" ? t.you : t.caregiver}>
-            <ChatMessageBubble>{message.body}</ChatMessageBubble>
-          </ChatMessage>
+          <li key={message.id} className={message.from === "parent" ? "is-me" : "is-them"}>
+            <p className="pt-meta">{message.from === "parent" ? t.you : t.caregiver}</p>
+            <p className="pt-bubble">{message.body}</p>
+          </li>
         ))}
-      </ChatMessageList>
-      {thread.messages.at(-1)?.from === "parent" && <Text color="secondary">{t.waiting}</Text>}
-      <form noValidate onSubmit={event => { event.preventDefault(); void reply(); }}>
-        <VStack gap={3}>
-          <TextArea label={t.reply} rows={3} maxLength={1000} value={text} isDisabled={sending}
-            description={language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."} onChange={setText} />
-          {failed && <Banner role="alert" status="error" title={t.failed} collapsible={false} />}
-          <Button type="submit" variant="primary" size="lg" width="100%" isLoading={sending} isDisabled={!text.trim()} label={t.send} />
-        </VStack>
+      </ol>
+      {thread.messages.at(-1)?.from === "parent" && <p className="pt-meta">{t.waiting}</p>}
+      <form noValidate className="pt-form" onSubmit={event => { event.preventDefault(); void reply(); }}>
+        <div className="pt-field">
+          <label className="pt-label" htmlFor="caregiver-reply">{t.reply}</label>
+          <textarea id="caregiver-reply" className="pt-textarea" rows={3} maxLength={1000} value={text} disabled={sending}
+            aria-describedby="caregiver-reply-hint" onChange={event => setText(event.target.value)} />
+          <p className="pt-hint" id="caregiver-reply-hint">{language === "my" ? "စကားဝှက်၊ PIN သို့မဟုတ် တစ်ကြိမ်သုံးကုဒ်များ မပို့ပါနှင့်။" : "Do not send passwords, PINs or one-time codes."}</p>
+        </div>
+        {failed && <p className="pt-notice is-error" role="alert">{t.failed}</p>}
+        <button type="submit" className="pt-btn is-primary is-block" disabled={sending || !text.trim()}>{sending ? t.sending : t.send}</button>
       </form>
-    </VStack>
-  ) : <VStack className="hidden min-w-0 flex-1 lg:flex"><Text color="secondary">{t.choose}</Text></VStack>;
-  return <HStack gap={8} vAlign="start">{list}{detail}</HStack>;
+    </section>
+  ) : <section className="pt-inbox-placeholder" data-inbox-placeholder><p className="pt-meta">{t.choose}</p></section>;
+  return <div className="pt-inbox">{list}{detail}</div>;
 }

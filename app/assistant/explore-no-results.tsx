@@ -1,8 +1,4 @@
 'use client';
-import { Button } from '@astryxdesign/core/Button';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
 import { correctSearch, nextSearches } from '@/lib/search-suggest';
 
 /**
@@ -16,10 +12,10 @@ const COPY = {
 export default function ExploreNoResults({ task, language, onSearch, onNewSearch }: { task: string; language: 'en' | 'my'; onSearch: (query: string) => void; onNewSearch: () => void }) {
   const t = COPY[language];
   const fix = correctSearch(task);
-  return <VStack gap={4}>
-    {fix && <HStack gap={2} vAlign="center" wrap="wrap"><Text>{t.didYouMean}</Text><Button variant="primary" size="lg" label={fix.label} onClick={() => onSearch(fix.query)} /><Text>?</Text></HStack>}
-    <Text>{t.tryThese}</Text>
-    <HStack gap={2} wrap="wrap" data-explore-suggestions>{nextSearches(fix).map(topic => <Button key={topic.query} size="lg" label={topic.label} onClick={() => onSearch(topic.query)} />)}</HStack>
-    <Button size="lg" width="100%" label={t.newSearch} onClick={onNewSearch} />
-  </VStack>;
+  return <div className="pt-stack">
+    {fix && <p className="pt-row"><span>{t.didYouMean}</span><button type="button" className="pt-btn is-primary" onClick={() => onSearch(fix.query)}>{fix.label}</button><span>?</span></p>}
+    <p className="pt-player-text">{t.tryThese}</p>
+    <div className="pt-row" data-explore-suggestions>{nextSearches(fix).map(topic => <button key={topic.query} type="button" className="pt-btn is-soft" onClick={() => onSearch(topic.query)}>{topic.label}</button>)}</div>
+    <button type="button" className="pt-btn is-ghost is-block" onClick={onNewSearch}>{t.newSearch}</button>
+  </div>;
 }

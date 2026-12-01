@@ -25,7 +25,7 @@ const button=tree=>tree.find(n=>n.type==='button');const flush=()=>new Promise(r
 test('English Listen reads title, instruction and safety only on demand, supports Stop and ignores stale events',async()=>{
  const f=fixture();let tree=f.render();await flush();assert.equal(f.spoken.length,0);
  button(tree).props.onClick();assert.equal(f.spoken.length,1);const u=f.spoken[0];assert.equal(u.lang,'en-GB');assert.ok(u.text.includes('Find a place. Type a destination. Stay still.'));
- u.onstart();tree=f.render();assert.equal(button(tree).props['aria-pressed'],true);assert.ok(tree.some(n=>n.type?.__astryxFake==='Button'&&n.props.icon),'the button carries a speaker/stop icon');
+ u.onstart();tree=f.render();assert.equal(button(tree).props['aria-pressed'],true);assert.ok([].concat(button(tree).props.children).some(c=>c?.props?.['aria-hidden']==='true'),'the button carries a speaker/stop icon');
  button(tree).props.onClick();assert.equal(f.cancelled(),2);assert.equal(button(f.render()).props['aria-pressed'],false);
  u.onerror();assert.ok(!f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();
 });
@@ -56,7 +56,7 @@ test('speech errors and failure to start restore Listen with unavailable feedbac
 test('icon-only control retains localized accessible Listen/Stop labels, native button and identical playback',()=>{
  for(const language of ['English','Burmese']) {
   const f=fixture({language,voices:[{lang:language==='Burmese'?'my-MM':'en-GB',localService:true}]});const c=labels.getExploreCopy(language);
-  let tree=f.render({iconOnly:true});let control=button(tree);assert.equal(control.props['aria-label'],c.listen);assert.equal(control.props.type,'button');assert.ok(tree.some(n=>n.type?.__astryxFake==='Button'&&n.props.isIconOnly===true&&n.props.label===c.listen),'icon-only Astryx button; its label is also its tooltip');
+  let tree=f.render({iconOnly:true});let control=button(tree);assert.equal(control.props['aria-label'],c.listen);assert.equal(control.props.type,'button');assert.equal(control.props.title,c.listen,'icon-only button; its label is also its tooltip');
   assert.ok(!nodes(control).some(n=>n.props.children===c.listen));control.props.onClick();assert.equal(f.spoken.length,1);
   tree=f.render();control=button(tree);assert.equal(control.props['aria-label'],c.stopAudio);assert.equal(control.props['aria-pressed'],true);control.props.onClick();assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
  }

@@ -26,7 +26,7 @@ test('prepend scroll adjustment preserves viewport offset and accounts for curre
 test('parent history opens at the newest message once and keeps the reading place when earlier messages are added',()=>{
  // The scroll box is the Astryx ChatLayout (found through the chat root); positioning and prepend restore run before paint.
  const ui=fs.readFileSync('app/assistant/assistant-client.tsx','utf8');
- assert.match(ui,/useLayoutEffect/);assert.match(ui,/querySelector<HTMLElement>\("\.astryx-chat-layout"\)/);
+ assert.match(ui,/useLayoutEffect/);assert.match(ui,/ownerDocument\.scrollingElement/);
  assert.ok(ui.indexOf('box.scrollTop = box.scrollHeight')>-1);assert.match(ui,/restorePrependedScroll\(box, prepend\.current\)/);
  assert.ok(!/data-history-ready|data-history-loading/.test(ui),'the old reveal-after-positioning markup is gone');
 });

@@ -6,8 +6,7 @@ import AssistantClient from "@/app/assistant/assistant-client";
 import InstallInstructions from "../install-instructions";
 import CompanionPinForm from "./pin-form";
 import CaregiverSignedIn from "./caregiver-signed-in";
-import { VStack } from "@astryxdesign/core/VStack";
-import EntryPage from "@/app/ui/entry-page";
+import { LearnerEntry } from "@/app/ui/portal/kit";
 import { hasPermanentSession } from "@/lib/companion-session-kind";
 import { getAppSettings } from "@/lib/app-settings";
 import { companionUiLanguage } from "@/lib/companion-ui-language";
@@ -33,8 +32,8 @@ export default async function CompanionPage({ params }: { params: Promise<{ pair
   // A caregiver login on this browser makes every PIN fail; explain that instead (guidance only).
   const caregiverHere = !access.ok && access.status === 403 && await hasPermanentSession();
   return (
-    <EntryPage large>
-      {caregiverHere ? <CaregiverSignedIn /> : <VStack gap={5}><CompanionPinForm pairingId={pairingId} /><InstallInstructions /></VStack>}
-    </EntryPage>
+    <LearnerEntry>
+      {caregiverHere ? <CaregiverSignedIn /> : <><CompanionPinForm pairingId={pairingId} /><InstallInstructions /></>}
+    </LearnerEntry>
   );
 }

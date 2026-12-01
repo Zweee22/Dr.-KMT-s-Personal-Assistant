@@ -1,10 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Heading } from "@astryxdesign/core/Heading";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import { HeartGlyph, TopicArt, topicFromTitle } from "@/app/ui/portal/line-art";
 import { getLearnerCopy } from "@/lib/learner-copy";
 
 export default function SharedLessons({ language, busy, onOpen }: {
@@ -24,10 +21,16 @@ export default function SharedLessons({ language, busy, onOpen }: {
   }, []);
 
   if (!lessons.length && !failed) return null;
-  return <section aria-labelledby="shared-lessons-heading"><VStack gap={3}>
-    <Heading level={3} accessibilityLevel={3} id="shared-lessons-heading">{my ? "မျှဝေထားသော သင်ခန်းစာများ" : "Shared lessons"}</Heading>
-    {failed && <Text role="status">{my ? "မျှဝေထားသော သင်ခန်းစာများကို ဖွင့်၍ မရပါ။" : "Shared lessons could not load. Try reopening Explore."}</Text>}
-    <List listStyle="none">{lessons.map(lesson => <ListItem key={lesson.id} label={lesson.title} isDisabled={busy}
-      onClick={() => onOpen(lesson.id, lesson.title)} />)}</List>
-  </VStack></section>;
+  return <section className="pt-stack" aria-labelledby="shared-lessons-heading" data-explore-shared>
+    <h3 className="pt-h2" id="shared-lessons-heading">{my ? "မျှဝေထားသော သင်ခန်းစာများ" : "Shared lessons"}</h3>
+    {failed && <p className="pt-meta" role="status">{my ? "မျှဝေထားသော သင်ခန်းစာများကို ဖွင့်၍ မရပါ။" : "Shared lessons could not load. Try reopening Explore."}</p>}
+    {lessons.length > 0 && <div className="pt-grid is-prints">{lessons.map(lesson => {
+      const topic = topicFromTitle(lesson.title);
+      return <button key={lesson.id} type="button" className="pt-card is-snapshot pt-print-button" disabled={busy} onClick={() => onOpen(lesson.id, lesson.title)} data-shared-lesson={lesson.id}>
+        <span className="pt-pic" data-topic={topic}><TopicArt topic={topic} /></span>
+        <span className="pt-tag"><HeartGlyph className="pt-inline" /> {my ? "သင့်အတွက် မျှဝေထားသည်" : "Shared with you"}</span>
+        <span className="pt-h3">{lesson.title}</span>
+      </button>;
+    })}</div>}
+  </section>;
 }

@@ -1,27 +1,29 @@
 "use client";
 import { useState } from "react";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { Lightbox } from "@astryxdesign/core/Lightbox";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import type { LearningCardPreview } from "@/lib/learning-cards";
 import { getLearnerCopy } from "@/lib/learner-copy";
 
-/** A card picture that opens full size in a lightbox (zoomable, closes on Escape or a tap outside). */
+/** A card picture that opens full size (tap the picture to zoom; closes with Close, Escape or a tap outside). */
 export default function CardImageViewer({ card, language }: { card: LearningCardPreview; language?: string | null }) {
   const { labels } = getLearnerCopy(language);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [zoom, setZoom] = useState(false);
+  const close = () => { setOpen(false); setZoom(false); };
   return <>
-    <ClickableCard label={`${labels.enlarge}: ${card.name}`} padding={2} onClick={() => setOpen(true)}>
-      <VStack gap={2}>
-        {failed ? <Text role="status">{labels.unavailable}</Text> : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={card.url} alt={card.name} width={card.width} height={card.height} loading="lazy" className="block h-auto w-full" onError={() => setFailed(true)} />
-        )}
-        <Text weight="semibold" color="accent" justify="center">{labels.enlarge}</Text>
-      </VStack>
-    </ClickableCard>
-    {!failed && <Lightbox isOpen={open} onOpenChange={setOpen} hasZoom media={{ src: card.url, alt: card.name }} />}
+    <button type="button" className="pt-card-open" aria-label={`${labels.enlarge}: ${card.name}`} onClick={() => setOpen(true)} data-card-open>
+      {failed ? <span className="pt-meta" role="status">{labels.unavailable}</span> : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={card.url} alt={card.name} width={card.width} height={card.height} loading="lazy" onError={() => setFailed(true)} />
+      )}
+      <span className="pt-card-open-label">{labels.enlarge}</span>
+    </button>
+    {!failed && open && <div className="pt-lightbox" role="dialog" aria-modal="true" tabIndex={-1} aria-label={card.name} data-card-lightbox
+      onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}
+      onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <button type="button" className="pt-btn is-light pt-lightbox-close" autoFocus onClick={close}>Close</button>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className={zoom ? "is-zoomed" : undefined} src={card.url} alt={card.name} width={card.width} height={card.height} onClick={() => setZoom(value => !value)} />
+    </div>}
   </>;
 }

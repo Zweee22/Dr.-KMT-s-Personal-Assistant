@@ -38,15 +38,15 @@ test('legacy unsigned lesson and AI help endpoints are closed to all callers', a
   assert.equal(route.POST(new Request('https://example.test', { method: 'POST', body: '{}' })).status, 410);
 });
 const elements=tree=>tree.filter(n=>typeof n.type==='string');
-const sheet=tree=>tree.find(n=>n.type==='div'&&n.props.role==='dialog');
-const row=(tree,label)=>tree.find(n=>n.type==='div'&&n.props.onClick&&n.props.children===label);
+const sheet=tree=>tree.find(n=>n.type==='sheet');
+const row=(tree,label)=>tree.find(n=>n.type==='button'&&n.props.className==='pt-overview-step'&&[].concat(n.props.children).some(c=>c?.props?.children===label));
 function viewer(store = new Map(), language = 'en', options = {}) {
  const values=[],effects=[],pending=[];let cursor=0;let exited=0;
  const storage={getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
  const adaptive=load('lib/explore-adaptive.ts',{}, {sessionStorage:storage});
  const react={useState(initial){const i=cursor++;if(!(i in values))values[i]=initial;return [values[i],v=>{values[i]=typeof v==='function'?v(values[i]):v;}];},useRef(initial){const i=cursor++;return values[i]??={current:initial};},useEffect(fn,deps){const i=cursor++;if(!effects[i]||deps.some((v,j)=>!Object.is(v,effects[i][j]))){effects[i]=deps;pending.push(fn);}}};
  const requests=[];
- const Component=load('app/assistant/explore-adaptive.tsx',{'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'@/lib/learner-copy':load('lib/learner-copy.ts'),'@/lib/explore-copy':load('lib/explore-copy.ts',{'./learner-copy':load('lib/learner-copy.ts')}),'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
+ const Component=load('app/assistant/explore-adaptive.tsx',{'@/app/ui/portal/line-art':new Proxy({},{get:(_,k)=>String(k)}),'@/app/ui/portal/kit':{Sheet:'sheet'},'react':react,'react/jsx-runtime':jsx,'@/lib/explore-adaptive':adaptive,'@/lib/learner-copy':load('lib/learner-copy.ts'),'@/lib/explore-copy':load('lib/explore-copy.ts',{'./learner-copy':load('lib/learner-copy.ts')}),'./explore-visual':{default:'visual'},'./step-listen':{default:'listen'}},{sessionStorage:storage,window:{addEventListener(){},removeEventListener(){},history:{state:{},pushState(value){this.state=value;},back(){this.state={careCompanionView:'explore'};}}},fetch:async(url,options)=>{requests.push({url,options});return Response.json(options?.method==='POST'?{reply:'What do you see?'}:{scope:state.scope,language,checkpoints:adaptive.adaptiveCheckpoints(language).map(c=>({...c,visualId:null}))});}}).default;
  const legacy = model.adaptiveCheckpoints(language);
  const fixture = { kind: 'guide', title: 'Google Maps', notice: '', question: '', sources: [], steps: legacy.map(c => ({
    heading: c.question, instruction: c.yes, sourceIds: [], action: c.action, application: 'google-maps',
@@ -101,11 +101,11 @@ test('question-first screen and compact popup retain localized Listen, progress,
   assert.equal(elements(tree).filter(n=>n.props.children===checkpoint.question).length,1);
   assert.ok(tree.some(n=>n.type==='listen'&&n.props.title===checkpoint.question));
   button(tree,lang==='en'?'No':'မဟုတ်ပါ').props.onClick();tree=v.render();
-  const popup=sheet(tree);assert.ok(popup);assert.equal(popup.props['aria-label'],lang==='en'?'Try this':'ဤသို့ လုပ်ကြည့်ပါ');
+  const popup=sheet(tree);assert.ok(popup);assert.equal(popup.props.label,lang==='en'?'Try this':'ဤသို့ လုပ်ကြည့်ပါ');
   assert.notEqual(tree.find(n=>n.props.id==='adaptive-explanation-title').props.children,checkpoint.question);
   assert.equal(tree.find(n=>n.props.id==='adaptive-explanation-text').props.children,checkpoint.no);
   assert.ok(button(tree,lang==='en'?'Okay':'ကောင်းပါပြီ'));
-  tree.find(n=>n.type?.__astryxFake==='BottomSheet').props.onOpenChange(false);v.render();const s=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(s.popup,false);assert.equal(s.index,0);
+  sheet(tree).props.onClose();v.render();const s=JSON.parse(v.store.get(model.ADAPTIVE_KEY));assert.equal(s.popup,false);assert.equal(s.index,0);
  }
 });
 test('loading uses selected language only; both adaptive Listen controls request icon-only rendering',async()=>{
@@ -159,7 +159,7 @@ test('reopened adaptive saved lesson can review without answering or advancing',
 test('review preserves unsupported-source and safety notices, including on sourced lessons',async()=>{
  const lesson=dynamicLesson();lesson.sources=[{id:'checked',label:'Official help',url:'https://support.google.com',checkedAt:'2026-11-09T00:00:00Z'}];
  const envelope=savedServer.issueSavedGuide(lesson,'owned','en','unknown');const v=viewer(new Map(),'en',{lesson,envelope});v.render();await tick();let tree=v.render();button(tree,'Review lesson').props.onClick();tree=v.render();row(tree,lesson.steps[0].heading).props.onClick();tree=v.render();
- assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('No supporting source was verified')));assert.ok(tree.some(n=>n.props['data-explore-safety']&&n.props.title===lesson.steps[0].safetyNote));assert.ok(!button(tree,'Yes'));
+ assert.ok(tree.some(n=>n.type==='p'&&String(n.props.children).includes('No supporting source was verified')));assert.ok(tree.some(n=>n.props['data-explore-safety']!==undefined&&[].concat(n.props.children).includes(lesson.steps[0].safetyNote)));assert.ok(!button(tree,'Yes'));
 });
 test('authored curated content uses the shared overview and signed isolated Help without progress mutation',async()=>{
  const lesson=JSON.parse(fs.readFileSync('content/explore/google-translate-text.en.v1.json','utf8'));

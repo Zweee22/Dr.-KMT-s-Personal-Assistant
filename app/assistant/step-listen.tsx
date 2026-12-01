@@ -1,10 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Square, Volume2 } from "lucide-react";
-import { Button } from "@astryxdesign/core/Button";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { getExploreCopy } from "@/lib/explore-copy";
 import { getLearnerCopy } from "@/lib/learner-copy";
 
@@ -80,8 +76,11 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
     } catch { stop(); setFeedback(c.audioUnavailable); }
   }
   const label = playing ? c.stopAudio : c.listen;
-  return <VStack gap={2} hAlign="start">
-    <Button size="lg" icon={<Icon icon={playing ? Square : Volume2} />} label={label} isIconOnly={iconOnly} isDisabled={!active} aria-pressed={playing} onClick={listen} />
-    {feedback && <Text role="status" type="supporting" color="secondary">{feedback}</Text>}
-  </VStack>;
+  const Glyph = playing ? Square : Volume2;
+  return <div className="pt-listen">
+    <button type="button" className={`pt-btn is-soft${iconOnly ? " is-icon" : ""}`} aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined} disabled={!active} aria-pressed={playing} onClick={listen}>
+      <Glyph aria-hidden="true" />{iconOnly ? null : label}
+    </button>
+    {feedback && <p className="pt-meta" role="status">{feedback}</p>}
+  </div>;
 }
