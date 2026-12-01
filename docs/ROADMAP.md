@@ -137,7 +137,7 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 1 December 2026 — Release 6: caregiver lesson fixes (PR pending)
+### 1 December 2026 — Release 6: caregiver lesson fixes (live: PR #8 merged as `485c124`, Vercel success)
 - **Lesson player:** "Still need help" removed from the Yes/No sheet (and its help view); Ask my caregiver stays.
 - **Introductory guidance** now shows above step 1 of caregiver lessons (private editions and caregiver previews); admin/public lessons keep it hidden.
 - **Image upload** shows Choose/Replace image and "Image added" instead of the browser's "No file chosen".
