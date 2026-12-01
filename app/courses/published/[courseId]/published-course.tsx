@@ -37,8 +37,9 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
         throw new Error(result.error);
       }
       if (action === "revise") router.push(`/courses/${courseId}`);
+      else if (action === "archive") { router.replace("/courses"); router.refresh(); }
       else {
-        setNotice(action === "archive" ? "Course archived." : action === "withdraw" ? "Access withdrawn." : "Household access updated.");
+        setNotice(action === "withdraw" ? "Access withdrawn." : "Household access updated.");
         router.refresh();
       }
     } catch (problem) {
@@ -104,15 +105,15 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
     </section>
 
     {!latest.archived && <section className="pt-panel pt-stack" aria-labelledby="archive-title">
-      <h2 className="pt-h3" id="archive-title">Archive this course</h2>
-      <p className="pt-text">Everyone loses access to all editions. The course history is kept.</p>
+      <h2 className="pt-h3" id="archive-title">Delete this course</h2>
+      <p className="pt-text">Everyone loses access and it leaves My courses. A record is kept for the study.</p>
       <div className="pt-row"><button type="button" className="pt-btn is-danger" disabled={busy} onClick={() => setConfirm({
-        action: "archive", title: "Archive this course?", description: "Everyone will lose access to all editions, including saved copies. The course history will be kept.",
-      })}><TrashGlyph />Archive course</button></div>
+        action: "archive", title: "Delete this course?", description: "Everyone will lose access to all editions, including saved copies, and it will leave My courses. This cannot be undone.",
+      })}><TrashGlyph />Delete course</button></div>
     </section>}
 
     <Confirm open={!!confirm} danger={confirm?.action !== "share"} title={confirm?.title ?? ""} description={confirm?.description ?? ""}
-      actionLabel={confirm?.action === "archive" ? "Archive course" : confirm?.action === "share" ? "Update access" : "Withdraw access"}
+      actionLabel={confirm?.action === "archive" ? "Delete course" : confirm?.action === "share" ? "Update access" : "Withdraw access"}
       onCancel={() => setConfirm(null)}
       onConfirm={() => { if (confirm) void perform(confirm.action, confirm.recipient); setConfirm(null); }} />
   </>;

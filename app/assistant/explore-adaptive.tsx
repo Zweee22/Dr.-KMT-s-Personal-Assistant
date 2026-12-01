@@ -1,7 +1,7 @@
 'use client';
 import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
-import { AlertGlyph, ArrowLeft } from '@/app/ui/portal/line-art';
+import { AlertGlyph, InfoGlyph } from '@/app/ui/portal/line-art';
 import { Sheet } from '@/app/ui/portal/kit';
 import CompanionBack from './companion-back';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
@@ -44,7 +44,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
    const restored = stored?.lessonId === lessonId && checkpoints && stored.index < checkpoints.length && (!stored.complete || stored.index === checkpoints.length - 1) ? stored : null;
    if (checkpoints) queueMicrotask(() => { if (!abort.signal.aborted) {
      setConfig({ title: lesson.title, scope, language: envelope?.snapshot.language ?? getLearnerCopy(language).lang, checkpoints: checkpoints.map(c => ({ ...c, visualId: c.visualId ?? null })) });
-     setState(restored ? { ...restored, messages: [] } : { scope, lessonId, index: initial.current.index, complete: initial.current.finished, answer: initial.current.finished ? 'yes' : null, popup: false, help: false, messages: [], updatedAt: Date.now() });
+     setState(restored ? { ...restored, help: false, messages: [] } : { scope, lessonId, index: initial.current.index, complete: initial.current.finished, answer: initial.current.finished ? 'yes' : null, popup: false, help: false, messages: [], updatedAt: Date.now() });
    } });
    else queueMicrotask(() => { if (!abort.signal.aborted) setError('load'); });
    return () => { abort.abort(); };
@@ -60,12 +60,10 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  useEffect(() => { heading.current?.focus(); }, [review]);
  useEffect(() => {
  if (publicMode) return;
- const back = (event: PopStateEvent) => { if (event.state?.careCompanionView === 'explore') setState(current => current ? { ...current, help: !!event.state?.careCompanionAdaptiveHelp && !!current.answer, popup: !!current.answer } : current); };
+ const back = (event: PopStateEvent) => { if (event.state?.careCompanionView === 'explore') setState(current => current ? { ...current, help: false, popup: !!current.answer } : current); };
  window.addEventListener('popstate', back);
  return () => window.removeEventListener('popstate', back);
  }, [publicMode]);
- function openHelp() { if (standalone) return; window.history.pushState({ ...window.history.state, careCompanionView: 'explore', careCompanionAdaptiveHelp: true }, ''); update({ help: true }); }
- function returnToExplore() { update({ help: false }); if (window.history.state?.careCompanionAdaptiveHelp) window.history.back(); }
  function update(change: Partial<AdaptiveState>) { setState(s => s ? { ...s, ...change } : s); setError(''); }
  function exit(clear: boolean) { if (clear && !standalone) { try { sessionStorage.removeItem(ADAPTIVE_KEY); } catch {} } onExit(); }
  const lessonTitle = config?.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်');
@@ -73,6 +71,8 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  // (no shell) keeps its own button.
  const leave = preview ? <button type="button" className="pt-btn is-ghost" onClick={() => exit(true)}>{t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')}</button> : null;
  const leaveArrow = active && !standalone ? <CompanionBack title={lessonTitle} label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} /> : null;
+ // Introductory guidance is written by caregivers for their own lessons; other lessons keep it hidden.
+ const intro = privateGrant || scope === 'caregiver-draft-preview' || scope === 'private-edition-preview' ? lesson?.notice : '';
  const safety = (note: string) => <p className="pt-notice is-warn" role="note" data-explore-safety><AlertGlyph />{note}</p>;
  if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="pt-player is-learner" data-adaptive-explore lang={my ? 'my' : 'en'}>
  {error ? <div className="pt-notice is-error" role="alert"><AlertGlyph /><div><p>{t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။')}</p>{!publicMode && <p className="pt-meta">{t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')}</p>}</div></div>
@@ -111,19 +111,8 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  const popupOpen = !!(state.popup && !state.help && active);
  const dismiss = () => update({ popup: false });
  const total = config.checkpoints.length;
- return <section className="pt-player is-learner" data-adaptive-explore data-adaptive-help={state.help ? 'true' : undefined} lang={config.language}>
+ return <section className="pt-player is-learner" data-adaptive-explore lang={config.language}>
  {leaveArrow}
- {state.help ? <>
- <header className="pt-stack">
-   <div className="pt-row"><button type="button" className="pt-btn is-primary" aria-label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore}><ArrowLeft />{t('Return to Explore','Explore သို့ ပြန်ရန်')}</button></div>
-   <h2 className="pt-player-question" tabIndex={-1} ref={heading}>{t('Step','အဆင့်')} {state.index+1}: {checkpoint.question}</h2>
- </header>
- <p className="pt-player-text">{explanation}</p>
- {checkpoint.safetyNote && safety(checkpoint.safetyNote)}
- <StepListen localOnly={publicMode || !!privateGrant} safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction={explanation} language={config.language} active={active} />
- <p className="pt-meta">{t('If your screen looks different, you can review the lesson or ask someone you trust for help.','သင့်မျက်နှာပြင် ကွာခြားနေပါက သင်ခန်းစာကို ပြန်ကြည့်ပါ သို့မဟုတ် ယုံကြည်ရသူထံ အကူအညီတောင်းပါ။')}</p>
- {caregiverHelp && !standalone && <AskCaregiver {...askProps} />}
- </> : <>
  <p className={preview ? 'pt-meta' : 'pt-sr'} data-adaptive-lesson-title>{lessonTitle}</p>
  {state.complete ? <div className="pt-player-done">
    <h2 className="pt-player-question" tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</h2>
@@ -135,6 +124,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
    <p className="pt-label" aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {total}</p>
    <progress className="pt-progress" value={state.index+1} max={total} aria-label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} />
  </div>
+ {state.index === 0 && intro && <p className="pt-notice is-info" role="note" data-adaptive-intro><InfoGlyph />{intro}</p>}
  <h2 className="pt-player-question" id="howto-title" tabIndex={-1} ref={heading} data-adaptive-question>{checkpoint.question}</h2>
  {lessonPhotos && !standalone && <CaregiverStepPhoto envelope={envelope} step={state.index} language={my ? 'my' : 'en'} />}
  <ExploreVisual key={checkpoint.id} media={checkpoint.media} publicMediaBase={mediaBase} previewLanguage={preview ? previewLanguage : undefined} id={checkpoint.visualId} language={config.language} />
@@ -154,7 +144,6 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  {/* Save and source notes come after the lesson, so the question is the first thing on screen. */}
  {controls}
  {lesson && !lesson.sources.length && unchecked}
- </>}
  {error && <p className="pt-notice is-error" role="alert">{error}</p>}
  {popupOpen && <Sheet label={t('Try this','ဤသို့ လုပ်ကြည့်ပါ')} onClose={dismiss} data-adaptive-explanation>
      <h3 className="pt-h2" id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</h3>
@@ -164,7 +153,6 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
      <StepListen localOnly={publicMode || !!privateGrant} iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={popupOpen} />
      <div className="pt-stack" data-adaptive-popup-actions>
        <button type="button" className="pt-btn is-primary is-block pt-sheet-ok" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button>
-       {!publicMode && <button type="button" className="pt-btn is-ghost is-block" disabled={preview} onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button>}
        {caregiverHelp && !standalone && <AskCaregiver {...askProps} />}
      </div>
  </Sheet>}

@@ -13,7 +13,6 @@ const LIMIT = 24;
 type Row = { id: string; title: string; updated_at: string; state: string; draft: unknown; has_shares: boolean };
 
 function status(row: Row) {
-  if (row.state === "archived") return { label: "Archived", tone: "is-muted" };
   if (row.state === "active") return { label: "Published privately", tone: "" };
   return validateCmsLesson(row.draft).lesson ? { label: "Draft", tone: "is-muted" } : { label: "Needs attention", tone: "is-warn" };
 }
@@ -25,7 +24,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   if (!access) return <PortalGate title="Caregiver access" href={signInHref("/courses")}>An approved caregiver account is required.</PortalGate>;
   const page = typeof params.page === "string" && /^\d{1,3}$/.test(params.page) ? Number(params.page) : 0;
   const { data, error } = await access.session.rpc("list_explore_owned_courses", { p_offset: page * LIMIT });
-  const rows = (data ?? []) as Row[];
+  // Deleting a published course archives it (editions are kept for the study); archived courses stay out of this list.
+  const all = (data ?? []) as Row[];
+  const rows = all.slice(0, LIMIT).filter(row => row.state !== "archived");
   const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
   return <CourseFrame>
     <div className="pt-between">
@@ -38,7 +39,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
     {error ? <Empty art={<CloudArt />} title="We couldn’t load your lessons"
       actions={<Link href="/courses" className="pt-btn is-primary">Try again</Link>}>Your lessons are safe. Check your connection and try again.</Empty>
       : rows.length ? <ul className="pt-list" aria-label="Your lessons">
-        {rows.slice(0, LIMIT).map(row => {
+        {rows.map(row => {
           const { label, tone } = status(row);
           const topic = (row.draft as { topic?: string } | null)?.topic ?? "";
           return <li key={row.id}><Link className="pt-list-item" href={row.state === "draft" ? `/courses/${row.id}` : `/courses/published/${row.id}`}>
@@ -59,9 +60,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
           actions={<Link href="/courses" className="pt-btn is-soft">Back to first page</Link>} />
           : <Empty art={<EmptyAlbumArt />} title="No lessons yet"
             actions={<DraftStart />}>Make a lesson for someone you care for, with AI or from scratch. It stays private until you share it.</Empty>}
-    {(page > 0 || rows.length > LIMIT) && <nav className="pt-row" aria-label="Lesson pages">
+    {(page > 0 || all.length > LIMIT) && <nav className="pt-row" aria-label="Lesson pages">
       {page > 0 && <Link className="pt-btn is-ghost" href={`/courses?page=${page - 1}`}>Previous page</Link>}
-      {rows.length > LIMIT && page < 999 && <Link className="pt-btn is-soft" href={`/courses?page=${page + 1}`}>Next page</Link>}
+      {all.length > LIMIT && page < 999 && <Link className="pt-btn is-soft" href={`/courses?page=${page + 1}`}>Next page</Link>}
     </nav>}
   </CourseFrame>;
 }

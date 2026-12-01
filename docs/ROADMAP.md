@@ -137,7 +137,14 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 1 December 2026 — Release 5: parent companion app redesign (PR pending)
+### 1 December 2026 — Release 6: caregiver lesson fixes (PR pending)
+- **Lesson player:** "Still need help" removed from the Yes/No sheet (and its help view); Ask my caregiver stays.
+- **Introductory guidance** now shows above step 1 of caregiver lessons (private editions and caregiver previews); admin/public lessons keep it hidden.
+- **Image upload** shows Choose/Replace image and "Image added" instead of the browser's "No file chosen".
+- **Delete published courses:** "Archive this course" is now "Delete this course"; archived courses leave My courses (editions kept for the study). Drafts already had Delete draft.
+- **"Other" lesson category.** Migration `20261201120000_explore_other_category.sql` **applied to the live database on 1 Dec 2026** — see `docs/Private_Household_Publishing.md`.
+
+### 1 December 2026 — Release 5: parent companion app redesign (live: PR #7 merged as `d24a6a2`)
 - **The parent app now uses the portal's "Photo Album" look at learner scale** ("same album, held closer"): sizes 16·20·25·31·39, body 20px, 64px buttons; same spacing scale, 8px grid and concentric corners. Source of truth: `DESIGN.md` → "Companion". **No Astryx left in the parent app.**
 - **Navigation:** phones/tablets get a bottom bar (Home · Ask · Explore · Messages · My info); laptops a top pill nav (+ Games). One account menu holds Medications and Log out (with confirmation).
 - **Screens:** Home (shared lessons from the caregiver first), Ask (chat in the page, sticky message box), Explore ("How do I…?" box, saved guides, shared lessons), lesson player (question first, big Yes/No, Try this / Ask my caregiver sheets), Games, My info, Messages, Medications, pairing/PIN entry.

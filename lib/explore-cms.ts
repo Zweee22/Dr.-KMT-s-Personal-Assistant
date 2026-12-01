@@ -6,7 +6,7 @@ import { exploreVisuals, visualActions, visualApplications, visualIntents } from
 import { eligibleExploreVisual, matchGeneratedExploreVisual, validExploreVisualId } from './explore-visual-matching';
 import { consequentialKind, applyExploreReliability } from './explore-reliability';
 export const CMS_BYTES = 262144;
-export const cmsTopics = ['google-maps','google-translate','grab','uber','food-ordering','online-payments','hotel-booking'] as const;
+export const cmsTopics = ['google-maps','google-translate','grab','uber','food-ordering','online-payments','hotel-booking','other'] as const;
 export type CmsLesson = { version?: number; id: string; topic: typeof cmsTopics[number]; language: 'en'|'my'; aliases: string[]; reviewDue: string; guide: GuideContent };
 const safetyTask = (topic: string, title: string) => ({'online-payments':'Make an online payment','hotel-booking':'Book a hotel room','food-ordering':'Order food online',grab:'Book a Grab taxi',uber:'Book an Uber ride'}[topic] ?? title);
 const text = (v: unknown, n: number) => typeof v === 'string' && v.trim().length > 0 && v.length <= n && !/(https?:\/\/|www\.|<\/?[a-z])/i.test(v);
