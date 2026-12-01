@@ -48,7 +48,7 @@ function uiFixture(mode='parent',failure=null){
 test('parent daily UI shows Not confirmed, all three large buttons, reports and caregiver read-only mode',()=>{
  const f=uiFixture();f.states[0]=f.day;f.states[1]=f.day.date;f.states[2]=false;
  const nodes=f.nodes(f.render());assert.ok(nodes.some(n=>textOf(n)==='Not confirmed'),'an unreported dose says Not confirmed in words');
- for(const label of ['Taken','Not yet',"I'm not sure"]){const button=nodes.find(n=>n.type==='button'&&n.props.children===label);assert.ok(button);const big=nodes.find(n=>n.type?.__astryxFake==='Button'&&n.props.label===label);assert.equal(big.props.size,'lg','parent report buttons are the large 56px size');}
+ for(const label of ['Taken','Not yet',"I'm not sure"]){const button=nodes.find(n=>n.type==='button'&&n.props.children===label);assert.ok(button);assert.match(button.props.className,/\bpt-btn\b/,'parent report buttons are full-size buttons (64px at learner scale)');}
  const c=uiFixture('caregiver');c.states[0]=c.day;c.states[1]=c.day.date;c.states[2]=false;assert.ok(!c.nodes(c.render()).some(n=>n.type==='button'&&n.props.children==='Taken'));
 });
 test('uncertain writes block another report until refresh and never automatically resend',async()=>{

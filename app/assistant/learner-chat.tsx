@@ -1,23 +1,14 @@
 "use client";
 
-// The parent's chat, built from the Astryx AI Chat template (docs/Companion_Layout.md, L3): ChatLayout owns the
-// scroll box (opens at the newest message, follows new ones, keeps the composer above the on-screen keyboard) and
-// the "scroll to latest" button; ChatMessageList/ChatMessage/ChatMessageBubble draw the conversation; ChatComposer
-// holds the question box, Photo, Speak and Send.
-// "View earlier messages" stays an explicit button (not loading by itself on scroll); the parent keeps the reading
-// position through `onLoadEarlier` + `restorePrependedScroll` in assistant-client.
-import { Camera } from "lucide-react";
+// The parent's chat in the learner album look (docs/acceptance/Companion_Redesign.md, C4). The conversation flows in
+// the page; the message box sticks to the bottom of the screen (above the phone bottom bar). assistant-client keeps
+// the reading position (it scrolls the page: `data-chat-scroll` marks the conversation) and focuses the box via
+// `inputHandle`. "View earlier messages" stays an explicit button.
+import Link from "next/link";
 import type { ReactNode, RefObject } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { ChatComposer, ChatComposerInput, ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatSystemMessage, type ChatComposerInputHandle } from "@astryxdesign/core/Chat";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import type { LearnerLabels } from "@/lib/learner-copy";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
+import { AlertGlyph, ArrowRight, CameraGlyph, LogoArt } from "@/app/ui/portal/line-art";
 import LearningCardPreview from "./learning-card-preview";
 import LearningReply from "./learning-reply";
 
@@ -47,71 +38,77 @@ export default function LearnerChat({
   image: File | null; previewUrl: (file: Blob) => string; onPickPhoto: (file: File | null) => void; onRemovePhoto: () => void;
   /** The Speak control (its own component), or null when voice input is switched off. */
   voice: ReactNode;
-  /** Root element: assistant-client finds the chat's scroll box in it to keep the reading position. */
+  /** Root element of the chat. */
   rootRef: RefObject<HTMLDivElement | null>;
   fileInputRef: RefObject<HTMLInputElement | null>;
-  inputHandle: RefObject<ChatComposerInputHandle | null>;
+  /** The question box, so the client can focus it. */
+  inputHandle: RefObject<HTMLTextAreaElement | null>;
 }) {
   const busy = isLoading || isLoadingHistory;
-  const drawerItems = [
-    error ? <Banner key="error" role="alert" status="error" title={error} collapsible={false} data-chat-error
-      endContent={error.startsWith("Could not load conversation") ? <Button label="Try again" onClick={() => window.location.reload()} /> : error.startsWith("You were disconnected") ? <Button label="Reconnect" href="/companion" /> : undefined} /> : null,
-    draftNotice ? <Text key="draft" as="p" role="status" color="secondary">{draftNotice}</Text> : null,
-    pendingSend && pendingSend.status !== "sending" ? <VStack key="pending" gap={3} as="section" aria-label="Message status">
-      {pendingSend.status === "checked" && <><Text as="p">Your saved draft (delivery not confirmed):</Text><Text as="p">{pendingSend.text}</Text>{pendingSend.image && <Text as="p">Your attached photo is also kept for this visit.</Text>}</>}
-      <HStack gap={3} wrap="wrap">
-        <Button size="lg" isDisabled={isLoading} label={pendingSend.status === "retry" ? "Retry message" : "Check conversation"} onClick={onRetryOrCheck} />
-        {(pendingSend.status === "checked" || pendingSend.status === "retry") && <Button size="lg" isDisabled={isLoading} label="Keep text in input" onClick={onKeepText} />}
-      </HStack>
-    </VStack> : null,
-    image ? <HStack key="photo" gap={3} vAlign="center">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={previewUrl(image)} alt={labels.selectedPhoto} className="max-h-24 max-w-40 rounded-xl object-contain" />
-      <Button size="lg" label={labels.removePhoto} onClick={onRemovePhoto} />
-    </HStack> : null,
-  ].filter(Boolean);
-
   return (
-    <VStack ref={rootRef} className="min-h-0 flex-1" data-learner-chat>
-      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={event => onPickPhoto(event.target.files?.[0] || null)} />
-      <ChatLayout density="spacious" style={{ flex: 1, minHeight: 0 }}
-        composer={<ChatComposer
-          onSubmit={() => onSend()}
-          input={<ChatComposerInput id="learner-question" handleRef={inputHandle} label={labels.question} placeholder={labels.placeholder} value={message} maxRows={5}
-            onChange={value => onMessageChange(value.slice(0, maxMessageChars))} onSubmit={() => onSend()} />}
-          headerActions={<Button variant="ghost" size="lg" isDisabled={Boolean(pendingSend)} icon={<Icon icon={Camera} color="inherit" />} label={labels.photo} data-learner-photo onClick={() => fileInputRef.current?.click()} />}
-          sendActions={voice}
-          sendButton={<Button variant="primary" size="lg" isDisabled={busy || Boolean(pendingSend)} label={labels.send} onClick={() => onSend()} />}
-          drawer={drawerItems.length ? <VStack gap={3}>{drawerItems}</VStack> : undefined} />}>
-        <ChatMessageList aria-label={labels.conversation} aria-busy={isLoadingHistory}>
-          {isLoadingHistory
-            ? <VStack gap={3} role="status" aria-label={labels.loading}><Skeleton height={56} /><Skeleton height={56} index={1} /><Skeleton height={56} index={2} /></VStack>
-            : <>
-              {nextCursor && <HStack hAlign="center"><Button variant="ghost" size="lg" isLoading={isLoadingEarlier} label={isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"} data-history-earlier onClick={onLoadEarlier} /></HStack>}
-              <ChatMessage sender="assistant"><ChatMessageBubble>{labels.greeting}</ChatMessageBubble></ChatMessage>
-              {messages.map((msg, index) => (
-                <ChatMessage key={msg.id ?? `${index}-${msg.sender}`} sender={msg.sender}>
+    <div ref={rootRef} className="pt-chatroom" data-learner-chat>
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={event => onPickPhoto(event.target.files?.[0] || null)} />
+      <ol className="pt-thread" aria-label={labels.conversation} aria-busy={isLoadingHistory} data-chat-scroll>
+        {isLoadingHistory
+          ? <li className="pt-thread-loading" role="status" aria-label={labels.loading}><div className="pt-skel is-bubble" /><div className="pt-skel is-bubble is-mine" /><div className="pt-skel is-bubble" /></li>
+          : <>
+            {nextCursor && <li className="pt-thread-earlier"><button type="button" className="pt-btn is-ghost" disabled={isLoadingEarlier} aria-busy={isLoadingEarlier || undefined} data-history-earlier onClick={onLoadEarlier}>{isLoadingEarlier ? "Loading earlier messages…" : "View earlier messages"}</button></li>}
+            <li className="pt-msg is-assistant" data-sender="assistant"><span className="pt-msg-avatar" aria-hidden="true"><LogoArt /></span><div className="pt-msg-body"><div className="pt-bubble">{labels.greeting}</div></div></li>
+            {messages.map((msg, index) => (
+              <li key={msg.id ?? `${index}-${msg.sender}`} className={`pt-msg is-${msg.sender}`} data-sender={msg.sender}>
+                {msg.sender === "assistant" && <span className="pt-msg-avatar" aria-hidden="true"><LogoArt /></span>}
+                <div className="pt-msg-body">
                   {msg.sender === "assistant" && msg.cardPreviews?.map(card => <LearningCardPreview key={card.id} card={card} inlineViewer language={language} />)}
                   {msg.image && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={previewUrl(msg.image)} alt="Uploaded" className="max-w-xs rounded-2xl" />
+                    <img className="pt-msg-photo" src={previewUrl(msg.image)} alt="Uploaded" />
                   )}
-                  {msg.hasReferencePhoto && !msg.referencePhoto && <VStack gap={1} data-historical-photo><Text as="p">Saved reference photo</Text><Text role="status" color="secondary">{msg.photoUnavailable ? "Photo unavailable" : "Loading photo…"}</Text></VStack>}
+                  {msg.hasReferencePhoto && !msg.referencePhoto && <div className="pt-stack is-tight" data-historical-photo><p>Saved reference photo</p><p className="pt-meta" role="status">{msg.photoUnavailable ? "Photo unavailable" : "Loading photo…"}</p></div>}
                   {msg.referencePhoto && (
-                    <VStack gap={2} data-historical-photo={msg.hasReferencePhoto ? true : undefined}>
-                      <Text as="p" color="secondary">Reference photo: {msg.referencePhoto.name}</Text>
+                    <figure className="pt-figure" data-historical-photo={msg.hasReferencePhoto ? true : undefined}>
+                      <figcaption className="pt-meta">Reference photo: {msg.referencePhoto.name}</figcaption>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={msg.referencePhoto.dataUrl} alt={`Reference photo: ${msg.referencePhoto.name}`} className="max-h-80 max-w-full rounded-xl object-contain" />
-                    </VStack>
+                      <img src={msg.referencePhoto.dataUrl} alt={`Reference photo: ${msg.referencePhoto.name}`} />
+                    </figure>
                   )}
-                  <ChatMessageBubble>{msg.sender === "assistant" ? <LearningReply text={msg.text} /> : msg.text}</ChatMessageBubble>
-                </ChatMessage>
-              ))}
-              {isLoading && <ChatMessage sender="assistant"><ChatMessageBubble role="status">{pendingSend?.status === "sending" ? "Care Companion is replying…" : "Checking conversation…"}</ChatMessageBubble></ChatMessage>}
-              {voice && <ChatSystemMessage><span data-dictation-help>{labels.voiceHelp}</span></ChatSystemMessage>}
-            </>}
-        </ChatMessageList>
-      </ChatLayout>
-    </VStack>
+                  <div className="pt-bubble">{msg.sender === "assistant" ? <LearningReply text={msg.text} /> : msg.text}</div>
+                </div>
+              </li>
+            ))}
+            {isLoading && <li className="pt-msg is-assistant" data-sender="assistant"><span className="pt-msg-avatar" aria-hidden="true"><LogoArt /></span><div className="pt-msg-body"><div className="pt-bubble" role="status"><span className="pt-typing" aria-hidden="true"><i /><i /><i /></span>{pendingSend?.status === "sending" ? "Care Companion is replying…" : "Checking conversation…"}</div></div></li>}
+          </>}
+      </ol>
+
+      <form className="pt-composer" onSubmit={event => { event.preventDefault(); onSend(); }}>
+        {error && <div className="pt-notice is-error" role="alert" data-chat-error><AlertGlyph /><div className="pt-stack is-tight"><p>{error}</p>
+          {error.startsWith("Could not load conversation") ? <div className="pt-row"><button type="button" className="pt-btn is-soft" onClick={() => window.location.reload()}>Try again</button></div>
+            : error.startsWith("You were disconnected") ? <div className="pt-row"><Link className="pt-btn is-soft" href="/companion">Reconnect</Link></div> : null}
+        </div></div>}
+        {draftNotice && <p className="pt-meta" role="status">{draftNotice}</p>}
+        {pendingSend && pendingSend.status !== "sending" && <section className="pt-composer-pending" aria-label="Message status">
+          {pendingSend.status === "checked" && <><p className="pt-meta">Your saved draft (delivery not confirmed):</p><p>{pendingSend.text}</p>{pendingSend.image && <p className="pt-meta">Your attached photo is also kept for this visit.</p>}</>}
+          <div className="pt-row">
+            <button type="button" className="pt-btn is-primary" disabled={isLoading} onClick={onRetryOrCheck}>{pendingSend.status === "retry" ? "Retry message" : "Check conversation"}</button>
+            {(pendingSend.status === "checked" || pendingSend.status === "retry") && <button type="button" className="pt-btn is-ghost" disabled={isLoading} onClick={onKeepText}>Keep text in input</button>}
+          </div>
+        </section>}
+        {image && <div className="pt-composer-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={previewUrl(image)} alt={labels.selectedPhoto} />
+          <button type="button" className="pt-btn is-ghost" onClick={onRemovePhoto}>{labels.removePhoto}</button>
+        </div>}
+        <div className="pt-composer-box">
+          <textarea id="learner-question" ref={inputHandle} className="pt-composer-input" aria-label={labels.question} placeholder={labels.placeholder} value={message} rows={1} data-max-rows={5}
+            onChange={event => onMessageChange(event.target.value.slice(0, maxMessageChars))}
+            onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); onSend(); } }} />
+          <div className="pt-composer-actions">
+            <button type="button" className="pt-btn is-ghost pt-composer-tool" disabled={Boolean(pendingSend)} data-learner-photo onClick={() => fileInputRef.current?.click()}><CameraGlyph /><span className="pt-tool-label">{labels.photo}</span></button>
+            {voice}
+            <button type="button" className="pt-btn is-primary pt-composer-send" aria-label={labels.send} disabled={busy || Boolean(pendingSend)} onClick={() => onSend()}>{labels.send}<ArrowRight /></button>
+          </div>
+        </div>
+        {voice && <p className="pt-meta pt-composer-help" data-chat-system><span data-dictation-help>{labels.voiceHelp}</span></p>}
+      </form>
+    </div>
   );
 }

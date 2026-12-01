@@ -1,79 +1,54 @@
+"use client";
+
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Compass, Heart, Layers, MessageCircle, Sofa, Sun, type LucideIcon } from "lucide-react";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import type { LearnerLabels } from "@/lib/learner-copy";
+import { AskArt, CardsGlyph, ChevronRight, HeartGlyph, HouseGlyph, MessageGlyph, SunGlyph, TopicArt, topicFromTitle } from "@/app/ui/portal/line-art";
 
-// The parent Home screen, copied from the owner's Google Stitch design (2026-11-26), teal instead of blue.
-// Phones and tablets (<1024px) and laptops (>=1024px) differ in layout and text size; the switch is CSS (`lg:`).
+// The parent Home screen in the companion's learner scale (DESIGN.md, "same album, held closer"): one greeting,
+// one Ask action, lesson prints to start straight away, then large rows to the other places.
 
-/** The icon in its own rounded square (grey, or teal-tinted for the caregiver update). */
-export function IconTile({ icon, tone = "grey" }: { icon: LucideIcon; tone?: "grey" | "teal" }) {
-  return (
-    <HStack hAlign="center" vAlign="center" className={`size-10 shrink-0 rounded-xl lg:size-14 lg:rounded-2xl border border-(--color-accent) ${tone === "teal" ? "bg-(--color-accent-muted)" : "bg-(--color-background-surface)"}`}>
-      <Icon icon={icon} size="md" color="accent" className="lg:size-6" />
-    </HStack>
-  );
+type Glyph = React.ComponentType<{ className?: string }>;
+
+/** The icon in its own rounded square (teal-tinted, or solid teal for the caregiver update). */
+export function IconTile({ icon: Icon, tone = "grey" }: { icon: Glyph; tone?: "grey" | "teal" }) {
+  return <span className={`pt-tile-icon${tone === "teal" ? " is-strong" : ""}`} aria-hidden="true"><Icon /></span>;
 }
 
-/**
- * One tile of the Home grid. Phones: a row (icon, label and one-line description, chevron).
- * Laptops: a tall card (icon top left, chevron top right, label and description at the bottom).
- */
+/** One large row on Home: icon, label with an optional count, a one-line description, and a chevron. */
 export function Tile({ icon, label, description, onClick, badge, isWide = false, accessibleLabel, ...rest }: {
-  icon: LucideIcon; label: string; description: string; onClick: () => void;
+  icon: Glyph; label: string; description: string; onClick: () => void;
   /** e.g. "1 new" (Messages). */ badge?: string;
-  /** Laptops: spans two grid columns (Messages). */ isWide?: boolean;
+  /** Laptops: spans both columns (Messages). */ isWide?: boolean;
   accessibleLabel?: string;
   [data: `data-${string}`]: unknown;
 }) {
-  const badgeNode = badge ? <Text size="sm" weight="semibold" className="rounded-full bg-(--color-accent) px-2.5 py-0.5 text-xs whitespace-nowrap text-(--color-on-accent)">{badge}</Text> : null;
   return (
-    <ClickableCard label={accessibleLabel ?? label} onClick={onClick} padding={4} height="100%" className={`rounded-2xl shadow-xs lg:rounded-3xl lg:p-6 ${isWide ? "lg:col-span-2" : ""}`} {...rest}>
-      <HStack gap={4} vAlign="center" height="100%" className="lg:flex-wrap lg:content-between lg:items-start lg:min-h-44">
-        <HStack gap={3} vAlign="center"><IconTile icon={icon} /><VStack className="hidden lg:flex">{badgeNode}</VStack></HStack>
-        <VStack gap={0.5} className="min-w-0 flex-1 lg:order-3 lg:basis-full lg:gap-1">
-          <HStack gap={2} vAlign="center"><Text weight="semibold" className="text-base lg:text-xl">{label}</Text><VStack className="lg:hidden">{badgeNode}</VStack></HStack>
-          <Text color="secondary" className="truncate text-sm lg:whitespace-normal lg:text-base">{description}</Text>
-        </VStack>
-        <Icon icon="chevronRight" color="secondary" className="lg:ms-auto" />
-      </HStack>
-    </ClickableCard>
+    <button type="button" className={`pt-tile${isWide ? " is-wide" : ""}`} onClick={onClick} aria-label={accessibleLabel} {...rest}>
+      <IconTile icon={icon} />
+      <span className="pt-stack is-tight">
+        <span className="pt-tile-title">{label}{badge && <span className="pt-count is-teal">{badge}</span>}</span>
+        <span className="pt-meta">{description}</span>
+      </span>
+      <ChevronRight className="pt-tile-chevron" />
+    </button>
   );
 }
 
 const noSubscription = () => () => {};
 const hourNow = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}-${d.getHours()}`; }; // stable within the hour
 
-/** Greeting. Laptops add "GOOD MORNING" and a date chip; phones a sun badge. Set after load from the device clock. */
+/** Greeting: the name large, the time of day and today's date on one quiet line. Set after load from the device clock. */
 function HomeGreeting({ name, labels }: { name: string; labels: LearnerLabels }) {
   const stamp = useSyncExternalStore(noSubscription, hourNow, () => null);
   const [y, m, d, h] = stamp ? stamp.split("-").map(Number) : [0, 0, 0, 12];
   const partOfDay = h < 12 ? labels.goodMorning : h < 18 ? labels.goodAfternoon : labels.goodEvening;
   const date = stamp ? new Date(y, m, d).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }) : "";
   return (
-    <HStack hAlign="between" vAlign="start" gap={4} className="lg:items-end">
-      <VStack gap={1}>
-        {stamp && <Text weight="semibold" color="secondary" className="hidden text-xs tracking-widest uppercase lg:block">{partOfDay}</Text>}
-        <Heading level={1} id="learning-home-title" tabIndex={-1} className="text-3xl tracking-tight lg:mt-1 lg:text-4xl">{labels.hello}, {name}!</Heading>
-        <Text color="secondary" className="text-base lg:text-lg">{labels.introduction}</Text>
-      </VStack>
-      <HStack hAlign="center" vAlign="center" className="size-11 shrink-0 rounded-full border border-(--color-border) bg-(--color-background-surface) shadow-sm lg:hidden" aria-hidden="true">
-        <Icon icon={Sun} size="md" className="text-amber-500" color="inherit" />
-      </HStack>
-      {stamp && <HStack gap={2} vAlign="center" className="hidden shrink-0 rounded-full border border-(--color-border) bg-(--color-background-surface) px-4 py-2 shadow-sm lg:flex" data-home-date>
-        <Icon icon={Sun} size="sm" className="text-amber-500" color="inherit" />
-        <Text weight="medium" className="text-sm">{date}</Text>
-      </HStack>}
-    </HStack>
+    <div className="pt-stack is-tight">
+      <h1 className="pt-h1" id="learning-home-title" tabIndex={-1}>{labels.hello}, {name}!</h1>
+      <p className="pt-lede">{labels.introduction}</p>
+      {stamp && <p className="pt-meta pt-home-date" data-home-date><SunGlyph className="pt-inline" /> {partOfDay[0] + partOfDay.slice(1).toLowerCase()} · {date}</p>}
+    </div>
   );
 }
 
@@ -82,8 +57,8 @@ type FeaturedLesson = { id: string; title: string; task: string; steps?: number 
 export type SuggestedTask = { id: string; title: string; task: string };
 
 /**
- * The newest published Explore lessons (or Explore's suggested tasks), so a parent can start one without first opening
- * Explore (owner, 2026-11-26). Skeleton cards while loading. Tapping a task starts it straight away (lib/explore-start.ts).
+ * The newest published Explore lessons (or Explore's suggested tasks) as album prints, so a parent can start one without
+ * first opening Explore (owner, 2026-11-26). Placeholders while loading. Tapping one starts it (lib/explore-start.ts).
  */
 function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSeeAll }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onStart: (task: string) => void; onSeeAll: () => void }) {
   const [lessons, setLessons] = useState<FeaturedLesson[] | null>(null);
@@ -98,76 +73,110 @@ function FeaturedLessons({ labels, suggestions, suggestionsTitle, onStart, onSee
     })();
     return () => controller.abort();
   }, []);
-  if (lessons === null) return ( // loading: three placeholders where the task cards will be
-    <VStack gap={3} className="border-t border-(--color-border) pt-4" role="status" aria-label={labels.loading} data-featured-loading>
-      <Skeleton height={24} width={160} />
-      <Grid columns={1} gap={3} className="lg:grid-cols-3"><Skeleton height={52} /><Skeleton height={52} index={1} /><Skeleton height={52} index={2} /></Grid>
-    </VStack>
+  if (lessons === null) return ( // loading: placeholders where the lesson prints will be
+    <div className="pt-stack" role="status" aria-label={labels.loading} data-featured-loading>
+      <div className="pt-grid"><div className="pt-skel is-print" /><div className="pt-skel is-print" /><div className="pt-skel is-print" /></div>
+    </div>
   );
   const isFeatured = lessons.length > 0;
   const shown: FeaturedLesson[] = isFeatured ? lessons : suggestions;
   if (!shown.length) return null;
   return (
-    <VStack gap={3} className="border-t border-(--color-border) pt-4" as="section" aria-labelledby="featured-lessons-title" data-featured-lessons>
-      <HStack hAlign="between" vAlign="center" gap={3}>
-        <Heading level={3} accessibilityLevel={3} id="featured-lessons-title" className="text-lg tracking-tight">{isFeatured ? labels.featured : suggestionsTitle}</Heading>
-        <Button variant="ghost" size="sm" label={labels.seeAll} endContent={<Icon icon="chevronRight" />} onClick={onSeeAll} data-featured-see-all />
-      </HStack>
-      <Grid columns={1} gap={3} className="lg:grid-cols-3">
-        {shown.map(lesson => (
-          <ClickableCard key={lesson.id} label={`${labels.startLesson}: ${lesson.title}`} onClick={() => onStart(lesson.task)} padding={4} className="rounded-2xl border-0 bg-(--color-accent) text-(--color-on-accent) shadow-xs" data-featured-lesson={lesson.id}>
-            <HStack gap={3} vAlign="center" hAlign="between" height="100%">
-              <VStack gap={0.5} className="min-w-0">
-                <Text color="inherit" weight="semibold" className="text-base leading-snug">{lesson.title}</Text>
-                {lesson.steps !== undefined && <Text color="inherit" className="text-sm opacity-80">{lesson.steps} {labels.stepsWord}</Text>}
-              </VStack>
-              <Icon icon="chevronRight" color="inherit" />
-            </HStack>
-          </ClickableCard>
-        ))}
-      </Grid>
-    </VStack>
+    <section className="pt-stack" aria-labelledby="featured-lessons-title" data-featured-lessons>
+      <div className="pt-between">
+        <h2 className="pt-h2" id="featured-lessons-title">{isFeatured ? labels.featured : suggestionsTitle}</h2>
+        <button type="button" className="pt-btn is-ghost is-compact" onClick={onSeeAll} data-featured-see-all>{labels.seeAll}<ChevronRight /></button>
+      </div>
+      <div className="pt-grid is-prints">
+        {shown.map(lesson => {
+          const topic = topicFromTitle(lesson.title);
+          return <button key={lesson.id} type="button" className="pt-card is-snapshot pt-print-button" aria-label={`${labels.startLesson}: ${lesson.title}`}
+            onClick={() => onStart(lesson.task)} data-featured-lesson={lesson.id}>
+            <span className="pt-pic" data-topic={topic}><TopicArt topic={topic} /></span>
+            <span className="pt-h3">{lesson.title}</span>
+            {lesson.steps !== undefined && <span className="pt-meta">{lesson.steps} {labels.stepsWord}</span>}
+          </button>;
+        })}
+      </div>
+    </section>
   );
 }
 
-/** The Ask a Question area (same on every screen size): the title, an "Ask AI for help" button and the task cards below. */
-function AskCard({ labels, suggestions, suggestionsTitle, onAsk, onStartLesson, onSeeAll, showFeatured }: { labels: LearnerLabels; suggestions: SuggestedTask[]; suggestionsTitle: string; onAsk: () => void; onStartLesson: (task: string) => void; onSeeAll: () => void; showFeatured: boolean }) {
+/**
+ * Lessons the caregiver shared with this person (public lessons they recommended and privately published courses):
+ * the most personal thing on Home, so they come first. Hidden when there are none or they cannot load.
+ */
+function SharedFromCaregiver({ labels, onOpen }: { labels: LearnerLabels; onOpen: (id: string, title: string) => void }) {
+  const [lessons, setLessons] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/companion/explore/recommendations", { cache: "no-store", credentials: "same-origin", signal: controller.signal }).then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (!controller.signal.aborted && Array.isArray(data.recommendations)) setLessons(data.recommendations.slice(0, 6));
+    }).catch(() => { /* optional on Home; Explore still lists them */ });
+    return () => controller.abort();
+  }, []);
+  if (!lessons.length) return null;
   return (
-    <Card padding={5} className="rounded-3xl shadow-xs lg:p-6" data-home-ask-area>
-      <VStack gap={4}>
-        <HStack gap={4} vAlign="center" hAlign="between" wrap="wrap">
-          <VStack gap={0.5}>
-            <Heading level={2} className="text-xl tracking-tight lg:text-2xl">{labels.ask}</Heading>
-            <Text color="secondary" className="text-sm lg:text-base">{labels.askHow}</Text>
-          </VStack>
-          <Button variant="primary" size="lg" icon={<Icon icon={MessageCircle} color="inherit" />} label={labels.askButton} onClick={onAsk} className="w-full lg:w-auto" data-home-ask />
-        </HStack>
-        {showFeatured && <FeaturedLessons labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onStart={onStartLesson} onSeeAll={onSeeAll} />}
-      </VStack>
-    </Card>
+    <section className="pt-stack" aria-labelledby="shared-home-title" data-home-shared>
+      <div className="pt-stack is-tight">
+        <h2 className="pt-h2" id="shared-home-title">{labels.sharedTitle}</h2>
+        <p className="pt-meta">{labels.sharedDetail}</p>
+      </div>
+      <div className="pt-grid is-prints">
+        {lessons.map(lesson => {
+          const topic = topicFromTitle(lesson.title);
+          return <button key={lesson.id} type="button" className="pt-card is-snapshot pt-print-button" aria-label={`${labels.startLesson}: ${lesson.title}`}
+            onClick={() => onOpen(lesson.id, lesson.title)} data-shared-lesson={lesson.id}>
+            <span className="pt-pic" data-topic={topic}><TopicArt topic={topic} /></span>
+            <span className="pt-tag"><HeartGlyph className="pt-inline" /> {labels.sharedTag}</span>
+            <span className="pt-h3">{lesson.title}</span>
+          </button>;
+        })}
+      </div>
+    </section>
   );
 }
 
-export default function LearnerHome({ name, labels, suggestions = [], suggestionsTitle = "", onAsk, onStartLesson, onExplore, onGames, onHealth, onHousehold, showExplore = true, showGames = true, messagesTile = null, messagesBanner = null }: {
-  name: string; labels: LearnerLabels; showExplore?: boolean; showGames?: boolean; messagesTile?: React.ReactNode; messagesBanner?: React.ReactNode;
+/** The one hero action: ask the AI. Teal, with the speech-bubble drawing. */
+function AskCard({ labels, onAsk }: { labels: LearnerLabels; onAsk: () => void }) {
+  return (
+    <section className="pt-ask" aria-labelledby="ask-title" data-home-ask-area>
+      <AskArt />
+      <div className="pt-stack">
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h2" id="ask-title">{labels.ask}</h2>
+          <p className="pt-text">{labels.askHow}</p>
+        </div>
+        <div className="pt-row"><button type="button" className="pt-btn is-light" onClick={onAsk} data-home-ask><MessageGlyph />{labels.askButton}</button></div>
+      </div>
+    </section>
+  );
+}
+
+export default function LearnerHome({ name, labels, suggestions = [], suggestionsTitle = "", onAsk, onStartLesson, onStartShared, onExplore, onGames, onHealth, onHousehold, showExplore = true, showGames = true, messagesBanner = null }: {
+  name: string; labels: LearnerLabels; showExplore?: boolean; showGames?: boolean; messagesBanner?: React.ReactNode;
   /** Explore's suggested tasks, shown when there are no featured lessons. */ suggestions?: SuggestedTask[]; suggestionsTitle?: string;
-  onAsk: () => void; onStartLesson: (task: string) => void; onExplore: () => void; onGames: () => void; onHealth: () => void; onHousehold: () => void;
+  onAsk: () => void; onStartLesson: (task: string) => void; onExplore: () => void;
+  /** Opens a lesson the caregiver shared (by share id) in Explore. */ onStartShared?: (id: string, title: string) => void; onGames: () => void; onHealth: () => void; onHousehold: () => void;
 }) {
   return (
-    <VStack gap={5} className="lg:gap-8 lg:pt-6" data-learning-home aria-labelledby="learning-home-title" as="section">
+    <section className="pt-stack is-loose pt-home" data-learning-home aria-labelledby="learning-home-title">
       <HomeGreeting name={name} labels={labels} />
       {messagesBanner}
-      <AskCard labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onAsk={onAsk} onStartLesson={onStartLesson} onSeeAll={onExplore} showFeatured={showExplore} />
-      <Grid columns={1} gap={3} className="lg:grid-cols-3 lg:gap-6">
-        {showExplore && <Tile icon={Compass} label={labels.explore} description={labels.exploreDetail} onClick={onExplore} />}
-        {showGames && <Tile icon={Layers} label={labels.games} description={labels.exploreGamesDetail} onClick={onGames} />}
-        <Tile icon={Heart} label={labels.healthInformation} description={labels.healthInformationDetail} onClick={onHealth} />
-        <Tile icon={Sofa} label={labels.homeInformation} description={labels.homeInformationDetail} onClick={onHousehold} />
-        {messagesTile}
-      </Grid>
-      <HStack className="mt-4 hidden border-t border-(--color-border) pt-8 pb-4 lg:flex" data-home-footer>
-        <Text color="secondary" className="text-xs">{labels.footer}</Text>
-      </HStack>
-    </VStack>
+      {showExplore && onStartShared && <SharedFromCaregiver labels={labels} onOpen={onStartShared} />}
+      <AskCard labels={labels} onAsk={onAsk} />
+      {showExplore && <FeaturedLessons labels={labels} suggestions={suggestions} suggestionsTitle={suggestionsTitle} onStart={onStartLesson} onSeeAll={onExplore} />}
+      <section className="pt-stack" aria-labelledby="more-title" data-home-more>
+        <h2 className="pt-h2" id="more-title">{labels.moreForYou}</h2>
+        <div className="pt-tiles">
+          {showGames && <Tile icon={CardsGlyph} label={labels.games} description={labels.exploreGamesDetail} onClick={onGames} />}
+          <Tile icon={HeartGlyph} label={labels.healthInformation} description={labels.healthInformationDetail} onClick={onHealth} />
+          <Tile icon={HouseGlyph} label={labels.homeInformation} description={labels.homeInformationDetail} onClick={onHousehold} />
+        </div>
+      </section>
+      <p className="pt-meta pt-home-footer" data-home-footer>{labels.footer}</p>
+    </section>
   );
 }

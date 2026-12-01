@@ -1,19 +1,9 @@
 'use client';
 import AskCaregiver from './ask-caregiver';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
-import { Banner } from '@astryxdesign/core/Banner';
-import { BottomSheet } from '@astryxdesign/core/BottomSheet';
-import { Button } from '@astryxdesign/core/Button';
-import { Heading } from '@astryxdesign/core/Heading';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { ProgressBar } from '@astryxdesign/core/ProgressBar';
+import { AlertGlyph, ArrowLeft } from '@/app/ui/portal/line-art';
+import { Sheet } from '@/app/ui/portal/kit';
 import CompanionBack from './companion-back';
-import { Skeleton } from '@astryxdesign/core/Skeleton';
-import { Text } from '@astryxdesign/core/Text';
-import { VStack } from '@astryxdesign/core/VStack';
 import { ADAPTIVE_KEY, adaptiveAdvance, readAdaptiveState, guideCheckpoints, type AdaptiveState, type AdaptiveCheckpoint } from '@/lib/explore-adaptive';
 import ExploreVisual from './explore-visual';
 import CaregiverStepPhoto from './caregiver-step-photo';
@@ -81,80 +71,102 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  const lessonTitle = config?.title || t('Google Maps · Find directions','Google Maps · လမ်းကြောင်းရှာရန်');
  // In the companion shell, leaving the lesson is the shell's back arrow (titled with the lesson). The admin preview
  // (no shell) keeps its own button.
- const leave = preview ? <Button size="lg" label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} /> : null;
+ const leave = preview ? <button type="button" className="pt-btn is-ghost" onClick={() => exit(true)}>{t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')}</button> : null;
  const leaveArrow = active && !standalone ? <CompanionBack title={lessonTitle} label={t('Leave lesson','သင်ခန်းစာမှ ထွက်ရန်')} onClick={() => exit(true)} /> : null;
- if (!config || !state || state.scope !== scope || config.scope !== scope) return <section data-adaptive-explore lang={my ? 'my' : 'en'}><VStack gap={4}>
- {error ? <Banner role="alert" status="error" title={t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။')} description={publicMode ? undefined : t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')} collapsible={false} /> : <><Text as="p" role="status">{t('Loading…','ဖွင့်နေသည်…')}</Text><Skeleton height={160} /></>}
- <HStack gap={3} wrap="wrap">{error && <Button variant="primary" size="lg" label={t('Try again','ပြန်ကြိုးစားမယ်')} onClick={() => window.location.reload()} />}<Button size="lg" label="Explore" onClick={() => exit(false)} /></HStack>
- </VStack></section>;
+ const safety = (note: string) => <p className="pt-notice is-warn" role="note" data-explore-safety><AlertGlyph />{note}</p>;
+ if (!config || !state || state.scope !== scope || config.scope !== scope) return <section className="pt-player is-learner" data-adaptive-explore lang={my ? 'my' : 'en'}>
+ {error ? <div className="pt-notice is-error" role="alert"><AlertGlyph /><div><p>{t('Unable to open this lesson.','သင်ခန်းစာကို ဖွင့်မရပါ။')}</p>{!publicMode && <p className="pt-meta">{t('This may be a connection problem. Your place in the lesson is saved.','အင်တာနက် ပြဿနာ ဖြစ်နိုင်ပါသည်။ သင်ခန်းစာ၏ နေရာကို သိမ်းထားပါသည်။')}</p>}</div></div>
+   : <><p className="pt-meta" role="status">{t('Loading…','ဖွင့်နေသည်…')}</p><div className="pt-skel is-print" /></>}
+ <div className="pt-row">{error && <button type="button" className="pt-btn is-primary" onClick={() => window.location.reload()}>{t('Try again','ပြန်ကြိုးစားမယ်')}</button>}<button type="button" className="pt-btn is-ghost" onClick={() => exit(false)}>Explore</button></div>
+ </section>;
  const checkpoint = config.checkpoints[state.index];
  const explanation = state.answer ? checkpoint[state.answer] : ''
  const askProps = { language: (my ? 'my' : 'en') as 'en' | 'my', envelope, checkpointId: checkpoint.id, answer: state.answer, lessonTitle, step: state.index + 1, stepCount: config.checkpoints.length, question: checkpoint.question };
+ const unchecked = <p className="pt-meta pt-player-note" data-explore-note>{c.briefUnchecked}</p>;
  if (review !== null) {
  const selected = typeof review === 'number' ? config.checkpoints[review] : null;
- return <section data-adaptive-explore lang={config.language}><VStack gap={4}>
+ return <section className="pt-player is-learner" data-adaptive-explore lang={config.language}>
  {leaveArrow}
- <Text as="p" data-adaptive-lesson-title className={preview ? undefined : "sr-only"}>{lessonTitle}</Text>
- <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</Heading>
+ <p className={preview ? 'pt-meta' : 'pt-sr'} data-adaptive-lesson-title>{lessonTitle}</p>
+ <h2 className="pt-player-question" tabIndex={-1} ref={heading}>{selected ? selected.question : t('Lesson overview','သင်ခန်းစာ အကျဉ်းချုပ်')}</h2>
  {selected ? <>
  {lessonPhotos && !standalone && <CaregiverStepPhoto envelope={envelope} step={review as number} language={my ? 'my' : 'en'} />}
  <ExploreVisual media={selected.media} publicMediaBase={mediaBase} previewLanguage={preview ? previewLanguage : undefined} id={selected.visualId} language={config.language} />
- {lesson && lesson.sources.length > 0 && !lesson.steps[review as number].sourceIds.length && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
- <Heading level={3} accessibilityLevel={3}>{t('If Yes','ဟုတ်ပါက')}</Heading><Text as="p">{selected.yes}</Text>
- <Heading level={3} accessibilityLevel={3}>{t('If No','မဟုတ်ပါက')}</Heading><Text as="p">{selected.no}</Text>
- {selected.safetyNote && <Banner status="warning" role="note" title={selected.safetyNote} collapsible={false} data-explore-safety />}
+ {lesson && lesson.sources.length > 0 && !lesson.steps[review as number].sourceIds.length && unchecked}
+ <div className="pt-yesno is-review">
+   <div className="pt-review-card is-yes"><h3 className="pt-h3">{t('If Yes','ဟုတ်ပါက')}</h3><p>{selected.yes}</p></div>
+   <div className="pt-review-card is-no"><h3 className="pt-h3">{t('If No','မဟုတ်ပါက')}</h3><p>{selected.no}</p></div>
+ </div>
+ {selected.safetyNote && safety(selected.safetyNote)}
  <StepListen localOnly={publicMode || !!privateGrant} iconOnly title={selected.question} instruction={`${t('If Yes','ဟုတ်ပါက')}: ${selected.yes} ${t('If No','မဟုတ်ပါက')}: ${selected.no}`} safetyNote={selected.safetyNote} language={config.language} active={active} />
- <Button size="lg" label={t('Back to overview','အကျဉ်းချုပ်သို့ ပြန်ရန်')} onClick={() => setReview('overview')} />
- </> : <List listStyle="none" data-adaptive-overview>{config.checkpoints.map((item, index) => <ListItem key={item.id} label={item.question} onClick={() => setReview(index)} />)}</List>}
- {!lesson?.sources.length && lesson && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
- <HStack as="nav" gap={3} wrap="wrap" aria-label={t('Review navigation','ပြန်ကြည့်ရန် လမ်းညွှန်')}>
- <Button size="lg" label={t('Back to lesson','သင်ခန်းစာသို့ ပြန်ရန်')} onClick={() => setReview(null)} />
+ <div className="pt-row"><button type="button" className="pt-btn is-ghost" onClick={() => setReview('overview')}>{t('Back to overview','အကျဉ်းချုပ်သို့ ပြန်ရန်')}</button></div>
+ </> : <ol className="pt-overview" data-adaptive-overview>{config.checkpoints.map((item, index) => <li key={item.id}><button type="button" className="pt-overview-step" onClick={() => setReview(index)}><span className="pt-step-num" aria-hidden="true">{index + 1}</span><span>{item.question}</span></button></li>)}</ol>}
+ {!lesson?.sources.length && lesson && unchecked}
+ <nav className="pt-player-nav" aria-label={t('Review navigation','ပြန်ကြည့်ရန် လမ်းညွှန်')}>
+ <button type="button" className="pt-btn is-soft" onClick={() => setReview(null)}>{t('Back to lesson','သင်ခန်းစာသို့ ပြန်ရန်')}</button>
  {leave}
- </HStack></VStack></section>;
+ </nav></section>;
  }
 
  const popupOpen = !!(state.popup && !state.help && active);
- return <section data-adaptive-explore data-adaptive-help={state.help ? 'true' : undefined} lang={config.language}><VStack gap={4}>
+ const dismiss = () => update({ popup: false });
+ const total = config.checkpoints.length;
+ return <section className="pt-player is-learner" data-adaptive-explore data-adaptive-help={state.help ? 'true' : undefined} lang={config.language}>
  {leaveArrow}
  {state.help ? <>
- <VStack as="header" gap={3} hAlign="start">
-   <Button variant="primary" size="lg" icon={<Icon icon={ArrowLeft} />} label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore} />
-   <Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{t('Step','အဆင့်')} {state.index+1}: {checkpoint.question}</Heading>
- </VStack>
- <Text as="p">{explanation}</Text>
- {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
+ <header className="pt-stack">
+   <div className="pt-row"><button type="button" className="pt-btn is-primary" aria-label={t('Return to Explore','Explore သို့ ပြန်ရန်')} onClick={returnToExplore}><ArrowLeft />{t('Return to Explore','Explore သို့ ပြန်ရန်')}</button></div>
+   <h2 className="pt-player-question" tabIndex={-1} ref={heading}>{t('Step','အဆင့်')} {state.index+1}: {checkpoint.question}</h2>
+ </header>
+ <p className="pt-player-text">{explanation}</p>
+ {checkpoint.safetyNote && safety(checkpoint.safetyNote)}
  <StepListen localOnly={publicMode || !!privateGrant} safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction={explanation} language={config.language} active={active} />
- <Text as="p" color="secondary">{t('If your screen looks different, you can review the lesson or ask someone you trust for help.','သင့်မျက်နှာပြင် ကွာခြားနေပါက သင်ခန်းစာကို ပြန်ကြည့်ပါ သို့မဟုတ် ယုံကြည်ရသူထံ အကူအညီတောင်းပါ။')}</Text>
+ <p className="pt-meta">{t('If your screen looks different, you can review the lesson or ask someone you trust for help.','သင့်မျက်နှာပြင် ကွာခြားနေပါက သင်ခန်းစာကို ပြန်ကြည့်ပါ သို့မဟုတ် ယုံကြည်ရသူထံ အကူအညီတောင်းပါ။')}</p>
  {caregiverHelp && !standalone && <AskCaregiver {...askProps} />}
  </> : <>
- <Text as="p" data-adaptive-lesson-title className={preview ? undefined : "sr-only"}>{lessonTitle}</Text>
- {controls}
- {lesson && !lesson.sources.length && <Text as="p" color="secondary" data-explore-note>{c.briefUnchecked}</Text>}
- {state.complete ? <><Heading level={2} accessibilityLevel={2} tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</Heading><Text as="p" role="status">{lesson ? c.endNote : t('You confirmed you checked a suitable route.','သင့်လျော်သောလမ်းကြောင်းကို စစ်ပြီးကြောင်း အတည်ပြုထားပါသည်။')}</Text><Button size="lg" label={t('Review','ပြန်ကြည့်ရန်')} onClick={() => setReview('overview')} /></> : <>
- <VStack gap={2}><Text as="p" aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {config.checkpoints.length}</Text><ProgressBar value={state.index+1} max={config.checkpoints.length} label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} isLabelHidden /></VStack>
- <Heading level={2} accessibilityLevel={2} id="howto-title" tabIndex={-1} ref={heading} data-adaptive-question>{checkpoint.question}</Heading>
+ <p className={preview ? 'pt-meta' : 'pt-sr'} data-adaptive-lesson-title>{lessonTitle}</p>
+ {state.complete ? <div className="pt-player-done">
+   <h2 className="pt-player-question" tabIndex={-1} ref={heading}>{t('Lesson complete','သင်ခန်းစာပြီးပါပြီ')}</h2>
+   <div className="pt-strip is-done" role="img" aria-label={`${total} / ${total}`}>{Array.from({ length: Math.min(total, 12) }, (_, i) => <i key={i} className="is-done" />)}</div>
+   <p className="pt-player-text" role="status">{lesson ? c.endNote : t('You confirmed you checked a suitable route.','သင့်လျော်သောလမ်းကြောင်းကို စစ်ပြီးကြောင်း အတည်ပြုထားပါသည်။')}</p>
+   <div className="pt-row"><button type="button" className="pt-btn is-soft" onClick={() => setReview('overview')}>{t('Review','ပြန်ကြည့်ရန်')}</button></div>
+ </div> : <>
+ <div className="pt-player-progress">
+   <p className="pt-label" aria-live="polite">{t('Step','အဆင့်')} {state.index+1} {t('of','/')} {total}</p>
+   <progress className="pt-progress" value={state.index+1} max={total} aria-label={t('Lesson progress','သင်ခန်းစာ တိုးတက်မှု')} />
+ </div>
+ <h2 className="pt-player-question" id="howto-title" tabIndex={-1} ref={heading} data-adaptive-question>{checkpoint.question}</h2>
  {lessonPhotos && !standalone && <CaregiverStepPhoto envelope={envelope} step={state.index} language={my ? 'my' : 'en'} />}
  <ExploreVisual key={checkpoint.id} media={checkpoint.media} publicMediaBase={mediaBase} previewLanguage={preview ? previewLanguage : undefined} id={checkpoint.visualId} language={config.language} />
- {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
- {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <Text as="p" color="secondary" data-explore-note>{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</Text>}
+ {checkpoint.safetyNote && safety(checkpoint.safetyNote)}
+ {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <p className="pt-meta pt-player-note" data-explore-note>{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</p>}
  <StepListen localOnly={publicMode || !!privateGrant} iconOnly safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} />
- <HStack gap={3} wrap="wrap" data-adaptive-answers><Button ref={answerButton} variant="primary" size="lg" label={t('Yes','ဟုတ်ပါသည်')} onClick={() => update({ answer: 'yes', popup: true, messages: state.answer === 'yes' ? state.messages : [] })} /><Button ref={noAnswerButton} size="lg" label={t('No','မဟုတ်ပါ')} onClick={() => update({ answer: 'no', popup: true, messages: state.answer === 'no' ? state.messages : [] })} /></HStack>
+ <div className="pt-answers" data-adaptive-answers>
+   <button type="button" ref={answerButton} className="pt-answer is-yes" onClick={() => update({ answer: 'yes', popup: true, messages: state.answer === 'yes' ? state.messages : [] })}>{t('Yes','ဟုတ်ပါသည်')}</button>
+   <button type="button" ref={noAnswerButton} className="pt-answer is-no" onClick={() => update({ answer: 'no', popup: true, messages: state.answer === 'no' ? state.messages : [] })}>{t('No','မဟုတ်ပါ')}</button>
+ </div>
  </>}
- <HStack as="nav" gap={3} wrap="wrap" aria-label={t('Lesson navigation','သင်ခန်းစာ လမ်းညွှန်')}>
- {!state.complete && <Button size="lg" label={t('Review lesson','သင်ခန်းစာ ပြန်ကြည့်ရန်')} onClick={() => setReview('overview')} />}
- {!state.complete && <Button size="lg" isDisabled={state.index === 0} label={t('Back','နောက်သို့')} onClick={() => update({ index: state.index-1, answer: null, popup: false, messages: [] })} />}
+ <nav className="pt-player-nav" aria-label={t('Lesson navigation','သင်ခန်းစာ လမ်းညွှန်')}>
+ {!state.complete && <button type="button" className="pt-btn is-soft" onClick={() => setReview('overview')}>{t('Review lesson','သင်ခန်းစာ ပြန်ကြည့်ရန်')}</button>}
+ {!state.complete && <button type="button" className="pt-btn is-ghost" disabled={state.index === 0} onClick={() => update({ index: state.index-1, answer: null, popup: false, messages: [] })}>{t('Back','နောက်သို့')}</button>}
  {leave}
- </HStack>
+ </nav>
+ {/* Save and source notes come after the lesson, so the question is the first thing on screen. */}
+ {controls}
+ {lesson && !lesson.sources.length && unchecked}
  </>}
- {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
- <BottomSheet isOpen={popupOpen} onOpenChange={next => { if (!next) update({ popup: false }); }} label={t('Try this','ဤသို့ လုပ်ကြည့်ပါ')} purpose="required" padding={5}>
- <VStack gap={4} data-adaptive-explanation>
- <Heading level={3} accessibilityLevel={3} id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</Heading><Text as="p" id="adaptive-explanation-text">{explanation}</Text>
- {state.popup && state.answer && checkpoint.popupVisuals?.[state.answer]?.visualId && <ExploreVisual key={`${checkpoint.id}:${state.answer}`} id={checkpoint.popupVisuals[state.answer].visualId} language={config.language} />}
- {checkpoint.safetyNote && <Banner status="warning" role="note" title={checkpoint.safetyNote} collapsible={false} data-explore-safety />}
- <StepListen localOnly={publicMode || !!privateGrant} iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={popupOpen} />
- <VStack gap={3} data-adaptive-popup-actions><Button variant="primary" size="lg" width="100%" label={t('Okay','ကောင်းပါပြီ')} onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }} />{!publicMode && <Button size="lg" width="100%" isDisabled={preview} label={t('Still need help','အကူအညီ လိုသေးသည်')} onClick={openHelp} />}{caregiverHelp && !standalone && <AskCaregiver {...askProps} onOpen={() => update({ popup: false })} />}</VStack>
- </VStack>
- </BottomSheet>
- </VStack></section>;
+ {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+ {popupOpen && <Sheet label={t('Try this','ဤသို့ လုပ်ကြည့်ပါ')} onClose={dismiss} data-adaptive-explanation>
+     <h3 className="pt-h2" id="adaptive-explanation-title">{t('Try this','ဤသို့ လုပ်ကြည့်ပါ')}</h3>
+     <p className="pt-player-text" id="adaptive-explanation-text">{explanation}</p>
+     {state.popup && state.answer && checkpoint.popupVisuals?.[state.answer]?.visualId && <ExploreVisual key={`${checkpoint.id}:${state.answer}`} id={checkpoint.popupVisuals[state.answer].visualId} language={config.language} />}
+     {checkpoint.safetyNote && safety(checkpoint.safetyNote)}
+     <StepListen localOnly={publicMode || !!privateGrant} iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={popupOpen} />
+     <div className="pt-stack" data-adaptive-popup-actions>
+       <button type="button" className="pt-btn is-primary is-block pt-sheet-ok" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button>
+       {!publicMode && <button type="button" className="pt-btn is-ghost is-block" disabled={preview} onClick={openHelp}>{t('Still need help','အကူအညီ လိုသေးသည်')}</button>}
+       {caregiverHelp && !standalone && <AskCaregiver {...askProps} />}
+     </div>
+ </Sheet>}
+ </section>;
 }

@@ -19,10 +19,10 @@ const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
 };
 import CompanionLogout from "./companion-logout";
 import Icon from "@/app/ui/icons";
-import { Compass, House, Mail, MessageCircle } from "lucide-react";
+import { Compass, House, Layers, Mail, MessageCircle, UserRound } from "lucide-react";
+import MyInfo from "./my-info";
 import CompanionShell, { type CompanionNavItem } from "./companion-shell";
 import LearnerChat from "./learner-chat";
-import type { ChatComposerInputHandle } from "@astryxdesign/core/Chat";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
 import { clearActiveGuide, readActiveGuide } from "@/lib/explore-session";
@@ -74,6 +74,13 @@ async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, su
 }
 
 // One object URL per selected file, reused across renders (a new URL per render leaked memory).
+/** Opens a screen at its top (the page itself scrolls, so the last screen's scroll would carry over) and focuses its title: the first id that exists. */
+function showTitle(...ids: string[]) {
+  requestAnimationFrame(() => {
+    document.scrollingElement?.scrollTo?.(0, 0);
+    ids.map(id => document.getElementById(id)).find(Boolean)?.focus({ preventScroll: true });
+  });
+}
 const objectUrls = new WeakMap<Blob, string>();
 function objectUrl(file: Blob) {
   let url = objectUrls.get(file);
@@ -93,7 +100,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const [isLoadingEarlier, setIsLoadingEarlier] = useState(false);
   const [pendingSend, setPendingSend] = useState<PendingSend | null>(null);
   // Learning Home is the default; only a scoped active guide can resume.
-  const [learnerView, setLearnerView] = useState<"home" | "explore" | "cards" | "chat" | "health" | "household" | "messages">("home");
+  const [learnerView, setLearnerView] = useState<"home" | "explore" | "cards" | "chat" | "health" | "household" | "messages" | "info">("home");
   const [draftNotice, setDraftNotice] = useState("");
   const { labels, lang } = getLearnerCopy(profileLanguage);
   const scrollSent = useRef(false);
@@ -107,15 +114,15 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const sending = useRef(false);
   const chatLayout = useRef<HTMLElement>(null);
   const chatRoot = useRef<HTMLDivElement>(null);
-  const inputHandle = useRef<ChatComposerInputHandle>(null);
+  const inputHandle = useRef<HTMLTextAreaElement>(null);
   const focusQuestion = useRef(false);
   const [returnToGame, setReturnToGame] = useState(false);
   const [returnToGuide, setReturnToGuide] = useState(false);
   const [exploreSession, setExploreSession] = useState(0);
   const exploreCopy = getExploreCopy(profileLanguage);
 
-  /** The element that scrolls the conversation: the Astryx chat layout's box for parents, our own list for caregivers. */
-  const scrollBox = () => mode === "end-user" ? chatRoot.current?.querySelector<HTMLElement>(".astryx-chat-layout") ?? null : conversation.current;
+  /** The element that scrolls the conversation: the page itself for parents (the chat flows in it), our own list for caregivers. */
+  const scrollBox = () => mode === "end-user" ? (chatRoot.current?.ownerDocument.scrollingElement as HTMLElement | null | undefined) ?? null : conversation.current;
 
   function openConversation(focusInput = false) {
     if (learnerView === "explore") setReturnToGuide(true);
@@ -129,25 +136,29 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     clearActiveGuide(); setExploreSession(current => current + 1);
     setLearnerView("home");
     setDraftNotice("");
-    requestAnimationFrame(() => document.getElementById("learning-home-title")?.focus());
+    showTitle("learning-home-title");
   }
   function openReference(kind: "health" | "household") {
     setLearnerView(kind);
-    requestAnimationFrame(() => document.getElementById("reference-title")?.focus());
+    showTitle("reference-title");
   }
   function openExplore() {
     clearActiveGuide(); setExploreSession(current => current + 1);
     window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, "");
     setLearnerView("explore");
-    requestAnimationFrame(() => document.getElementById("howto-title")?.focus());
+    showTitle("howto-title");
   }
   function openGames() {
     setLearnerView("cards");
-    requestAnimationFrame(() => document.getElementById("explore-title")?.focus());
+    showTitle("explore-title");
+  }
+  function openInfo() {
+    setLearnerView("info");
+    showTitle("my-info-title");
   }
   function openMessages() {
     setLearnerView("messages");
-    requestAnimationFrame(() => document.getElementById("caregiver-messages-title")?.focus());
+    showTitle("caregiver-messages-title");
   }
   /** Sidebar and drawer destinations. Choosing the screen you are on does nothing (it would restart a lesson). */
   function navigate(id: string) {
@@ -161,11 +172,12 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     else if (id === "cards") openGames();
     else if (id === "health" || id === "household") openReference(id);
     else if (id === "messages") openMessages();
+    else if (id === "info") openInfo();
   }
   /** The chat is an inner screen: back returns to the lesson or game it was opened from, otherwise Home. */
   function leaveChat() {
-    if (returnToGuide) { setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }
-    else if (returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); }
+    if (returnToGuide) { setLearnerView("explore"); showTitle("howto-title"); }
+    else if (returnToGame) { setLearnerView("cards"); showTitle("game-title", "card-detail-title", "explore-title"); }
     else goHome();
   }
   useEffect(() => {
@@ -175,7 +187,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       const view = event.state?.careCompanionView === "explore" ? "explore" : "home";
       if (!(view === "explore" && exploreScope && readActiveGuide(exploreScope))) { clearActiveGuide(); setExploreSession(current => current + 1); }
       setLearnerView(view);
-      requestAnimationFrame(() => document.getElementById(view === "home" ? "learning-home-title" : "howto-title")?.focus());
+      showTitle(view === "home" ? "learning-home-title" : "howto-title");
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);
@@ -438,11 +450,12 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       {mode === "caregiver" && <Link href="/dashboard" className="cc-link cc-link-target mb-2 self-start">← Caregiver dashboard</Link>}
       {notice.enabled && notice.message && <p role="status" data-admin-notice className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">{notice.message}</p>}
       {mode === "end-user" && <OfflineBanner language={lang === "my" ? "my" : "en"} stillWorks={lang === "my" ? "ကတ်ဂိမ်းများနှင့် မျက်နှာပြင်ပေါ်ရှိ သင်ခန်းစာကို ဆက်သုံးနိုင်ပါသည်။" : "Card games and the lesson on screen still work."} />}
-      {mode === "end-user" && learnerView === "home" && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><LearnerHome name={profileName} labels={labels} suggestionsTitle={exploreCopy.suggestions} suggestions={[{ id: "maps", title: exploreCopy.maps, task: "How do I use Google Maps?" }, { id: "grab", title: exploreCopy.grab, task: "How do I book a Grab taxi?" }, { id: "wifi", title: exploreCopy.wifi, task: "How do I connect to Wi-Fi?" }]} onAsk={() => openConversation(true)} onStartLesson={task => { setExploreStartTask(task); openExplore(); }} showExplore={features.explore} showGames={features.cardGames} messagesTile={features.caregiverHelp ? <CaregiverMessagesTile language={lang === "my" ? "my" : "en"} onOpen={openMessages} /> : null} messagesBanner={features.caregiverHelp ? <CaregiverMessagesTile variant="banner" language={lang === "my" ? "my" : "en"} onOpen={openMessages} /> : null} onExplore={openExplore} onGames={openGames} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
+      {mode === "end-user" && learnerView === "home" && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><LearnerHome name={profileName} labels={labels} suggestionsTitle={exploreCopy.suggestions} suggestions={[{ id: "maps", title: exploreCopy.maps, task: "How do I use Google Maps?" }, { id: "grab", title: exploreCopy.grab, task: "How do I book a Grab taxi?" }, { id: "wifi", title: exploreCopy.wifi, task: "How do I connect to Wi-Fi?" }]} onAsk={() => openConversation(true)} onStartLesson={task => { setExploreStartTask(task); openExplore(); }} onStartShared={(id, title) => { setExploreStartTask(title, id); openExplore(); }} showExplore={features.explore} showGames={features.cardGames} messagesBanner={features.caregiverHelp ? <CaregiverMessagesTile variant="banner" language={lang === "my" ? "my" : "en"} onOpen={openMessages} /> : null} onExplore={openExplore} onGames={openGames} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><Explore key={`${exploreScope || "unscoped"}:${exploreSession}`} onAskAi={prepareQuestion} caregiverHelp={features.caregiverHelp} lessonPhotos={features.lessonPhotos} scope={exploreScope} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} active={learnerView === "cards"} onPrepareQuestion={prepareCardQuestion} /></div>}
       {mode === "end-user" && learnerView === "messages" && features.caregiverHelp && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><CaregiverMessages language={lang === "my" ? "my" : "en"} /></div>}
       {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} showMedications={features.medications} /></div>}
+      {mode === "end-user" && learnerView === "info" && <div className="learning-surface" data-learning-surface><MyInfo labels={labels} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} showMedications={features.medications} /></div>}
       {mode === "caregiver" && <><h1 className="cc-title text-3xl">Hello, {profileName}</h1><p className="mt-2 text-muted">How can I help you today?</p></>}
 
       {mode === "end-user" && learnerView === "chat" && <LearnerChat labels={labels} language={profileLanguage}
@@ -562,14 +575,15 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     { id: "home", label: labels.homeShort, icon: House },
     { id: "chat", label: labels.askShort, icon: MessageCircle },
     ...(features.explore ? [{ id: "explore", label: labels.explore, icon: Compass }] : []),
+    ...(features.cardGames ? [{ id: "cards", label: labels.games, icon: Layers, wideOnly: true }] : []),
     ...(features.caregiverHelp ? [{ id: "messages", label: labels.messagesNav, icon: Mail }] : []),
+    { id: "info", label: labels.myInfo, icon: UserRound },
   ];
-  const titles: Record<typeof learnerView, string> = { home: `${labels.hello}, ${profileName}!`, explore: labels.explore, cards: labels.games, health: labels.healthInformation, household: labels.homeInformation, messages: labels.messages, chat: labels.ask };
+  const titles: Record<typeof learnerView, string> = { home: `${labels.hello}, ${profileName}!`, explore: labels.explore, cards: labels.games, health: labels.healthInformation, household: labels.homeInformation, messages: labels.messages, chat: labels.ask, info: labels.myInfo };
   return (
     <CompanionShell appName={labels.appName} menuLabel={labels.menu} items={navItems} current={learnerView} onSelect={id => id === "chat" ? openConversation(true) : navigate(id)}
-      title={titles[learnerView]} back={learnerView === "chat" ? { label: returnToGuide ? exploreCopy.backGuide : returnToGame ? labels.games : labels.backHome, onClick: leaveChat } : undefined}
+      title={titles[learnerView]} back={learnerView === "chat" && (returnToGuide || returnToGame) ? { label: returnToGuide ? exploreCopy.backGuide : labels.games, onClick: leaveChat } : undefined}
       homeBack={{ label: labels.backHome, onClick: () => navigate("home") }}
-      logoutButton={<CompanionLogout asButton language={profileLanguage} />} logoutButtonSmall={<CompanionLogout asButton look="light" language={profileLanguage} />}
       accountMenu={<CompanionLogout asAccount accountName={profileName} showMedications={features.medications} language={profileLanguage} />} accountMenuSmall={<CompanionLogout asAccount look="light" accountName={profileName} showMedications={features.medications} language={profileLanguage} />}>
       <section ref={chatLayout} lang={lang} data-learner-view={learnerView} data-parent-chat="true" className="flex h-full flex-col text-ink">
         {content}

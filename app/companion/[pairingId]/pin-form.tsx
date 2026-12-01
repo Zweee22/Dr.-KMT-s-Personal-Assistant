@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import PasswordField from "@/app/ui/password-field";
+import PinField from "./pin-field";
 
 // One message for every failure on purpose (a guesser must not learn whether the profile is
 // already paired), so it names both likely causes in plain words.
@@ -59,21 +54,15 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
   }
 
   return (
-    <form onSubmit={submit} noValidate>
-      <VStack gap={5}>
-        <VStack gap={2} hAlign="center">
-          <Heading level={1}>Enter your PIN</Heading>
-          <Text color="secondary" justify="center">Use the PIN your caregiver or family member gave you.</Text>
-        </VStack>
-        <PasswordField
-          ref={input} label="Your PIN" description="Enter your 4–6 digit PIN." inputMode="numeric" autoComplete="off"
-          hasAutoFocus value={pin} onChange={value => setPin(value.replace(/\D/g, "").slice(0, 6))} isDisabled={isSubmitting}
-          showLabel="Show PIN"
-        />
-        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-        <Button type="submit" variant="primary" size="lg" width="100%" isLoading={isSubmitting} label="Continue" />
-        {isSubmitting && <Text role="status" color="secondary">Connecting Care Companion…</Text>}
-      </VStack>
+    <form onSubmit={submit} noValidate className="pt-form">
+      <div className="pt-stack is-tight">
+        <h1 className="pt-h2">Enter your PIN</h1>
+        <p className="pt-text">Use the PIN your caregiver or family member gave you.</p>
+      </div>
+      <PinField ref={input} value={pin} onChange={value => setPin(value.replace(/\D/g, "").slice(0, 6))} disabled={isSubmitting} />
+      {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+      <button type="submit" className="pt-btn is-primary is-block" disabled={isSubmitting}>{isSubmitting ? "Connecting…" : "Continue"}</button>
+      {isSubmitting && <p className="pt-meta" role="status">Connecting Care Companion…</p>}
     </form>
   );
 }

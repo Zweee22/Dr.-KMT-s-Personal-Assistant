@@ -1,12 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 /**
@@ -32,22 +26,22 @@ export default function CaregiverSignedIn() {
   }
 
   return (
-    <VStack gap={5}>
-      <VStack gap={2} hAlign="center">
-        <Heading level={1}>You’re signed in as a caregiver</Heading>
-        <Text color="secondary" justify="center">
+    <>
+      <div className="pt-stack is-tight">
+        <h1 className="pt-h2">You’re signed in as a caregiver</h1>
+        <p className="pt-text">
           This link is for your family member’s phone or tablet. A PIN cannot connect while a caregiver account is signed in on this browser.
-        </Text>
-      </VStack>
-      <List listStyle="disc">
-        <ListItem label={<Text>Open the link on your family member’s device, then enter the PIN there.</Text>} />
-        <ListItem label={<Text>To try it on this device, open the link in a private window.</Text>} />
-      </List>
-      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-      <VStack gap={2}>
-        <Button variant="primary" size="lg" width="100%" isLoading={busy} onClick={() => void logOut()} label="Log out of caregiver account" />
-        <Button href="/dashboard" size="lg" width="100%" label="Go to caregiver dashboard" />
-      </VStack>
-    </VStack>
+        </p>
+      </div>
+      <ul className="pt-steps">
+        <li>Open the link on your family member’s device, then enter the PIN there.</li>
+        <li>To try it on this device, open the link in a private window.</li>
+      </ul>
+      {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+      <div className="pt-stack">
+        <button type="button" className="pt-btn is-primary is-block" disabled={busy} onClick={() => void logOut()}>Log out of caregiver account</button>
+        <a href="/dashboard" className="pt-btn is-ghost is-block">Go to caregiver dashboard</a>
+      </div>
+    </>
   );
 }

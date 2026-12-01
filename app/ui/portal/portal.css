@@ -29,7 +29,7 @@
 
 .pt-page { min-height: 100dvh; background: var(--pt-ground); color: var(--pt-ink); font: 400 var(--fs-1)/1.5 var(--pt-font); }
 .pt-page :lang(my) { font-family: var(--font-myanmar), var(--pt-font); line-height: 1.9; }
-.pt-page :focus-visible { outline: 3px solid var(--pt-teal); outline-offset: 3px; border-radius: 12px; }
+.pt-page :focus-visible { outline: 3px solid var(--pt-teal); outline-offset: 3px; } /* the outline follows the element's own corners (concentric rule) */
 .pt-page ::selection { background: #cfe5e1; }
 .pt-wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 var(--pt-gutter); }
 .pt-main.is-narrow { width: 100%; max-width: 900px; margin-inline: auto; }
@@ -232,7 +232,6 @@ a.pt-list-item:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-
 .pt-lesson-hero .pt-pic { height: 176px; }
 .pt-lesson-hero .pt-h1 { font-size: var(--fs-4); }
 @media (max-width: 640px) { .pt-lesson-hero { grid-template-columns: 1fr; gap: var(--sp-4); } .pt-lesson-hero > .pt-stack { padding: 0 var(--sp-2) var(--sp-2); } }
-.pt-lesson { padding: var(--pt-lesson-pad); }
 
 /* ---------- Sign-in gate ---------- */
 .pt-gate { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: var(--sp-5); padding: var(--sp-4); }
@@ -341,21 +340,6 @@ button.pt-list-item { width: 100%; border: 0; font: inherit; text-align: left; c
 .pt-switch input:focus-visible + .pt-switch-track { outline: 3px solid var(--pt-teal); outline-offset: 3px; }
 .pt-switch input:disabled + .pt-switch-track { opacity: .5; }
 
-/* ---------- Lesson player, restyled inside the portal frame only (the parent app is untouched) ---------- */
-.pt-lesson { font-family: var(--pt-font); }
-.pt-lesson button { font-family: var(--pt-font); border-radius: 16px; }
-.pt-lesson [data-adaptive-question] { font: 600 var(--fs-4)/1.2 var(--pt-font); letter-spacing: -.02em; color: var(--pt-ink); outline: none; }
-.pt-lesson [data-explore-note] { font-size: var(--fs-1); color: var(--pt-muted); padding: var(--sp-3) var(--sp-4); border-radius: var(--pt-radius-inner); background: var(--pt-ground); }
-.pt-lesson [role="progressbar"] { height: 12px; border-radius: 6px; overflow: hidden; }
-.pt-lesson [data-adaptive-answers] { display: grid !important; grid-template-columns: 1fr 1fr; gap: var(--sp-4) !important; width: 100%; max-width: 560px; }
-.pt-lesson [data-adaptive-answers] > button { min-height: 76px; font-size: var(--fs-3); font-weight: 600; border-radius: 22px; width: 100%; }
-.pt-lesson [data-adaptive-answers] > button:first-child { background: var(--pt-teal); color: #fff; box-shadow: 0 6px 16px rgb(15 94 89 / 22%); }
-.pt-lesson [data-adaptive-answers] > button:last-child { background: var(--pt-surface); color: var(--pt-teal); box-shadow: inset 0 0 0 3px var(--pt-teal); }
-.pt-lesson nav[aria-label] { padding-top: var(--sp-4); border-top: 1px solid var(--pt-line); }
-.pt-lesson nav[aria-label] button { min-height: 52px; background: var(--pt-teal-soft); color: var(--pt-teal); font-weight: 600; }
-.pt-lesson nav[aria-label] button:disabled { opacity: .4; }
-.pt-lesson [data-adaptive-explanation] button { min-height: 60px; font-size: var(--fs-2); font-weight: 600; border-radius: 18px; }
-
 /* ---------- Album: lesson pictures as prints on an album page ---------- */
 .pt-card.is-snapshot, .pt-lesson-hero.is-snapshot { --page: #f2f0eb; background: var(--page); box-shadow: inset 0 0 0 1px #e7e3da; }
 .pt-card.is-snapshot { padding: var(--sp-5) var(--sp-5) var(--sp-5); }
@@ -403,18 +387,12 @@ a.pt-card.is-snapshot:hover .pt-pic, a.pt-card.is-snapshot:focus-visible .pt-pic
 /* ---------- Type scale: phone steps and learner text ---------- */
 @media (max-width: 720px) {
   .pt-h1 { font-size: var(--fs-4); }
-  .pt-lesson-hero .pt-h1, .pt-lesson [data-adaptive-question] { font-size: var(--fs-3); }
+  .pt-lesson-hero .pt-h1 { font-size: var(--fs-3); }
 }
-/* Older learners read lesson text one step up (20px). */
-.pt-lesson p, .pt-lesson [data-adaptive-explanation] p { font-size: var(--fs-2); line-height: 1.5; }
-.pt-lesson [data-explore-note] { font-size: var(--fs-1); }
-.pt-lesson button { font-size: var(--fs-1); }
 /* Shared (Astryx) parts shown inside portal pages: pulled onto the same scale. */
 .pt-legacy * { font-size: var(--fs-1); }
 .pt-legacy h2 { font-size: var(--fs-3); }
 .pt-legacy h3, .pt-legacy h4 { font-size: var(--fs-2); }
-.pt-page [data-adaptive-explanation] h3 { font-size: var(--fs-3); font-weight: 600; }
-.pt-page [data-adaptive-explanation] p { font-size: var(--fs-2); line-height: 1.5; }
 
 /* ---------- Captions and labels: 12px (one step below the 16px paragraph) ---------- */
 .pt-meta, .pt-hint, .pt-error-text, .pt-tag, .pt-count, .pt-optional, .pt-label, .pt-empty-line,
@@ -620,3 +598,467 @@ a.pt-card.is-snapshot:hover .pt-pic, a.pt-card.is-snapshot:focus-visible .pt-pic
   .pt-form-row:has(> :nth-child(3)):not(.is-two), .pt-utilities { grid-template-columns: repeat(2, round(down, calc((100% - 2 * var(--sp-5)) / 3), 16px)) minmax(0, 1fr); }
 }
 @media (min-width: 640px) { .pt-choices { grid-template-columns: repeat(2, round(down, calc((100% - var(--sp-5)) / 2), 16px)); } }
+
+/* =====================================================================
+   LEARNER SCALE (companion / parent screens): one step up for older adults.
+   16 (smallest) · 20 (body) · 25 · 31 · 39 — same tokens, so every pt-* part follows.
+   ===================================================================== */
+.is-learner { --fs-0: 16px; --fs-1: 20px; --fs-2: 25px; --fs-3: 31px; --fs-4: 39px; --fs-5: 39px; font-size: var(--fs-1); line-height: 32px; }
+.is-learner :is(.pt-meta, .pt-hint, .pt-error-text, .pt-tag, .pt-count, .pt-optional, .pt-label, .pt-empty-line) { line-height: 24px; }
+.is-learner .pt-btn { min-height: 64px; font-size: var(--fs-1); padding: 0 var(--sp-5); }
+.is-learner .pt-btn svg { width: 32px; height: 32px; }
+.is-learner .pt-input, .is-learner .pt-select { min-height: 64px; line-height: 32px; }
+@media (max-width: 720px) { .is-learner .pt-h1 { font-size: var(--fs-3); } }
+
+/* ---------- Companion frame ---------- */
+.pt-companion { min-height: 100dvh; padding-bottom: 0; }
+.pt-cbar { display: flex; align-items: center; gap: var(--sp-4); min-height: 96px; padding: var(--sp-4) var(--pt-gutter); background: var(--pt-surface); box-shadow: inset 0 -1px 0 var(--pt-line); }
+.pt-cbar .pt-brand { font-size: var(--fs-2); }
+.pt-cbar-end { margin-left: auto; display: flex; align-items: center; gap: var(--sp-2); }
+.pt-cbar.is-narrow { min-height: 80px; padding-block: var(--sp-2); }
+.pt-cbar.is-narrow .pt-cbar-title { font-size: var(--fs-2); font-weight: 600; line-height: 32px; margin: 0; }
+.pt-cback { width: 64px; height: 64px; display: grid; place-items: center; border: 0; border-radius: 16px; background: var(--pt-teal-soft); color: var(--pt-teal); cursor: pointer; flex-shrink: 0; }
+.pt-cback svg { width: 32px; height: 32px; }
+.pt-cwide-head { display: flex; align-items: center; gap: var(--sp-5); padding-top: var(--sp-6); }
+.pt-cmain { width: 100%; }
+.pt-cbottom { position: fixed; inset: auto 0 0 0; z-index: 20; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--pt-surface); box-shadow: inset 0 1px 0 var(--pt-line), 0 -8px 24px rgb(15 94 89 / 6%); padding: var(--sp-2) var(--sp-2) calc(var(--sp-2) + env(safe-area-inset-bottom)); }
+.pt-cbottom button { display: grid; justify-items: center; align-content: center; gap: var(--sp-1); min-height: 72px; border: 0; border-radius: 16px; background: none; color: var(--pt-muted); font: 600 var(--fs-0)/24px var(--pt-font); cursor: pointer; }
+.pt-cbottom button svg { width: 32px; height: 32px; }
+.pt-cbottom button[aria-current="page"] { color: var(--pt-teal); background: var(--pt-teal-soft); }
+.pt-cbar.is-wide, .pt-cwide-head { display: none; }
+@media (min-width: 1024px) {
+  .pt-cbar.is-wide { display: flex; }
+  .pt-cwide-head { display: flex; }
+  .pt-cbar.is-narrow, .pt-cbottom { display: none; }
+}
+@media (max-width: 1023px) { .pt-companion { padding-bottom: calc(88px + env(safe-area-inset-bottom)); } }
+/* Entry (pairing, PIN) for learners */
+.is-learner .pt-gate > .pt-panel { width: min(560px, calc(100vw - 32px)); }
+.pt-cbar.is-narrow .pt-cbar-title { font-size: var(--fs-1); }
+.pt-menu.is-icon > summary { width: auto; padding: 0 var(--sp-2); }
+.pt-menu-title { padding: var(--sp-2) var(--sp-4); margin: 0; }
+.pt-btn.is-compact { min-height: 48px; padding: 0 var(--sp-4); }
+.is-learner .pt-btn.is-compact { min-height: 56px; }
+.is-learner .pt-btn.is-compact svg { width: 24px; height: 24px; }
+.pt-steps { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-2); }
+.pt-steps li { padding-left: var(--sp-1); }
+.is-learner .pt-btn.is-compact { font-size: var(--fs-0); white-space: nowrap; }
+.pt-cbar-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pt-cbar .pt-menu > summary { width: auto; white-space: nowrap; padding-right: var(--sp-4); }
+.pt-cbar.is-narrow .pt-brand { flex-shrink: 0; }
+
+/* ---------- Companion Home ---------- */
+.pt-home { padding-block: var(--sp-5) var(--sp-7); }
+.pt-ask { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--sp-5); align-items: start; padding: var(--sp-6); border-radius: var(--pt-radius); background: var(--pt-teal); color: #fff; }
+.pt-ask > svg.pt-art { width: 160px; height: 112px; color: #fff; --pt-stroke: 2.6px; }
+.pt-ask .pt-text { color: #d3e7e4; }
+@media (max-width: 640px) { .pt-ask { grid-template-columns: 100%; padding: var(--sp-5); } .pt-ask > svg.pt-art { width: 128px; height: 96px; } .pt-ask .pt-btn { width: 100%; } }
+.pt-tiles { display: grid; gap: var(--sp-4); grid-template-columns: 100%; }
+@media (min-width: 900px) { .pt-tiles { grid-template-columns: repeat(2, round(down, calc((100% - var(--sp-4)) / 2), 16px)); } .pt-tile.is-wide { grid-column: 1 / -1; } }
+.pt-tile { display: grid; grid-template-columns: 64px minmax(0, 1fr) 32px; gap: var(--sp-4); align-items: start; min-height: 96px; padding: var(--sp-4); border: 0; border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: var(--pt-shadow); color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .2s var(--pt-ease), box-shadow .2s; height: calc-size(auto, round(up, size, 8px)); }
+.pt-tile:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-lift); }
+.pt-tile-icon { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 16px; background: var(--pt-teal-soft); color: var(--pt-teal); }
+.pt-tile-icon svg { width: 32px; height: 32px; }
+.pt-tile-icon.is-strong { background: var(--pt-teal); color: #fff; }
+.pt-tile-title { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-2); font-weight: 600; line-height: 32px; }
+.pt-tile-chevron { width: 32px; height: 32px; margin-top: var(--sp-4); color: var(--pt-muted); }
+.pt-count.is-teal { background: var(--pt-teal); }
+.pt-print-button { border: 0; font: inherit; text-align: left; cursor: pointer; color: inherit; }
+.pt-print-button:hover .pt-pic { transform: rotate(0deg) translateY(-4px); }
+.pt-grid.is-prints { grid-template-columns: 100%; }
+@media (min-width: 640px) { .pt-grid.is-prints { grid-template-columns: repeat(3, round(down, calc((100% - 2 * var(--sp-5)) / 3), 16px)); } }
+.pt-skel.is-print { height: 264px; }
+.pt-home-date { display: flex; align-items: center; gap: var(--sp-2); }
+.pt-home-footer { padding-top: var(--sp-5); box-shadow: inset 0 1px 0 var(--pt-line); }
+
+/* ---------- My Health / My Home (read-only info cards) ---------- */
+.pt-reference { padding-block: var(--sp-5) var(--sp-7); }
+.pt-info-grid { display: grid; gap: var(--sp-5); grid-template-columns: 100%; }
+@media (min-width: 900px) { .pt-info-grid { grid-template-columns: repeat(2, round(down, calc((100% - var(--sp-5)) / 2), 16px)); } }
+.pt-info { display: grid; gap: var(--sp-4); align-content: start; padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: var(--pt-shadow); height: calc-size(auto, round(up, size, 8px)); }
+.pt-facts { display: grid; gap: 0; margin: 0; }
+.pt-fact { display: grid; gap: var(--sp-1); padding: var(--sp-3) 0; box-shadow: inset 0 1px 0 var(--pt-line); }
+.pt-fact:first-child { box-shadow: none; padding-top: 0; }
+.pt-fact dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-tel { display: inline-flex; align-items: center; min-height: 48px; font-weight: 600; color: var(--pt-teal); text-decoration: underline; text-underline-offset: 4px; }
+.pt-tile > .pt-tile-title { align-self: center; }
+
+/* ---------- Messages from my caregiver ---------- */
+.pt-update { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: var(--sp-4); align-items: start; padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-teal-soft); }
+@media (max-width: 640px) { .pt-update { grid-template-columns: 64px minmax(0, 1fr); } .pt-update > .pt-btn { grid-column: 1 / -1; width: 100%; } }
+.pt-inbox { display: grid; gap: var(--sp-6); grid-template-columns: 100%; padding-block: var(--sp-5) var(--sp-7); }
+.pt-inbox-list, .pt-inbox-detail, .pt-inbox-placeholder { display: grid; gap: var(--sp-4); align-content: start; min-width: 0; }
+.pt-inbox-placeholder { display: none; }
+@media (max-width: 1023px) { .pt-inbox-list.is-narrow-hidden { display: none; } }
+@media (min-width: 1024px) {
+  .pt-inbox { grid-template-columns: 384px minmax(0, 1fr); }
+  .pt-inbox-placeholder { display: grid; place-content: center; min-height: 240px; border-radius: var(--pt-radius); outline: 2px dashed var(--pt-line); outline-offset: -2px; }
+}
+.pt-letter { display: grid; gap: var(--sp-2); width: 100%; padding: var(--sp-4); border: 0; border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: var(--pt-shadow); font: inherit; color: inherit; text-align: left; cursor: pointer; height: calc-size(auto, round(up, size, 8px)); }
+.pt-letter.is-unread { box-shadow: inset 4px 0 0 var(--pt-teal), var(--pt-shadow); }
+li[aria-current="true"] > .pt-letter { box-shadow: inset 0 0 0 3px var(--pt-teal), var(--pt-shadow); }
+.is-learner-chat .pt-bubble { font-size: var(--fs-1); line-height: 32px; padding: var(--sp-3) var(--sp-4); }
+
+/* ---------- Companion laptop nav (all places) ---------- */
+.pt-cnav { justify-self: auto; margin-inline: auto; }
+.pt-cnav button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 var(--sp-4); border: 0; border-radius: 999px; background: none; font: 600 var(--fs-0)/24px var(--pt-font); color: var(--pt-muted); white-space: nowrap; cursor: pointer; width: calc-size(fit-content, round(up, size, 8px)); }
+.pt-cnav button:hover { background: var(--pt-teal-soft); color: var(--pt-ink); }
+.pt-cnav button[aria-current="page"] { background: var(--pt-teal); color: #fff; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .pt-cbar.is-wide { flex-wrap: wrap; row-gap: var(--sp-4); }
+  .pt-cbar.is-wide > .pt-cnav { order: 3; width: 100%; justify-content: center; }
+}
+.pt-tiles.is-single { grid-template-columns: 100%; }
+
+/* ---------- Companion account control (name + menu; Log out inside) ---------- */
+.pt-account > summary { width: auto; min-height: 48px; gap: var(--sp-2); padding: 0 var(--sp-3) 0 var(--sp-2); }
+.pt-account .pt-account-name { font-weight: 600; max-width: 224px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pt-account .pt-account-chevron { width: 24px; height: 24px; color: var(--pt-muted); transition: transform .2s var(--pt-ease); }
+.pt-account[open] .pt-account-chevron { transform: rotate(180deg); }
+.pt-account.is-icon > summary { padding: 0 var(--sp-1); }
+.pt-account .pt-menu-list { min-width: 304px; padding: var(--sp-2); }
+.pt-account .pt-menu-title { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-2) var(--sp-3); }
+.is-learner .pt-menu-list a, .is-learner .pt-menu-list button { min-height: 56px; font-size: var(--fs-1); }
+.is-learner .pt-menu-list svg { width: 24px; height: 24px; }
+.pt-menu-rule { border: 0; height: 0; margin: var(--sp-1) 0; box-shadow: inset 0 1px 0 var(--pt-line); padding-top: 1px; }
+.pt-menu-list .is-quiet-danger { color: var(--pt-danger); }
+.pt-menu-list .is-quiet-danger svg { color: var(--pt-danger); }
+.pt-menu-list .is-quiet-danger:hover { background: var(--pt-danger-soft); }
+
+/* =====================================================================
+   LESSON PLAYER (Yes/No checkpoints) — one question at a time, learner scale.
+   ===================================================================== */
+.pt-player { display: grid; gap: var(--sp-5); align-content: start; font-family: var(--pt-font); }
+.pt-player-progress { display: grid; gap: var(--sp-2); }
+.pt-progress { appearance: none; width: 100%; height: 16px; border: 0; border-radius: 8px; background: var(--pt-teal-soft); overflow: hidden; display: block; }
+.pt-progress::-webkit-progress-bar { background: var(--pt-teal-soft); border-radius: 8px; }
+.pt-progress::-webkit-progress-value { background: var(--pt-teal); border-radius: 8px; transition: width .4s var(--pt-ease); }
+.pt-progress::-moz-progress-bar { background: var(--pt-teal); border-radius: 8px; }
+.pt-player-question { margin: 0; font-size: var(--fs-4); font-weight: 600; line-height: round(up, 1.2em, 8px); letter-spacing: -.02em; text-wrap: balance; outline: none; }
+@media (max-width: 720px) { .pt-player-question { font-size: var(--fs-3); } }
+.pt-player-text { margin: 0; font-size: var(--fs-2); line-height: 40px; }
+.pt-player-note { padding: var(--sp-3) var(--sp-4); border-radius: var(--pt-radius-inner); background: var(--pt-ground); }
+.pt-answers { display: grid; gap: var(--sp-4); grid-template-columns: repeat(2, round(down, calc((100% - var(--sp-4)) / 2), 16px)); max-width: 640px; }
+.pt-answer { min-height: 96px; border: 0; border-radius: 24px; font: 600 var(--fs-3)/32px var(--pt-font); cursor: pointer; transition: transform .15s var(--pt-ease), box-shadow .2s; }
+.pt-answer:hover { transform: translateY(-2px); }
+.pt-answer:active { transform: translateY(1px); }
+.pt-answer.is-yes { background: var(--pt-teal); color: #fff; box-shadow: 0 8px 24px rgb(15 94 89 / 24%); }
+.pt-answer.is-no { background: var(--pt-surface); color: var(--pt-teal); box-shadow: inset 0 0 0 4px var(--pt-teal); }
+.pt-player-nav { display: flex; flex-wrap: wrap; gap: var(--sp-4); padding-top: var(--sp-4); box-shadow: inset 0 1px 0 var(--pt-line); }
+.pt-player-done { display: grid; gap: var(--sp-4); padding: var(--sp-6); border-radius: var(--pt-radius); background: var(--pt-teal-soft); }
+.pt-overview { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.pt-overview-step { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-4); align-items: start; width: 100%; padding: var(--sp-4); border: 0; border-radius: var(--pt-radius-inner); background: var(--pt-ground); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.pt-overview-step:hover { background: var(--pt-teal-soft); }
+.pt-overview-step .pt-step-num { width: 48px; height: 48px; }
+.pt-review-card { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-4); border-radius: var(--pt-radius-inner); background: var(--pt-ground); }
+.pt-review-card.is-yes { background: var(--pt-teal-soft); }
+.pt-notice.is-warn { background: #fdf3e3; color: #6e3d00; }
+.pt-notice.is-warn svg { color: #8a4d00; }
+/* "Try this" bottom sheet: one answer, one big Okay. */
+.pt-sheet-wrap { position: fixed; inset: 0; z-index: 60; display: grid; align-items: end; justify-items: center; }
+.pt-sheet-backdrop { position: absolute; inset: 0; background: rgb(20 30 28 / 45%); }
+.pt-sheet { position: relative; display: grid; gap: var(--sp-4); width: min(720px, 100%); max-height: 88dvh; overflow: auto; padding: var(--sp-4) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; background: var(--pt-surface); box-shadow: 0 -16px 48px rgb(15 94 89 / 20%); animation: pt-sheet-up .35s var(--pt-ease); font-family: var(--pt-font); }
+@media (min-width: 1024px) { .pt-sheet-wrap { align-items: center; } .pt-sheet { border-radius: 32px; } }
+.pt-sheet-grip { justify-self: center; width: 48px; height: 8px; border-radius: 4px; background: var(--pt-line); }
+.pt-sheet-ok { min-height: 72px; font-size: var(--fs-2); }
+@keyframes pt-sheet-up { from { transform: translateY(32px); opacity: 0; } }
+.pt-figure { margin: 0; display: grid; gap: var(--sp-2); justify-items: start; }
+.pt-figure img { display: block; max-width: 100%; height: auto; max-height: 50dvh; width: auto; border-radius: var(--pt-radius-inner); box-shadow: 0 0 0 1px var(--pt-line); background: var(--pt-surface); }
+.pt-listen { display: grid; gap: var(--sp-2); justify-items: start; }
+.pt-listen .pt-btn.is-icon { width: 56px; min-height: 56px; padding: 0; justify-content: center; }
+.pt-listen svg { width: 24px; height: 24px; }
+.pt-player-note { background: var(--pt-surface); }
+.pt-ask-context { display: grid; gap: var(--sp-2); padding: var(--sp-4); border-radius: var(--pt-radius-inner); background: var(--pt-ground); }
+.pt-ask-context ul { margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }
+.pt-ask-context strong { font-weight: 600; }
+.pt-figure.is-own-photo img { aspect-ratio: 4 / 3; object-fit: cover; box-shadow: 0 0 0 4px var(--pt-surface), 0 8px 24px rgb(15 94 89 / 16%); }
+.pt-figure[hidden] { display: none; }
+
+/* ---------- Explore (learner): search, task prints, saved guides ---------- */
+.pt-explore { display: grid; gap: var(--sp-6); align-content: start; max-width: 1024px; }
+.pt-explore-title { margin: 0; outline: none; }
+.pt-explore-ask { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: 0 8px 24px rgb(15 94 89 / 10%), inset 0 0 0 2px var(--pt-line); }
+.pt-explore-ask:focus-within { box-shadow: 0 8px 24px rgb(15 94 89 / 16%), inset 0 0 0 4px var(--pt-teal); }
+.pt-explore-input { width: 100%; border: 0; background: transparent; resize: none; font: 400 var(--fs-2)/32px var(--pt-font); color: var(--pt-ink); field-sizing: content; min-height: 64px; max-height: 128px; outline: none; }
+.pt-explore-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); justify-content: flex-end; }
+.pt-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.pt-saved li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; padding: var(--sp-2); border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); }
+.pt-saved-open { display: flex; gap: var(--sp-3); align-items: center; min-height: 56px; padding: 0 var(--sp-3); border: 0; border-radius: var(--pt-radius-inner); background: transparent; font: 600 var(--fs-1)/32px var(--pt-font); color: var(--pt-ink); text-align: left; cursor: pointer; }
+.pt-saved-open:hover { background: var(--pt-teal-soft); }
+.pt-saved-open svg { width: 32px; height: 32px; flex: none; color: var(--pt-teal); }
+.pt-skel.is-row { height: 72px; }
+.pt-searching { align-items: center; }
+
+/* Learner text beats the generic `.pt-page p` line height; print titles snap to the 8px grid. */
+.pt-page :is(.pt-player-text) { line-height: 40px; }
+.pt-page .pt-print-button .pt-h3 { line-height: 32px; }
+/* The legacy parent-chat.css wrapper pads by 20px (off the grid); the companion uses grid steps. */
+.pt-companion [data-parent-chat] .learning-surface { padding: var(--sp-5) var(--sp-4) var(--sp-7); }
+.pt-explore-ask { gap: var(--sp-4); }
+.pt-figure { height: calc-size(auto, round(up, size, 8px)); align-content: start; }
+.pt-figure figcaption { justify-self: stretch; }
+.pt-cwide-head > .pt-h1 { width: calc-size(fit-content, round(up, size, 8px)); }
+/* Sheets sit on the screen, not the page: snap their side margins and size to the grid. */
+.pt-sheet { justify-self: start; margin-left: max(0px, round(down, calc((100% - min(720px, 100%)) / 2), 8px)); height: calc-size(auto, round(up, size, 8px)); align-content: start; }
+.pt-figure img { height: calc-size(auto, round(down, size, 8px)); object-fit: contain; }
+.pt-explore-actions { gap: var(--sp-4); }
+.pt-sheet > * { width: round(down, 100%, 8px); }
+.pt-sheet > .pt-sheet-grip { width: 48px; justify-self: start; margin-left: round(down, calc((100% - 48px) / 2), 8px); }
+
+/* ---------- "How do I…?" box: one clear field, Speak beside the main action ---------- */
+.pt-explore-ask { grid-template-columns: 32px minmax(0, 1fr); column-gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); }
+.pt-explore-glyph { width: 32px; height: 32px; margin-top: var(--sp-4); color: var(--pt-teal); }
+.pt-explore-input { padding: var(--sp-4) 0 0; min-height: 96px; }
+.pt-explore-input::placeholder { color: var(--pt-muted); opacity: 1; }
+.pt-explore-actions { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; padding-top: var(--sp-4); box-shadow: inset 0 1px 0 var(--pt-line); }
+@media (min-width: 720px) { .pt-explore-actions { grid-template-columns: auto auto; justify-content: space-between; } }
+/* Voice input lays its parts into the actions grid: the mic first, the main button next, status/errors on their own row. */
+.pt-explore-actions .pt-voice { display: contents; }
+.pt-explore-actions :is(.pt-voice-status, .pt-voice-error) { grid-column: 1 / -1; order: 2; }
+.pt-explore-actions .pt-explore-go { order: 1; justify-self: end; }
+.pt-explore-go { min-height: 64px; padding: 0 var(--sp-5); gap: var(--sp-2); }
+.pt-explore-go svg { width: 24px; height: 24px; }
+@media (max-width: 719px) { .pt-explore-go { justify-self: stretch; } }
+/* Voice (shared by Explore and chat). */
+.pt-voice { display: grid; gap: var(--sp-3); justify-items: start; }
+.pt-voice-record { min-height: 64px; gap: var(--sp-2); }
+.pt-voice-record svg { width: 24px; height: 24px; }
+.pt-voice-record.is-icon { width: 64px; padding: 0; justify-content: center; }
+.pt-voice-status { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--pt-radius-inner); background: var(--pt-teal-soft); }
+.pt-voice-live { margin: 0; display: flex; gap: var(--sp-2); align-items: center; font-weight: 600; }
+.pt-voice-dot { width: 16px; height: 16px; border-radius: 8px; background: var(--pt-danger); animation: pt-pulse 1.2s ease-in-out infinite; }
+@keyframes pt-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pt-voice-dot { animation: none; } }
+.pt-explore-ask .pt-explore-input:focus-visible { outline: none; box-shadow: none; }
+.pt-explore-actions .pt-btn { white-space: nowrap; }
+@media (max-width: 719px) {
+  .pt-explore-actions { grid-template-columns: minmax(0, 1fr); }
+  .pt-explore-actions :is(.pt-voice-record, .pt-explore-go) { width: 100%; justify-content: center; }
+}
+.pt-explore-ask { column-gap: var(--sp-4); }
+
+/* ---------- Saved guides: rows with a small topic picture; friendly empty card ---------- */
+.pt-saved li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "open remove" "date remove"; row-gap: 0; padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-2); }
+.pt-saved-open { grid-area: open; gap: var(--sp-4); padding: 0; min-height: 64px; font-size: var(--fs-2); line-height: 32px; }
+.pt-saved-open:hover { background: transparent; color: var(--pt-teal); }
+.pt-saved-open .pt-pic { width: 80px; height: 64px; flex: none; }
+.pt-saved-open .pt-pic svg { width: 48px; height: 40px; }
+.pt-saved-date { grid-area: date; padding: 0 0 var(--sp-2) 96px; }
+.pt-saved li > .pt-btn { grid-area: remove; align-self: center; }
+.pt-saved li:has(.pt-saved-open:hover) { box-shadow: inset 0 0 0 2px var(--pt-teal); }
+@media (max-width: 719px) {
+  .pt-saved li { grid-template-areas: "open open" "date remove"; padding-right: var(--sp-2); }
+  .pt-saved li > .pt-btn { min-height: 48px; }
+}
+.pt-saved-empty { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--sp-5); align-items: center; padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); }
+.pt-saved-empty .pt-pic { height: 80px; }
+.pt-saved-empty .pt-pic svg { width: 48px; height: 48px; }
+@media (max-width: 479px) { .pt-saved-empty { grid-template-columns: minmax(0, 1fr); } .pt-saved-empty .pt-pic { width: 96px; } }
+.pt-saved-date { white-space: nowrap; align-self: center; }
+@media (max-width: 719px) {
+  .pt-saved-open { font-size: var(--fs-1); align-items: start; }
+  .pt-saved-open .pt-pic { width: 64px; height: 56px; }
+  .pt-saved-open .pt-pic svg { width: 40px; height: 32px; }
+  .pt-saved-date { padding: 0 0 0 80px; }
+  .pt-saved li > .pt-btn { font-size: var(--fs-0); padding: 0 var(--sp-3); }
+}
+.pt-saved-open .pt-pic svg { width: 48px; height: 48px; }
+@media (max-width: 719px) { .pt-saved-open .pt-pic svg { width: 40px; height: 40px; } .pt-saved-date { line-height: 48px; } }
+@media (max-width: 719px) { .pt-saved .pt-saved-date { line-height: 48px; } }
+
+/* =====================================================================
+   ASK (parent chat) — conversation in the page, message box sticks to the bottom.
+   ===================================================================== */
+.pt-companion [data-parent-chat] { height: auto; overflow: visible; }
+html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client restores the reading position itself */
+.pt-chatroom { display: grid; gap: var(--sp-5); width: 100%; max-width: 800px; margin-inline: auto; align-content: start; font-family: var(--pt-font); }
+.pt-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-5); align-content: start; }
+.pt-msg { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-4); align-items: end; }
+.pt-msg.is-user { grid-template-columns: minmax(0, 1fr); }
+.pt-msg-avatar { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; background: var(--pt-teal-soft); color: var(--pt-teal); }
+.pt-msg-avatar svg { width: 32px; height: 32px; }
+.pt-msg-body { display: grid; gap: var(--sp-2); justify-items: start; max-width: 640px; min-width: 0; }
+.pt-msg.is-user .pt-msg-body { justify-self: end; justify-items: end; }
+.pt-bubble { padding: var(--sp-4) var(--sp-5); border-radius: 24px 24px 24px 8px; background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); font-size: var(--fs-1); line-height: 32px; overflow-wrap: anywhere; }
+.pt-msg.is-user .pt-bubble { border-radius: 24px 24px 8px 24px; background: var(--pt-teal); color: #fff; box-shadow: none; white-space: pre-wrap; }
+.pt-bubble :is(p, ol, ul) { margin: 0; }
+.pt-bubble > * + * { margin-top: var(--sp-3); }
+.pt-msg-photo { max-width: min(320px, 100%); border-radius: var(--pt-radius-inner); }
+.pt-thread-earlier { justify-self: center; }
+.pt-thread-loading { display: grid; gap: var(--sp-4); }
+.pt-skel.is-bubble { height: 64px; width: 72%; border-radius: 24px; }
+.pt-skel.is-bubble.is-mine { justify-self: end; width: 48%; }
+.pt-typing { display: inline-flex; gap: var(--sp-1); margin-right: var(--sp-3); vertical-align: middle; }
+.pt-typing i { width: 8px; height: 8px; border-radius: 4px; background: var(--pt-teal); animation: pt-pulse 1.2s ease-in-out infinite; }
+.pt-typing i:nth-child(2) { animation-delay: .2s; } .pt-typing i:nth-child(3) { animation-delay: .4s; }
+@media (prefers-reduced-motion: reduce) { .pt-typing i { animation: none; } }
+/* Message box: same look as Explore's "How do I…?" box. */
+.pt-composer { position: sticky; bottom: 0; z-index: 10; display: grid; gap: var(--sp-2); padding: var(--sp-4) 0; background: linear-gradient(to bottom, transparent, var(--pt-ground) var(--sp-4)); }
+@media (max-width: 1023px) { .pt-composer { bottom: calc(88px + env(safe-area-inset-bottom)); } }
+.pt-composer-box { display: grid; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: 0 8px 24px rgb(15 94 89 / 10%), inset 0 0 0 2px var(--pt-line); }
+.pt-composer-box:focus-within { box-shadow: 0 8px 24px rgb(15 94 89 / 16%), inset 0 0 0 4px var(--pt-teal); }
+.pt-composer-input { width: 100%; border: 0; background: transparent; resize: none; font: 400 var(--fs-2)/32px var(--pt-font); color: var(--pt-ink); field-sizing: content; min-height: 32px; max-height: 160px; outline: none; }
+.pt-composer-input:focus-visible { outline: none; box-shadow: none; }
+.pt-composer-input::placeholder { color: var(--pt-muted); opacity: 1; }
+.pt-composer-actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.pt-composer-actions .pt-voice { display: contents; }
+.pt-composer-actions :is(.pt-voice-status, .pt-voice-error) { order: 2; flex-basis: 100%; }
+.pt-composer-send { order: 1; margin-left: auto; gap: var(--sp-2); }
+.pt-composer-send svg, .pt-composer-tool svg { width: 24px; height: 24px; }
+.pt-composer-tool { gap: var(--sp-2); }
+.pt-composer-pending { display: grid; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 2px var(--pt-line); }
+.pt-composer-photo { display: flex; gap: var(--sp-4); align-items: center; }
+.pt-composer-photo img { height: 96px; width: auto; max-width: 160px; object-fit: cover; border-radius: var(--pt-radius-inner); }
+.pt-composer-help { padding-left: var(--sp-5); }
+@media (max-width: 719px) {
+  .pt-composer :is(.pt-composer-tool, .pt-voice-record) { width: 64px; padding: 0; justify-content: center; }
+  .pt-composer .pt-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pt-composer-help { display: none; }
+}
+
+/* =====================================================================
+   CONCENTRIC CORNERS (owner rule, 1 Dec 2026; DESIGN.md "Corners").
+   A rounded container shares its corner centre with the rounded things inside it:
+     inner = max(outer − padding − border, outer / 2)
+   Each container declares --in from its own radius/padding/border; rounded children read var(--in, own default).
+   ===================================================================== */
+:root { --pt-radius-sheet: 32px; }
+/* Containers: outer radius, padding, border → --in */
+.pt-card, .pt-person, .pt-qr, .pt-choice, .pt-tile, .pt-letter, .pt-bubble { --in: max(calc(var(--pt-radius) - var(--sp-4)), calc(var(--pt-radius) / 2)); }
+.pt-card.is-snapshot, .pt-info, .pt-update, .pt-saved-empty, .pt-lesson-hero.is-snapshot, .pt-empty { --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
+.pt-ask, .pt-player-done, .pt-dialog-card { --in: max(calc(var(--pt-radius) - var(--sp-6)), calc(var(--pt-radius) / 2)); }
+.pt-panel { --in: max(calc(var(--pt-radius) - var(--pt-pad)), calc(var(--pt-radius) / 2)); }
+.pt-lesson-hero, .pt-list-item { --in: max(calc(var(--pt-radius) - var(--sp-3)), calc(var(--pt-radius) / 2)); }
+.pt-sections, .pt-search, .pt-menu-list { --in: max(calc(var(--pt-radius) - var(--sp-2)), calc(var(--pt-radius) / 2)); }
+.pt-explore-ask, .pt-composer-box { --in: max(calc(var(--pt-radius) - var(--sp-4) - 2px), calc(var(--pt-radius) / 2)); } /* 2px inset ring = border */
+.pt-sheet { --in: max(calc(var(--pt-radius-sheet) - var(--sp-5)), calc(var(--pt-radius-sheet) / 2)); }
+.pt-notice, .pt-overview-step, .pt-review-card, .pt-voice-status, .pt-composer-pending, .pt-contact, .pt-utility, .pt-ask-context { --in: max(calc(var(--pt-radius-inner) - var(--sp-4)), calc(var(--pt-radius-inner) / 2)); }
+.pt-saved li { --in: max(calc(var(--pt-radius-inner) - var(--sp-2) - 1px), calc(var(--pt-radius-inner) / 2)); } /* 1px inset ring */
+/* One radius token per size for the outer shapes that were off-token */
+.pt-list-item, .pt-search, .pt-menu-list { border-radius: var(--pt-radius); }
+.pt-sheet { border-radius: var(--pt-radius-sheet) var(--pt-radius-sheet) 0 0; }
+@media (min-width: 1024px) { .pt-sheet { border-radius: var(--pt-radius-sheet); } }
+/* Rounded children take the container's inner radius */
+.pt-btn, .pt-pic, .pt-input, .pt-select, .pt-textarea, .pt-step-num, .pt-icon-btn, .pt-image, .pt-skel:not(.is-bubble), .pt-photo, .pt-tile-icon,
+.pt-figure img, .pt-msg-photo, .pt-composer-photo img, .pt-qr-code, .pt-med-time, .pt-day, .pt-sections button, .pt-menu-list :is(a, button),
+.pt-player-note, .pt-saved-open { border-radius: var(--in, var(--pt-radius-inner)); }
+.pt-input[type="file"]::file-selector-button { border-radius: var(--in, 12px); }
+/* Containers inside containers: their own corner is the parent's inner radius (same formula, written out) */
+.pt-sheet :is(.pt-ask-context, .pt-notice, .pt-voice-status) { border-radius: max(calc(var(--pt-radius-sheet) - var(--sp-5)), calc(var(--pt-radius-sheet) / 2)); }
+.pt-panel .pt-notice { border-radius: max(calc(var(--pt-radius) - var(--pt-pad)), calc(var(--pt-radius) / 2)); }
+.pt-composer-box .pt-voice-status { border-radius: max(calc(var(--pt-radius) - var(--sp-4) - 2px), calc(var(--pt-radius) / 2)); }
+.pt-explore-ask .pt-voice-status { border-radius: max(calc(var(--pt-radius) - var(--sp-4) - 2px), calc(var(--pt-radius) / 2)); }
+/* Pills stay pills (fully rounded = concentric by definition) */
+.pt-nav :is(a, button), .pt-cnav button, .pt-tag, .pt-count, .pt-menu > summary { border-radius: 999px; }
+
+/* ---------- Chat-style input boxes (Ask + "How do I…?"): one surface, one hairline, one focus border ---------- */
+/* 8px box padding + 16px above the text keeps the text line, icons and buttons on the 8px grid. */
+.pt-composer-box, .pt-explore-ask { padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); box-shadow: 0 4px 16px rgb(31 36 33 / 8%), inset 0 0 0 1px var(--pt-line); transition: box-shadow .15s var(--pt-ease); }
+.pt-composer-box:focus-within, .pt-explore-ask:focus-within { box-shadow: 0 4px 16px rgb(15 94 89 / 12%), inset 0 0 0 2px var(--pt-teal); }
+.pt-composer-box, .pt-explore-ask { --in: max(calc(var(--pt-radius) - var(--sp-2) - 1px), calc(var(--pt-radius) / 2)); }
+/* No ring on the text itself: the box shows focus (beats the legacy parent-chat.css focus outline). */
+.pt-composer .pt-composer-input:focus-visible, .pt-explore-ask .pt-explore-input:focus-visible { outline: none; box-shadow: none; }
+.pt-composer-input { padding-top: var(--sp-4); }
+.pt-explore-input { padding-top: var(--sp-4); min-height: 80px; }
+.pt-explore-glyph { margin-top: var(--sp-4); }
+.pt-explore-actions { padding-top: 0; box-shadow: none; }
+/* Quiet tools (Photo, Speak) at the left, the main action at the right. */
+.pt-composer-actions, .pt-explore-actions { gap: var(--sp-2); }
+:is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record) { min-height: 48px; padding: 0 var(--sp-3); background: transparent; color: var(--pt-teal); box-shadow: none; }
+/* The tools sit 24px in from the box's left edge (≥ the outer radius), so they take the floor: half the outer radius. */
+:is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record) { border-radius: calc(var(--pt-radius) / 2); }
+:is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record):hover:not(:disabled) { background: var(--pt-teal-soft); }
+:is(.pt-composer-send, .pt-explore-go) { min-height: 56px; }
+@media (max-width: 719px) {
+  :is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record) { width: 48px; padding: 0; }
+  .pt-explore-ask .pt-voice-record { width: 100%; }
+}
+
+/* ---------- Companion top bar stays on screen (long chats, long pages) ---------- */
+.pt-cbar { position: sticky; top: 0; z-index: 30; }
+.pt-companion { scroll-padding-top: 96px; }
+/* AI replies (LearningReply) inside a bubble: learner body size, lists and headings on the scale. */
+.pt-reply { display: grid; gap: var(--sp-3); font-size: var(--fs-1); line-height: 32px; }
+.pt-page .pt-reply :is(p, li) { font-size: var(--fs-1); line-height: 32px; margin: 0; }
+.pt-reply h3 { margin: 0; font-size: var(--fs-2); font-weight: 600; line-height: 32px; }
+.pt-reply :is(ol, ul) { margin: 0; padding-left: var(--sp-6); display: grid; gap: var(--sp-2); }
+.pt-reply li::marker { color: var(--pt-teal); font-weight: 600; }
+.pt-reply strong { font-weight: 600; }
+.pt-reply a { color: var(--pt-teal); text-decoration: underline; text-underline-offset: 4px; }
+.pt-reply code { font-size: var(--fs-0); padding: 0 var(--sp-1); border-radius: 4px; background: var(--pt-ground); }
+.pt-reply ol { list-style: decimal; } .pt-reply ul { list-style: disc; }
+.pt-reply li { padding-left: var(--sp-1); }
+/* Concentric follow-ups: an invisible fieldset is not a rounded container; phone tab strip keeps its inset when snapping;
+   empty-state lines take their container's inner radius. */
+.pt-fieldset { border-radius: 0; }
+.pt-panel :is(.pt-contact, .pt-utility) { --in: inherit; } /* flat rows inside a panel: not rounded containers */
+@media (max-width: 900px) { .pt-sections { scroll-padding-inline: var(--sp-2); } }
+.pt-empty-line { border-radius: var(--in, var(--pt-radius-inner)); }
+/* Show Me How looks like Ask's Send: the accent button, always (an empty question just focuses the box). */
+/* Explore's tool row matches Ask's: same label size, centred, icon-only Speak beside the main button on phones. */
+:is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record) { font-size: var(--fs-1); }
+.pt-explore-actions { align-items: center; }
+@media (max-width: 719px) {
+  .pt-explore-actions { grid-template-columns: 48px minmax(0, 1fr); }
+  .pt-explore-ask .pt-voice-record { width: 48px; }
+  .pt-explore-ask .pt-tool-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pt-explore-actions .pt-explore-go { justify-self: stretch; }
+}
+
+/* =====================================================================
+   GAMES (card topics, card view, arrange, browse all cards) — audited at C4 (8px grid, concentric corners).
+   ===================================================================== */
+.pt-games { display: grid; gap: var(--sp-5); align-content: start; width: 100%; max-width: 1024px; margin-inline: auto; font-family: var(--pt-font); }
+.pt-games-title { margin: 0; outline: none; }
+.pt-suit { font-size: var(--fs-4); line-height: 48px; font-weight: 600; }
+.pt-game-topic[data-suit="hearts"] .pt-suit, .pt-game-topic[data-suit="diamonds"] .pt-suit { color: var(--pt-danger); background: var(--pt-danger-soft); }
+.pt-tag.is-done { background: var(--pt-teal-soft); color: var(--pt-teal); }
+.pt-game-stage { color: var(--pt-teal); }
+/* A topic tile with only a title (+ "Completed" tag) centres it beside the icon. */
+[data-game-topics] .pt-game-topic > .pt-stack { align-self: center; }
+.pt-game-card .pt-card-open { justify-self: center; }
+.pt-game-pager { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-4); align-items: center; }
+.pt-game-pager .pt-btn { width: calc-size(fit-content, round(up, size, 8px)); }
+.pt-game-count { margin: 0; text-align: center; font-weight: 600; }
+@media (max-width: 560px) { .pt-game-pager { grid-template-columns: repeat(2, round(down, calc((100% - var(--sp-4)) / 2), 8px)); } .pt-game-pager .pt-btn { width: 100%; } .pt-game-count { grid-column: 1 / -1; grid-row: 1; } }
+.pt-game-card { display: grid; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
+.pt-game-challenge { display: grid; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-teal-soft); --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
+/* Column count per width; each column rounded down to 8px so every card edge stays on the grid. */
+.pt-game-grid { --n: 3; display: grid; grid-template-columns: repeat(var(--n), round(down, calc((100% - (var(--n) - 1) * var(--sp-2)) / var(--n)), 8px)); gap: var(--sp-2); }
+@media (min-width: 600px) { .pt-game-grid { --n: 5; } }
+@media (min-width: 760px) { .pt-game-grid { --n: 7; } }
+@media (min-width: 1088px) { .pt-game-grid { --n: 9; } }
+.pt-game-slot { border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); padding: var(--sp-2); --in: max(calc(var(--pt-radius-inner) - var(--sp-2)), calc(var(--pt-radius-inner) / 2)); }
+.pt-game-slot.is-selected { box-shadow: inset 0 0 0 4px var(--pt-teal); }
+.pt-game-slot.is-moved { background: var(--pt-teal-soft); }
+.pt-game-slot button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--in); }
+.pt-game-face { display: grid; gap: var(--sp-2); justify-items: center; font-weight: 600; }
+.pt-game-face img { display: block; width: 100%; height: auto; border-radius: var(--in); }
+.pt-game-lookup { padding: var(--sp-4) var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
+.pt-game-lookup > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; }
+.pt-game-lookup[open] > summary { margin-bottom: var(--sp-4); }
+.pt-game-lookup-fields { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.pt-card-grid { --n: 2; display: grid; grid-template-columns: repeat(var(--n), round(down, calc((100% - (var(--n) - 1) * var(--sp-4)) / var(--n)), 8px)); gap: var(--sp-4); }
+@media (min-width: 600px) { .pt-card-grid { --n: 3; } }
+@media (min-width: 900px) { .pt-card-grid { --n: 5; } }
+.pt-card-pick { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 0; border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); text-align: left; font: inherit; color: inherit; cursor: pointer; --in: max(calc(var(--pt-radius-inner) - var(--sp-2)), calc(var(--pt-radius-inner) / 2)); }
+.pt-card-pick:hover { box-shadow: inset 0 0 0 2px var(--pt-teal); }
+.pt-card-pick img { display: block; width: 100%; height: auto; border-radius: var(--in); }
+.pt-card-pick-title { font-weight: 600; }
+/* Card picture that opens full size, and the full-size viewer */
+.pt-card-figure { margin: 0; display: grid; gap: var(--sp-2); }
+.pt-card-open { display: grid; gap: var(--sp-2); justify-items: center; width: 100%; max-width: 400px; padding: var(--sp-2); border: 0; border-radius: var(--in, var(--pt-radius-inner)); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); color: var(--pt-teal); font: 600 var(--fs-1)/32px var(--pt-font); text-decoration: none; cursor: zoom-in; }
+.pt-card-open img { display: block; width: 100%; height: auto; border-radius: max(calc(var(--in, var(--pt-radius-inner)) - var(--sp-2)), calc(var(--in, var(--pt-radius-inner)) / 2)); }
+/* Card pictures are 5:7, so their natural heights are fractional: snap the box to 8px (the picture is letterboxed by < 8px on white). */
+.pt-game-face img, .pt-card-pick img, .pt-card-open img { height: calc-size(auto, round(up, size, 8px)); object-fit: contain; }
+.pt-card-open-label { justify-self: stretch; text-align: center; }
+.pt-lightbox { position: fixed; inset: 0; z-index: 70; display: grid; place-items: safe center; overflow: auto; padding: var(--sp-7) var(--sp-4) var(--sp-4); background: rgb(20 30 28 / 88%); outline: none; } /* safe: a zoomed picture scrolls from its left edge instead of being cut off */
+.pt-lightbox img { max-width: 100%; max-height: calc(100dvh - 96px); width: auto; height: auto; border-radius: var(--pt-radius-inner); cursor: zoom-in; }
+.pt-lightbox img.is-zoomed { max-width: none; max-height: none; width: 200%; cursor: zoom-out; }
+.pt-lightbox-close { position: fixed; top: var(--sp-4); right: var(--sp-4); z-index: 1; }
+
+/* Medications (parent screen and caregiver history): buttons line up with the date box, not its label. */
+.pt-meds-controls { align-items: end; }
+@media (max-width: 560px) { .pt-meds-controls > * { flex: 1 1 100%; } }
+/* Inside the caregiver dashboard panel the history cards are flat (hairline), not a second floating card. */
+.pt-panel .pt-meds :is(.pt-empty, article.pt-panel) { box-shadow: inset 0 0 0 1px var(--pt-line); }

@@ -1,17 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { ClickableCard } from "@astryxdesign/core/ClickableCard";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Pill } from "lucide-react";
-import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import Link from "next/link";
+import { ChevronRight, HeartGlyph, HouseGlyph, PillGlyph } from "@/app/ui/portal/line-art";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { referenceLabel, type ReferenceKind, type ReferenceGroup } from "@/lib/learner-reference";
 
@@ -36,23 +26,37 @@ export default function ReferenceInformation({ kind, language, showMedications =
     })();
     return () => { active = false; controller.abort(); clearTimeout(timeout); };
   }, [kind, reload]);
-  return <VStack gap={5} as="section" aria-labelledby="reference-title" data-reference-kind={kind}>
-    <VStack gap={2}>
-      <Heading level={2} id="reference-title" tabIndex={-1} className="max-lg:sr-only">{kind === "health" ? labels.healthInformation : labels.homeInformation}</Heading>
-      <Text color="secondary">{labels.savedReference}</Text>
-    </VStack>
-    {failed ? <Banner role="alert" status="error" title={labels.referenceError} endContent={<Button label={labels.referenceRetry} onClick={() => { setGroups(null); setFailed(false); setReload(value => value + 1); }} />} collapsible={false} />
-      : groups === null ? <VStack gap={2}><Text role="status" color="secondary">{labels.referenceLoading}</Text><Skeleton height={120} /></VStack>
-      : groups.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text>
-      : <Grid columns={{ minWidth: 320, max: 2 }} gap={8}>{groups.map((group, index) => <VStack key={`${group.key}-${index}`} gap={3} as="section" aria-labelledby={`reference-group-${index}`}>
-          <Heading level={3} id={`reference-group-${index}`}>{referenceLabel(group.key, lang)}</Heading>
-          {group.entries.length === 0 ? <Text color="secondary">{labels.notRecorded}</Text> : group.entries.map((entry, entryIndex) => <MetadataList key={entryIndex}>
-            {entry.fields.map(field => <MetadataListItem key={field.key} label={referenceLabel(field.key, lang)}>{typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value}</MetadataListItem>)}
-          </MetadataList>)}
-        </VStack>)}</Grid>}
-    {kind === "health" && showMedications && <ClickableCard href="/companion/medications" label={labels.medications} padding={5}>
-      <HStack gap={4} vAlign="center" hAlign="between"><HStack gap={4} vAlign="center"><Icon icon={Pill} size="lg" color="accent" /><Text type="large" weight="bold">{labels.medications}</Text></HStack><Icon icon="chevronRight" color="secondary" /></HStack>
-    </ClickableCard>}
-    <Text type="supporting" color="secondary">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</Text>
-  </VStack>;
+  const Glyph = kind === "health" ? HeartGlyph : HouseGlyph;
+  const isPhone = (key: string) => /phone/i.test(key);
+  // Read-only info cards: one per group, fields as label/value rows; phone numbers are large tap-to-call links.
+  return <section className="pt-stack is-loose pt-reference" aria-labelledby="reference-title" data-reference-kind={kind}>
+    <div className="pt-stack is-tight">
+      <h2 className="pt-h1" id="reference-title" tabIndex={-1}>{kind === "health" ? labels.healthInformation : labels.homeInformation}</h2>
+      <p className="pt-lede">{labels.savedReference}</p>
+    </div>
+    {failed ? <div className="pt-stack">
+        <p className="pt-notice is-error" role="alert">{labels.referenceError}</p>
+        <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={() => { setGroups(null); setFailed(false); setReload(value => value + 1); }}>{labels.referenceRetry}</button></div>
+      </div>
+      : groups === null ? <div className="pt-stack" aria-busy="true"><p className="pt-meta" role="status">{labels.referenceLoading}</p><div className="pt-skel is-row" /></div>
+      : groups.length === 0 ? <p className="pt-empty-line">{labels.notRecorded}</p>
+      : <div className="pt-info-grid">{groups.map((group, index) => <section key={`${group.key}-${index}`} className="pt-info" aria-labelledby={`reference-group-${index}`}>
+          <div className="pt-person-head"><span className="pt-avatar"><Glyph /></span><h3 className="pt-h2" id={`reference-group-${index}`}>{referenceLabel(group.key, lang)}</h3></div>
+          {group.entries.length === 0 ? <p className="pt-meta">{labels.notRecorded}</p> : group.entries.map((entry, entryIndex) => <dl key={entryIndex} className="pt-facts">
+            {entry.fields.map(field => {
+              const value = typeof field.value === "boolean" ? field.value ? labels.yes : labels.no : field.value;
+              return <div key={field.key} className="pt-fact">
+                <dt className="pt-label">{referenceLabel(field.key, lang)}</dt>
+                <dd>{isPhone(field.key) && typeof value === "string" && value.trim() ? <a className="pt-tel" href={`tel:${value.replace(/[^+\d]/g, "")}`}>{value}</a> : value}</dd>
+              </div>;
+            })}
+          </dl>)}
+        </section>)}</div>}
+    {kind === "health" && showMedications && <Link href="/companion/medications" className="pt-tile">
+      <span className="pt-tile-icon" aria-hidden="true"><PillGlyph /></span>
+      <span className="pt-tile-title">{labels.medications}</span>
+      <ChevronRight className="pt-tile-chevron" />
+    </Link>}
+    <p className="pt-meta">{kind === "health" ? labels.healthReferenceNote : labels.homeReferenceNote}</p>
+  </section>;
 }

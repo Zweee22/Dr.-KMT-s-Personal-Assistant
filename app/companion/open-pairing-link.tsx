@@ -1,8 +1,5 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Button } from "@astryxdesign/core/Button";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { VStack } from "@astryxdesign/core/VStack";
 
 /** Navigation only: the destination still requires the existing PIN and mapping checks. */
 export default function OpenPairingLink() {
@@ -32,20 +29,19 @@ export default function OpenPairingLink() {
     setError("");
     window.location.replace(url.pathname);
   }
-  return <form onSubmit={open} noValidate>
-    <VStack gap={4}>
-      <PairingLinkField error={error} />
-      <Button type="submit" variant="primary" size="lg" width="100%" label="Open pairing link" />
-    </VStack>
+  return <form onSubmit={open} noValidate className="pt-form">
+    <PairingLinkField error={error} />
+    <button type="submit" className="pt-btn is-primary is-block">Open pairing link</button>
   </form>;
 }
 
 /** The link field keeps its own typed value; the form reads it by name on submit. */
 function PairingLinkField({ error }: { error: string }) {
   const [value, setValue] = useState("");
-  return <TextInput
-    label="Your family member’s pairing link" htmlName="link" size="lg" value={value} onChange={setValue}
-    autoCapitalize="none" hasAutoCorrect={false} autoComplete="off"
-    status={error ? { type: "error", message: error } : undefined}
-  />;
+  return <div className={`pt-field${error ? " has-error" : ""}`}>
+    <label className="pt-label" htmlFor="pairing-link-input">Your family member’s pairing link</label>
+    <input id="pairing-link-input" name="link" className="pt-input" value={value} onChange={event => setValue(event.target.value)}
+      autoCapitalize="none" autoCorrect="off" autoComplete="off" aria-invalid={!!error || undefined} aria-describedby={error ? "pairing-link-error" : undefined} />
+    {error && <p className="pt-error-text" id="pairing-link-error">{error}</p>}
+  </div>;
 }

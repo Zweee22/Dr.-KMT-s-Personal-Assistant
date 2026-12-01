@@ -80,7 +80,8 @@ Typical gaps: 4 (pill groups), 8 (tight rows, tags), 12 (buttons, rows), 16 (sta
 - One primary action per area; destructive actions sit apart (own panel).
 - Drawings are decorative (`aria-hidden`); text carries meaning. No emoji or text characters as icons.
 - No invented progress or claims: the strip shows checkpoint counts; progress only where the app tracks it.
-- The shared lesson player (`app/assistant/explore-adaptive.tsx`) keeps its own look inside a `.pt-lesson` frame, so the parent app is untouched.
+- The lesson player (`app/assistant/explore-adaptive.tsx`) is shared by the portal previews, `/learn` and the parent app; it uses `pt-*` markup at whatever scale its page sets.
+- **Concentric corners** (owner, 1 Dec 2026): a rounded box inside a rounded box gets radius = max(outer − padding − border, outer / 2). Every rounded container declares `--in`; rounded children use `var(--in, …)`. Check with `scripts/ui-audit/concentric-audit.mjs`.
 - Phones: nav pills take their own full row; button rows stack full-width under 560px.
 
 ## Previews (local only, 404 in production)
@@ -92,4 +93,14 @@ Typical gaps: 4 (pill groups), 8 (tight rows, tags), 12 (buttons, rows), 16 (sta
 - Section panels reuse `.pt-panel`; add/edit forms inside a section use the tinted panel (`.pt-panel.is-tint`).
 - Contact rows (`.pt-contact`), weekday chips (`.pt-day`, `aria-pressed`), on/off switch (`.pt-switch`, `role="switch"`), chat bubbles (`.pt-chat`).
 - Files whose tests read the rendered tree directly (timezone, companion access, shared lessons, course library, home services) use plain elements with `pt-*` classes instead of kit components.
-- Still in their own (Astryx) look because they are shared with the parent app or login: the medication history report, the push-notification toggle, and the password field.
+- The medication history report (`app/medication-history.tsx`) is shared with the parent app and uses `pt-*` markup; inside a dashboard panel its cards are flat (hairline).
+- Still in their own (Astryx) look because they are shared with login: the push-notification toggle and the password field.
+
+## Companion (parent app, learner scale)
+"Same album, held closer": the portal look at `.pt-page.is-learner`. Full history and checks: `docs/acceptance/Companion_Redesign.md`.
+- **Scale:** sizes 16·20·25·31·39 (no 12px), body 20px / line 32px, buttons 64px, menu rows 56px. Same spacing scale and 8px grid as the portal.
+- **Frame:** sticky top bar. Phones/tablets (< 1024px): bottom bar Home · Ask · Explore · Messages · My info (max five). Laptops: top pill nav Home · Ask · Explore · Games · Messages · My info. One account control (avatar + name) whose menu holds Medications and a quiet Log out (with confirmation).
+- **Screens:** Home (greeting, caregiver-reply banner, shared lessons first, Ask hero, featured lessons, "More for you"), Ask (chat in the page, message box sticks to the bottom), Explore ("How do I…?" box, task prints, shared and saved guides), lesson player, Games (topics, card, arrange, card browser), My info (My Health, My Home, Medications), Messages, Medications (`/companion/medications`), pairing/PIN entry (`LearnerEntry`).
+- **Input boxes** (Ask, "How do I…?"): one surface, 1px hairline, 2px teal border on focus, 8px box padding + 16px above the text; quiet Photo/Speak at the left, the main action at the right.
+- **Behaviour:** every screen change opens at the top and focuses the screen title (`showTitle()` in `assistant-client.tsx`); inner screens register a back arrow with `<CompanionBack>`; sheets (`Sheet`) for "Try this" and "Ask my caregiver"; the card viewer is a plain lightbox (Escape, tap outside, tap to zoom).
+- **Checks:** `scripts/ui-audit/companion-audit.mjs` (type, weights, line heights, 8px grid) and `concentric-audit.mjs`, at 1440/820/390, writes blocked.

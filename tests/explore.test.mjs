@@ -163,11 +163,11 @@ test('text-only guides and essential clarification work without fabricated sourc
 });
 
 const nodes = astryxNodes;
-const savedRow = (tree, label) => tree.find(n => n.type === 'div' && n.props.onClick && textOf(n) === label);
+const savedRow = (tree, label) => tree.find(n => n.type === 'button' && n.props['data-saved-open'] !== undefined && textOf(n) === label);
 function ui({ language, replies = [result], scope, startTask = '', onAskAi } = {}) {
   const states = [], refs = [], effects = [], requests = [], help = []; let s = 0, r = 0;
   const react = { useCallback: fn => fn, useState(value) { const i = s++; if (!(i in states)) states[i] = value; return [states[i], next => { states[i] = typeof next === 'function' ? next(states[i]) : next; }]; }, useRef(value) { return refs[r++] ??= { current: value }; }, useEffect(fn) { effects.push(fn); } };
-  const Component = load('app/assistant/explore.tsx', { './shared-lessons': { default: 'shared-lessons' }, '@/lib/explore-start': { takeExploreStartTask: () => { const t = startTask; startTask = ''; return t; } }, './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
+  const Component = load('app/assistant/explore.tsx', { './shared-lessons': { default: 'shared-lessons' }, '@/app/ui/portal/line-art': new Proxy({}, { get: (_, k) => k === 'topicFromTitle' ? (() => 'phone') : k === '__esModule' ? false : String(k) }), '@/lib/explore-start': { takeExploreStartTask: () => { const t = startTask; startTask = ''; return t; } }, './generation-progress': { default: 'generation-progress' }, 'next/link': { default: 'a' }, './explore-no-results': { default: 'explore-no-results' }, '@/app/ui/states/state-views': { Skeleton: ({ label }) => label }, './caregiver-step-photo': { default: 'caregiver-step-photo' }, '@/lib/explore-adaptive': load('lib/explore-adaptive.ts'), './explore-adaptive': { default: 'adaptive-explore' }, '@/lib/explore-session': { clearActiveGuide() {}, readActiveGuide() { return null; }, writeActiveGuide() {} }, react, './step-listen': { default: 'step-listen' }, './explore-visual': { default: 'explore-visual' }, '@/lib/explore-visuals': visuals, './voice-input': { default: 'voice' }, '@/lib/explore-copy': exploreCopy, '@/lib/learner-copy': copy, '@/lib/explore': guide }, {
     queueMicrotask, fetch: async (url, options) => { requests.push({ url, options }); const reply = replies.shift(); const next = typeof reply === "function" ? await reply() : reply; if (next instanceof Error) throw next; return next instanceof Response ? next : Response.json(next); },
   }).default;
   const render = (active = true) => { s = r = 0; effects.length = 0; return nodes(Component({ active, language, scope, onAskAi, onHelp: (...args) => help.push(args) })); };
@@ -371,7 +371,7 @@ test('guide keeps safety visible without About or guide Help', async () => {
   assert.ok(!tree.some(node => node.props.className === 'explore-about'));
   assert.ok(!tree.some(node => node.props.children === raw.notice));
   const article = tree.find(node => node.type === 'article'), articleNodes = nodes(article);
-  assert.ok(articleNodes.some(node => node.props.title === raw.steps[0].safetyNote));
+  assert.ok(articleNodes.some(node => node.props['data-explore-safety'] !== undefined && textOf(node).includes(raw.steps[0].safetyNote)));
   assert.ok(!articleNodes.some(node => node.props.children === 'Help with this guide'));
   assert.equal(tree.filter(node => node.type === 'button' && node.props.children === 'Help with this guide').length, 0);
   assert.ok(tree.indexOf(tree.find(node => node.type === 'explore-visual')) < tree.indexOf(tree.find(node => node.props['data-explore-instruction'])));
@@ -923,14 +923,14 @@ test('verification notices distinguish routine uncited steps from wholly uncheck
     assert.ok(!tree.some(n => n.type === 'p' && n.props.children === c.briefUnchecked));
     button(tree, c.next).props.onClick(); tree = f.render();
     assert.ok(tree.some(n => n.type === 'p' && n.props.children === c.briefUnchecked));
-    assert.ok(tree.some(n => n.props.title === 'Keep this important warning.'));
+    assert.ok(tree.some(n => n.props['data-explore-safety'] !== undefined && textOf(n).includes('Keep this important warning.')));
     const unchecked = ui({ language, replies: [{ ...result, sources: [], steps: steps.slice(0, 2) }] });
     submitSuggested(unchecked, c.maps); await tick(); tree = unchecked.render();
     const count = () => tree.filter(n => n.type === 'p' && n.props.children === c.briefUnchecked).length;
     assert.equal(count(), 1);
     assert.ok(!nodes(tree.find(n => n.type === 'article')).some(n => n.props.children === c.briefUnchecked));
     button(tree, c.next).props.onClick(); tree = unchecked.render(); assert.equal(count(), 1);
-    assert.ok(tree.some(n => n.props.title === 'Keep this important warning.'));
+    assert.ok(tree.some(n => n.props['data-explore-safety'] !== undefined && textOf(n).includes('Keep this important warning.')));
   }
 });
 
@@ -951,7 +951,7 @@ test('existing financial source renders without accepting arbitrary new hosts or
   const ftc = { id: 'payment-safety-ftc', label: 'FTC — Online shopping safety (US guidance)', url: 'https://consumer.ftc.gov/articles/online-shopping', checkedAt: '2026-11-06T10:00:00Z' };
   const reply = { ...result, sources: [ftc], steps: [{ heading: 'Check before paying', instruction: 'Review the total and seller before paying.', sourceIds: [ftc.id], safetyNote: 'Keep this financial safeguard.', action: 'none', application: 'other', visualIntent: 'none' }] };
   const f = ui({ replies: [reply] }); submitSuggested(f, 'Use Google Maps'); await tick();
-  assert.ok(f.render().some(n => n.props.title === 'Keep this financial safeguard.'));
+  assert.ok(f.render().some(n => n.props['data-explore-safety'] !== undefined && textOf(n).includes('Keep this financial safeguard.')));
   for (const url of ['https://consumer.ftc.gov/other-page', 'https://attacker.test/articles/online-shopping']) {
     const bad = ui({ replies: [{ ...reply, sources: [{ ...ftc, url }] }] }); submitSuggested(bad, 'Use Google Maps'); await tick();
     assert.ok(!bad.render().some(n => n.type === 'article'));
@@ -1466,7 +1466,7 @@ test('on the ask screen the error message sits right under the question box, abo
   let tree = f.render();
   tree.find(node => node.type === 'textarea' && node.props.id === 'explore-task').props.onChange({ target: { value: 'How do I send a photo?' } });
   tree = f.render(); submitTask(tree); await tick(); tree = f.render();
-  const order = tree.map(node => node.props?.role === 'alert' && node.props?.status === 'error' ? 'error' : node.props?.['data-explore-suggestions'] !== undefined ? 'suggestions' : node.props?.['data-explore-saved'] !== undefined ? 'saved' : null).filter(Boolean);
+  const order = tree.map(node => node.props?.['data-explore-error'] !== undefined ? 'error' : node.props?.['data-explore-suggestions'] !== undefined ? 'suggestions' : node.props?.['data-explore-saved'] !== undefined ? 'saved' : null).filter(Boolean);
   assert.equal(JSON.stringify([...new Set(order)]), JSON.stringify(['error', 'suggestions', 'saved']));
 });
 

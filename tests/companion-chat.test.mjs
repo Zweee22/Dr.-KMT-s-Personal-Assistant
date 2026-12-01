@@ -252,7 +252,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const nodes = elements(tree);
     assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
     // Parents: the companion shell holds the logout control; caregivers keep their own page frame.
-    assert.equal(nodes.find(n => n.type === 'companion-shell')?.props.logoutButton.type, mode === 'end-user' ? 'logout-control' : undefined);
+    assert.equal(nodes.find(n => n.type === 'companion-shell')?.props.accountMenu.type, mode === 'end-user' ? 'logout-control' : undefined);
     assert.equal(nodes.some(n => n.props?.['data-parent-chat'] === 'true'), mode === 'end-user');
     assert.equal(nodes.some(n => n.type === 'main'), mode === 'caregiver');
     if (mode === 'caregiver') assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');
@@ -346,13 +346,13 @@ test('history positions once at newest, accommodates saved photos, and stops fol
       s = r = e = 0; pending = [];
       const tree = client.default({ mode: 'end-user', profileName: 'Test' });
       function elements(node) { return node && typeof node === 'object' ? [node, ...[node.props?.children].flat(Infinity).flatMap(elements)] : []; }
-      const nodes = elements(tree); const chat = nodes.find(n => n.type === 'learner-chat'); if (chat) chat.props.rootRef.current = { querySelector: () => viewport }; // the Astryx chat layout's scroll box
+      const nodes = elements(tree); const chat = nodes.find(n => n.type === 'learner-chat'); if (chat) chat.props.rootRef.current = { ownerDocument: { scrollingElement: viewport } }; // the page scrolls the parent's chat
       pending.forEach(fn => fn()); return nodes;
     };
     render(); await new Promise(resolve => setTimeout(resolve, 0));
     const home = render(); home.find(node => node.type === 'companion-shell').props.onSelect('chat');
     const nodes = render(); assert.equal(viewport.scrollTop, 900); assert.equal(scrolls, 0);
-    assert.equal(typeof nodes.find(n => n.type === 'companion-shell').props.back.onClick, 'function'); // the chat has a back arrow
+    assert.equal(nodes.find(n => n.type === 'companion-shell').props.back, undefined); // Ask opened from the nav: no back (the nav is there); from a lesson or game it has one (learner-experience tests)
     if (!empty) {
       // After the first positioning the client never drags the reader back down (the chat layout owns following new messages).
       viewport.scrollTop = 20;
@@ -450,7 +450,7 @@ test('parent earlier-page action prepends once and preserves scroll before paint
   react.useLayoutEffect=react.useEffect;
   const client=load('app/assistant/assistant-client.tsx', { ...uiDeps,react,'react/jsx-runtime':jsxRuntime,'next/link':{default:'a'},'./companion-logout':{default:'logout'},'./voice-input':{default:'voice'}},{AbortController,window:{addEventListener(){},removeEventListener(){}},fetch:async url=>{calls.push(url);return Response.json(url.includes('before=')?{messages:[{id:'older',sender:'user',text:'Older'}],nextCursor:null}:{messages:[{id:messageId,sender:'assistant',text:'Latest'}],nextCursor:messageId});}});
   function nodes(node){return node&&typeof node==='object'?[node,...[node.props?.children].flat(Infinity).flatMap(nodes)]:[];}
-  function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));const chat=tree.find(n=>n.type==='learner-chat');if(chat)chat.props.rootRef.current={querySelector:()=>viewport};pending.forEach(fn=>fn());return tree;}
+  function render(){s=r=e=0;pending=[];const tree=nodes(client.default({mode:'end-user',profileName:'Fixture'}));const chat=tree.find(n=>n.type==='learner-chat');if(chat)chat.props.rootRef.current={ownerDocument:{scrollingElement:viewport}};pending.forEach(fn=>fn());return tree;}
   let tree=render();assert.equal(tree.find(n=>n.type==='companion-shell').props.current,'home');
   await new Promise(resolve=>setTimeout(resolve,0));tree=render();tree.find(node => node.type === 'companion-shell').props.onSelect('chat');tree=render();assert.equal(viewport.scrollTop,400);
   viewport.scrollTop=30;

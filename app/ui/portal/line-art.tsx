@@ -154,3 +154,25 @@ export const BookGlyph = glyph(["M4 5 C7 4 10 4.5 12 6 C14 4.5 17 4 20 5 V19 C17
 export const PeopleGlyph = glyph(["M9 11 C7.3 11 6 9.7 6 8 C6 6.3 7.3 5 9 5 C10.7 5 12 6.3 12 8 C12 9.7 10.7 11 9 11", "M3 20 C3 16.5 5.5 14.5 9 14.5 C12.5 14.5 15 16.5 15 20", "M16 5.5 C17.5 5.8 18.5 7 18.5 8.5 C18.5 10 17.5 11.2 16 11.5 M17.5 14.8 C19.8 15.5 21 17.3 21 20"]);
 export const CalendarGlyph = glyph(["M5 6 H19 C19.6 6 20 6.4 20 7 V19 C20 19.6 19.6 20 19 20 H5 C4.4 20 4 19.6 4 19 V7 C4 6.4 4.4 6 5 6", "M4 10 H20 M8 4 V7.5 M16 4 V7.5"]);
 export const ClockGlyph = glyph(["M12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 C17 3 21 7 21 12 C21 17 17 21 12 21", "M12 7 V12 L15.5 14"]);
+export const CompassGlyph = glyph(["M12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 C17 3 21 7 21 12 C21 17 17 21 12 21", "M15.5 8.5 L13.5 13.5 L8.5 15.5 L10.5 10.5 Z"]);
+export const MailGlyph = glyph(["M4 6 H20 C20.6 6 21 6.4 21 7 V17 C21 17.6 20.6 18 20 18 H4 C3.4 18 3 17.6 3 17 V7 C3 6.4 3.4 6 4 6", "M3.5 7 L12 13 L20.5 7"]);
+export const CardsGlyph = glyph(["M8 4 H18 C19 4 20 5 20 6 V16 C20 17 19 18 18 18 H8 C7 18 6 17 6 16 V6 C6 5 7 4 8 4", "M6 7 H5 C4 7 3 8 3 9 V19 C3 20 4 21 5 21 H15 C16 21 17 20 17 19 V18"]);
+export const SunGlyph = glyph(["M12 16 C9.8 16 8 14.2 8 12 C8 9.8 9.8 8 12 8 C14.2 8 16 9.8 16 12 C16 14.2 14.2 16 12 16", "M12 2.5 V4.5 M12 19.5 V21.5 M2.5 12 H4.5 M19.5 12 H21.5 M5.3 5.3 L6.7 6.7 M17.3 17.3 L18.7 18.7 M5.3 18.7 L6.7 17.3 M17.3 6.7 L18.7 5.3"]);
+export const SofaGlyph = glyph(["M5 11 V8 C5 7 6 6 7 6 H17 C18 6 19 7 19 8 V11", "M3 12 C3 11 4 10 5 10 C6 10 7 11 7 12 V14 H17 V12 C17 11 18 10 19 10 C20 10 21 11 21 12 V17 H3 Z", "M5 17 V19 M19 17 V19"]);
+/** Two speech bubbles: "ask a question". */
+export const AskArt = draw("0 0 140 100", [
+  "M12 20 C12 13 17 8 24 8 H78 C85 8 90 13 90 20 V46 C90 53 85 58 78 58 H42 L26 72 L28 58 H24 C17 58 12 53 12 46 Z",
+  "M36 33 H66 M36 43 H56",
+  "M98 40 H116 C123 40 128 45 128 52 V72 C128 79 123 84 116 84 H112 L114 94 L100 84 H74 C67 84 62 79 62 72 V66",
+  "M108 58 C108 54 111 52 114 54 M104 66 H114",
+]);
+/** Guess a topic drawing from a lesson title (featured lessons carry no topic field). */
+export function topicFromTitle(title: string) {
+  const t = title.toLowerCase();
+  return /translat/.test(t) ? "google-translate" : /map/.test(t) ? "google-maps" : /grab|taxi|ride/.test(t) ? "grab"
+    : /uber/.test(t) ? "uber" : /food|order|lunch/.test(t) ? "food-ordering" : /pay|qr|bank/.test(t) ? "online-payments"
+    : /hotel|room|book/.test(t) ? "hotel-booking" : "";
+}
+export const ChevronDown = glyph(["M6 9 L12 15 L18 9"]);
+export const SearchGlyph = glyph(["M10.5 17 C14.1 17 17 14.1 17 10.5 C17 6.9 14.1 4 10.5 4 C6.9 4 4 6.9 4 10.5 C4 14.1 6.9 17 10.5 17 Z", "M15.5 15.5 L20 20"]);
+export const CameraGlyph = glyph(["M4 8 C4 7 4.8 6.5 5.5 6.5 H8 L9.5 4.5 H14.5 L16 6.5 H18.5 C19.3 6.5 20 7.2 20 8 V17.5 C20 18.3 19.3 19 18.5 19 H5.5 C4.7 19 4 18.3 4 17.5 Z", "M12 16 C14 16 15.5 14.5 15.5 12.5 C15.5 10.5 14 9 12 9 C10 9 8.5 10.5 8.5 12.5 C8.5 14.5 10 16 12 16 Z"]);
