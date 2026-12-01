@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import PasswordField from "@/app/ui/password-field";
+import PinField from "./pin-field";
 
 // One message for every failure on purpose (a guesser must not learn whether the profile is
 // already paired), so it names both likely causes in plain words.
@@ -59,11 +59,7 @@ export default function CompanionPinForm({ pairingId }: { pairingId: string }) {
         <h1 className="pt-h2">Enter your PIN</h1>
         <p className="pt-text">Use the PIN your caregiver or family member gave you.</p>
       </div>
-      <PasswordField
-        ref={input} label="Your PIN" description="Enter your 4–6 digit PIN." inputMode="numeric" autoComplete="off"
-        hasAutoFocus value={pin} onChange={value => setPin(value.replace(/\D/g, "").slice(0, 6))} isDisabled={isSubmitting}
-        showLabel="Show PIN"
-      />
+      <PinField ref={input} value={pin} onChange={value => setPin(value.replace(/\D/g, "").slice(0, 6))} disabled={isSubmitting} />
       {error && <p className="pt-notice is-error" role="alert">{error}</p>}
       <button type="submit" className="pt-btn is-primary is-block" disabled={isSubmitting}>{isSubmitting ? "Connecting…" : "Continue"}</button>
       {isSubmitting && <p className="pt-meta" role="status">Connecting Care Companion…</p>}
