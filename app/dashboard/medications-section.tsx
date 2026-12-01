@@ -143,7 +143,7 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
       </form>
     </>}
 
-    <section className="pt-panel" aria-label="Medication reports">
+    <section className="pt-panel pt-legacy" aria-label="Medication reports">
       <MedicationHistory key={profileId} mode="caregiver" profileId={profileId} />
     </section>
     <Confirm open={archiving !== null} danger title="Archive this dose schedule?" description="It stops from the next parent-local day. Its history will be kept."
