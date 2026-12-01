@@ -1,18 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button } from "@astryxdesign/core/Button";
-import { Collapsible } from "@astryxdesign/core/Collapsible";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { stepText, suggestionModes } from "@/lib/explore-authoring-input";
 import type { CmsLesson } from "@/lib/explore-cms";
 import type { GuideStep } from "@/lib/explore";
 
 type Suggestion = { index: number; revision: number; baseline: string; original: string; text: string; mode: typeof suggestionModes[number] };
 
+/** "Improve a step with AI": plain elements only (portal classes), so the behaviour test can read it directly. */
 export default function StepSuggestions({ lesson, revision, dirty, disabled, onAccept }: {
   lesson: CmsLesson; revision: number; dirty: boolean; disabled: boolean;
   onAccept: (index: number, step: GuideStep) => void;
@@ -67,30 +62,43 @@ export default function StepSuggestions({ lesson, revision, dirty, disabled, onA
     setSuggestion(null);
   }
 
-  return <Collapsible trigger={<Text weight="semibold">Improve a step with AI</Text>}>
-    <VStack gap={3} paddingBlockStart={3}>
-      <Text>AI receives only the selected saved step’s question and Yes/No wording, the category, and the language. Remove any personal details before requesting a suggestion.</Text>
-      <HStack gap={3} wrap="wrap">
-        <Selector label="Step" value={String(selectedIndex)}
-          options={lesson.guide.steps.map((_, index) => ({ value: String(index), label: `Step ${index + 1}` }))}
-          onChange={value => setSelection(value ?? "0")} isDisabled={busy || disabled} />
-        <Selector label="What to improve" value={mode} options={suggestionModes.map(({ value, label }) => ({ value, label }))}
-          onChange={value => setMode(value ?? "simplify")} isDisabled={busy || disabled} />
-      </HStack>
-      {dirty && !suggestion && <Text>Save your edits before requesting a suggestion.</Text>}
-      {error && <Text role="alert">{error}</Text>}
-      {busy && <Text role="status">Preparing a suggestion…</Text>}
-      <HStack><Button label="Get suggestion" isDisabled={dirty || busy || disabled || !lesson.guide.steps[selectedIndex]} onClick={() => void request()} /></HStack>
-      {suggestion && <VStack gap={2}>
-        <Text weight="semibold">{suggestion.mode.label} · Step {suggestion.index + 1}</Text>
-        <Text>Current wording: {suggestion.original}</Text>
-        <Text>AI suggestion: {suggestion.text}</Text>
-        {stale && <Text role="alert">This step changed. Ask for a new suggestion.</Text>}
-        <HStack gap={2} wrap="wrap">
-          <Button label="Accept suggestion" variant="primary" isDisabled={!!stale || disabled} onClick={accept} />
-          <Button label="Reject suggestion" onClick={() => setSuggestion(null)} />
-        </HStack>
-      </VStack>}
-    </VStack>
-  </Collapsible>;
+  const off = busy || disabled;
+  return <details className="pt-panel pt-more is-panel">
+    <summary>Improve a step with AI</summary>
+    <div className="pt-form">
+      <p className="pt-text">AI receives only the selected saved step’s question and Yes/No wording, the category, and the language. Remove any personal details before requesting a suggestion.</p>
+      <div className="pt-form-row">
+        <div className="pt-field">
+          <label className="pt-label" htmlFor="suggest-step">Step</label>
+          <select id="suggest-step" className="pt-select" value={String(selectedIndex)} disabled={off} onChange={event => setSelection(event.target.value || "0")}>
+            {lesson.guide.steps.map((_, index) => <option key={index} value={String(index)}>{`Step ${index + 1}`}</option>)}
+          </select>
+        </div>
+        <div className="pt-field">
+          <label className="pt-label" htmlFor="suggest-mode">What to improve</label>
+          <select id="suggest-mode" className="pt-select" value={mode} disabled={off} onChange={event => setMode(event.target.value || "simplify")}>
+            {suggestionModes.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+      </div>
+      {dirty && !suggestion && <p className="pt-hint">Save your edits before requesting a suggestion.</p>}
+      {error && <p className="pt-error-text" role="alert">{error}</p>}
+      {busy && <p className="pt-hint" role="status">Preparing a suggestion…</p>}
+      <div className="pt-row">
+        <button type="button" className="pt-btn is-soft" disabled={dirty || off || !lesson.guide.steps[selectedIndex]} onClick={() => void request()}>Get suggestion</button>
+      </div>
+      {suggestion && <div className="pt-stack">
+        <p className="pt-label">{suggestion.mode.label} · Step {suggestion.index + 1}</p>
+        <div className="pt-compare">
+          <div><p className="pt-meta">Current wording</p><p className="pt-text">{suggestion.original}</p></div>
+          <div className="is-new"><p className="pt-meta">AI suggestion</p><p className="pt-text">{suggestion.text}</p></div>
+        </div>
+        {stale && <p className="pt-error-text" role="alert">This step changed. Ask for a new suggestion.</p>}
+        <div className="pt-row">
+          <button type="button" className="pt-btn is-primary" disabled={!!stale || disabled} onClick={accept}>Accept suggestion</button>
+          <button type="button" className="pt-btn is-ghost" onClick={() => setSuggestion(null)}>Reject suggestion</button>
+        </div>
+      </div>}
+    </div>
+  </details>;
 }

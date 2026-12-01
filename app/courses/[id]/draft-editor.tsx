@@ -2,20 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
+import Link from "next/link";
 import StepSuggestions from "./step-suggestions";
+import CaregiverFields from "./caregiver-fields";
 import AdaptiveExplore from "@/app/assistant/explore-adaptive";
-import LessonEditorFields, { type EditorVisual } from "@/app/ui/lesson-editor/fields";
+import type { EditorVisual } from "@/app/ui/lesson-editor/fields";
 import type { CmsLesson } from "@/lib/explore-cms";
 import type { ExploreResult } from "@/lib/explore";
 import { normalizeCmsSteps } from "@/lib/explore-cms-format";
 import { cmsEditorErrors } from "@/lib/explore-cms-editor";
+import { Confirm, Notice, Strip } from "@/app/ui/portal/kit";
+import { ArrowLeft, CheckGlyph, EyeGlyph, TrashGlyph } from "@/app/ui/portal/line-art";
 import "@/app/assistant/parent-chat.css";
 
 type DraftReply = { revision?: number; lesson?: CmsLesson; preview?: ExploreResult; missing?: number[]; details?: string[]; error?: string };
@@ -136,43 +133,71 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
     } finally { setBusy(false); }
   }
 
-  return <VStack gap={4}>
-    <Heading level={1}>{preview ? "Lesson preview" : "Edit lesson draft"}</Heading>
-    {sourceTitle && <Text color="secondary">Adapted from {sourceTitle}, edition {sourceVersion}.</Text>}
-    {aiGenerated && <Banner status="info" title="Started with AI" description="Review every instruction and illustration before publishing. AI output may be inaccurate." collapsible={false} />}
-    {message && <Text role="status">{message}</Text>}
-    {error && <Banner role="alert" title={error} status="error" collapsible={false} />}
-    {preview ? <>
-      <HStack><Button label="Back to editor" onClick={() => setPreview(null)} /></HStack>
-      <section data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
-        <AdaptiveExplore active preview scope="caregiver-draft-preview" lesson={preview}
-          language={lesson.language} publicMediaBase={`${endpoint}/media`} onExit={() => setPreview(null)} />
-      </section>
-    </> : <>
-      <LessonEditorFields caregiver lesson={lesson} change={value => { setLesson(value); setDirty(true); }}
-        steps={steps => { setLesson({ ...lesson, guide: { ...lesson.guide, steps: normalizeCmsSteps(steps) } }); setDirty(true); }}
-        uploadImage={uploadImage} visuals={visuals} mediaBase={`${endpoint}/media`}
-        missingImages={[...missingImages, ...failedImages]}
-        onImageError={key => setFailedImages(keys => keys.includes(key) ? keys : [...keys, key])} busy={busy} errors={showErrors ? cmsEditorErrors(lesson) : {}} />
-      <StepSuggestions lesson={lesson} revision={revision} dirty={dirty} disabled={busy}
-        onAccept={(index, step) => {
-          setLesson(current => ({ ...current, guide: { ...current.guide, steps: current.guide.steps.map((item, i) => i === index ? step : item) } }));
-          setDirty(true);
-          setMessage("Suggestion added to your unsaved changes.");
-        }} />
-      <HStack gap={2} wrap="wrap">
-        <Button label="Save draft" variant="primary" isDisabled={busy} onClick={() => void perform("save")} />
-        <Button label="Preview" isDisabled={busy} onClick={() => void perform("preview")} />
-        <Button label="Publish privately" isDisabled={busy || dirty} onClick={() => setConfirmPublish(true)} />
-        <Button label="Delete draft" variant="destructive" isDisabled={busy} onClick={() => setConfirmDelete(true)} />
-      </HStack>
-      <Text color="secondary">Save changes before publishing. Publishing keeps the course private until you choose who to share it with.</Text>
-      <AlertDialog title="Publish this lesson privately?" description="Confirm that you reviewed the instructions and have permission to use the illustrations. Existing shares stay on their current editions."
-        actionLabel="Publish privately" isOpen={confirmPublish} onOpenChange={setConfirmPublish}
-        onAction={() => { setConfirmPublish(false); void publish(); }} />
-      <AlertDialog title="Delete this draft?" description="This removes your draft and its private illustrations."
-        actionLabel="Delete draft" actionVariant="destructive" isOpen={confirmDelete}
-        onOpenChange={setConfirmDelete} onAction={() => { setConfirmDelete(false); void perform("delete"); }} />
-    </>}
-  </VStack>;
+  const status = <>
+    {message && <Notice tone="ok" title={message} />}
+    {error && <Notice tone="error" title={error} />}
+  </>;
+
+  if (preview) return <div className="pt-stack">
+    <button type="button" className="pt-back" onClick={() => setPreview(null)}><ArrowLeft />Back to editor</button>
+    <h1 className="pt-h1">Lesson preview</h1>
+    <p className="pt-lede">This is how the lesson will look to the person you share it with.</p>
+    {status}
+    <section className="pt-panel pt-lesson" data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
+      <AdaptiveExplore active preview scope="caregiver-draft-preview" lesson={preview}
+        language={lesson.language} publicMediaBase={`${endpoint}/media`} onExit={() => setPreview(null)} />
+    </section>
+  </div>;
+
+  const count = lesson.guide.steps.length;
+  return <>
+    <div className="pt-stack">
+      <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
+      <div className="pt-stack is-tight">
+        <h1 className="pt-h1">Edit lesson draft</h1>
+        {sourceTitle && <p className="pt-meta">Adapted from {sourceTitle}, edition {sourceVersion}.</p>}
+      </div>
+      {aiGenerated && <Notice title="Started with AI">Review every instruction and illustration before publishing. AI output may be inaccurate.</Notice>}
+    </div>
+    <div className="pt-editor">
+      <div className="pt-stack is-loose">
+        <CaregiverFields lesson={lesson} change={value => { setLesson(value); setDirty(true); }}
+          steps={next => { setLesson({ ...lesson, guide: { ...lesson.guide, steps: normalizeCmsSteps(next) } }); setDirty(true); }}
+          uploadImage={uploadImage} visuals={visuals} mediaBase={`${endpoint}/media`}
+          missingImages={[...missingImages, ...failedImages]}
+          onImageError={key => setFailedImages(keys => keys.includes(key) ? keys : [...keys, key])} busy={busy}
+          errors={showErrors ? cmsEditorErrors(lesson) : {}} />
+        <StepSuggestions lesson={lesson} revision={revision} dirty={dirty} disabled={busy}
+          onAccept={(index, step) => {
+            setLesson(current => ({ ...current, guide: { ...current.guide, steps: current.guide.steps.map((item, i) => i === index ? step : item) } }));
+            setDirty(true);
+            setMessage("Suggestion added to your unsaved changes.");
+          }} />
+      </div>
+      <aside className="pt-editor-side" aria-label="Draft actions">
+        <div className="pt-panel pt-stack">
+          <div className="pt-stack is-tight">
+            <p className="pt-label">{lesson.guide.title.trim() || "Untitled lesson"}</p>
+            <p className="pt-meta" role="status">{busy ? "Working…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
+            <Strip total={count} label={`${count} checkpoint${count === 1 ? "" : "s"}`} />
+          </div>
+          {status}
+          <button type="button" className="pt-btn is-primary is-block" disabled={busy} onClick={() => void perform("save")}><CheckGlyph />Save draft</button>
+          <button type="button" className="pt-btn is-soft is-block" disabled={busy} onClick={() => void perform("preview")}><EyeGlyph />Preview</button>
+          <button type="button" className="pt-btn is-ghost is-block" disabled={busy || dirty} onClick={() => setConfirmPublish(true)}>Publish privately</button>
+          <p className="pt-hint">Save changes before publishing. Publishing keeps the course private until you choose who to share it with.</p>
+        </div>
+        <div className="pt-panel">
+          <button type="button" className="pt-btn is-danger is-block" disabled={busy} onClick={() => setConfirmDelete(true)}><TrashGlyph />Delete draft</button>
+        </div>
+      </aside>
+    </div>
+    <Confirm open={confirmPublish} title="Publish this lesson privately?"
+      description="Confirm that you reviewed the instructions and have permission to use the illustrations. Existing shares stay on their current editions."
+      actionLabel="Publish privately" onCancel={() => setConfirmPublish(false)}
+      onConfirm={() => { setConfirmPublish(false); void publish(); }} />
+    <Confirm open={confirmDelete} danger title="Delete this draft?" description="This removes your draft and its private illustrations."
+      actionLabel="Delete draft" onCancel={() => setConfirmDelete(false)}
+      onConfirm={() => { setConfirmDelete(false); void perform("delete"); }} />
+  </>;
 }

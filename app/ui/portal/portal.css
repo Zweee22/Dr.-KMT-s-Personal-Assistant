@@ -31,6 +31,9 @@
 .pt-stack { display: grid; gap: 16px; align-content: start; }
 .pt-stack.is-tight { gap: 6px; }
 .pt-row.is-tight { gap: 8px; }
+.pt-stack.is-loose { gap: 22px; }
+.pt-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; gap: 22px; }
+.pt-grow { flex: 1; }
 .pt-make { display: flex; gap: 20px; align-items: center; }
 .pt-make > svg.pt-art { width: 132px; height: 84px; color: var(--pt-teal); flex: none; }
 @media (max-width: 560px) { .pt-make { flex-direction: column; align-items: flex-start; } }
@@ -194,6 +197,7 @@ a.pt-list-item:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-
 .pt-yesno { display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 720px) { .pt-yesno { grid-template-columns: 1fr; } }
 .pt-more { border-top: 1px solid var(--pt-line); padding-top: 12px; }
+.pt-more.is-panel { border-top: 0; padding-top: clamp(20px, 3vw, 32px); }
 .pt-more > summary { cursor: pointer; font-weight: 700; color: var(--pt-teal); min-height: 48px; display: flex; align-items: center; }
 .pt-image { border-radius: var(--pt-radius-inner); overflow: hidden; background: var(--pt-ground); max-width: 420px; }
 .pt-image img { display: block; width: 100%; height: auto; }
@@ -237,3 +241,11 @@ a.pt-list-item:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-
 .pt-choice .pt-pic { height: 160px; }
 .pt-section-title { display: flex; align-items: center; gap: 12px; }
 .pt-section-title .pt-step-num { width: 36px; height: 36px; border-radius: 12px; font-size: 17px; }
+
+/* ---------- People rows ---------- */
+.pt-list-item.is-person { grid-template-columns: 56px 1fr auto; padding: 14px 18px; }
+.pt-avatar.is-large { width: 52px; height: 52px; }
+.pt-avatar.is-large svg { width: 30px; height: 30px; }
+@media (max-width: 640px) { .pt-list-item.is-person { grid-template-columns: 52px 1fr; } .pt-list-item.is-person > .pt-row { grid-column: 1 / -1; } }
+.pt-input[type="file"] { padding: 8px; }
+.pt-input[type="file"]::file-selector-button { min-height: 40px; margin-right: 14px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--pt-teal-soft); color: var(--pt-teal); font: 700 17px var(--pt-font); cursor: pointer; }

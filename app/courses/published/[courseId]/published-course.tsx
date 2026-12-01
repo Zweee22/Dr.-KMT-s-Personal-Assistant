@@ -1,16 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import AdaptiveExplore from "@/app/assistant/explore-adaptive";
 import type { ExploreResult } from "@/lib/explore";
+import { Confirm, Notice, SelectField } from "@/app/ui/portal/kit";
+import { EyeGlyph, HeartGlyph, TogetherArt, TrashGlyph, UserGlyph } from "@/app/ui/portal/line-art";
 import "@/app/assistant/parent-chat.css";
 
 type Edition = { id: string; version: number; language: "en" | "my"; archived: boolean; eligible: boolean; preview: ExploreResult | null };
@@ -52,49 +46,74 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
     } finally { setBusy(false); }
   }
 
-  return <VStack gap={4}>
-    <Text>{latest.archived ? "Archived" : "Published privately. Share it below to give a household member access."}</Text>
-    {error && <Text role="alert">{error}</Text>}
-    {notice && <Text role="status">{notice}</Text>}
-    {editions.length > 1 && <Selector label="Published edition" value={edition.id} isDisabled={busy}
-      options={editions.map(item => ({ value: item.id, label: item.id === latest.id ? "Latest edition" : `Edition ${item.version}` }))}
-      onChange={value => { if (value) setSelected(value); setPreview(false); }} />}
-    <HStack gap={2} wrap="wrap">
-      <Button label={preview ? "Close preview" : "Preview published lesson"} isDisabled={!edition.preview || busy} onClick={() => setPreview(!preview)} />
-      {!latest.archived && <Button label={hasDraft ? "Continue draft" : "Revise lesson"} isDisabled={busy} onClick={() => { if (hasDraft) router.push(`/courses/${courseId}`); else void perform("revise"); }} />}
-      {!latest.archived && <Button label="Archive course" variant="destructive" isDisabled={busy} onClick={() => setConfirm({
-        action: "archive", title: "Archive this course?", description: "Everyone will lose access to all editions, including saved copies. The course history will be kept.",
-      })} />}
-    </HStack>
-    {!edition.eligible && !edition.archived && <Text>This edition needs review before it can be shared.</Text>}
-    {preview && edition.preview && <section data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
+  return <>
+    <div className="pt-stack">
+      <div className="pt-row is-tight">
+        <span className={`pt-tag${latest.archived ? " is-muted" : ""}`}>{latest.archived ? "Archived" : "Published privately"}</span>
+        {!latest.archived && <span className="pt-meta">Share it below to give a household member access.</span>}
+      </div>
+      {error && <Notice tone="error" title={error} />}
+      {notice && <Notice tone="ok" title={notice} />}
+      {editions.length > 1 && <SelectField id="edition" label="Published edition" value={edition.id} disabled={busy}
+        options={editions.map(item => ({ value: item.id, label: item.id === latest.id ? "Latest edition" : `Edition ${item.version}` }))}
+        onChange={value => { if (value) setSelected(value); setPreview(false); }} />}
+      <div className="pt-row">
+        <button type="button" className="pt-btn is-soft" disabled={!edition.preview || busy} onClick={() => setPreview(!preview)}>
+          <EyeGlyph />{preview ? "Close preview" : "Preview published lesson"}</button>
+        {!latest.archived && <button type="button" className="pt-btn is-ghost" disabled={busy}
+          onClick={() => { if (hasDraft) router.push(`/courses/${courseId}`); else void perform("revise"); }}>{hasDraft ? "Continue draft" : "Revise lesson"}</button>}
+      </div>
+      {!edition.eligible && !edition.archived && <Notice title="This edition needs review before it can be shared." />}
+    </div>
+
+    {preview && edition.preview && <section className="pt-panel pt-lesson" data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
       <AdaptiveExplore key={edition.id} active preview scope="private-edition-preview" lesson={edition.preview} language={edition.language}
         publicMediaBase={`/api/explore/private/media/${edition.id}`} onExit={() => setPreview(false)} />
     </section>}
-    <Heading level={2}>Household access</Heading>
-    {!recipients.length && <Text>No household members are available.</Text>}
-    <List hasDividers>{recipients.map(person => {
-      const pinned = editions.find(item => item.id === person.editionId);
-      const canShare = !latest.archived && edition.eligible && person.language === edition.language && person.editionId !== edition.id;
-      return <ListItem key={person.id} label={person.name}
-        description={!pinned || latest.archived || !pinned.eligible || person.language !== pinned.language
-          ? "No current access" : pinned.id === latest.id ? "Using the latest edition" : `Using earlier edition ${pinned.version}`}
-        endContent={<HStack gap={2} wrap="wrap">
-          {canShare && <Button label={pinned ? "Update access" : "Share lesson"} isDisabled={busy} onClick={() => {
-            if (!pinned) { void perform("share", person); return; }
-            setConfirm({ action: "share", recipient: person, title: "Update this person’s access?",
-              description: "They will receive the selected edition. Their saved copy of the earlier edition will no longer open." });
-          }} />}
-          {pinned && !latest.archived && <Button label="Withdraw access" isDisabled={busy} onClick={() => setConfirm({
-            action: "withdraw", recipient: person, title: "Withdraw this person’s access?",
-            description: "They will lose access to the lesson, including any saved copy and their place in it.",
-          })} />}
-        </HStack>} />;
-    })}</List>
-    <AlertDialog isOpen={!!confirm} onOpenChange={open => { if (!open) setConfirm(null); }}
-      title={confirm?.title ?? ""} description={confirm?.description ?? ""}
+
+    <section className="pt-stack" aria-labelledby="access-title">
+      <div className="pt-make">
+        <TogetherArt />
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h2" id="access-title">Household access</h2>
+          <p className="pt-text">Choose who can open this lesson in their Care Companion.</p>
+        </div>
+      </div>
+      {!recipients.length && <Notice title="No household members are available." />}
+      <ul className="pt-list">{recipients.map(person => {
+        const pinned = editions.find(item => item.id === person.editionId);
+        const canShare = !latest.archived && edition.eligible && person.language === edition.language && person.editionId !== edition.id;
+        const access = !pinned || latest.archived || !pinned.eligible || person.language !== pinned.language
+          ? "No current access" : pinned.id === latest.id ? "Using the latest edition" : `Using earlier edition ${pinned.version}`;
+        return <li key={person.id} className="pt-list-item is-person">
+          <span className="pt-avatar is-large"><UserGlyph /></span>
+          <div className="pt-stack is-tight"><h3 className="pt-h3">{person.name}</h3><p className="pt-meta">{access}</p></div>
+          <div className="pt-row is-tight">
+            {canShare && <button type="button" className="pt-btn is-primary" disabled={busy} onClick={() => {
+              if (!pinned) { void perform("share", person); return; }
+              setConfirm({ action: "share", recipient: person, title: "Update this person’s access?",
+                description: "They will receive the selected edition. Their saved copy of the earlier edition will no longer open." });
+            }}><HeartGlyph />{pinned ? "Update access" : "Share lesson"}</button>}
+            {pinned && !latest.archived && <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => setConfirm({
+              action: "withdraw", recipient: person, title: "Withdraw this person’s access?",
+              description: "They will lose access to the lesson, including any saved copy and their place in it.",
+            })}>Withdraw access</button>}
+          </div>
+        </li>;
+      })}</ul>
+    </section>
+
+    {!latest.archived && <section className="pt-panel pt-stack" aria-labelledby="archive-title">
+      <h2 className="pt-h3" id="archive-title">Archive this course</h2>
+      <p className="pt-text">Everyone loses access to all editions. The course history is kept.</p>
+      <div className="pt-row"><button type="button" className="pt-btn is-danger" disabled={busy} onClick={() => setConfirm({
+        action: "archive", title: "Archive this course?", description: "Everyone will lose access to all editions, including saved copies. The course history will be kept.",
+      })}><TrashGlyph />Archive course</button></div>
+    </section>}
+
+    <Confirm open={!!confirm} danger={confirm?.action !== "share"} title={confirm?.title ?? ""} description={confirm?.description ?? ""}
       actionLabel={confirm?.action === "archive" ? "Archive course" : confirm?.action === "share" ? "Update access" : "Withdraw access"}
-      actionVariant={confirm?.action === "share" ? "primary" : "destructive"}
-      onAction={() => { if (confirm) void perform(confirm.action, confirm.recipient); setConfirm(null); }} />
-  </VStack>;
+      onCancel={() => setConfirm(null)}
+      onConfirm={() => { if (confirm) void perform(confirm.action, confirm.recipient); setConfirm(null); }} />
+  </>;
 }
