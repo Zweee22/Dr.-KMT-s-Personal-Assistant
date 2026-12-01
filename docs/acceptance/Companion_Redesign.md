@@ -1,7 +1,7 @@
 # Companion (parent app) redesign — handoff and acceptance record
 
 **Read this first when continuing the companion redesign in a new Claude session or account.**
-Status: in progress (C1–C4 done, **C5 next**). Last updated 1 Dec 2026 (session 2).
+Status: in progress (C1–C4 done, **C5 part 1 done**). Last updated 1 Dec 2026 (session 2).
 
 ## Where the work is
 | | |
@@ -38,7 +38,7 @@ Status: in progress (C1–C4 done, **C5 next**). Last updated 1 Dec 2026 (sessio
 | C2 | Home, places structure, My info, My Health/My Home info cards, Messages from my caregiver, shared lessons on Home, account control | done `6f432fa` |
 | C3 | Lesson player, Explore start ("How do I…?" box, task prints, shared lessons, saved guides), voice input, Listen, pictures, ask-caregiver sheet | done `a32536a` |
 | C4 | Ask = AI chat (`learner-chat.tsx`, `learning-reply.tsx`, sticky top bar). Games (`card-learning-game.tsx`, `learning-explorer.tsx`, `card-image-viewer.tsx`) checked in the browser at 390/820/1440: topics, card, flip, lightbox + zoom, arrange, selected, finished, card browser, physical-card lookup, card detail, card list. Fixed: screens now open at the top (page scroll carried over between screens — `showTitle()` in `assistant-client.tsx`), Escape closes the zoomed picture, zoomed picture scrolls to its left edge, phone pager, topic titles centred, card pictures/columns on the 8px grid, ask boxes (Explore + chat) on the grid (8px box padding + 16px above the text), chat gaps. Explore "no results" view moved off Astryx. Caregiver portal header uses the original logo (`CompanionLogo`, owner ask: the portal copy looked too thick). **Audits:** companion 2200/2238 x, 2220/2238 y — the only off-grid items are the text/arrow inside Speak and Show Me How (follow the text, accepted); sizes 16/20/25/31/39, weights 400/600; concentric 523 pairs, 0 wrong. | done |
-| C5 | Medications (`/companion/medications`), PasswordField double frame on the PIN box, full audits at learner scale on every parent screen, finish this record, update CLAUDE.md UI rule (companion no longer Astryx), DESIGN.md companion section | to do |
+| C5 | **Part 1 done:** Medications (`/companion/medications` + the shared `app/medication-history.tsx`, also used in the caregiver dashboard) moved off Astryx to the learner look — same hooks and write safety, `PortalPage learner`, back link; checked at 390/820/1440 with a browser-only sample day; caregiver dashboard history checked (nested cards flat). Removed unused `app/ui/parent-page.tsx` and `generation-progress.tsx` (+ its test): **no Astryx left in the parent app**. Audits incl. Medications: grid 2452/2490 x, 2472/2490 y (same 3 accepted in-button text items), concentric 527/0. **Still to do:** PasswordField double frame on the PIN box, acceptance record, CLAUDE.md UI rule, DESIGN.md companion section, release PR. | in progress |
 | After | Release PR (`release/YYYY-MM-DD` from `origin/main`, co-worker merges with "Create a merge commit"); cleanup of TEST data **with owner approval** (below) | |
 
 Every milestone ends: tests · `tsc` · lint · build · `git diff --check` · Playwright check (writes blocked) · commit.

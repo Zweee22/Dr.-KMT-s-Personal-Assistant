@@ -22,11 +22,13 @@ const audit = () => { const bad = {}, ok = [0];
       const name = el.tagName.toLowerCase() + '.' + [...el.classList].filter(c => c.startsWith('pt-')).join('.') + ' in .' + [...p.classList].filter(c => c.startsWith('pt-')).slice(0, 2).join('.');
       if (Math.abs(have - want) > 1) bad[name] = `${prop}=${have} want=${Math.round(want * 10) / 10} (R=${outer}, inset=${Math.round(Math.min(x, y))})`; else ok[0]++; } }
   return { ok: ok[0], bad }; };
+const dose = (id, status) => ({ id, localDate: '2026-12-01', localTime: '08:00:00', timezone: 'Asia/Yangon', name: 'Sample medicine', instructions: 'One tablet.', scheduledAt: '2026-12-01T01:30Z', requiresReview: false, resolution: null, revision: status ? 1 : 0, status, reportedAt: null, reports: [] });
+const meds = { date: '2026-12-01', today: '2026-12-01', minDate: '2026-09-01', timezone: 'Asia/Yangon', ambiguousCount: 0, occurrences: [dose('a', 'taken'), dose('b', null)] };
 const b = await chromium.launch(); const all = {}; let okAll = 0;
 for (const [tag, w, h] of [['laptop', 1440, 900], ['phone', 390, 844]]) {
   const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 500, storageState: S + '/comp/parent-state.json', reducedMotion: 'reduce' }); const p = await c.newPage();
   await p.route('**/api/**', r => { const u = new URL(r.request().url()); if (r.request().method() !== 'GET' && u.pathname !== '/api/companion/explore') return r.abort();
-    if (u.pathname === '/api/chat') return r.fulfill({ json: chat }); if (u.pathname === '/api/companion/explore/saved' && !u.search.includes('id=')) return r.fulfill({ json: sample }); return r.continue(); });
+    if (u.pathname === '/api/chat') return r.fulfill({ json: chat }); if (u.pathname === '/api/companion/medications') return r.fulfill({ json: meds }); if (u.pathname === '/api/companion/explore/saved' && !u.search.includes('id=')) return r.fulfill({ json: sample }); return r.continue(); });
   const take = async where => { const r = await p.evaluate(audit); okAll += r.ok; for (const [k, v] of Object.entries(r.bad)) (all[k] ??= []).push(`${tag} ${where}: ${v}`); };
   const nav = name => w >= 1024 ? p.locator('[data-companion-wide-nav] button', { hasText: name }) : p.locator(`[data-bottom-item="${{ Home: 'home', Ask: 'chat', Explore: 'explore', Messages: 'messages', 'My info': 'info' }[name]}"]`);
   await p.goto(base + new URL(link).pathname); await p.waitForTimeout(3500); await take('home');
@@ -50,6 +52,7 @@ for (const [tag, w, h] of [['laptop', 1440, 900], ['phone', 390, 844]]) {
   await p.locator('[data-game-topics] .pt-tile').last().click(); await p.locator('.pt-game-lookup summary').click(); await take('card-browser');
   await p.locator('[data-topic-list] [data-suit="clubs"]').click(); await p.waitForTimeout(1200); await take('card-list');
   await p.locator('.pt-card-pick').first().click(); await p.waitForTimeout(800); await take('card-detail');
+  await p.goto(base + '/companion/medications'); await p.waitForTimeout(3000); await take('medications');
   await c.close();
 }
 await b.close();

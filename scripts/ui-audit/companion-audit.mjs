@@ -29,12 +29,16 @@ const audit = () => { const res = { x: [0, 0], y: [0, 0], off: {}, sizes: {}, we
       res[axis][ok ? 0 : 1]++; if (!ok) { const key = `${axis} ${name}`; (res.off[key] ??= new Set()).add(`${k}=${Math.round(v * 10) / 10}`); } }
   }
   for (const k of ['off', 'sizes', 'weights', 'lh']) res[k] = Object.fromEntries(Object.entries(res[k]).map(([a, v]) => [a, [...v].slice(0, 4)])); return res; };
+// Sample medication day (browser only; TEST – Father has no medicines).
+const dose = (id, t, name, status) => ({ id, localDate: '2026-12-01', localTime: t, timezone: 'Asia/Yangon', name, instructions: 'One tablet after breakfast.', scheduledAt: '2026-12-01T01:30Z', requiresReview: false, resolution: null, revision: status ? 1 : 0, status, reportedAt: status ? '2026-12-01T02:00:00Z' : null, reports: status ? [{ revision: 1, status, reportedAt: '2026-12-01T02:00:00Z' }] : [] });
+const medsSample = { date: '2026-12-01', today: '2026-12-01', minDate: '2026-09-01', timezone: 'Asia/Yangon', ambiguousCount: 0, occurrences: [dose('a', '08:00:00', 'Metformin 500 mg', 'taken'), dose('b', '20:00:00', 'Amlodipine 5 mg', null)] };
 const total = { x: [0, 0], y: [0, 0] }; const off = {}, sizes = {}, weights = {}, lh = {};
 const b = await chromium.launch(); const errs = [];
 for (const [tag, w, h] of [['laptop', 1440, 900], ['tablet', 820, 1180], ['phone', 390, 844]]) {
   const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 500, hasTouch: w < 1000, storageState: S + '/comp/parent-state.json', reducedMotion: 'reduce' }); const p = await c.newPage();
   await p.route('**/api/**', r => { const u = r.request().url();
     if (r.request().method() !== 'GET' && !/\/api\/companion\/explore$/.test(u.split('?')[0])) return r.abort();
+    if (r.request().method() === 'GET' && /\/api\/companion\/medications(\?|$)/.test(u)) return r.fulfill({ json: medsSample });
     if (r.request().method() === 'GET' && /\/api\/companion\/explore\/saved(\?|$)/.test(u) && !u.includes('id=')) return r.fulfill({ json: { guides: [
       { id: 's1', title: 'How do I use Google Translate?', language: 'en', saved_at: '2026-11-28T10:00:00Z' },
       { id: 's2', title: 'Using Google Maps to find the clinic', language: 'en', saved_at: '2026-11-20T10:00:00Z' } ] } });
@@ -57,6 +61,7 @@ for (const [tag, w, h] of [['laptop', 1440, 900], ['tablet', 820, 1180], ['phone
   await nav('Games', q => q.getByRole('button', { name: /games/i }).first()); await p.locator('[data-game-topics] .pt-tile').last().click(); await p.waitForTimeout(800); await take('card-browser');
   await p.locator('[data-topic-list] [data-suit="clubs"]').click(); await p.waitForTimeout(1500); await take('card-list');
   await nav('Ask', q => q.locator('[data-bottom-item="chat"]')); await take('ask-chat');
+  await p.goto(base + '/companion/medications'); await p.waitForTimeout(3000); await take('medications');
   await c.close();
 }
 await b.close();

@@ -9,7 +9,6 @@ export const uiDeps = {
   '../admin-page': { default: props => props.children },
   './admin-page': { default: props => props.children },
   '@/app/ui/password-field': { default: 'password-field' },
-  '@/app/ui/parent-page': { default: props => props.children },
   '@/app/ui/parent-theme': { default: props => props.children },
   '@/app/companion-logo': { default: 'companion-logo' },
   // Portal kit and line art (DESIGN.md): frames are plain element names so tree walks reach their children.

@@ -1056,3 +1056,9 @@ html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client res
 .pt-lightbox img { max-width: 100%; max-height: calc(100dvh - 96px); width: auto; height: auto; border-radius: var(--pt-radius-inner); cursor: zoom-in; }
 .pt-lightbox img.is-zoomed { max-width: none; max-height: none; width: 200%; cursor: zoom-out; }
 .pt-lightbox-close { position: fixed; top: var(--sp-4); right: var(--sp-4); z-index: 1; }
+
+/* Medications (parent screen and caregiver history): buttons line up with the date box, not its label. */
+.pt-meds-controls { align-items: end; }
+@media (max-width: 560px) { .pt-meds-controls > * { flex: 1 1 100%; } }
+/* Inside the caregiver dashboard panel the history cards are flat (hairline), not a second floating card. */
+.pt-panel .pt-meds :is(.pt-empty, article.pt-panel) { box-shadow: inset 0 0 0 1px var(--pt-line); }
