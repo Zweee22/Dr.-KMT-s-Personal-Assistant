@@ -58,12 +58,21 @@ function uiFixture(response, props) {
   const calls = [], redirects = [];
   const component = load('app/assistant/companion-logout.tsx', { '@/lib/explore-session': { clearActiveGuide() { cleared++; } },
     react: { useRef: initial => { const i = cursor++; return refs[i] ??= { current: initial }; }, useState: initial => { const i = cursor++; if (!(i in values)) values[i] = initial; return [values[i], v => { values[i] = typeof v === 'function' ? v(values[i]) : v; }]; } },
+    '@/app/ui/portal/line-art': new Proxy({}, { get: (_, key) => String(key) }), 'next/link': { default: 'a' },
     'react/jsx-runtime': { jsx: (type, props) => ({ type, props }), jsxs: (type, props) => ({ type, props }), Fragment: 'fragment' } }, {
     fetch: async (...args) => { calls.push(args); return response; }, window: { location: { pathname: '/companion/' + 'A'.repeat(43), replace: path => redirects.push(path) } },
   });
   const render = () => { cursor = 0; return walk(component.default(props)); };
-  const find = (nodes, name) => nodes.find(n => n.type?.__astryxFake === name);
-  const dialog = () => find(render(), 'AlertDialog');
+  const text = node => [].concat(node?.props?.children ?? []).flat(Infinity).map(c => typeof c === 'string' ? c : text(c)).join('');
+  // The options menu (native <details>): its menu items, read as { label, href, onClick }.
+  const menu = nodes => { const summary = nodes.find(n => n.type === 'summary'); if (!summary) return undefined; const items = nodes.filter(n => n.props?.role === 'menuitem');
+    return { props: { button: { label: summary?.props['aria-label'] }, items: items.map(n => ({ label: text(n), href: n.props.href, onClick: n.props.onClick })) } }; };
+  const find = (nodes, name) => name === 'DropdownMenu' ? menu(nodes) : undefined;
+  // The confirmation dialog, read as the old { isOpen, onOpenChange, onAction, description } shape.
+  const dialog = () => { const nodes = render(); const d = nodes.find(n => n.props?.['data-logout-dialog'] !== undefined);
+    const button = key => nodes.find(n => n.props?.[key] !== undefined);
+    return { props: { isOpen: Boolean(d), onOpenChange: open => { if (!open) button('data-logout-cancel').props.onClick(); },
+      onAction: () => button('data-logout-confirm').props.onClick(), description: d ? text(d.props.children.props.children[1]) : '' } }; };
   return { render, find, dialog, calls, redirects, cleared: () => cleared, error: () => values[2] };
 }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0));

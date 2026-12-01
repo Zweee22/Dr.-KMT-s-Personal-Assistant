@@ -1,12 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { LogOut, MoreHorizontal, Pill, User } from "lucide-react";
-import { AlertDialog } from "@astryxdesign/core/AlertDialog";
-import { Button } from "@astryxdesign/core/Button";
-import { DropdownMenu, DropdownMenuGroup, DropdownMenuItem } from "@astryxdesign/core/DropdownMenu";
-import { Icon } from "@astryxdesign/core/Icon";
-import { SideNavItem } from "@astryxdesign/core/SideNav";
+import Link from "next/link";
+import { ExitGlyph, PillGlyph, UserGlyph } from "@/app/ui/portal/line-art";
 import { clearActiveGuide } from "@/lib/explore-session";
 
 export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, asButton = false, asAccount = false, accountName = "", look = "dark", language }: { /** The account menu (companion top bar): the person's name or icon opens "Signed in as…", Medications and Log out. */ asAccount?: boolean; accountName?: string; iconOnly?: boolean; /** asButton: "dark" teal pill (laptop top bar), "light" small grey pill (phone top bar), as on the Stitch design. */ look?: "dark" | "light"; /** A drawer row (companion shell, tablets and phones). */ asNavItem?: boolean; /** A big labelled button (companion shell top bar, laptops). */ asButton?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
@@ -37,46 +33,42 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
 
   const ask = () => { setError(""); setConfirming(true); };
 
+  // Plain elements with portal classes (learner scale comes from the companion frame). The confirmation is a
+  // native dialog rendered only while open; the logout tests read this tree directly.
+  const menuItems = <>
+    {showMedications && <Link role="menuitem" href="/companion/medications"><PillGlyph />{medicationsLabel}</Link>}
+    <button type="button" role="menuitem" onClick={ask}><ExitGlyph />{copy.out}</button>
+  </>;
   return (
     <>
       {asAccount
-        ? <DropdownMenu
-            button={{ label: accountName || "Account", variant: "secondary", size: look === "light" ? "sm" : "md", icon: <Icon icon={User} color="accent" />, isIconOnly: look === "light", className: "border border-(--color-accent) text-sm" }}
-            hasChevron={false}
-            alignment="end">
-            <DropdownMenuGroup title={`${copy.signedIn} ${accountName}`}>
-              {showMedications && <DropdownMenuItem label={medicationsLabel} icon={Pill} href="/companion/medications" />}
-              <DropdownMenuItem label={copy.out} icon={LogOut} onClick={ask} />
-            </DropdownMenuGroup>
-          </DropdownMenu>
+        ? <details className={`pt-menu${look === "light" ? " is-icon" : ""}`}>
+            <summary aria-label={accountName || "Account"}><span className="pt-avatar"><UserGlyph /></span>{look === "light" ? null : (accountName || "Account")}</summary>
+            <div className="pt-menu-list" role="menu">
+              <p className="pt-meta pt-menu-title">{`${copy.signedIn} ${accountName}`}</p>
+              {menuItems}
+            </div>
+          </details>
         : asButton
-        ? look === "dark"
-          ? <Button variant="primary" label={copy.out} onClick={ask} className="px-5 text-sm" data-logout-button />
-          : <Button size="sm" variant="secondary" icon={<Icon icon={LogOut} color="accent" />} label={copy.out} onClick={ask} className="border border-(--color-accent) text-sm text-(--color-text-accent)" data-logout-button />
-        : asNavItem
-        ? <SideNavItem size="lg" label={copy.out} icon={LogOut} onClick={ask} />
-        : iconOnly
-        ? <Button variant="ghost" isIconOnly icon={<Icon icon={LogOut} />} label={copy.out} onClick={ask} />
-        : <DropdownMenu
-            button={{ label: optionsLabel || "Care Companion options", variant: "ghost", icon: <Icon icon={MoreHorizontal} />, isIconOnly: !optionsLabel }}
-            hasChevron={false}
-            alignment="end"
-            items={[
-              ...(showMedications ? [{ label: medicationsLabel, href: "/companion/medications" }] : []),
-              { label: "Log out", icon: LogOut, onClick: ask },
-            ]}
-          />}
-      <AlertDialog
-        isOpen={confirming}
-        onOpenChange={open => { if (!busy) { setConfirming(open); if (!open) setError(""); } }}
-        title={copy.title}
-        description={error ? `${copy.detail} ${my ? copy.error : error}` : copy.detail}
-        actionLabel={copy.out}
-        cancelLabel={copy.cancel}
-        actionVariant="primary"
-        isActionLoading={busy}
-        onAction={() => void logout()}
-      />
+        ? <button type="button" className={`pt-btn ${look === "dark" ? "is-primary" : "is-ghost is-compact"}`} onClick={ask} data-logout-button>
+            {look === "dark" ? null : <ExitGlyph />}{copy.out}</button>
+        : asNavItem || iconOnly
+        ? <button type="button" className="pt-btn is-ghost" aria-label={copy.out} onClick={ask}><ExitGlyph />{asNavItem ? copy.out : null}</button>
+        : <details className="pt-menu is-icon">
+            <summary aria-label={optionsLabel || "Care Companion options"}><span className="pt-avatar"><UserGlyph /></span>{optionsLabel || null}</summary>
+            <div className="pt-menu-list" role="menu">{menuItems}</div>
+          </details>}
+      {confirming && <dialog open className="pt-dialog" aria-modal="true" aria-labelledby="logout-title" data-logout-dialog
+        onKeyDown={event => { if (event.key === "Escape" && !busy) { setConfirming(false); setError(""); } }}>
+        <div className="pt-dialog-card">
+          <h2 className="pt-h2" id="logout-title">{copy.title}</h2>
+          <p className="pt-text">{error ? `${copy.detail} ${my ? copy.error : error}` : copy.detail}</p>
+          <div className="pt-row">
+            <button type="button" className="pt-btn is-ghost" autoFocus disabled={busy} onClick={() => { setConfirming(false); setError(""); }} data-logout-cancel>{copy.cancel}</button>
+            <button type="button" className="pt-btn is-primary" disabled={busy} onClick={() => void logout()} data-logout-confirm>{busy ? "…" : copy.out}</button>
+          </div>
+        </div>
+      </dialog>}
     </>
   );
 }

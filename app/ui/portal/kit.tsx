@@ -158,3 +158,13 @@ export function PortalGate({ title, children, href }: { title: string; children:
     </main>
   </div>;
 }
+
+/** Entry screens for learners (pairing, PIN): learner scale, brand above one centred panel. */
+export function LearnerEntry({ children }: { children: React.ReactNode }) {
+  return <div className="pt-page is-learner">
+    <main className="pt-gate">
+      <Brand />
+      <section className="pt-panel pt-stack">{children}</section>
+    </main>
+  </div>;
+}
