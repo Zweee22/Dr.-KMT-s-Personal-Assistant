@@ -23,7 +23,13 @@ Each lesson is a **snapshot** of something you learn together: a white rounded c
 | Radius | 24px cards, 16px inner and controls, pill nav | |
 | Shadow | soft two-layer, teal-tinted; lifts 3px on hover | |
 
-Topic tints (`.pt-pic[data-topic]`): maps peach, translate teal, grab lilac, uber sky, food rose, payments mint, hotel sand.
+Topic tints (`.pt-pic[data-topic]`), two families only: warm sand `#f5eee2` / ink `#7a4f1d` for getting around (maps, grab, uber, hotel) and teal `#e6f1ef` / `#0f5e59` for everyday apps (translate, food, payments).
+
+Drawings: one on-screen stroke weight whatever the size (`vector-effect: non-scaling-stroke`): 2.6px art, 2.2px small glyphs, 3px logo mark.
+
+Album: lesson pictures and reference photos are prints (`.is-snapshot`): white border, soft shadow, rest angle varied by position, straightened on hover/focus; text never rotates.
+
+Lesson player: restyled only inside `.pt-lesson` (76px Yes/No, large question); the parent app keeps its own look.
 
 ## Type
 Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Burmese (`:lang(my)`, line-height 1.9). Body 18px; headings 800 weight, -0.03em; nothing under 16px.

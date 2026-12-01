@@ -3,7 +3,7 @@ import CourseSearch from "./course-search";
 import { publicCourses } from "@/lib/explore-public";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { Empty, Strip } from "@/app/ui/portal/kit";
-import { CloudArt, EmptyAlbumArt, SearchArt, TopicArt, topicSlug } from "@/app/ui/portal/line-art";
+import { CloudArt, SearchArt, TopicArt, topicSlug } from "@/app/ui/portal/line-art";
 
 import { catalogueFilters, catalogueHref, type CatalogueParams } from "./catalogue-query";
 
@@ -42,7 +42,7 @@ export async function PublicCatalogue({ params, path, headingLevel = 2 }: {
         : filtered
           ? <Empty art={<SearchArt />} title="No matching public lessons" headingLevel={3}
             actions={<Link href={path} className="pt-btn is-soft">Show all lessons</Link>}>Try another word, or choose All languages.</Empty>
-          : <Empty art={<EmptyAlbumArt />} title="There are no public lessons yet" headingLevel={3}>New lessons will appear here once they are published.</Empty>}
+          : <p className="pt-meta pt-empty-line">There are no public lessons yet. New lessons will appear here once they are published.</p>}
     {(page > 0 || courses?.more) && <nav className="pt-row" aria-label="Lesson pages">
       {page > 0 && <Link className="pt-btn is-ghost" href={catalogueHref(path, search, language, page - 1)}>Previous page</Link>}
       {courses?.more && page < 999 && <Link className="pt-btn is-soft" href={catalogueHref(path, search, language, page + 1)}>Next page</Link>}

@@ -8,7 +8,7 @@ function draw(viewBox: string, paths: string[]): Art {
   return function LineArt({ className }) {
     return <svg className={`pt-art ${className ?? ""}`} viewBox={viewBox} aria-hidden="true" focusable="false"
       fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round">
-      {paths.map(d => <path key={d} d={d} />)}
+      {paths.map(d => <path key={d} d={d} vectorEffect="non-scaling-stroke" />)}
     </svg>;
   };
 }

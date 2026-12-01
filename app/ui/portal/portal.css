@@ -147,13 +147,9 @@ a.pt-card:hover .pt-pic svg { transform: scale(1.04) rotate(-1deg); }
 .pt-feature > svg.pt-art { width: 96px; height: 64px; }
 
 /* Topic tints behind each line drawing */
-.pt-pic[data-topic="google-maps"] { --tint: #fdf3e3; --art: #8a4d00; }
-.pt-pic[data-topic="google-translate"] { --tint: #e9f2f0; --art: #0f5e59; }
-.pt-pic[data-topic="grab"] { --tint: #eef0ff; --art: #4048b8; }
-.pt-pic[data-topic="uber"] { --tint: #e8f2fa; --art: #1c5f8c; }
-.pt-pic[data-topic="food-ordering"] { --tint: #fdecef; --art: #a52b48; }
-.pt-pic[data-topic="online-payments"] { --tint: #e7f5ec; --art: #1f6e43; }
-.pt-pic[data-topic="hotel-booking"] { --tint: #f6efe4; --art: #74552b; }
+/* Two families: warm sand for getting around, teal for everyday apps */
+.pt-pic[data-topic="google-maps"], .pt-pic[data-topic="grab"], .pt-pic[data-topic="uber"], .pt-pic[data-topic="hotel-booking"] { --tint: #f5eee2; --art: #7a4f1d; }
+.pt-pic[data-topic="google-translate"], .pt-pic[data-topic="food-ordering"], .pt-pic[data-topic="online-payments"] { --tint: #e6f1ef; --art: #0f5e59; }
 
 /* ---------- Panels, notices, empty states ---------- */
 .pt-panel { background: var(--pt-surface); border-radius: var(--pt-radius); box-shadow: var(--pt-shadow); padding: clamp(20px, 3vw, 32px); }
@@ -389,3 +385,11 @@ a.pt-card.is-snapshot:hover .pt-pic, a.pt-card.is-snapshot:focus-visible .pt-pic
 .pt-about > summary::before { content: ""; width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s var(--pt-ease); }
 .pt-about[open] > summary::before { transform: rotate(45deg); }
 .pt-about > :not(summary) { margin-top: 6px; }
+
+/* ---------- One stroke weight for every drawing, whatever its size ---------- */
+.pt-art path { stroke-width: var(--pt-stroke, 2.6px); }
+.pt-btn .pt-art, .pt-inline, .pt-sections .pt-art, .pt-menu-list .pt-art, .pt-back .pt-art, .pt-notice .pt-art, .pt-icon-btn .pt-art, .pt-chevron { --pt-stroke: 2.2px; }
+.pt-avatar .pt-art { --pt-stroke: 2.4px; }
+.pt-brand { gap: 12px; }
+.pt-brand .pt-art { width: 52px; height: 40px; --pt-stroke: 3px; }
+@media (max-width: 420px) { .pt-brand .pt-art { width: 42px; height: 32px; } }
