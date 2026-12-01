@@ -252,7 +252,7 @@ test('shared UI omits parent profile selection and retains caregiver requests/na
     const nodes = elements(tree);
     assert.equal(nodes.some(n => n.props?.href === '/dashboard'), mode === 'caregiver');
     // Parents: the companion shell holds the logout control; caregivers keep their own page frame.
-    assert.equal(nodes.find(n => n.type === 'companion-shell')?.props.logoutButton.type, mode === 'end-user' ? 'logout-control' : undefined);
+    assert.equal(nodes.find(n => n.type === 'companion-shell')?.props.accountMenu.type, mode === 'end-user' ? 'logout-control' : undefined);
     assert.equal(nodes.some(n => n.props?.['data-parent-chat'] === 'true'), mode === 'end-user');
     assert.equal(nodes.some(n => n.type === 'main'), mode === 'caregiver');
     if (mode === 'caregiver') assert.equal(nodes.find(n => n.type === 'input' && n.props.type === 'text').props['aria-label'], 'Your message');

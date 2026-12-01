@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ExitGlyph, PillGlyph, UserGlyph } from "@/app/ui/portal/line-art";
+import { ChevronDown, ExitGlyph, PillGlyph, UserGlyph } from "@/app/ui/portal/line-art";
 import { clearActiveGuide } from "@/lib/explore-session";
 
 export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, asButton = false, asAccount = false, accountName = "", look = "dark", language }: { /** The account menu (companion top bar): the person's name or icon opens "Signed in as…", Medications and Log out. */ asAccount?: boolean; accountName?: string; iconOnly?: boolean; /** asButton: "dark" teal pill (laptop top bar), "light" small grey pill (phone top bar), as on the Stitch design. */ look?: "dark" | "light"; /** A drawer row (companion shell, tablets and phones). */ asNavItem?: boolean; /** A big labelled button (companion shell top bar, laptops). */ asButton?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
@@ -37,15 +37,16 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
   // native dialog rendered only while open; the logout tests read this tree directly.
   const menuItems = <>
     {showMedications && <Link role="menuitem" href="/companion/medications"><PillGlyph />{medicationsLabel}</Link>}
-    <button type="button" role="menuitem" onClick={ask}><ExitGlyph />{copy.out}</button>
+    <hr className="pt-menu-rule" />
+    <button type="button" role="menuitem" className="is-quiet-danger" onClick={ask}><ExitGlyph />{copy.out}</button>
   </>;
   return (
     <>
       {asAccount
-        ? <details className={`pt-menu${look === "light" ? " is-icon" : ""}`}>
-            <summary aria-label={accountName || "Account"}><span className="pt-avatar"><UserGlyph /></span>{look === "light" ? null : (accountName || "Account")}</summary>
+        ? <details className={`pt-menu pt-account${look === "light" ? " is-icon" : ""}`}>
+            <summary aria-label={accountName || "Account"}><span className="pt-avatar"><UserGlyph /></span>{look === "light" ? null : <span className="pt-account-name">{accountName || "Account"}</span>}{look === "light" ? null : <ChevronDown className="pt-account-chevron" />}</summary>
             <div className="pt-menu-list" role="menu">
-              <p className="pt-meta pt-menu-title">{`${copy.signedIn} ${accountName}`}</p>
+              <div className="pt-menu-title"><span className="pt-avatar is-large"><UserGlyph /></span><span className="pt-stack is-tight"><span className="pt-meta">{copy.signedIn}</span><span className="pt-tile-title">{accountName}</span></span></div>
               {menuItems}
             </div>
           </details>

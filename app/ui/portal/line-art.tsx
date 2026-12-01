@@ -159,3 +159,18 @@ export const MailGlyph = glyph(["M4 6 H20 C20.6 6 21 6.4 21 7 V17 C21 17.6 20.6 
 export const CardsGlyph = glyph(["M8 4 H18 C19 4 20 5 20 6 V16 C20 17 19 18 18 18 H8 C7 18 6 17 6 16 V6 C6 5 7 4 8 4", "M6 7 H5 C4 7 3 8 3 9 V19 C3 20 4 21 5 21 H15 C16 21 17 20 17 19 V18"]);
 export const SunGlyph = glyph(["M12 16 C9.8 16 8 14.2 8 12 C8 9.8 9.8 8 12 8 C14.2 8 16 9.8 16 12 C16 14.2 14.2 16 12 16", "M12 2.5 V4.5 M12 19.5 V21.5 M2.5 12 H4.5 M19.5 12 H21.5 M5.3 5.3 L6.7 6.7 M17.3 17.3 L18.7 18.7 M5.3 18.7 L6.7 17.3 M17.3 6.7 L18.7 5.3"]);
 export const SofaGlyph = glyph(["M5 11 V8 C5 7 6 6 7 6 H17 C18 6 19 7 19 8 V11", "M3 12 C3 11 4 10 5 10 C6 10 7 11 7 12 V14 H17 V12 C17 11 18 10 19 10 C20 10 21 11 21 12 V17 H3 Z", "M5 17 V19 M19 17 V19"]);
+/** Two speech bubbles: "ask a question". */
+export const AskArt = draw("0 0 140 100", [
+  "M12 20 C12 13 17 8 24 8 H78 C85 8 90 13 90 20 V46 C90 53 85 58 78 58 H42 L26 72 L28 58 H24 C17 58 12 53 12 46 Z",
+  "M36 33 H66 M36 43 H56",
+  "M98 40 H116 C123 40 128 45 128 52 V72 C128 79 123 84 116 84 H112 L114 94 L100 84 H74 C67 84 62 79 62 72 V66",
+  "M108 58 C108 54 111 52 114 54 M104 66 H114",
+]);
+/** Guess a topic drawing from a lesson title (featured lessons carry no topic field). */
+export function topicFromTitle(title: string) {
+  const t = title.toLowerCase();
+  return /translat/.test(t) ? "google-translate" : /map/.test(t) ? "google-maps" : /grab|taxi|ride/.test(t) ? "grab"
+    : /uber/.test(t) ? "uber" : /food|order|lunch/.test(t) ? "food-ordering" : /pay|qr|bank/.test(t) ? "online-payments"
+    : /hotel|room|book/.test(t) ? "hotel-booking" : "";
+}
+export const ChevronDown = glyph(["M6 9 L12 15 L18 9"]);

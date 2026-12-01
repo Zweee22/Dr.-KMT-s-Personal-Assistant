@@ -27,7 +27,7 @@ import Link from "next/link";
 import ExploreNoResults from "./explore-no-results";
 import { getLearnerCopy } from "@/lib/learner-copy";
 import { getExploreVisual, isExploreVisualCompatible } from "@/lib/explore-visuals";
-import { takeExploreStartTask } from "@/lib/explore-start";
+import { takeExploreStartShare, takeExploreStartTask } from "@/lib/explore-start";
 import StepListen from "./step-listen";
 import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
@@ -209,7 +209,8 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
   useEffect(() => {
     if (!active || (scope && !resumeChecked)) return;
     const startTask = takeExploreStartTask();
-    if (startTask) queueMicrotask(() => void search(startTask));
+    const shareId = takeExploreStartShare?.() || undefined; // a lesson the caregiver shared, opened from Home
+    if (startTask) queueMicrotask(() => void search(startTask, "", shareId));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, scope, resumeChecked]);
   const recordProgress = useCallback((next: number, complete: boolean) => { setIndex(next); setFinished(complete); }, [setIndex, setFinished]);

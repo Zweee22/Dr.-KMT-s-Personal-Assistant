@@ -99,15 +99,16 @@ test('navigation preserves drafts; Ask About This Card prepares an editable ques
   assert.equal(f.requests[0].options.body.has('profileId'), false);
 });
 
-test('Home has four described destinations and a separate Ask action', () => {
+test('Home has a separate Ask action and the places not already in the navigation, each described', () => {
   const Home = load('app/assistant/learner-home.tsx', uiDeps).default;
   const html = renderToStaticMarkup(React.createElement(Home, { name: 'Mya', labels: copy.getLearnerCopy().labels, onAsk() {} }));
   assert.ok(html.includes('Ask a Question') && html.includes('Chat with the AI about anything.'), 'the Ask card on Home');
   assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('isFeatured ? lessons : suggestions'), 'with no featured lessons, Explore\'s suggested tasks fill the area');
-  assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('data-featured-loading'), 'skeleton placeholders while the tasks load');
-  for (const text of ['Explore', 'Games', 'My Health', 'My Home', 'What would you like to do?']) assert.ok(html.includes(text));
-  // Each tile has a one-line description (owner-approved layout, docs/Companion_Layout.md).
-  for (const text of ['Step-by-step help with apps and your phone.', 'Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(html.includes(text));
+  assert.ok(fs.readFileSync('app/assistant/learner-home.tsx', 'utf8').includes('data-featured-loading'), 'placeholders while the tasks load');
+  for (const text of ['Games', 'My Health', 'My Home', 'What would you like to do?', 'More for you']) assert.ok(html.includes(text));
+  // Each Home row has a one-line description; Explore and Messages live in the bottom bar / top nav instead of repeating here.
+  for (const text of ['Discover topics through games and cards.', 'Medicines, allergies, and emergency contacts.', 'Wi-Fi, utilities, and household instructions.']) assert.ok(html.includes(text));
+  assert.ok(!html.includes('Step-by-step help with apps and your phone.'), 'no duplicate Explore row');
   assert.ok(!html.includes('Continue Learning'));
   const f = experience({ history: [{ id: 'saved', sender: 'assistant', text: 'Earlier conversation' }] });
   let tree = f.render();
@@ -221,9 +222,11 @@ test('the shell owns the greeting and confirmed logout; Explore is a main screen
   const f = experience(); let tree = f.render(); [...f.effects].forEach(effect => effect());
   const shell = shellOf(tree);
   assert.equal(shell.props.title, 'Hello, Daw Mya!'); assert.ok(!shell.props.hasWideHeader, 'Home draws its own greeting, so the shell adds none');
-  assert.equal(shell.props.logoutButton.type, 'options'); assert.equal(shell.props.logoutButton.props.asButton, true);
+  assert.equal(shell.props.accountMenu.type, 'options'); assert.equal(shell.props.accountMenu.props.asAccount, true); assert.equal(shell.props.logoutButton, undefined, 'Log out lives in the account menu (a PIN is needed to come back)');
   assert.ok(!tree.some(node => node.type === 'logo'));
-  assert.equal(JSON.stringify(shell.props.items.map(item => item.id)), JSON.stringify(['home', 'chat', 'explore']));
+  // Places: phones keep at most five in the bottom bar (Games is laptop-nav only, also a Home tile); "My info" groups health, home and medicines.
+  assert.equal(JSON.stringify(shell.props.items.map(item => item.id)), JSON.stringify(['home', 'chat', 'explore', 'cards', 'info']));
+  assert.equal(JSON.stringify(shell.props.items.filter(item => item.wideOnly).map(item => item.id)), JSON.stringify(['cards']));
   tree.find(node => node.type === 'learner-home').props.onExplore();
   tree = f.render(); assert.equal(shellOf(tree).props.back, undefined); assert.equal(shellOf(tree).props.title, 'Explore');
   const explorer = tree.find(node => node.type === 'explore'); assert.equal(typeof explorer.props.onHome, 'function');
@@ -259,7 +262,7 @@ test('every learner destination keeps one confirmed logout in the shell, no bran
    const f = experience({ language }); let tree=f.render();
    tree.find(n=>n.type==='learner-home').props[destination](); tree=f.render();
    assert.ok(!tree.some(n=>n.type==='logo')); assert.ok(!tree.some(n=>n.type==='options'));
-   assert.equal(shellOf(tree).props.logoutButton.props.asButton, true);
+   assert.equal(shellOf(tree).props.accountMenu.props.asAccount, true);
    assert.ok(shellOf(tree).props.items.some(item => item.id === 'chat')); // Ask stays one tap away in the bottom bar
   }
  }

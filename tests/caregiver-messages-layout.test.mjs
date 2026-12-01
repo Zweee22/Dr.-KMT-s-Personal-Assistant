@@ -20,14 +20,14 @@ function mount(fetchImpl = async () => Response.json({ ok: true })) {
   return { render, states, effectsList: effects, async runEffects() { for (const fn of [...effects]) await fn(); await new Promise(resolve => setTimeout(resolve, 0)); } };
 }
 const mountWithFetch = fetchImpl => mount(fetchImpl);
-const stacks = tree => tree.filter(n => n.type?.__astryxFake === 'VStack' && typeof n.props.className === 'string');
+const stacks = tree => tree.filter(n => n.type === 'section' && typeof n.props.className === 'string');
 
 test('the list pane shows alone on a phone until a message is open, and always beside it on a laptop', () => {
   const m = mount(); m.render(); m.states[0] = [thread]; // threads loaded, none open
   let tree = m.render();
   const list = stacks(tree).find(n => n.props['aria-labelledby'] === 'caregiver-messages-title');
-  assert.ok(/\blg:w-96\b/.test(list.props.className)); assert.ok(!/\bhidden\b/.test(list.props.className), 'list visible on every size while nothing is open');
-  const placeholder = stacks(tree).find(n => /hidden/.test(n.props.className) && /lg:flex/.test(n.props.className));
+  assert.ok(/\bpt-inbox-list\b/.test(list.props.className)); assert.ok(!/\bis-narrow-hidden\b/.test(list.props.className), 'list visible on every size while nothing is open');
+  const placeholder = stacks(tree).find(n => n.props['data-inbox-placeholder'] !== undefined);
   assert.equal(textOf(placeholder), 'Choose a message to read it.', 'laptops see a prompt where the message will open');
   assert.ok(!tree.some(n => n.type === 'companion-back'));
 });
@@ -36,12 +36,12 @@ test('an open message hides the list below 1024px, registers a mobile-only back 
   const m = mount(); m.render(); m.states[0] = [thread]; m.states[1] = 't1';
   const tree = m.render();
   const list = stacks(tree).find(n => n.props['aria-labelledby'] === 'caregiver-messages-title');
-  assert.ok(/\bhidden lg:flex\b/.test(list.props.className), 'list hidden on phones, shown on laptops');
+  assert.ok(/\bis-narrow-hidden\b/.test(list.props.className), 'list hidden on phones, shown on laptops');
   const back = tree.find(n => n.type === 'companion-back');
   assert.equal(back.props.mobileOnly, true); assert.equal(back.props.title, 'Connect to Wi-Fi'); assert.equal(back.props.label, 'All messages');
   back.props.onClick(); assert.equal(m.states[1], null, 'the back arrow returns to the list');
   const detail = stacks(tree).find(n => n.props['aria-labelledby'] === 'caregiver-thread-title');
-  assert.ok(!/\bhidden\b/.test(detail.props.className));
+  assert.ok(!/\bis-narrow-hidden\b/.test(detail.props.className));
   assert.ok(tree.some(n => n.type === 'li' && n.props['aria-current'] !== undefined || n.props?.isSelected === true), 'the open message is marked in the list');
 });
 
