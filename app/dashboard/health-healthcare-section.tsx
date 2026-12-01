@@ -459,7 +459,7 @@ export default function HealthHealthcareSection({
         {notes && <p className="pt-text">{notes}</p>}
         <div className="pt-row is-tight">
           <button type="button" className="pt-btn is-soft" disabled={isSavingContact} onClick={() => editContact(contact)}>Edit</button>
-          <button type="button" className="pt-btn is-danger" disabled={isSavingContact} onClick={() => setRemoval({ kind: "contact", contact })}>Remove</button>
+          <button type="button" className="pt-btn is-quiet-danger" disabled={isSavingContact} onClick={() => setRemoval({ kind: "contact", contact })}>Remove</button>
         </div>
       </div>
     </li>
@@ -603,7 +603,7 @@ export default function HealthHealthcareSection({
                 {contact.notes && <p className="pt-text">{contact.notes}</p>}
                 <div className="pt-row is-tight">
                   <button type="button" className="pt-btn is-soft" onClick={() => { setEmergencyForm(emergencyToForm(contact)); setEmergencyEditor(contact.id); }}>Edit</button>
-                  <button type="button" className="pt-btn is-danger" onClick={() => setRemoval({ kind: "emergency", contact })}>Remove</button>
+                  <button type="button" className="pt-btn is-quiet-danger" onClick={() => setRemoval({ kind: "emergency", contact })}>Remove</button>
                 </div>
               </div>
             </li>)}

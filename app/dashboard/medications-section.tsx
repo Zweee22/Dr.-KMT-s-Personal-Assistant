@@ -72,7 +72,7 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
   }
   const stateTag = (state: string) => state === 'paused' ? 'is-warn' : state === 'archived' ? 'is-muted' : '';
   return <div className="pt-stack is-loose">
-    <section className="pt-panel pt-stack" aria-labelledby="meds-title">
+    <section className="pt-intro pt-stack" aria-labelledby="meds-title">
       <div className="pt-between">
         <div className="pt-stack is-tight">
           <h2 className="pt-h2" id="meds-title">Medications</h2>
@@ -80,8 +80,11 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
         </div>
         {!loading && <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => { setError(''); void reload().catch(() => setError('Could not reload medications. Please try again.')); }}>Reload medications</button>}
       </div>
-      <p className="pt-text">Enter the schedule provided by your parent’s healthcare professional. This section does not give medical advice or send reminders. Changes, pauses, resumptions and archives start on the next parent-local day; today’s schedule stays unchanged.</p>
-      <p className="pt-hint">Times affected by daylight-saving gaps require review in the medication reports section below.</p>
+      <p className="pt-text">Enter the schedule provided by your parent’s healthcare professional. This section does not give medical advice or send reminders.</p>
+      <details className="pt-about"><summary>When changes take effect</summary>
+        <p className="pt-text">Changes, pauses, resumptions and archives start on the next parent-local day; today’s schedule stays unchanged.</p>
+        <p className="pt-hint">Times affected by daylight-saving gaps require review in the medication reports section below.</p>
+      </details>
       {error && <Notice tone="error" title={error} />}
       {success && <Notice tone="ok" title={success} />}
     </section>
@@ -104,7 +107,7 @@ export default function MedicationsSection({ profileId, timezone }: { profileId:
               {schedule.latest.state !== 'archived' && <div className="pt-row is-tight">
                 <button type="button" className="pt-btn is-soft" disabled={busy} onClick={() => { const v = schedule.latest; setEditing(schedule); setName(v.medication_name); setInstructions(v.instructions); setTimes([v.local_time.slice(0,5)]); setWeekdays(v.weekdays); setSuccess(''); setError(''); }}>Edit dose</button>
                 <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => void mutate({ action: schedule.latest.state === 'paused' ? 'resume' : 'pause', scheduleId: schedule.id, expectedVersion: schedule.latest.version })}>{schedule.latest.state === 'paused' ? 'Resume' : 'Pause'}</button>
-                <button type="button" className="pt-btn is-danger" disabled={busy} onClick={() => setArchiving(schedule)}>Archive</button>
+                <button type="button" className="pt-btn is-quiet-danger" disabled={busy} onClick={() => setArchiving(schedule)}>Archive</button>
               </div>}
             </div>
           </li>;

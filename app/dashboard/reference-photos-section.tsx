@@ -487,7 +487,7 @@ export default function ReferencePhotosSection({
   const off = busyPhotoId !== null;
   return (
     <div className="pt-stack is-loose">
-      <section className="pt-panel pt-stack" aria-labelledby="photos-title">
+      <section className="pt-intro pt-stack" aria-labelledby="photos-title">
         <div className="pt-between">
           <div className="pt-person-head">
             <span className="pt-avatar"><ImageGlyph /></span>
@@ -573,7 +573,7 @@ export default function ReferencePhotosSection({
                         replaceInputRef.current.click();
                       }
                     }}>{busyPhotoId === photo.id ? "Working…" : "Replace photo"}</button>
-                  <button type="button" className="pt-btn is-danger" disabled={off} onClick={() => setRemoving(photo)}>Remove</button>
+                  <button type="button" className="pt-btn is-quiet-danger" disabled={off} onClick={() => setRemoving(photo)}>Remove</button>
                 </div>
               </div>
             </li>

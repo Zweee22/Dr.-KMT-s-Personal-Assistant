@@ -373,3 +373,19 @@ a.pt-card.is-snapshot:hover .pt-pic, a.pt-card.is-snapshot:focus-visible .pt-pic
 .pt-lesson-hero.is-snapshot .pt-pic { --tilt: -2deg; }
 .pt-photos .is-snapshot .pt-photo { padding: 0; }
 @media (prefers-reduced-motion: reduce) { .is-snapshot .pt-pic, .is-snapshot .pt-photo { transition: none; } }
+
+/* ---------- Calmer rhythm: no cards inside cards, quiet removals, folded help ---------- */
+.pt-intro { padding: 4px 2px 0; }
+.pt-panel .pt-panel.is-tint { background: none; border-radius: 0; padding: 22px 0 0; border-top: 1px solid var(--pt-line); box-shadow: none; }
+.pt-contacts { gap: 0; }
+.pt-contact { background: none; border-radius: 0; padding: 18px 0; border-top: 1px solid var(--pt-line); }
+.pt-contact:first-child { border-top: 0; padding-top: 4px; }
+.pt-utility { background: none; padding: 0 0 0 16px; border-radius: 0; border-left: 3px solid var(--pt-teal-soft); }
+.pt-btn.is-quiet-danger { background: none; color: var(--pt-danger); padding: 0 12px; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+.pt-btn.is-quiet-danger:hover:not(:disabled) { background: var(--pt-danger-soft); text-decoration: none; transform: none; }
+.pt-about { border-radius: var(--pt-radius-inner); }
+.pt-about > summary { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; color: var(--pt-teal); }
+.pt-about > summary::marker { content: ""; }
+.pt-about > summary::before { content: ""; width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: rotate(-45deg); transition: transform .2s var(--pt-ease); }
+.pt-about[open] > summary::before { transform: rotate(45deg); }
+.pt-about > :not(summary) { margin-top: 6px; }

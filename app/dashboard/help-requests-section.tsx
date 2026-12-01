@@ -170,7 +170,7 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
   const ordered = [...threads].sort((a, b) => Number(b.unread) - Number(a.unread) || Number(a.status === "resolved") - Number(b.status === "resolved"));
   return (
     <section className="pt-stack" aria-labelledby="help-title">
-      <div className="pt-panel pt-stack">
+      <div className="pt-intro pt-stack">
         <div className="pt-stack is-tight">
           <h2 className="pt-h2" id="help-title">Help requests from {personName}</h2>
           <p className="pt-text">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</p>

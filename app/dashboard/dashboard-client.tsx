@@ -362,7 +362,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   </PortalPage>;
 
   return <PortalPage header={header}>
-    <div className="pt-between">
+    <div className="pt-stack">
       <div className="pt-stack is-tight">
         <h1 className="pt-h1">My people</h1>
         <p className="pt-lede">The people you care for, their information, and how they use Care Companion.</p>

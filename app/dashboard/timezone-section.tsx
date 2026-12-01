@@ -39,7 +39,10 @@ export default function TimezoneSection({ profileId, timezone, onSaved }: { prof
       <input id="tz-input" className="pt-input" list="tz-options" value={value} disabled={saving} autoComplete="off"
         placeholder="Type a city or timezone" aria-describedby="tz-hint" onChange={event => setValue(event.target.value)} />
       <datalist id="tz-options">{options.map(zone => <option key={zone} value={zone}>{timezoneLabel(zone)}</option>)}</datalist>
-      <p className="pt-hint" id="tz-hint">Type a city or timezone to find a suggestion. The chat clock changes immediately. Medication schedules retain their historical timezones; future versions change no earlier than the next midnight in the previous timezone. Daylight-saving gaps will require review before reminders are enabled.</p>
+      <p className="pt-hint" id="tz-hint">Type a city or timezone to find a suggestion. The chat clock changes immediately.</p>
+      <details className="pt-about"><summary>How this affects medications</summary>
+        <p className="pt-hint">Medication schedules retain their historical timezones; future versions change no earlier than the next midnight in the previous timezone. Daylight-saving gaps will require review before reminders are enabled.</p>
+      </details>
     </div>
     {error && <p className="pt-notice is-error" role="alert">{error}</p>}
     {feedback && <p className="pt-notice is-ok" role="status">{feedback}</p>}

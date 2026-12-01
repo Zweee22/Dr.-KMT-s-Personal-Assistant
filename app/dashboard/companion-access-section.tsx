@@ -157,11 +157,10 @@ export default function CompanionAccessSection({ profileId }: Props) {
       <section className="pt-panel pt-stack" aria-labelledby="access-title">
         <div className="pt-stack is-tight">
           <h2 className="pt-h2" id="access-title">Companion access</h2>
-          <p className="pt-text">
-            Set a PIN, then share this person’s Companion link. They will need the PIN to pair their device;
-            the link alone does not grant access. Give the PIN to them privately.
-            Their PIN is not shown again; if it is forgotten, set a new one.
-          </p>
+          <p className="pt-text">Set a PIN, then share this person’s Companion link. They need the PIN to connect; the link alone does not grant access.</p>
+          <details className="pt-about"><summary>More about the PIN</summary>
+            <p className="pt-text">Give the PIN to them privately. Their PIN is not shown again; if it is forgotten, set a new one.</p>
+          </details>
         </div>
         {message && <p className="pt-notice is-ok" role="status">{message}</p>}
         {isLoading ? <p className="pt-meta" role="status">Checking access…</p>

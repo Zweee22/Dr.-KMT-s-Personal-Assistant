@@ -256,8 +256,12 @@ export default function HomeServicesSection({
           <form noValidate className="pt-panel pt-form" aria-labelledby="home-title" onSubmit={(event) => void saveSection("home", event)}>
             <div className="pt-stack is-tight">
               <h2 className="pt-h2" id="home-title">Home Information</h2>
-              <p className="pt-text">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
-              <p className="pt-hint">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</p>
+              <p className="pt-text">These details appear in the learner’s Home Information.</p>
+              <details className="pt-about"><summary>What goes where, and what the AI sees</summary>
+                <p className="pt-text">Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
+                <p className="pt-hint">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat.</p>
+              </details>
+              <p className="pt-hint">Keep passwords and access codes outside Care Companion.</p>
             </div>
             {input("home_address")}
             <div className="pt-form-row">
