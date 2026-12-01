@@ -1,15 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BottomSheet } from "@astryxdesign/core/BottomSheet";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { VStack } from "@astryxdesign/core/VStack";
 import type { SaveEnvelope } from "@/lib/explore-saved";
+import { Notice, Sheet, TextAreaField } from "@/app/ui/portal/kit";
 import PushToggle from "@/app/push-toggle";
 import { PARENT_PUSH_TEXT } from "./caregiver-messages";
 
@@ -68,22 +61,18 @@ export type AskCaregiverProps = {
   step: number;
   stepCount: number;
   question: string;
-  /** Called before the sheet opens (e.g. to close the explanation dialog). */
-  onOpen?: () => void;
-  /** Kept for the lesson screen that still passes its old button class; the Astryx button ignores it. */
-  className?: string;
 };
 
-export default function AskCaregiver({ language, envelope, checkpointId, answer, lessonTitle, step, stepCount, question, onOpen }: AskCaregiverProps) {
+export default function AskCaregiver({ language, envelope, checkpointId, answer, lessonTitle, step, stepCount, question }: AskCaregiverProps) {
   const t = COPY[language];
   const requestId = useRef<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [error, setError] = useState("");
   const [isOpen, setIsOpen] = useState(false);
 
   function open() {
-    onOpen?.();
     setStatus("idle");
     setError("");
     requestId.current ??= crypto.randomUUID();
@@ -91,6 +80,7 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
   }
   function close() {
     setIsOpen(false);
+    trigger.current?.focus(); // back to "Ask my caregiver", so Escape and Tab keep working
     if (status === "sent") {
       setText("");
       setStatus("idle");
@@ -125,39 +115,35 @@ export default function AskCaregiver({ language, envelope, checkpointId, answer,
 
   return (
     <>
-      <Button size="lg" label={t.open} onClick={open} />
-      <BottomSheet isOpen={isOpen} onOpenChange={next => { if (!next) close(); }} purpose="form" label={t.title} padding={5}>
-        {status === "sent" ? (
-          <VStack gap={4}>
-            <Heading level={3}>{t.sentTitle}</Heading>
-            <Text role="status">{t.sent}</Text>
-            <Text color="secondary">{t.emergency}</Text>
-            <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
-            <Button variant="primary" size="lg" width="100%" label={t.close} onClick={close} />
-          </VStack>
-        ) : (
-          <form noValidate onSubmit={event => { event.preventDefault(); void send(); }}>
-            <VStack gap={4}>
-              <Heading level={3}>{t.title}</Heading>
-              <VStack gap={1}>
-                <Text color="secondary">{t.shared}</Text>
-                <List listStyle="disc" density="compact">
-                  <ListItem label={<Text weight="bold">{lessonTitle}</Text>} />
-                  <ListItem label={<Text>{t.step} {step} {t.of} {stepCount}: {question}</Text>} />
-                  {answer && <ListItem label={<Text>{t.answered}: {answer === "yes" ? t.yes : t.no}</Text>} />}
-                </List>
-              </VStack>
-              <TextArea label={t.label} rows={4} maxLength={1000} placeholder={t.placeholder} description={t.privacy} value={text} isDisabled={status === "sending"} hasAutoFocus onChange={setText} />
-              {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-              <VStack gap={2}>
-                <Button type="submit" variant="primary" size="lg" width="100%" isLoading={status === "sending"} isDisabled={!text.trim()} label={t.send} />
-                <Button size="lg" width="100%" label={t.cancel} onClick={close} />
-              </VStack>
-              <Text type="supporting" color="secondary">{t.emergency}</Text>
-            </VStack>
+      <button type="button" ref={trigger} className="pt-btn is-soft is-block" onClick={open}>{t.open}</button>
+      {isOpen && <Sheet label={t.title} onClose={close}>
+        {status === "sent" ? <>
+          <h3 className="pt-h2">{t.sentTitle}</h3>
+          <p className="pt-player-text" role="status">{t.sent}</p>
+          <p className="pt-meta">{t.emergency}</p>
+          <PushToggle scope="/companion/" script="/companion/sw.js" text={PARENT_PUSH_TEXT[language]} language={language} />
+          <button type="button" className="pt-btn is-primary is-block pt-sheet-ok" autoFocus onClick={close}>{t.close}</button>
+        </> : (
+          <form className="pt-stack" noValidate onSubmit={event => { event.preventDefault(); void send(); }}>
+            <h3 className="pt-h2">{t.title}</h3>
+            <div className="pt-ask-context">
+              <p className="pt-meta">{t.shared}</p>
+              <ul>
+                <li><strong>{lessonTitle}</strong></li>
+                <li>{t.step} {step} {t.of} {stepCount}: {question}</li>
+                {answer && <li>{t.answered}: {answer === "yes" ? t.yes : t.no}</li>}
+              </ul>
+            </div>
+            <TextAreaField label={t.label} rows={4} maxLength={1000} hint={t.privacy} value={text} disabled={status === "sending"} autoFocus onChange={setText} />
+            {error && <Notice tone="error" title={error} />}
+            <div className="pt-stack">
+              <button type="submit" className="pt-btn is-primary is-block pt-sheet-ok" disabled={!text.trim() || status === "sending"} aria-busy={status === "sending" || undefined}>{t.send}</button>
+              <button type="button" className="pt-btn is-ghost is-block" onClick={close}>{t.cancel}</button>
+            </div>
+            <p className="pt-meta">{t.emergency}</p>
           </form>
         )}
-      </BottomSheet>
+      </Sheet>}
     </>
   );
 }

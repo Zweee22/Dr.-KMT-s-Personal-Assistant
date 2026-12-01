@@ -31,7 +31,7 @@ export default function CompanionShell({ appName, menuLabel, items, current, onS
   hasWideHeader?: boolean;
   /** Inner screens: a back arrow replaces the app name. A screen can also register one with <CompanionBack/>. */
   back?: NonNullable<CompanionBackAction>;
-  /** Laptop only: the big "← Back to Home" button shown on every screen but Home when the screen has no back arrow of its own. */
+  /** Laptop only: the big "← Back to Home" button on screens outside the top nav (e.g. My Health) with no back arrow of their own. */
   homeBack?: { label: string; onClick: () => void };
   /** The account menu (who is signed in, Medications, Log out with its confirmation). Laptop: avatar, name and ▾;
    *  phone: avatar only. Log out lives here, not as a big button: a parent needs the PIN again to come back. */
@@ -44,7 +44,7 @@ export default function CompanionShell({ appName, menuLabel, items, current, onS
   const title = registeredBack?.title ?? screenTitle;
   // Laptop page header: for an inner screen with a back arrow (not for "mobileOnly" detail views, which sit beside their list).
   const hasWideBack = Boolean(back && !back.mobileOnly);
-  const wideBack = hasWideBack && back ? { label: back.label, onClick: back.onClick } : current !== "home" ? homeBack : undefined;
+  const wideBack = hasWideBack && back ? { label: back.label, onClick: back.onClick } : !items.some(item => item.id === current) ? homeBack : undefined;
   const showWideTitle = hasWideBack || hasWideHeader;
   const logo = <CompanionLogo className="pt-art" />;
 

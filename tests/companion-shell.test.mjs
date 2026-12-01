@@ -104,15 +104,16 @@ test('a mobile-only back arrow (message beside its list) shows in the app bar bu
   assert.ok(header(render({ registered: { ...mobileOnly, mobileOnly: false } }).tree), 'a normal inner screen does get the laptop header');
 });
 
-test('laptop page header: every screen but Home has a big "Back to Home" button; inner screens show their own back button and title', () => {
+test('laptop page header: screens outside the top nav get a big "Back to Home" button; inner screens show their own back button and title', () => {
   const header = tree => tree.find(n => n.props?.['data-companion-wide-header'] !== undefined);
   const backs = tree => nodes(header(tree)).filter(n => n.type === 'button' && n.props['data-companion-back'] !== undefined);
   const label = n => textOf(n);
   const home = render({ current: 'home', hasWideHeader: true }).tree;
   assert.equal(backs(home).length, 0, 'Home has the greeting, no back button'); assert.equal(textOf(header(home)), 'Hello, Daw Mya!');
-  const main = render({ current: 'explore', title: 'Explore' });
+  assert.equal(header(render({ current: 'explore', title: 'Explore' }).tree), undefined, 'a top-nav place needs no Back to Home (the nav is right there)');
+  const main = render({ current: 'health', title: 'My Health' });
   assert.equal(backs(main.tree).length, 1); assert.ok(label(backs(main.tree)[0]).includes('Back to Home'), 'a labelled button, not an icon');
-  assert.ok(!textOf(header(main.tree)).includes('Explore') || textOf(header(main.tree)).replace('Back to Home', '') === '', 'a main screen shows no second title (its page has its own heading)');
+  assert.ok(!textOf(header(main.tree)).includes('My Health') || textOf(header(main.tree)).replace('Back to Home', '') === '', 'a main screen shows no second title (its page has its own heading)');
   backs(main.tree)[0].props.onClick(); assert.equal(JSON.stringify(main.calls), JSON.stringify([['home']]));
   const inner = render({ current: 'explore', title: 'Explore', registered: { label: 'Back to Explore', title: 'How to use Maps', onClick() {} } }).tree;
   assert.ok(label(backs(inner)[0]).includes('Back to Explore')); assert.ok(textOf(header(inner)).includes('How to use Maps'));

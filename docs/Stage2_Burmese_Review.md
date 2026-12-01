@@ -92,3 +92,5 @@ Also reuse existing reviewed phrases where possible (e.g. the privacy line alrea
 ## Companion Home (1 Dec 2026, portal redesign)
 - `sharedDetail`: "Lessons your caregiver chose for you." — needs Burmese.
 - `sharedTag`: "Shared with you" — needs Burmese.
+- `savedOn` (lib/explore-copy.ts): "Saved" before a date on My Saved Guides — draft "သိမ်းခဲ့သည်"; check the word order with the date.
+- Explore shared-lessons tag (app/assistant/shared-lessons.tsx): "Shared with you" — draft "သင့်အတွက် မျှဝေထားသည်".

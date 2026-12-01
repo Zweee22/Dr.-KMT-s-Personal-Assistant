@@ -174,3 +174,4 @@ export function topicFromTitle(title: string) {
     : /hotel|room|book/.test(t) ? "hotel-booking" : "";
 }
 export const ChevronDown = glyph(["M6 9 L12 15 L18 9"]);
+export const SearchGlyph = glyph(["M10.5 17 C14.1 17 17 14.1 17 10.5 C17 6.9 14.1 4 10.5 4 C6.9 4 4 6.9 4 10.5 C4 14.1 6.9 17 10.5 17 Z", "M15.5 15.5 L20 20"]);
