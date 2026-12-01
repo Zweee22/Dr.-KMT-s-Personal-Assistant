@@ -58,6 +58,20 @@ Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Bur
 
 Typical gaps: 4 (pill groups), 8 (tight rows, tags), 12 (buttons, rows), 16 (stacks, form fields), 24 (forms, sections inside a panel), 32 (page sections, editor columns). Control heights (48/52px) are sizes, not spacing.
 
+## 8px grid
+**Every structural edge lands on a multiple of 8** (owner rule; verified with Playwright: 100% of ~6,100 box edges on all pages and dashboard sections at 1440/820/390px).
+
+- **Line heights** are the ratio rounded up to 8px (`round(up, 1.2em, 8px)` / `round(up, 1.5em, 8px)`): body 24, card title 24, section 32, lesson 40, page title 48, lede 32; captions 16.
+- **Page column:** width rounded down to 16px and left edge rounded down to 8px at any screen width (`round()`).
+- **Columns:** fixed counts with track widths rounded to 16px; in form rows the last column takes the remainder so fields stay flush.
+- **Heights:** controls 48 (pills, chips, header items) or 56 (buttons, fields, section tabs); avatars 32/40/48/64; pictures 168/176; strip 8.
+- **Centring pairs differ by a multiple of 16** (e.g. a 24px icon in a 56px button, a 144x104 drawing in a 168px picture), otherwise items align to the start.
+- **Gaps and margins between blocks** use 8/16/24/32/48/64; 4 and 12 only inside components where they add up to a multiple of 8.
+- **Borders that would add height** are inset box-shadows or outlines (field frames, dividers, dashed empty lines).
+- **Content-sized things** (buttons, tags, text columns) round their width or height up to 8px with `calc-size()`; button content starts at the padding.
+- Browser note: `round()` works in all current browsers; `calc-size()` is Chromium-only, so in Safari/Firefox content-sized widths fall back to their natural size (a few px off the grid, nothing breaks).
+- Not on the grid by design: the tilted album prints (rotated) and the inside of shared Astryx parts (lesson player, medication report), whose outer frames are snapped.
+
 **Width:** every page shares the same full-width header and content column; only the public lesson page uses the narrow reading column (900px), and its header stays full width.
 
 ## Rules
