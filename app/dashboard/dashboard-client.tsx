@@ -5,26 +5,9 @@ import SharedLessonsSection from "./shared-lessons-section";
 import type { PrivateSharedLesson } from "./private-shares";
 import CaregiverHeader from "@/app/ui/caregiver-header";
 import { useEffect, useState, type FormEvent } from "react";
-import { BookOpen, Heart, House, Image as ImageIcon, Key, MessageSquare, Pill, Plus, User, Users } from "lucide-react";
-import { AppShell } from "@astryxdesign/core/AppShell";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { DateInput } from "@astryxdesign/core/DateInput";
-import type { ISODateString } from "@astryxdesign/core/Calendar";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Layout, LayoutContent } from "@astryxdesign/core/Layout";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { VStack } from "@astryxdesign/core/VStack";
+import Link from "next/link";
+import { Notice, PortalPage, TextAreaField, TextField } from "@/app/ui/portal/kit";
+import { ArrowLeft, BookGlyph, HeartGlyph, HouseGlyph, ImageGlyph, KeyGlyph, MessageGlyph, PillGlyph, PlusGlyph, TogetherArt, UserGlyph } from "@/app/ui/portal/line-art";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 import HealthHealthcareSection from "./health-healthcare-section";
 import HomeServicesSection from "./home-services-section";
@@ -299,165 +282,151 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   };
 
   const tabs = ([
-    ["about", "About", User],
-    ["help", "Help requests", MessageSquare],
-    ["health", "Health & Healthcare", Heart],
-    ["medications", "Medications", Pill],
-    ["home", "Home & Services", House],
-    ["photos", "Reference Photos", ImageIcon],
-    ["access", "Companion Access", Key],
-    ["shared", "Shared lessons", BookOpen],
+    ["about", "About", UserGlyph],
+    ["help", "Help requests", MessageGlyph],
+    ["health", "Health & Healthcare", HeartGlyph],
+    ["medications", "Medications", PillGlyph],
+    ["home", "Home & Services", HouseGlyph],
+    ["photos", "Reference Photos", ImageGlyph],
+    ["access", "Companion Access", KeyGlyph],
+    ["shared", "Shared lessons", BookGlyph],
   ] as const).filter(([id]) => id !== "help" || caregiverHelp);
 
-  const aboutFields = (form: AboutForm, set: (field: keyof AboutForm, value: string) => void, notesRows: number) => (
-    <FormLayout>
-      <TextInput label="Full name" isRequired value={form.name} onChange={(value) => set("name", value)} />
-      <TextInput label="Preferred name" isOptional value={form.preferred_name} onChange={(value) => set("preferred_name", value)} />
-      <DateInput label="Date of birth" isOptional hasClear max={new Date().toISOString().slice(0, 10) as ISODateString} value={(form.date_of_birth || undefined) as ISODateString | undefined} onChange={(value) => set("date_of_birth", value ?? "")} />
-      <TextInput label="Gender" isOptional value={form.gender} onChange={(value) => set("gender", value)} />
-      <TextInput label="Primary language" isOptional value={form.language} onChange={(value) => set("language", value)} />
-      <TextInput label="Other languages" isOptional description="Separate languages with commas." value={form.other_languages} onChange={(value) => set("other_languages", value)} />
-      <TextArea label="Additional notes" isOptional rows={notesRows} value={form.notes} onChange={(value) => set("notes", value)} />
-    </FormLayout>
+  const aboutFields = (form: AboutForm, set: (field: keyof AboutForm, value: string) => void, notesRows: number, prefix: string) => (
+    <div className="pt-form">
+      <div className="pt-form-row">
+        <TextField id={`${prefix}-name`} label="Full name" required value={form.name} onChange={(value) => set("name", value)} />
+        <TextField id={`${prefix}-preferred`} label="Preferred name" optional value={form.preferred_name} onChange={(value) => set("preferred_name", value)} />
+      </div>
+      <div className="pt-form-row">
+        <TextField id={`${prefix}-dob`} label="Date of birth" optional type="date" max={new Date().toISOString().slice(0, 10)} value={form.date_of_birth} onChange={(value) => set("date_of_birth", value)} />
+        <TextField id={`${prefix}-gender`} label="Gender" optional value={form.gender} onChange={(value) => set("gender", value)} />
+      </div>
+      <div className="pt-form-row">
+        <TextField id={`${prefix}-language`} label="Primary language" optional value={form.language} onChange={(value) => set("language", value)} />
+        <TextField id={`${prefix}-languages`} label="Other languages" optional hint="Separate languages with commas." value={form.other_languages} onChange={(value) => set("other_languages", value)} />
+      </div>
+      <TextAreaField id={`${prefix}-notes`} label="Additional notes" optional rows={notesRows} value={form.notes} onChange={(value) => set("notes", value)} />
+    </div>
   );
 
-  return (
-    <AppShell
-      height="fill"
-      topNav={<CaregiverHeader active={initialLibrary ? "explore" : "people"} administrator={administrator} />}
-    >
-      <Layout
-        contentWidth={960}
-        padding={4}
-        content={
-          <LayoutContent padding={2}>
-            {initialLibrary ? <VStack gap={5}>
-              <HStack><Button variant="ghost" label="Back to Explore" href="/" /></HStack>
-              <CourseLibrarySection title="Caregiver lesson catalogue" />
-            </VStack> : sharedOverview ? <VStack gap={5}>
-              <HStack><Button variant="ghost" label="Back to My people" href="/dashboard" /></HStack>
-              <Heading level={1}>Shared courses</Heading>
-              <SharedLessonsSection privateShares={privateShares} />
-            </VStack> : <VStack gap={5}>
-              <HStack gap={3} vAlign="center" wrap="wrap" justify="between">
-                <Heading level={1}>My people</Heading>
-                <HStack gap={3} wrap="wrap">
-                  {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
-                  <Button variant="ghost" label="Shared courses" icon={<Icon icon={BookOpen} />} href="/dashboard?view=shared" />
-                </HStack>
-              </HStack>
-              {notice && <Banner role="status" status="warning" title={notice} collapsible={false} />}
-
-              {isLoading ? (
-                <VStack gap={2}>
-                  <Text role="status" color="secondary">Loading people…</Text>
-                  <Skeleton height={52} />
-                </VStack>
-              ) : profileLoadFailed ? (
-                <Banner role="alert" status="error" title={error} collapsible={false} />
-              ) : (
-                <VStack gap={2}>
-                  <HStack gap={3} vAlign="center" wrap="wrap">
-                    {profiles.length > 0 && (
-                      <SegmentedControl label="Your people" size="lg" value={isCreateFormOpen ? "" : (selectedProfileId ?? "")} onChange={(id) => { const person = profiles.find((profile) => profile.id === id); if (person) selectPerson(person); }}>
-                        {profiles.map((profile) => <SegmentedControlItem key={profile.id} value={profile.id} label={personName(profile)} icon={<Icon icon={User} />} />)}
-                      </SegmentedControl>
-                    )}
-                    {profiles.length < 2 && (
-                      <Button label="Add person" size="lg" icon={<Icon icon={Plus} />} onClick={() => { setIsCreateFormOpen(true); setError(""); }} />
-                    )}
-                  </HStack>
-                  {profiles.length >= 2 && <Text type="supporting" color="secondary">You have reached the limit of two people.</Text>}
-                </VStack>
-              )}
-
-              {isCreateFormOpen ? (
-                <Card padding={6}>
-                  <form onSubmit={createProfile} noValidate>
-                    <VStack gap={5} maxWidth={640}>
-                      <VStack gap={1}>
-                        <Heading level={2}>Create End User {profiles.length + 1}</Heading>
-                        <Text color="secondary">Add basic details. You can update them later.</Text>
-                      </VStack>
-                      {aboutFields(createForm, updateCreateField, 3)}
-                      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-                      <HStack gap={2}>
-                        <Button type="submit" variant="primary" isLoading={isCreatingProfile} label="Create person" />
-                        <Button label="Cancel" onClick={() => { setIsCreateFormOpen(false); setError(""); }} />
-                      </HStack>
-                    </VStack>
-                  </form>
-                </Card>
-              ) : selectedProfile ? (
-                <VStack gap={4}>
-                  <TabList value={section} onChange={(id) => { setSection(id as DashboardSection); setError(""); setSaveMessage(""); }} hasDivider>
-                    {tabs.map(([id, label, glyph]) => <Tab key={id} value={id} label={label} icon={<Icon icon={glyph} />} />)}
-                  </TabList>
-
-                  <VStack key={`${selectedProfile.id}:${section}`}>
-                  {section === "help" && caregiverHelp ? (
-                    <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
-                  ) : section === "shared" ? (
-                    <SharedLessonsSection profileId={selectedProfile.id} privateShares={privateShares} />
-                  ) : section === "medications" ? (
-                    <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
-                  ) : section === "about" ? (
-                    <VStack gap={5}>
-                      <Card padding={6}>
-                        <form onSubmit={saveAbout} noValidate>
-                          <VStack gap={5} maxWidth={640}>
-                            <Heading level={3} accessibilityLevel={2}>About</Heading>
-                            {aboutFields(aboutForm, (field, value) => setAboutForm((current) => ({ ...current, [field]: value })), 4)}
-                            {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-                            {saveMessage && <Banner role="status" status="success" title={saveMessage} collapsible={false} />}
-                            <HStack><Button type="submit" variant="primary" isLoading={isSaving} label="Save changes" /></HStack>
-                          </VStack>
-                        </form>
-                      </Card>
-                      <TimezoneSection key={selectedProfile.id} profileId={selectedProfile.id} timezone={selectedProfile.timezone} onSaved={timezone => setProfiles(current => current.map(profile => profile.id === selectedProfile.id ? { ...profile, timezone } : profile))} />
-                    </VStack>
-                  ) : section === "health" ? (
-                    <HealthHealthcareSection
-                      caregiverId={caregiverId}
-                      profileId={selectedProfile.id}
-                    />
-                  ) : section === "home" ? (
-                    <HomeServicesSection
-                      caregiverId={caregiverId}
-                      profileId={selectedProfile.id}
-                    />
-                  ) : section === "photos" ? (
-                    <ReferencePhotosSection
-                      key={selectedProfile.id}
-                      caregiverId={caregiverId}
-                      profileId={selectedProfile.id}
-                      profileName={selectedProfile.preferred_name || selectedProfile.name}
-                      otherProfile={(() => { const other = profiles.find((profile) => profile.id !== selectedProfile.id); return other ? { id: other.id, name: other.preferred_name || other.name } : undefined; })()}
-                    />
-                  ) : (
-                    <CompanionAccessSection
-                      key={selectedProfile.id}
-                      profileId={selectedProfile.id}
-                    />
-                  )}
-                  </VStack>
-                </VStack>
-              ) : !isLoading && !profileLoadFailed ? (
-                <VStack gap={3}>
-                  {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-                  <EmptyState
-                    icon={<Icon icon={Users} size="lg" />}
-                    title="Set up your first person"
-                    description="Create an end-user profile to begin managing their information."
-                    actions={<Button variant="primary" label="Create first person" icon={<Icon icon={Plus} />} onClick={() => { setIsCreateFormOpen(true); setError(""); }} />}
-                  />
-                </VStack>
-              ) : null}
-            </VStack>}
-          </LayoutContent>
-        }
+  const openCreate = () => { setIsCreateFormOpen(true); setError(""); };
+  const sectionBody = selectedProfile && (
+    section === "help" && caregiverHelp ? (
+      <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
+    ) : section === "shared" ? (
+      <SharedLessonsSection profileId={selectedProfile.id} privateShares={privateShares} />
+    ) : section === "medications" ? (
+      <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
+    ) : section === "about" ? (
+      <div className="pt-stack is-loose">
+        <form onSubmit={saveAbout} noValidate className="pt-panel pt-form" aria-labelledby="about-title">
+          <h2 className="pt-h2" id="about-title">About {personName(selectedProfile)}</h2>
+          {aboutFields(aboutForm, (field, value) => setAboutForm((current) => ({ ...current, [field]: value })), 4, "about")}
+          {error && <Notice tone="error" title={error} />}
+          {saveMessage && <Notice tone="ok" title={saveMessage} />}
+          <div className="pt-row"><button type="submit" className="pt-btn is-primary" disabled={isSaving}>{isSaving ? "Saving…" : "Save changes"}</button></div>
+        </form>
+        <TimezoneSection key={selectedProfile.id} profileId={selectedProfile.id} timezone={selectedProfile.timezone} onSaved={timezone => setProfiles(current => current.map(profile => profile.id === selectedProfile.id ? { ...profile, timezone } : profile))} />
+      </div>
+    ) : section === "health" ? (
+      <HealthHealthcareSection caregiverId={caregiverId} profileId={selectedProfile.id} />
+    ) : section === "home" ? (
+      <HomeServicesSection caregiverId={caregiverId} profileId={selectedProfile.id} />
+    ) : section === "photos" ? (
+      <ReferencePhotosSection
+        key={selectedProfile.id}
+        caregiverId={caregiverId}
+        profileId={selectedProfile.id}
+        profileName={selectedProfile.preferred_name || selectedProfile.name}
+        otherProfile={(() => { const other = profiles.find((profile) => profile.id !== selectedProfile.id); return other ? { id: other.id, name: other.preferred_name || other.name } : undefined; })()}
       />
-
-    </AppShell>
+    ) : (
+      <CompanionAccessSection key={selectedProfile.id} profileId={selectedProfile.id} />
+    )
   );
+
+  const header = <CaregiverHeader active={initialLibrary ? "explore" : "people"} administrator={administrator} />;
+  if (initialLibrary) return <PortalPage header={header}>
+    <div className="pt-stack">
+      <Link href="/" className="pt-back"><ArrowLeft />Back to Explore</Link>
+      <CourseLibrarySection title="Caregiver lesson catalogue" />
+    </div>
+  </PortalPage>;
+  if (sharedOverview) return <PortalPage header={header}>
+    <div className="pt-stack">
+      <Link href="/dashboard" className="pt-back"><ArrowLeft />Back to My people</Link>
+      <h1 className="pt-h1">Shared courses</h1>
+      <SharedLessonsSection privateShares={privateShares} />
+    </div>
+  </PortalPage>;
+
+  return <PortalPage header={header}>
+    <div className="pt-between">
+      <div className="pt-stack is-tight">
+        <h1 className="pt-h1">My people</h1>
+        <p className="pt-lede">The people you care for, their information, and how they use Care Companion.</p>
+      </div>
+      <div className="pt-row">
+        {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
+        <Link href="/dashboard?view=shared" className="pt-btn is-ghost"><BookGlyph />Shared courses</Link>
+      </div>
+    </div>
+    {notice && <Notice title={notice} />}
+
+    {isLoading ? <div className="pt-people" aria-busy="true">
+      <p className="pt-sr" role="status">Loading people…</p>
+      <div className="pt-skel is-person" /><div className="pt-skel is-person" />
+    </div> : profileLoadFailed ? <Notice tone="error" title={error} />
+      : profiles.length > 0 && <section className="pt-stack is-tight" aria-label="Your people">
+        <div className="pt-people">
+          {profiles.map((profile) => <button key={profile.id} type="button" className="pt-person"
+            aria-pressed={!isCreateFormOpen && profile.id === selectedProfileId} onClick={() => selectPerson(profile)}>
+            <span className="pt-avatar"><UserGlyph /></span>
+            <span className="pt-stack is-tight"><span className="pt-h3">{personName(profile)}</span>
+              <span className="pt-meta">{[profile.language, profile.preferred_name && profile.name !== profile.preferred_name ? profile.name : ""].filter(Boolean).join(" · ") || "Person you care for"}</span></span>
+          </button>)}
+          {profiles.length < 2 && <button type="button" className="pt-person is-add" aria-pressed={isCreateFormOpen} onClick={openCreate}>
+            <span className="pt-avatar"><PlusGlyph /></span>Add person
+          </button>}
+        </div>
+        {profiles.length >= 2 && <p className="pt-meta">You have reached the limit of two people.</p>}
+      </section>}
+
+    {isCreateFormOpen ? (
+      <form onSubmit={createProfile} noValidate className="pt-panel pt-form" aria-labelledby="create-title">
+        <div className="pt-make">
+          <TogetherArt />
+          <div className="pt-stack is-tight">
+            <h2 className="pt-h2" id="create-title">Add person {profiles.length + 1}</h2>
+            <p className="pt-text">Add basic details. You can update them later.</p>
+          </div>
+        </div>
+        {aboutFields(createForm, updateCreateField, 3, "create")}
+        {error && <Notice tone="error" title={error} />}
+        <div className="pt-row">
+          <button type="submit" className="pt-btn is-primary" disabled={isCreatingProfile}>{isCreatingProfile ? "Creating…" : "Create person"}</button>
+          <button type="button" className="pt-btn is-ghost" onClick={() => { setIsCreateFormOpen(false); setError(""); }}>Cancel</button>
+        </div>
+      </form>
+    ) : selectedProfile ? (
+      <div className="pt-dash">
+        <nav className="pt-sections" aria-label={`Sections for ${personName(selectedProfile)}`}>
+          {tabs.map(([id, label, Glyph]) => <button key={id} type="button" aria-current={section === id ? "true" : undefined}
+            onClick={() => { setSection(id as DashboardSection); setError(""); setSaveMessage(""); }}><Glyph />{label}</button>)}
+        </nav>
+        <div key={`${selectedProfile.id}:${section}`} className="pt-stack is-loose pt-section-body">{sectionBody}</div>
+      </div>
+    ) : !isLoading && !profileLoadFailed ? (
+      <div className="pt-stack">
+        {error && <Notice tone="error" title={error} />}
+        <div className="pt-empty">
+          <TogetherArt />
+          <h2 className="pt-h2">Set up your first person</h2>
+          <p className="pt-lede">Add the person you care for to manage their information and connect their Care Companion.</p>
+          <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={openCreate}><PlusGlyph />Create first person</button></div>
+        </div>
+      </div>
+    ) : null}
+  </PortalPage>;
 }

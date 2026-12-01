@@ -31,13 +31,14 @@ function describedBy(id: string, hint?: string, error?: string) {
   return [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
 }
 
-export function TextField({ value, onChange, type = "text", maxLength, placeholder, readOnly, ...base }: FieldBase & {
-  value: string; onChange?: (value: string) => void; type?: "text" | "search"; maxLength?: number; placeholder?: string; readOnly?: boolean;
+export function TextField({ value, onChange, type = "text", maxLength, placeholder, readOnly, required, max, min, list, autoComplete, ...base }: FieldBase & {
+  value: string; onChange?: (value: string) => void; type?: "text" | "search" | "date" | "time" | "email" | "tel" | "number" | "url";
+  maxLength?: number; placeholder?: string; readOnly?: boolean; required?: boolean; max?: string; min?: string; list?: string; autoComplete?: string;
 }) {
   const id = base.id ?? fieldId(base.label);
   return <FieldFrame {...base} id={id}>
     <input id={id} className="pt-input" type={type} value={value} maxLength={maxLength} placeholder={placeholder}
-      readOnly={readOnly} disabled={base.disabled} aria-invalid={!!base.error || undefined} aria-describedby={describedBy(id, base.hint, base.error)}
+      readOnly={readOnly} required={required} aria-required={required || undefined} max={max} min={min} list={list} autoComplete={autoComplete} disabled={base.disabled} aria-invalid={!!base.error || undefined} aria-describedby={describedBy(id, base.hint, base.error)}
       onChange={event => onChange?.(event.target.value)} />
   </FieldFrame>;
 }

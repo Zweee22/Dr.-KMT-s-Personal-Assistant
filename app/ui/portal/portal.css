@@ -114,7 +114,7 @@
 .pt-check { display: flex; gap: 12px; align-items: flex-start; min-height: 48px; cursor: pointer; }
 .pt-check input { width: 26px; height: 26px; margin-top: 2px; accent-color: var(--pt-teal); flex: none; }
 .pt-form { display: grid; gap: 20px; }
-.pt-form-row { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.pt-form-row { display: grid; gap: 20px; align-items: start; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
 /* ---------- Search bar ---------- */
 .pt-search { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 8px; background: var(--pt-surface); border-radius: 22px; box-shadow: var(--pt-shadow); }
@@ -210,7 +210,7 @@ a.pt-list-item:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-
 .pt-skel { border-radius: var(--pt-radius-inner); background: linear-gradient(90deg, #efece5 25%, #f7f5f0 50%, #efece5 75%); background-size: 200% 100%; animation: pt-shimmer 1.4s infinite linear; }
 .pt-skel.is-bar { height: 64px; margin-top: 18px; }
 .pt-skel.is-title { height: 52px; width: 45%; }
-.pt-skel.is-row { height: 96px; }
+.pt-skel.is-row, .pt-skel.is-person { height: 96px; }
 @keyframes pt-shimmer { to { background-position: -200% 0; } }
 
 /* ---------- Entrance ---------- */
@@ -249,3 +249,29 @@ a.pt-list-item:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-
 @media (max-width: 640px) { .pt-list-item.is-person { grid-template-columns: 52px 1fr; } .pt-list-item.is-person > .pt-row { grid-column: 1 / -1; } }
 .pt-input[type="file"] { padding: 8px; }
 .pt-input[type="file"]::file-selector-button { min-height: 40px; margin-right: 14px; padding: 0 18px; border: 0; border-radius: 12px; background: var(--pt-teal-soft); color: var(--pt-teal); font: 700 17px var(--pt-font); cursor: pointer; }
+
+/* ---------- My people ---------- */
+.pt-people { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.pt-person { display: flex; align-items: center; gap: 16px; min-height: 96px; padding: 14px 18px; background: var(--pt-surface); border: 0; border-radius: var(--pt-radius); box-shadow: var(--pt-shadow); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform .2s var(--pt-ease), box-shadow .2s; }
+.pt-person:hover { transform: translateY(-2px); box-shadow: var(--pt-shadow-lift); }
+.pt-person[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--pt-teal), var(--pt-shadow); }
+.pt-person .pt-avatar { width: 60px; height: 60px; flex: none; }
+.pt-person .pt-avatar svg { width: 34px; height: 34px; }
+.pt-person[aria-pressed="true"] .pt-avatar { background: var(--pt-teal); color: #fff; }
+.pt-person.is-add { background: transparent; box-shadow: inset 0 0 0 2px #cfd9d6; color: var(--pt-teal); font-weight: 700; }
+.pt-person.is-add[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--pt-teal); }
+.pt-dash { display: grid; gap: 24px; grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
+.pt-sections { position: sticky; top: 16px; display: grid; gap: 4px; padding: 8px; background: var(--pt-surface); border-radius: var(--pt-radius); box-shadow: var(--pt-shadow); }
+.pt-sections button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; border: 0; border-radius: 16px; background: none; font: 600 17px var(--pt-font); color: var(--pt-muted); text-align: left; cursor: pointer; }
+.pt-sections button svg { width: 22px; height: 22px; flex: none; }
+.pt-sections button:hover { background: var(--pt-teal-soft); color: var(--pt-ink); }
+.pt-sections button[aria-current="true"] { background: var(--pt-teal); color: #fff; }
+@media (max-width: 900px) {
+  .pt-dash { grid-template-columns: 1fr; }
+  .pt-sections { position: static; display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .pt-sections::-webkit-scrollbar { display: none; }
+  .pt-sections button { flex: none; scroll-snap-align: start; white-space: nowrap; }
+}
+.pt-person-head { display: flex; align-items: center; gap: 16px; }
+.pt-person-head .pt-avatar { width: 56px; height: 56px; }
+.pt-person-head .pt-avatar svg { width: 32px; height: 32px; }

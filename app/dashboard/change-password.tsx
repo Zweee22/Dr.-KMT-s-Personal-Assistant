@@ -2,10 +2,6 @@
 
 import { FormEvent, useState } from "react";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { HStack } from "@astryxdesign/core/HStack";
-import { VStack } from "@astryxdesign/core/VStack";
 import PasswordField from "@/app/ui/password-field";
 
 const MIN_LENGTH = 8;
@@ -72,17 +68,15 @@ export default function ChangePassword() {
   );
 
   return (
-    <form onSubmit={submit} noValidate>
-      <VStack gap={4} maxWidth={440} paddingBlockStart={3}>
-        {field("Current password", current, setCurrent, "current-password")}
-        {field("New password", next, setNext, "new-password")}
-        {field("Confirm new password", confirmation, setConfirmation, "new-password")}
-        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-        {message && <Banner role="status" status="success" title={message} collapsible={false} />}
-        <HStack>
-          <Button type="submit" variant="primary" isLoading={busy} label="Change password" />
-        </HStack>
-      </VStack>
+    <form onSubmit={submit} noValidate className="pt-form">
+      {field("Current password", current, setCurrent, "current-password")}
+      {field("New password", next, setNext, "new-password")}
+      {field("Confirm new password", confirmation, setConfirmation, "new-password")}
+      {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+      {message && <p className="pt-notice is-ok" role="status">{message}</p>}
+      <div className="pt-row">
+        <button type="submit" className="pt-btn is-primary" disabled={busy}>{busy ? "Changing…" : "Change password"}</button>
+      </div>
     </form>
   );
 }

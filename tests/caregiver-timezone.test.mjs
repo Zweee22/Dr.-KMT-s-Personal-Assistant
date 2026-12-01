@@ -50,8 +50,8 @@ test('searchable UI labels current timezone, saves profile-scoped value and repo
  const nodes = walk;
  assert.equal(ui.timezoneLabel('Asia/Yangon'), 'Yangon (Myanmar)'); assert.equal(ui.timezoneLabel('Europe/Berlin'), 'Berlin (Germany)');
  assert.ok(ui.timezoneOptions().includes('Europe/Berlin'));
- const tree = render(); const picker = nodes(tree).find(n => n.type?.__astryxFake === 'Selector'); assert.ok(picker, 'a searchable timezone selector'); assert.equal(picker.props.hasSearch, true); assert.ok(picker.props.options.some(o => o.value === 'Europe/Berlin' && o.label.includes('Berlin')));
- picker.props.onChange('Europe/Berlin');
+ const tree = render(); const picker = nodes(tree).find(n => n.type === 'input' && n.props.list === 'tz-options'); assert.ok(picker, 'a type-to-search timezone field'); assert.ok(nodes(tree).some(n => n.type === 'option' && n.props.value === 'Europe/Berlin' && String(n.props.children).includes('Berlin')));
+ picker.props.onChange({ target: { value: 'Europe/Berlin' } });
  await render().props.onSubmit({ preventDefault() {} });
  assert.deepEqual(saved, ['Europe/Berlin']); assert.equal(states[2], 'Timezone saved.');
  assert.equal(calls[0][0], '/api/profiles/profile/timezone'); assert.equal(calls[0][1].body, '{"timezone":"Europe/Berlin"}');
