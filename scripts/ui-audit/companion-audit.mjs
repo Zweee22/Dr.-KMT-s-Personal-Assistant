@@ -1,5 +1,5 @@
 // Companion (parent) UI audit: font sizes, weights, line heights and the 8px grid on Explore, a lesson question,
-// the 'Try this' sheet, 'Ask my caregiver' and the overview, at 1440/820/390. Read-only: every write is blocked,
+// the 'Try this' sheet, 'Ask my caregiver', the overview, Games (topics, card, arrange, card browser, card list) and Ask, at 1440/820/390. Read-only: every write is blocked,
 // the saved-guides list is a sample served in the browser only.
 // usage (from a folder with 'npm i playwright'): node companion-audit.mjs <base-url> <dir> [verbose]
 //   <dir>/comp/parent-pin.json = { "link": "<companion pairing link>" }, <dir>/comp/parent-state.json = Playwright storageState
@@ -48,6 +48,15 @@ for (const [tag, w, h] of [['laptop', 1440, 900], ['tablet', 820, 1180], ['phone
   await p.locator('.pt-answer.is-no').click(); await p.waitForTimeout(600); await take('try-this');
   const ask = p.locator('.pt-sheet').getByRole('button', { name: 'Ask my caregiver' }); if (await ask.count()) { await ask.click(); await p.waitForTimeout(600); await take('ask'); await p.keyboard.press('Escape'); }
   await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.getByRole('button', { name: 'Review lesson' }).click(); await p.waitForTimeout(500); await take('overview');
+  // Games (progress lives in localStorage only) and the Ask screen (nothing is sent).
+  const nav = async (wide, narrow) => { await p.goto(base + path); await p.waitForTimeout(3000); await p.evaluate(() => document.querySelector('nextjs-portal')?.remove()); /* dev-only badge covers the bottom bar */ if (w < 1024) { await p.locator('[data-bottom-item="home"]').click(); await p.waitForTimeout(800); } await (w >= 1024 ? p.locator('[data-companion-wide-nav] button', { hasText: wide }) : narrow(p)).click(); await p.waitForTimeout(1200); };
+  await nav('Games', q => q.getByRole('button', { name: /games/i }).first()); await take('games');
+  await p.locator('[data-game-topics] [data-suit="spades"]').click(); await p.waitForTimeout(800); await take('game-card');
+  await p.locator('.pt-game-challenge button').click(); await p.waitForTimeout(800); await take('arrange');
+  await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('care-companion:card-game')) localStorage.removeItem(k); });
+  await nav('Games', q => q.getByRole('button', { name: /games/i }).first()); await p.locator('[data-game-topics] .pt-tile').last().click(); await p.waitForTimeout(800); await take('card-browser');
+  await p.locator('[data-topic-list] [data-suit="clubs"]').click(); await p.waitForTimeout(1500); await take('card-list');
+  await nav('Ask', q => q.locator('[data-bottom-item="chat"]')); await take('ask-chat');
   await c.close();
 }
 await b.close();

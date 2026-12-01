@@ -74,6 +74,13 @@ async function loadHistoryPhotos(history: ChatMessage[], signal: AbortSignal, su
 }
 
 // One object URL per selected file, reused across renders (a new URL per render leaked memory).
+/** Opens a screen at its top (the page itself scrolls, so the last screen's scroll would carry over) and focuses its title: the first id that exists. */
+function showTitle(...ids: string[]) {
+  requestAnimationFrame(() => {
+    document.scrollingElement?.scrollTo?.(0, 0);
+    ids.map(id => document.getElementById(id)).find(Boolean)?.focus({ preventScroll: true });
+  });
+}
 const objectUrls = new WeakMap<Blob, string>();
 function objectUrl(file: Blob) {
   let url = objectUrls.get(file);
@@ -129,29 +136,29 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
     clearActiveGuide(); setExploreSession(current => current + 1);
     setLearnerView("home");
     setDraftNotice("");
-    requestAnimationFrame(() => document.getElementById("learning-home-title")?.focus());
+    showTitle("learning-home-title");
   }
   function openReference(kind: "health" | "household") {
     setLearnerView(kind);
-    requestAnimationFrame(() => document.getElementById("reference-title")?.focus());
+    showTitle("reference-title");
   }
   function openExplore() {
     clearActiveGuide(); setExploreSession(current => current + 1);
     window.history?.pushState({ ...window.history.state, careCompanionView: "explore" }, "");
     setLearnerView("explore");
-    requestAnimationFrame(() => document.getElementById("howto-title")?.focus());
+    showTitle("howto-title");
   }
   function openGames() {
     setLearnerView("cards");
-    requestAnimationFrame(() => document.getElementById("explore-title")?.focus());
+    showTitle("explore-title");
   }
   function openInfo() {
     setLearnerView("info");
-    requestAnimationFrame(() => document.getElementById("my-info-title")?.focus());
+    showTitle("my-info-title");
   }
   function openMessages() {
     setLearnerView("messages");
-    requestAnimationFrame(() => document.getElementById("caregiver-messages-title")?.focus());
+    showTitle("caregiver-messages-title");
   }
   /** Sidebar and drawer destinations. Choosing the screen you are on does nothing (it would restart a lesson). */
   function navigate(id: string) {
@@ -169,8 +176,8 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   }
   /** The chat is an inner screen: back returns to the lesson or game it was opened from, otherwise Home. */
   function leaveChat() {
-    if (returnToGuide) { setLearnerView("explore"); requestAnimationFrame(() => document.getElementById("howto-title")?.focus()); }
-    else if (returnToGame) { setLearnerView("cards"); requestAnimationFrame(() => (document.getElementById("game-title") || document.getElementById("card-detail-title") || document.getElementById("explore-title"))?.focus()); }
+    if (returnToGuide) { setLearnerView("explore"); showTitle("howto-title"); }
+    else if (returnToGame) { setLearnerView("cards"); showTitle("game-title", "card-detail-title", "explore-title"); }
     else goHome();
   }
   useEffect(() => {
@@ -180,7 +187,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       const view = event.state?.careCompanionView === "explore" ? "explore" : "home";
       if (!(view === "explore" && exploreScope && readActiveGuide(exploreScope))) { clearActiveGuide(); setExploreSession(current => current + 1); }
       setLearnerView(view);
-      requestAnimationFrame(() => document.getElementById(view === "home" ? "learning-home-title" : "howto-title")?.focus());
+      showTitle(view === "home" ? "learning-home-title" : "howto-title");
     };
     window.addEventListener("popstate", pop);
     return () => window.removeEventListener("popstate", pop);

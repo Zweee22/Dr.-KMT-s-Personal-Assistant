@@ -873,7 +873,7 @@ li[aria-current="true"] > .pt-letter { box-shadow: inset 0 0 0 3px var(--pt-teal
 html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client restores the reading position itself */
 .pt-chatroom { display: grid; gap: var(--sp-5); width: 100%; max-width: 800px; margin-inline: auto; align-content: start; font-family: var(--pt-font); }
 .pt-thread { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-5); align-content: start; }
-.pt-msg { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-3); align-items: end; }
+.pt-msg { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--sp-4); align-items: end; }
 .pt-msg.is-user { grid-template-columns: minmax(0, 1fr); }
 .pt-msg-avatar { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; background: var(--pt-teal-soft); color: var(--pt-teal); }
 .pt-msg-avatar svg { width: 32px; height: 32px; }
@@ -893,7 +893,7 @@ html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client res
 .pt-typing i:nth-child(2) { animation-delay: .2s; } .pt-typing i:nth-child(3) { animation-delay: .4s; }
 @media (prefers-reduced-motion: reduce) { .pt-typing i { animation: none; } }
 /* Message box: same look as Explore's "How do I…?" box. */
-.pt-composer { position: sticky; bottom: 0; z-index: 10; display: grid; gap: var(--sp-3); padding: var(--sp-4) 0; background: linear-gradient(to bottom, transparent, var(--pt-ground) var(--sp-4)); }
+.pt-composer { position: sticky; bottom: 0; z-index: 10; display: grid; gap: var(--sp-2); padding: var(--sp-4) 0; background: linear-gradient(to bottom, transparent, var(--pt-ground) var(--sp-4)); }
 @media (max-width: 1023px) { .pt-composer { bottom: calc(88px + env(safe-area-inset-bottom)); } }
 .pt-composer-box { display: grid; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: 0 8px 24px rgb(15 94 89 / 10%), inset 0 0 0 2px var(--pt-line); }
 .pt-composer-box:focus-within { box-shadow: 0 8px 24px rgb(15 94 89 / 16%), inset 0 0 0 4px var(--pt-teal); }
@@ -952,18 +952,21 @@ html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client res
 .pt-nav :is(a, button), .pt-cnav button, .pt-tag, .pt-count, .pt-menu > summary { border-radius: 999px; }
 
 /* ---------- Chat-style input boxes (Ask + "How do I…?"): one surface, one hairline, one focus border ---------- */
-.pt-composer-box, .pt-explore-ask { padding: var(--sp-3) var(--sp-3) var(--sp-3) var(--sp-5); box-shadow: 0 4px 16px rgb(31 36 33 / 8%), inset 0 0 0 1px var(--pt-line); transition: box-shadow .15s var(--pt-ease); }
+/* 8px box padding + 16px above the text keeps the text line, icons and buttons on the 8px grid. */
+.pt-composer-box, .pt-explore-ask { padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-5); box-shadow: 0 4px 16px rgb(31 36 33 / 8%), inset 0 0 0 1px var(--pt-line); transition: box-shadow .15s var(--pt-ease); }
 .pt-composer-box:focus-within, .pt-explore-ask:focus-within { box-shadow: 0 4px 16px rgb(15 94 89 / 12%), inset 0 0 0 2px var(--pt-teal); }
-.pt-composer-box, .pt-explore-ask { --in: max(calc(var(--pt-radius) - var(--sp-3) - 1px), calc(var(--pt-radius) / 2)); }
+.pt-composer-box, .pt-explore-ask { --in: max(calc(var(--pt-radius) - var(--sp-2) - 1px), calc(var(--pt-radius) / 2)); }
 /* No ring on the text itself: the box shows focus (beats the legacy parent-chat.css focus outline). */
 .pt-composer .pt-composer-input:focus-visible, .pt-explore-ask .pt-explore-input:focus-visible { outline: none; box-shadow: none; }
-.pt-composer-input { padding-top: var(--sp-2); }
-.pt-explore-input { padding-top: var(--sp-2); min-height: 80px; }
-.pt-explore-glyph { margin-top: var(--sp-2); }
+.pt-composer-input { padding-top: var(--sp-4); }
+.pt-explore-input { padding-top: var(--sp-4); min-height: 80px; }
+.pt-explore-glyph { margin-top: var(--sp-4); }
 .pt-explore-actions { padding-top: 0; box-shadow: none; }
 /* Quiet tools (Photo, Speak) at the left, the main action at the right. */
 .pt-composer-actions, .pt-explore-actions { gap: var(--sp-2); }
 :is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record) { min-height: 48px; padding: 0 var(--sp-3); background: transparent; color: var(--pt-teal); box-shadow: none; }
+/* The tools sit 24px in from the box's left edge (≥ the outer radius), so they take the floor: half the outer radius. */
+:is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record) { border-radius: calc(var(--pt-radius) / 2); }
 :is(.pt-composer, .pt-explore-ask) :is(.pt-composer-tool, .pt-voice-record):hover:not(:disabled) { background: var(--pt-teal-soft); }
 :is(.pt-composer-send, .pt-explore-go) { min-height: 56px; }
 @media (max-width: 719px) {
@@ -1003,7 +1006,7 @@ html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client res
 }
 
 /* =====================================================================
-   GAMES (card topics, card view, arrange, browse all cards) — C4 first pass, not yet audited.
+   GAMES (card topics, card view, arrange, browse all cards) — audited at C4 (8px grid, concentric corners).
    ===================================================================== */
 .pt-games { display: grid; gap: var(--sp-5); align-content: start; width: 100%; max-width: 1024px; margin-inline: auto; font-family: var(--pt-font); }
 .pt-games-title { margin: 0; outline: none; }
@@ -1011,22 +1014,33 @@ html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client res
 .pt-game-topic[data-suit="hearts"] .pt-suit, .pt-game-topic[data-suit="diamonds"] .pt-suit { color: var(--pt-danger); background: var(--pt-danger-soft); }
 .pt-tag.is-done { background: var(--pt-teal-soft); color: var(--pt-teal); }
 .pt-game-stage { color: var(--pt-teal); }
-.pt-game-pager { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-3); align-items: center; }
+/* A topic tile with only a title (+ "Completed" tag) centres it beside the icon. */
+[data-game-topics] .pt-game-topic > .pt-stack { align-self: center; }
+.pt-game-card .pt-card-open { justify-self: center; }
+.pt-game-pager { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--sp-4); align-items: center; }
+.pt-game-pager .pt-btn { width: calc-size(fit-content, round(up, size, 8px)); }
 .pt-game-count { margin: 0; text-align: center; font-weight: 600; }
+@media (max-width: 560px) { .pt-game-pager { grid-template-columns: repeat(2, round(down, calc((100% - var(--sp-4)) / 2), 8px)); } .pt-game-pager .pt-btn { width: 100%; } .pt-game-count { grid-column: 1 / -1; grid-row: 1; } }
 .pt-game-card { display: grid; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
 .pt-game-challenge { display: grid; gap: var(--sp-4); padding: var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-teal-soft); --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
-.pt-game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--sp-2); }
-.pt-game-slot { border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); padding: var(--sp-1); --in: max(calc(var(--pt-radius-inner) - var(--sp-1)), calc(var(--pt-radius-inner) / 2)); }
+/* Column count per width; each column rounded down to 8px so every card edge stays on the grid. */
+.pt-game-grid { --n: 3; display: grid; grid-template-columns: repeat(var(--n), round(down, calc((100% - (var(--n) - 1) * var(--sp-2)) / var(--n)), 8px)); gap: var(--sp-2); }
+@media (min-width: 600px) { .pt-game-grid { --n: 5; } }
+@media (min-width: 760px) { .pt-game-grid { --n: 7; } }
+@media (min-width: 1088px) { .pt-game-grid { --n: 9; } }
+.pt-game-slot { border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); padding: var(--sp-2); --in: max(calc(var(--pt-radius-inner) - var(--sp-2)), calc(var(--pt-radius-inner) / 2)); }
 .pt-game-slot.is-selected { box-shadow: inset 0 0 0 4px var(--pt-teal); }
 .pt-game-slot.is-moved { background: var(--pt-teal-soft); }
 .pt-game-slot button { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--in); }
-.pt-game-face { display: grid; gap: var(--sp-1); justify-items: center; font-weight: 600; }
+.pt-game-face { display: grid; gap: var(--sp-2); justify-items: center; font-weight: 600; }
 .pt-game-face img { display: block; width: 100%; height: auto; border-radius: var(--in); }
 .pt-game-lookup { padding: var(--sp-4) var(--sp-5); border-radius: var(--pt-radius); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); --in: max(calc(var(--pt-radius) - var(--sp-5)), calc(var(--pt-radius) / 2)); }
 .pt-game-lookup > summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; }
 .pt-game-lookup[open] > summary { margin-bottom: var(--sp-4); }
 .pt-game-lookup-fields { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.pt-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(152px, 1fr)); gap: var(--sp-3); }
+.pt-card-grid { --n: 2; display: grid; grid-template-columns: repeat(var(--n), round(down, calc((100% - (var(--n) - 1) * var(--sp-4)) / var(--n)), 8px)); gap: var(--sp-4); }
+@media (min-width: 600px) { .pt-card-grid { --n: 3; } }
+@media (min-width: 900px) { .pt-card-grid { --n: 5; } }
 .pt-card-pick { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-2); border: 0; border-radius: var(--pt-radius-inner); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); text-align: left; font: inherit; color: inherit; cursor: pointer; --in: max(calc(var(--pt-radius-inner) - var(--sp-2)), calc(var(--pt-radius-inner) / 2)); }
 .pt-card-pick:hover { box-shadow: inset 0 0 0 2px var(--pt-teal); }
 .pt-card-pick img { display: block; width: 100%; height: auto; border-radius: var(--in); }
@@ -1034,8 +1048,11 @@ html:has([data-learner-chat]) { overflow-anchor: none; } /* assistant-client res
 /* Card picture that opens full size, and the full-size viewer */
 .pt-card-figure { margin: 0; display: grid; gap: var(--sp-2); }
 .pt-card-open { display: grid; gap: var(--sp-2); justify-items: center; width: 100%; max-width: 400px; padding: var(--sp-2); border: 0; border-radius: var(--in, var(--pt-radius-inner)); background: var(--pt-surface); box-shadow: inset 0 0 0 1px var(--pt-line); color: var(--pt-teal); font: 600 var(--fs-1)/32px var(--pt-font); text-decoration: none; cursor: zoom-in; }
-.pt-card-open img { display: block; width: 100%; height: auto; border-radius: var(--pt-radius-inner); }
-.pt-lightbox { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: auto; padding: var(--sp-7) var(--sp-4) var(--sp-4); background: rgb(20 30 28 / 88%); }
+.pt-card-open img { display: block; width: 100%; height: auto; border-radius: max(calc(var(--in, var(--pt-radius-inner)) - var(--sp-2)), calc(var(--in, var(--pt-radius-inner)) / 2)); }
+/* Card pictures are 5:7, so their natural heights are fractional: snap the box to 8px (the picture is letterboxed by < 8px on white). */
+.pt-game-face img, .pt-card-pick img, .pt-card-open img { height: calc-size(auto, round(up, size, 8px)); object-fit: contain; }
+.pt-card-open-label { justify-self: stretch; text-align: center; }
+.pt-lightbox { position: fixed; inset: 0; z-index: 70; display: grid; place-items: safe center; overflow: auto; padding: var(--sp-7) var(--sp-4) var(--sp-4); background: rgb(20 30 28 / 88%); outline: none; } /* safe: a zoomed picture scrolls from its left edge instead of being cut off */
 .pt-lightbox img { max-width: 100%; max-height: calc(100dvh - 96px); width: auto; height: auto; border-radius: var(--pt-radius-inner); cursor: zoom-in; }
 .pt-lightbox img.is-zoomed { max-width: none; max-height: none; width: 200%; cursor: zoom-out; }
 .pt-lightbox-close { position: fixed; top: var(--sp-4); right: var(--sp-4); z-index: 1; }

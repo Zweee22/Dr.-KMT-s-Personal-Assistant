@@ -18,7 +18,7 @@ export default function CardImageViewer({ card, language }: { card: LearningCard
       )}
       <span className="pt-card-open-label">{labels.enlarge}</span>
     </button>
-    {!failed && open && <div className="pt-lightbox" role="dialog" aria-modal="true" aria-label={card.name} data-card-lightbox
+    {!failed && open && <div className="pt-lightbox" role="dialog" aria-modal="true" tabIndex={-1} aria-label={card.name} data-card-lightbox
       onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); close(); } }}
       onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <button type="button" className="pt-btn is-light pt-lightbox-close" autoFocus onClick={close}>Close</button>

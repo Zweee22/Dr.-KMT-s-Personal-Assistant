@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { AlertGlyph, CheckGlyph, InfoGlyph, LogoArt } from "./line-art";
+import { AlertGlyph, CheckGlyph, InfoGlyph } from "./line-art";
+import CompanionLogo from "@/app/companion-logo";
 
 type Variant = "primary" | "soft" | "ghost" | "light" | "on-dark" | "danger";
 
@@ -143,7 +144,7 @@ export function Sheet({ label, onClose, children, ...data }: { label: string; on
 }
 
 export function Brand({ href = "/" }: { href?: string }) {
-  return <Link href={href} className="pt-brand"><LogoArt />Care Companion</Link>;
+  return <Link href={href} className="pt-brand"><CompanionLogo className="pt-art" />Care Companion</Link>;
 }
 
 /** Page frame for every portal screen: off-white ground, header slot, main column. */

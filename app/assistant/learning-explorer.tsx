@@ -14,7 +14,7 @@ export default function LearningExplorer({ language, onPrepareQuestion, onExit, 
   const [topicSuit, setTopicSuit] = useState("");
   const [selected, setSelected] = useState<CatalogCard | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const focusHeading = () => requestAnimationFrame(() => title.current?.focus());
+  const focusHeading = () => requestAnimationFrame(() => { title.current?.ownerDocument.scrollingElement?.scrollTo({ top: 0 }); title.current?.focus({ preventScroll: true }); });
   const topic = learningTopics.find(item => item.suit === topicSuit);
   const openCard = (card: CatalogCard) => { setSelected(card); focusHeading(); };
   const selectedPreview = selected ? { id: selected.id, name: `${selected.identity} · ${selected.name}`, url: selected.url, width: selected.width, height: selected.height } : null;

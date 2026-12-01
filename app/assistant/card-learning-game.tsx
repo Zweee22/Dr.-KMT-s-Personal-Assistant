@@ -32,7 +32,7 @@ export default function CardLearningGame({ language, learnerId, active = true, o
     });
     return () => { cancelled = true; };
   }, [storageKey]);
-  const focusHeading = () => requestAnimationFrame(() => { heading.current?.focus({ preventScroll: true }); heading.current?.closest("[data-learning-surface]")?.scrollTo({ top: 0 }); });
+  const focusHeading = () => requestAnimationFrame(() => { heading.current?.ownerDocument.scrollingElement?.scrollTo({ top: 0 }); heading.current?.focus({ preventScroll: true }); });
   function save(next: GameProgress) {
     setProgress(next);
     try { if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next)); else setStorageFailed(true); }
