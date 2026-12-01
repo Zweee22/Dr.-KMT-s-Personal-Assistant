@@ -39,3 +39,11 @@ Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Bur
 
 ## Previews (local only, 404 in production)
 `/zz-preview/portal`, `/zz-preview/portal/lesson`, `/zz-preview/portal/editor`, `/zz-preview/portal/published`.
+
+## My people (dashboard)
+- Person cards (`.pt-person`, `aria-pressed` = selected, teal ring) and a dashed Add person card.
+- Section rail (`.pt-sections`): sticky sidebar on laptops, scrolling pill row under 900px; `aria-current` marks the open section.
+- Section panels reuse `.pt-panel`; add/edit forms inside a section use the tinted panel (`.pt-panel.is-tint`).
+- Contact rows (`.pt-contact`), weekday chips (`.pt-day`, `aria-pressed`), on/off switch (`.pt-switch`, `role="switch"`), chat bubbles (`.pt-chat`).
+- Files whose tests read the rendered tree directly (timezone, companion access, shared lessons, course library, home services) use plain elements with `pt-*` classes instead of kit components.
+- Still in their own (Astryx) look because they are shared with the parent app or login: the medication history report, the push-notification toggle, and the password field.
