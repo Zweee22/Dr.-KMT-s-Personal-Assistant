@@ -15,7 +15,7 @@ type CatalogueItem = { id: string; language: "en" | "my"; title: string; topic: 
 /** Snapshot cards for public lessons. Shared with the local preview page. */
 export function CatalogueGrid({ items }: { items: CatalogueItem[] }) {
   return <div className="pt-grid">{items.map(course =>
-    <Link key={`${course.language}/${course.id}`} href={`/learn/${course.language}/${course.id}`} className="pt-card">
+    <Link key={`${course.language}/${course.id}`} href={`/learn/${course.language}/${course.id}`} className="pt-card is-snapshot">
       <div className="pt-pic" data-topic={topicSlug(course.topic)}><TopicArt topic={course.topic} /></div>
       <h3 className="pt-h3" lang={course.language}>{course.title}</h3>
       <p className="pt-meta">{topicName(course.topic)} · {languageName(course.language)} · {course.steps} checkpoints</p>

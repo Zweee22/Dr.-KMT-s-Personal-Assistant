@@ -548,7 +548,7 @@ export default function ReferencePhotosSection({
       ) : (
         <ul className="pt-grid pt-photos" aria-label="Reference photos">
           {photos.map((photo) => (
-            <li key={photo.id} className="pt-card">
+            <li key={photo.id} className="pt-card is-snapshot">
               <div className="pt-photo">
                 {photo.previewUrl
                   /* Signed URLs are short-lived and kept only in component state. */

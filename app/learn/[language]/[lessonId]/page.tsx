@@ -25,7 +25,7 @@ export default async function PublicLessonPage({ params }: { params: Promise<{ l
   return <PortalPage narrow header={caregiver ? <CaregiverHeader active="explore" /> : <PublicHeader />}>
     <div className="pt-stack">
       <Link href="/learn" className="pt-back" lang={language}><ArrowLeft />{burmese ? "သင်ခန်းစာများ" : "Browse lessons"}</Link>
-      <section className="pt-lesson-hero" aria-labelledby="lesson-title">
+      <section className="pt-lesson-hero is-snapshot" aria-labelledby="lesson-title">
         <div className="pt-pic" data-topic={topicSlug(topic)}><TopicArt topic={topic} /></div>
         <div className="pt-stack is-tight">
           <h1 className="pt-h1" id="lesson-title" lang={language}>{edition.guide.title}</h1>

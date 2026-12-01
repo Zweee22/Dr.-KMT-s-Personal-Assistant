@@ -46,7 +46,7 @@ export default function LearningHome({ signedIn, approved, administrator, childr
         <p className="pt-meta">Examples of the kind of lessons you can make. They aren’t available to open.</p>
       </div>
       <div className="pt-grid">
-        {sampleCourses.map(({ title, topic, Art, steps }) => <article key={title} className="pt-card" aria-label={`${title}, example`}>
+        {sampleCourses.map(({ title, topic, Art, steps }) => <article key={title} className="pt-card is-snapshot" aria-label={`${title}, example`}>
           <div className="pt-pic" data-topic={topic}><Art /></div>
           <h3 className="pt-h3">{title}</h3>
           <p className="pt-meta">Example · {steps} checkpoints</p>

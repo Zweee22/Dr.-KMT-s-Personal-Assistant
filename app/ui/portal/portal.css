@@ -353,3 +353,23 @@ button.pt-list-item { width: 100%; border: 0; font: inherit; text-align: left; c
 .pt-lesson nav[aria-label] button { min-height: 52px; background: var(--pt-teal-soft); color: var(--pt-teal); font-weight: 700; }
 .pt-lesson nav[aria-label] button:disabled { opacity: .4; }
 .pt-lesson [data-adaptive-explanation] button { min-height: 60px; font-size: 20px; font-weight: 800; border-radius: 18px; }
+
+/* ---------- Album: lesson pictures as prints on an album page ---------- */
+.pt-card.is-snapshot, .pt-lesson-hero.is-snapshot { --page: #f2f0eb; background: var(--page); box-shadow: inset 0 0 0 1px #e7e3da; }
+.pt-card.is-snapshot { padding: 22px 20px 22px; }
+a.pt-card.is-snapshot:hover { transform: none; box-shadow: inset 0 0 0 1px #ddd8cc; }
+.is-snapshot .pt-pic, .is-snapshot .pt-photo {
+  --tilt: -1.6deg;
+  border: 10px solid #fff; border-bottom-width: 14px; border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 12px 22px rgb(31 36 33 / 12%);
+  transform: rotate(var(--tilt));
+  transition: transform .35s var(--pt-ease), box-shadow .35s var(--pt-ease);
+}
+.pt-grid > .is-snapshot:nth-child(3n+2) .pt-pic, .pt-grid > .is-snapshot:nth-child(3n+2) .pt-photo { --tilt: 1.3deg; }
+.pt-grid > .is-snapshot:nth-child(3n) .pt-pic, .pt-grid > .is-snapshot:nth-child(3n) .pt-photo { --tilt: -0.7deg; }
+a.pt-card.is-snapshot:hover .pt-pic, a.pt-card.is-snapshot:focus-visible .pt-pic { transform: rotate(0deg) translateY(-4px); box-shadow: 0 2px 4px rgb(0 0 0 / 8%), 0 18px 30px rgb(31 36 33 / 16%); }
+.pt-card.is-snapshot > .pt-h3 { margin-top: 20px; }
+.pt-lesson-hero.is-snapshot { padding: 22px; }
+.pt-lesson-hero.is-snapshot .pt-pic { --tilt: -2deg; }
+.pt-photos .is-snapshot .pt-photo { padding: 0; }
+@media (prefers-reduced-motion: reduce) { .is-snapshot .pt-pic, .is-snapshot .pt-photo { transition: none; } }
