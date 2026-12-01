@@ -175,3 +175,4 @@ export function topicFromTitle(title: string) {
 }
 export const ChevronDown = glyph(["M6 9 L12 15 L18 9"]);
 export const SearchGlyph = glyph(["M10.5 17 C14.1 17 17 14.1 17 10.5 C17 6.9 14.1 4 10.5 4 C6.9 4 4 6.9 4 10.5 C4 14.1 6.9 17 10.5 17 Z", "M15.5 15.5 L20 20"]);
+export const CameraGlyph = glyph(["M4 8 C4 7 4.8 6.5 5.5 6.5 H8 L9.5 4.5 H14.5 L16 6.5 H18.5 C19.3 6.5 20 7.2 20 8 V17.5 C20 18.3 19.3 19 18.5 19 H5.5 C4.7 19 4 18.3 4 17.5 Z", "M12 16 C14 16 15.5 14.5 15.5 12.5 C15.5 10.5 14 9 12 9 C10 9 8.5 10.5 8.5 12.5 C8.5 14.5 10 16 12 16 Z"]);

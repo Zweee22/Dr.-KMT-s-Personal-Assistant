@@ -23,7 +23,6 @@ import { Compass, House, Layers, Mail, MessageCircle, UserRound } from "lucide-r
 import MyInfo from "./my-info";
 import CompanionShell, { type CompanionNavItem } from "./companion-shell";
 import LearnerChat from "./learner-chat";
-import type { ChatComposerInputHandle } from "@astryxdesign/core/Chat";
 import LearningCardPreview from "./learning-card-preview";
 import type { LearningCardPreview as CardPreview } from "@/lib/learning-cards";
 import { clearActiveGuide, readActiveGuide } from "@/lib/explore-session";
@@ -108,15 +107,15 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const sending = useRef(false);
   const chatLayout = useRef<HTMLElement>(null);
   const chatRoot = useRef<HTMLDivElement>(null);
-  const inputHandle = useRef<ChatComposerInputHandle>(null);
+  const inputHandle = useRef<HTMLTextAreaElement>(null);
   const focusQuestion = useRef(false);
   const [returnToGame, setReturnToGame] = useState(false);
   const [returnToGuide, setReturnToGuide] = useState(false);
   const [exploreSession, setExploreSession] = useState(0);
   const exploreCopy = getExploreCopy(profileLanguage);
 
-  /** The element that scrolls the conversation: the Astryx chat layout's box for parents, our own list for caregivers. */
-  const scrollBox = () => mode === "end-user" ? chatRoot.current?.querySelector<HTMLElement>(".astryx-chat-layout") ?? null : conversation.current;
+  /** The element that scrolls the conversation: the page itself for parents (the chat flows in it), our own list for caregivers. */
+  const scrollBox = () => mode === "end-user" ? (chatRoot.current?.ownerDocument.scrollingElement as HTMLElement | null | undefined) ?? null : conversation.current;
 
   function openConversation(focusInput = false) {
     if (learnerView === "explore") setReturnToGuide(true);
@@ -576,7 +575,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   const titles: Record<typeof learnerView, string> = { home: `${labels.hello}, ${profileName}!`, explore: labels.explore, cards: labels.games, health: labels.healthInformation, household: labels.homeInformation, messages: labels.messages, chat: labels.ask, info: labels.myInfo };
   return (
     <CompanionShell appName={labels.appName} menuLabel={labels.menu} items={navItems} current={learnerView} onSelect={id => id === "chat" ? openConversation(true) : navigate(id)}
-      title={titles[learnerView]} back={learnerView === "chat" ? { label: returnToGuide ? exploreCopy.backGuide : returnToGame ? labels.games : labels.backHome, onClick: leaveChat } : undefined}
+      title={titles[learnerView]} back={learnerView === "chat" && (returnToGuide || returnToGame) ? { label: returnToGuide ? exploreCopy.backGuide : labels.games, onClick: leaveChat } : undefined}
       homeBack={{ label: labels.backHome, onClick: () => navigate("home") }}
       accountMenu={<CompanionLogout asAccount accountName={profileName} showMedications={features.medications} language={profileLanguage} />} accountMenuSmall={<CompanionLogout asAccount look="light" accountName={profileName} showMedications={features.medications} language={profileLanguage} />}>
       <section ref={chatLayout} lang={lang} data-learner-view={learnerView} data-parent-chat="true" className="flex h-full flex-col text-ink">

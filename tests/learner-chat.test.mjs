@@ -6,14 +6,14 @@ import ts from 'typescript';
 import * as jsx from 'react/jsx-runtime';
 import { astryxModule, nodes, textOf } from './helpers/astryx-fakes.mjs';
 
-// The parent's chat (docs/Companion_Layout.md, L3), rendered with the Astryx stand-ins. Scrolling, the "scroll to latest"
-// button and the keyboard are the Astryx ChatLayout's job and were checked in a real browser; these tests cover what we
-// put into it: messages, the composer and its states.
+// The parent's chat (docs/acceptance/Companion_Redesign.md, C4) in plain markup. Scrolling the page to the newest
+// message and keeping the reading position are assistant-client's job (tests/companion-history.test.mjs) and the sticky
+// message box was checked in a real browser; these tests cover the messages, the composer and its states.
 const copy = (() => { const exports = {}; vm.runInNewContext(ts.transpileModule(fs.readFileSync('lib/learner-copy.ts', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS } }).outputText, { exports }); return exports; })();
 const labels = copy.getLearnerCopy().labels;
 const exports = {};
 vm.runInNewContext(ts.transpileModule(fs.readFileSync('app/assistant/learner-chat.tsx', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText,
-  { exports, require: name => ({ 'react/jsx-runtime': jsx, './learning-card-preview': { default: 'card-preview' }, './learning-reply': { default: 'learning-reply' } }[name] ?? astryxModule(name)), window: { location: { reload() {} } } });
+  { exports, require: name => ({ 'react/jsx-runtime': jsx, './learning-card-preview': { default: 'card-preview' }, './learning-reply': { default: 'learning-reply' }, 'next/link': { default: 'a' }, '@/app/ui/portal/line-art': new Proxy({}, { get: (_, k) => k === '__esModule' ? false : String(k) }) }[name] ?? astryxModule(name)), window: { location: { reload() {} } } });
 const LearnerChat = exports.default;
 function chat(extra = {}) {
   const calls = [];
@@ -22,25 +22,26 @@ function chat(extra = {}) {
     image: null, previewUrl: () => 'blob:x', onPickPhoto: f => calls.push(['photo', f]), onRemovePhoto: () => calls.push('remove'), voice: 'voice-control', rootRef: { current: null }, fileInputRef: { current: null }, inputHandle: { current: null }, ...extra };
   return { tree: nodes(LearnerChat(props)), calls };
 }
-const fake = (tree, name) => tree.filter(n => n.type?.__astryxFake === name);
-const button = (tree, label) => fake(tree, 'Button').find(n => n.props.label === label);
+const button = (tree, label) => tree.find(n => n.type === 'button' && (n.props['aria-label'] === label || textOf(n) === label));
+const messagesOf = tree => tree.filter(n => n.type === 'li' && n.props['data-sender']);
+const bubbles = tree => tree.filter(n => n.props?.className === 'pt-bubble');
 
-test('the conversation is built from the chat template: greeting, then each message by sender, with replies rendered by LearningReply', () => {
+test('the conversation: greeting, then each message by sender, with replies rendered by LearningReply', () => {
   const { tree } = chat({ messages: [{ id: '1', sender: 'user', text: 'Hi' }, { id: '2', sender: 'assistant', text: 'Hello there' }] });
-  assert.ok(fake(tree, 'ChatLayout').length === 1 && fake(tree, 'ChatMessageList').length === 1);
-  const senders = fake(tree, 'ChatMessage').map(n => n.props.sender);
+  assert.equal(tree.filter(n => n.type === 'ol' && n.props['data-chat-scroll'] !== undefined).length, 1, 'one conversation list');
+  const senders = messagesOf(tree).map(n => n.props['data-sender']);
   assert.equal(JSON.stringify(senders), JSON.stringify(['assistant', 'user', 'assistant'])); // greeting, then the two messages
-  assert.ok(textOf(tree.find(n => n.type?.__astryxFake === 'ChatMessage')).includes(labels.greeting));
-  assert.equal(tree.filter(n => n.type === 'learning-reply').length, 1); assert.ok(textOf(fake(tree, 'ChatMessageBubble')[1]).includes('Hi'));
+  assert.ok(textOf(messagesOf(tree)[0]).includes(labels.greeting));
+  assert.equal(tree.filter(n => n.type === 'learning-reply').length, 1); assert.ok(textOf(bubbles(tree)[1]).includes('Hi'));
 });
 
 test('history loading shows placeholders instead of messages; earlier messages are an explicit button', () => {
   const loading = chat({ isLoadingHistory: true, messages: [{ id: '1', sender: 'user', text: 'Hi' }] }).tree;
-  assert.equal(fake(loading, 'ChatMessage').length, 0); assert.ok(fake(loading, 'Skeleton').length >= 1);
+  assert.equal(messagesOf(loading).length, 0); assert.ok(loading.filter(n => String(n.props?.className).includes('pt-skel')).length >= 1);
   const { tree, calls } = chat({ nextCursor: 'c' });
   const earlier = button(tree, 'View earlier messages'); earlier.props.onClick(); assert.equal(JSON.stringify(calls), JSON.stringify(['earlier']));
   assert.equal(button(chat().tree, 'View earlier messages'), undefined, 'no button once the history is complete');
-  assert.equal(button(chat({ nextCursor: 'c', isLoadingEarlier: true }).tree, 'Loading earlier messages…').props.isLoading, true);
+  assert.equal(button(chat({ nextCursor: 'c', isLoadingEarlier: true }).tree, 'Loading earlier messages…').props['aria-busy'], true);
 });
 
 test('the composer: question box with the chat\'s accessible name, length limit, Enter and Send both send, Speak beside them', () => {
@@ -51,17 +52,20 @@ test('the composer: question box with the chat\'s accessible name, length limit,
   const send = button(tree, labels.send); send.props.onClick(); assert.equal(calls.at(-1), 'send');
   assert.ok(textOf(tree[0]).includes('voice-control'), 'Speak (the voice prop) sits in the composer');
   assert.ok(!textOf(chat({ voice: null }).tree[0]).includes('voice-control'), 'and is absent when voice is off');
-  assert.ok(button(tree, labels.photo)); assert.equal(textOf(fake(tree, 'ChatSystemMessage')[0]).includes(labels.voiceHelp), true);
-  assert.equal(fake(chat({ voice: null }).tree, 'ChatSystemMessage').length, 0, 'no voice help when voice is off');
+  const system = t => t.filter(n => n.props?.['data-chat-system'] !== undefined);
+  assert.ok(button(tree, labels.photo)); assert.equal(textOf(system(tree)[0]).includes(labels.voiceHelp), true);
+  assert.equal(system(chat({ voice: null }).tree).length, 0, 'no voice help when voice is off');
+  const enter = { key: 'Enter', shiftKey: false, nativeEvent: {}, preventDefault() {} };
+  input.props.onKeyDown(enter); assert.equal(calls.at(-1), 'send', 'Enter sends'); input.props.onKeyDown({ ...enter, shiftKey: true }); assert.equal(calls.filter(c => c === 'send').length, 2, 'Shift+Enter does not');
 });
 
 test('Send is blocked while loading or while a message needs attention; Photo too when a message is pending', () => {
-  assert.ok(!button(chat().tree, labels.send).props.isDisabled);
-  assert.equal(button(chat({ isLoading: true }).tree, labels.send).props.isDisabled, true);
-  assert.equal(button(chat({ isLoadingHistory: true }).tree, labels.send).props.isDisabled, true);
+  assert.ok(!button(chat().tree, labels.send).props.disabled);
+  assert.equal(button(chat({ isLoading: true }).tree, labels.send).props.disabled, true);
+  assert.equal(button(chat({ isLoadingHistory: true }).tree, labels.send).props.disabled, true);
   const pending = { id: 'p', text: 'x', image: null, status: 'retry' };
   const tree = chat({ pendingSend: pending }).tree;
-  assert.equal(button(tree, labels.send).props.isDisabled, true); assert.equal(button(tree, labels.photo).props.isDisabled, true);
+  assert.equal(button(tree, labels.send).props.disabled, true); assert.equal(button(tree, labels.photo).props.disabled, true);
 });
 
 test('failed and uncertain sends offer Retry/Check and Keep text; errors and a Try again / Reconnect action show above the input', () => {
@@ -72,10 +76,11 @@ test('failed and uncertain sends offer Retry/Check and Keep text; errors and a T
   ({ tree } = chat({ pendingSend: { id: 'p', text: 'Hello', image: { name: 'a.png' }, status: 'checked' } }));
   assert.ok(textOf(tree[0]).includes('Your saved draft (delivery not confirmed):') && textOf(tree[0]).includes('Hello') && textOf(tree[0]).includes('Your attached photo is also kept for this visit.'));
   assert.equal(chat({ pendingSend: { id: 'p', text: 'x', image: null, status: 'sending' } }).tree.some(n => n.props?.['aria-label'] === 'Message status'), false, 'nothing to act on while sending');
-  const err = fake(chat({ error: 'Could not load conversation. Please try again.' }).tree, 'Banner')[0];
-  assert.equal(err.props.role, 'alert'); assert.equal(err.props['data-chat-error'], true); assert.ok(err.props.endContent);
-  assert.equal(fake(chat({ error: 'You were disconnected. Please reconnect.' }).tree, 'Banner')[0].props.endContent.props.href, '/companion');
-  assert.equal(fake(chat({ error: 'Something else' }).tree, 'Banner')[0].props.endContent, undefined);
+  const errorOf = t => t.find(n => n.props?.['data-chat-error'] !== undefined);
+  const err = errorOf(chat({ error: 'Could not load conversation. Please try again.' }).tree);
+  assert.equal(err.props.role, 'alert'); assert.ok(nodes(err).some(n => n.type === 'button' && textOf(n) === 'Try again'));
+  assert.ok(nodes(errorOf(chat({ error: 'You were disconnected. Please reconnect.' }).tree)).some(n => n.type === 'a' && n.props.href === '/companion'));
+  assert.ok(!nodes(errorOf(chat({ error: 'Something else' }).tree)).some(n => n.type === 'button' || n.type === 'a'), 'no action for other errors');
 });
 
 test('a chosen photo shows with a Remove button; the file chooser and the draft notice work', () => {

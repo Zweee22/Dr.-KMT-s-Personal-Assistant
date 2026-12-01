@@ -45,7 +45,9 @@ export default function CompanionShell({ appName, menuLabel, items, current, onS
   // Laptop page header: for an inner screen with a back arrow (not for "mobileOnly" detail views, which sit beside their list).
   const hasWideBack = Boolean(back && !back.mobileOnly);
   const wideBack = hasWideBack && back ? { label: back.label, onClick: back.onClick } : !items.some(item => item.id === current) ? homeBack : undefined;
-  const showWideTitle = hasWideBack || hasWideHeader;
+  // Laptop title: screens a top-nav place opens with a back button (Ask from a lesson) need no title — the nav shows
+  // where you are. Screens that register their own back (a lesson: its name) and places outside the nav keep it.
+  const showWideTitle = hasWideHeader || (hasWideBack && (Boolean(registeredBack) || !items.some(item => item.id === current)));
   const logo = <CompanionLogo className="pt-art" />;
 
   return (

@@ -118,3 +118,12 @@ test('laptop page header: screens outside the top nav get a big "Back to Home" b
   const inner = render({ current: 'explore', title: 'Explore', registered: { label: 'Back to Explore', title: 'How to use Maps', onClick() {} } }).tree;
   assert.ok(label(backs(inner)[0]).includes('Back to Explore')); assert.ok(textOf(header(inner)).includes('How to use Maps'));
 });
+
+test('laptop: a top-nav place opened with a back button (Ask from a lesson) shows the button but no title; a lesson keeps its title', () => {
+  const header = tree => tree.find(n => n.props?.['data-companion-wide-header'] !== undefined);
+  const ask = render({ current: 'chat', title: 'Ask a Question', back: { label: 'Back to guide', onClick() {} } }).tree;
+  assert.ok(nodes(header(ask)).some(n => n.type === 'button' && textOf(n).includes('Back to guide')), 'the way back stays');
+  assert.ok(!nodes(header(ask)).some(n => n.type === 'h1'), 'no "Ask a Question" title: the nav shows where you are');
+  const lesson = render({ current: 'explore', title: 'Explore', registered: { label: 'Leave lesson', title: 'Use Google Maps', onClick() {} } }).tree;
+  assert.ok(nodes(header(lesson)).some(n => n.type === 'h1' && textOf(n) === 'Use Google Maps'), 'a lesson shows its name');
+});

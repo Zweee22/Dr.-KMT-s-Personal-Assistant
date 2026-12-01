@@ -228,14 +228,14 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
     <h2 id="howto-title" tabIndex={-1} ref={heading} className={result?.kind === "guide" ? "pt-sr" : "pt-h1 pt-explore-title"}><span lang={result ? contentLanguage ?? undefined : undefined}>{result?.title || c.heading}</span></h2>
     {!result && <p className="pt-lede" data-explore-subtitle>{c.headingHelp}</p>}
     {!result && <>
-      <form className="pt-explore-ask" data-explore-ask onSubmit={(event: FormEvent) => { event.preventDefault(); void search(); }}>
+      <form className="pt-explore-ask" data-explore-ask onSubmit={(event: FormEvent) => { event.preventDefault(); if (!task.trim()) { document.getElementById("explore-task")?.focus(); return; } void search(); }}>
         <SearchGlyph className="pt-explore-glyph" />
         <textarea id="explore-task" className="pt-explore-input" aria-label={c.heading} placeholder={c.placeholder} value={task} disabled={busy} rows={2} data-max-rows={4}
           onChange={event => setTask(event.target.value.slice(0, 1000))}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void search(); } }} />
         <div className="pt-explore-actions">
           {active && <VoiceInput language={language} label={c.speak} disabled={busy} onTranscript={text => setTask(current => `${current}${current.trim() ? " " : ""}${text}`.slice(0, 1000))} />}
-          <button type="submit" className="pt-btn is-primary pt-explore-go" aria-label={c.show} disabled={busy || !task.trim()}>{c.show}<ArrowRight /></button>
+          <button type="submit" className="pt-btn is-primary pt-explore-go" aria-label={c.show} disabled={busy}>{c.show}<ArrowRight /></button>
         </div>
       </form>
       {errorBanner}

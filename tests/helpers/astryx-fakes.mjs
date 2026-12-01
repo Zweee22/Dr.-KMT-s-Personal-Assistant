@@ -115,6 +115,8 @@ export function astryxModule(path) {
   // Icon glyphs used with Astryx's <Icon> render nothing in tests.
   if (path === 'lucide-react') return new Proxy({}, { get: (_, name) => (name === '__esModule' ? true : typeof name === 'string' ? () => null : undefined) });
   // The shell's back arrow (<CompanionBack/>) is a plain element in tests: tests find it and read or call its props.
+  // Portal line art (glyphs) renders as plain named elements; topic helpers return a slug.
+  if (path === '@/app/ui/portal/line-art') return new Proxy({}, { get: (_, name) => name === '__esModule' ? false : name === 'topicSlug' || name === 'topicFromTitle' ? (topic => String(topic).toLowerCase().replaceAll(' ', '-')) : String(name) });
   if (path === './companion-back') return { __esModule: true, default: 'companion-back', useCompanionBackValue: () => null };
   if (typeof path !== 'string' || !path.startsWith('@astryxdesign/')) return undefined;
   return new Proxy({}, {

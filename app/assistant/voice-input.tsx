@@ -113,7 +113,7 @@ export default function VoiceInput({ onTranscript, disabled, label, language }: 
   return <div className="pt-voice" data-voice-input>
     <button type="button" className={`pt-btn is-soft pt-voice-record${label ? "" : " is-icon"}${status === "recording" ? " is-recording" : ""}`} data-voice-record
       aria-label={label ? undefined : "Record a voice message"} title={label ? undefined : "Record a voice message"} disabled={disabled || busy} onClick={() => void start()}>
-      <Mic aria-hidden="true" />{label}
+      <Mic aria-hidden="true" />{label && <span className="pt-tool-label">{label}</span>}
     </button>
     {busy && <div className="pt-voice-status" data-voice-status>
       <p className="pt-voice-live" role="status">{status === "recording" && <span className="pt-voice-dot" aria-hidden="true" />}{status === 'recording' ? isBurmese ? `အသံဖမ်းနေသည် · ${seconds}s / 60s` : `Recording · ${seconds}s / 60s` : status === 'starting' ? t('Opening microphone…') : t('Transcribing…')}</p>

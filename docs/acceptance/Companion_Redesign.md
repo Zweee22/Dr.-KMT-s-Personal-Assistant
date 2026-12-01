@@ -1,7 +1,7 @@
 # Companion (parent app) redesign — handoff and acceptance record
 
 **Read this first when continuing the companion redesign in a new Claude session or account.**
-Status: in progress (C1–C3 done, C4 next). Last updated 1 Dec 2026.
+Status: in progress (C1–C3 done, **C4 in progress — Ask done, Games built but not yet checked in the browser**). Last updated 1 Dec 2026 (end of session 1).
 
 ## Where the work is
 | | |
@@ -9,7 +9,7 @@ Status: in progress (C1–C3 done, C4 next). Last updated 1 Dec 2026.
 | Branch | `design/companion-album` (local only, **not pushed**; ask the owner before pushing) |
 | Worktree | `~/Data/WorkSpace/Care-Companion-elearning` (the main repo `~/Data/WorkSpace/Dr.-KMT-s-Personal-Assistant` stays on `main`) |
 | Base | `origin/main` = `ed0ec5c` (Release 4, PR #6, merged 1 Dec 2026, Vercel: success) |
-| Commits | C1 `23cd477` · C2 `6f432fa` · C3 `a32536a` (+ this handoff) |
+| Commits | C1 `23cd477` · C2 `6f432fa` · C3 `a32536a` · handoff `a139c55` · C4 part 1 (see `git log`) |
 | Dev server | `npm run dev -- -p 3002` in the worktree (Turbopack needs a real `node_modules`, not a symlink: run `npm ci` once) |
 | Other worktree | `~/Data/WorkSpace/Care-Companion-impeccable` (`exp/ui-impeccable`, design tool trial, port 3001) — leave it. Local branch `exp/ui-taste` must never be pushed. |
 
@@ -27,6 +27,9 @@ Status: in progress (C1–C3 done, C4 next). Last updated 1 Dec 2026.
 - Laptop "← Back to Home" only on screens **outside** the top nav (e.g. My Health).
 - **Lesson player** (`app/assistant/explore-adaptive.tsx`, shared by companion, caregiver previews and the public `/learn` page): question first, big Yes/No, progress bar, Save guide and source notes **below** the lesson. "Try this" and "Ask my caregiver" are kit `<Sheet>`s; Ask opens **on top of** Try this.
 - Shared lessons from Home open the exact edition: `lib/explore-start.ts` hands over the share id.
+- **Corners (owner rule, 1 Dec):** concentric radius — inner = max(outer − padding − border, outer / 2). Every rounded container declares `--in`; rounded children use `var(--in, …)`; nested containers have explicit rules. See the "CONCENTRIC CORNERS" block in `portal.css` and memory `radius-rules`. Audits: companion 68 pairs, portal 236 pairs, 0 wrong.
+- **Ask (chat):** the conversation flows in the page; the message box sticks to the bottom (above the phone bottom bar); the **companion top bar is sticky** so the nav never scrolls away. Chat-style box: one 1px hairline, one 2px teal border on focus, no inner ring; Photo/Speak quiet at left (icon-only on phones), Send at right. Ask on laptops has **no title**; a back button only when opened from a lesson ("Back to guide") or a game — not from the nav.
+- **Explore's "How do I…?" box** matches Ask's box; Show Me How is always the teal accent (an empty question just focuses the box).
 
 ## Milestones
 | | Scope | Status |
@@ -34,7 +37,7 @@ Status: in progress (C1–C3 done, C4 next). Last updated 1 Dec 2026.
 | C1 | Learner scale, companion frame (top bar, bottom bar), pairing/PIN entry screens, logout dialog | done `23cd477` |
 | C2 | Home, places structure, My info, My Health/My Home info cards, Messages from my caregiver, shared lessons on Home, account control | done `6f432fa` |
 | C3 | Lesson player, Explore start ("How do I…?" box, task prints, shared lessons, saved guides), voice input, Listen, pictures, ask-caregiver sheet | done `a32536a` |
-| **C4** | **Ask = AI chat** (`app/assistant/learner-chat.tsx`, chat parts of `assistant-client.tsx`; give the message box the same look as the "How do I…?" box) and **Games** (`app/assistant/card-learning-game.tsx`) | next |
+| **C4** | **Ask = AI chat** — done: `learner-chat.tsx`, `learning-reply.tsx` (20px replies), scroll via `ownerDocument.scrollingElement`, sticky top bar. **Games** — markup converted (`card-learning-game.tsx`, `learning-explorer.tsx`, `card-image-viewer.tsx` with a plain lightbox, `learning-card-preview.tsx`) and first-pass CSS ("GAMES" block in portal.css) — **still to do: look at it in the browser (topic list, card view, flip, arrange, finished, browse all cards, physical-card lookup, lightbox) at 390/820/1440, fix the look, run `scripts/ui-audit/companion-audit.mjs` (add the Games and Ask screens to it) and the concentric audit, then finish C4.** Also convert `voice-input` users left on Astryx if any (`grep -rl astryxdesign app/assistant`). | in progress |
 | C5 | Medications (`/companion/medications`), PasswordField double frame on the PIN box, full audits at learner scale on every parent screen, finish this record, update CLAUDE.md UI rule (companion no longer Astryx), DESIGN.md companion section | to do |
 | After | Release PR (`release/YYYY-MM-DD` from `origin/main`, co-worker merges with "Create a merge commit"); cleanup of TEST data **with owner approval** (below) | |
 
@@ -59,6 +62,12 @@ Run from any folder with `npm i playwright` (Playwright is not a repo dependency
 
 ## Cleanup to ask about later (owner approval, live database)
 Revoke TEST – Father's companion access, remove the orphan anonymous user from the first pairing attempt, optionally delete TEST – Father.
+
+## Next session: start here
+1. `cd ~/Data/WorkSpace/Care-Companion-elearning && git status && git log --oneline -8` (branch `design/companion-album`).
+2. `npm run dev -- -p 3002`. Recreate a TEST parent session (see "Test accounts") — the old scratchpad with the PIN/session is gone.
+3. Finish C4 (Games, row above), commit, update this table. Then C5.
+4. Owner's iPhone checklist to collect at C5: chat message box above the keyboard (sticky box was only checked in desktop Chromium), sticky top bar, lightbox zoom.
 
 ## Acceptance (fill in at C5)
 - Screens checked, widths, audit numbers, keyboard checks, Burmese spot check, iPhone check by the owner.

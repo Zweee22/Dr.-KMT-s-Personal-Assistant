@@ -1,16 +1,5 @@
 "use client";
 import { useEffect, useRef, useState } from 'react';
-import { Banner } from '@astryxdesign/core/Banner';
-import { Button } from '@astryxdesign/core/Button';
-import { Card } from '@astryxdesign/core/Card';
-import { ClickableCard } from '@astryxdesign/core/ClickableCard';
-import { Grid } from '@astryxdesign/core/Grid';
-import { Heading } from '@astryxdesign/core/Heading';
-import { HStack } from '@astryxdesign/core/HStack';
-import { Icon } from '@astryxdesign/core/Icon';
-import { Text } from '@astryxdesign/core/Text';
-import { Token } from '@astryxdesign/core/Token';
-import { VStack } from '@astryxdesign/core/VStack';
 import { catalogCards, learningTopics, type CatalogCard } from '@/lib/learning-catalog';
 import { gameCopy } from '@/lib/card-game-copy';
 import { getLearnerCopy } from '@/lib/learner-copy';
@@ -18,7 +7,7 @@ import { gameSuits, newSuitProgress, shuffledRanks, swapCards, isCorrectOrder, r
 import CardImageViewer from './card-image-viewer';
 import LearningExplorer from './learning-explorer';
 import CompanionBack from './companion-back';
-import { Library } from 'lucide-react';
+import { BookGlyph, CheckGlyph, ChevronRight } from '@/app/ui/portal/line-art';
 
 export default function CardLearningGame({ language, learnerId, active = true, onPrepareQuestion }: {
   language?: string | null; learnerId?: string; /** False while another screen is showing (this one stays mounted); then it sets no back arrow. */ active?: boolean; onPrepareQuestion: (card: CatalogCard) => void;
@@ -56,73 +45,73 @@ export default function CardLearningGame({ language, learnerId, active = true, o
   function move(delta: number) { update({ position: Math.max(0, Math.min(12, current.position + delta)), flipped: false }); setFeedback(''); }
   function back() { setFinished(false); setSuit(null); setSelected(null); setFeedback(''); focusHeading(); }
   if (browser) return <LearningExplorer active={active} language={language} onPrepareQuestion={onPrepareQuestion} onExit={() => { setBrowser(false); focusHeading(); }} />;
-  if (!suit) return <VStack gap={5} as="section" aria-labelledby="explore-title">
-    <Heading level={2} id="explore-title" ref={heading} tabIndex={-1} className="max-lg:sr-only">{c.games}</Heading>
-    {!ready ? <Text role="status">{c.loading}</Text> : <Grid columns={{ minWidth: 300, max: 2 }} gap={4} data-game-topics>
-      {learningTopics.map((topic, i) => <ClickableCard key={topic.suit} label={c.topics[i]} padding={5} height="100%" onClick={() => { setSuit(topic.suit); setFinished(false); setSelected(null); setFeedback(''); save({ version: 1, suits: { ...progress.suits, [topic.suit]: { ...(progress.suits[topic.suit] || newSuitProgress()), stage: 'explore' } } }); focusHeading(); }}>
-        <HStack gap={4} vAlign="center" hAlign="between" height="100%">
-          <HStack gap={4} vAlign="center"><Heading level={2} aria-hidden="true">{topic.symbol}</Heading><VStack gap={1}><Text type="large" weight="bold">{c.topics[i]}</Text>{progress.suits[topic.suit]?.completed && <HStack><Token label={c.completed} color="green" /></HStack>}</VStack></HStack>
-          <Icon icon="chevronRight" color="secondary" />
-        </HStack>
-      </ClickableCard>)}
-      <ClickableCard label={c.browser} padding={5} height="100%" onClick={() => setBrowser(true)}>
-        <HStack gap={4} vAlign="center" hAlign="between" height="100%">
-          <HStack gap={4} vAlign="center"><Icon icon={Library} size="lg" color="accent" /><Text type="large" weight="bold">{c.browser}</Text></HStack>
-          <Icon icon="chevronRight" color="secondary" />
-        </HStack>
-      </ClickableCard>
-    </Grid>}
-    <Text role="status" type="supporting" color="secondary">{storageFailed ? c.unavailable : c.saved}</Text>
-  </VStack>;
+  if (!suit) return <section className="pt-games" aria-labelledby="explore-title">
+    <h2 className="pt-h1 pt-games-title" id="explore-title" ref={heading} tabIndex={-1}>{c.games}</h2>
+    {!ready ? <p className="pt-meta" role="status">{c.loading}</p> : <div className="pt-tiles" data-game-topics>
+      {learningTopics.map((topic, i) => <button key={topic.suit} type="button" className="pt-tile pt-game-topic" aria-label={c.topics[i]} data-suit={topic.suit} onClick={() => { setSuit(topic.suit); setFinished(false); setSelected(null); setFeedback(''); save({ version: 1, suits: { ...progress.suits, [topic.suit]: { ...(progress.suits[topic.suit] || newSuitProgress()), stage: 'explore' } } }); focusHeading(); }}>
+        <span className="pt-tile-icon pt-suit" aria-hidden="true">{topic.symbol}</span>
+        <span className="pt-stack is-tight"><span className="pt-tile-title">{c.topics[i]}</span>{progress.suits[topic.suit]?.completed && <span className="pt-tag is-done"><CheckGlyph className="pt-inline" /> {c.completed}</span>}</span>
+        <ChevronRight className="pt-tile-chevron" />
+      </button>)}
+      <button type="button" className="pt-tile" aria-label={c.browser} onClick={() => setBrowser(true)}>
+        <span className="pt-tile-icon is-strong" aria-hidden="true"><BookGlyph /></span>
+        <span className="pt-tile-title">{c.browser}</span>
+        <ChevronRight className="pt-tile-chevron" />
+      </button>
+    </div>}
+    <p className="pt-meta" role="status">{storageFailed ? c.unavailable : c.saved}</p>
+  </section>;
   const topicIndex = gameSuits.indexOf(suit), topic = learningTopics[topicIndex];
   const cards = catalogCards.filter(card => card.suit === suit), card = cards[current.position];
   const preview = { id: card.id, name: `${card.identity} · ${card.name}`, url: card.url, width: card.width, height: card.height };
-  return <VStack gap={5} as="section" aria-labelledby="game-title">
+  return <section className="pt-games" aria-labelledby="game-title" data-suit={suit}>
     {active && <CompanionBack title={`${topic.symbol} ${c.topics[topicIndex]}`} label={current.stage === 'arrange' ? c.explore : c.backGames} onClick={() => { if (current.stage === 'arrange') { update({ stage: 'explore' }); setFinished(false); setSelected(null); setFeedback(''); focusHeading(); } else back(); }} />}
-    <Heading level={2} id="game-title" ref={heading} tabIndex={-1} className="sr-only">{topic.symbol} {c.topics[topicIndex]}</Heading>
-    {current.stage === 'explore' && <Text weight="semibold" color="accent">{c.explore}</Text>}
+    <h2 id="game-title" ref={heading} tabIndex={-1} className="pt-sr">{topic.symbol} {c.topics[topicIndex]}</h2>
     {current.stage === 'explore' ? <>
-      <HStack gap={3} vAlign="center" justify="between"><Button size="lg" isDisabled={current.position === 0} label={c.previous} onClick={() => move(-1)} /><Text aria-live="polite" justify="center">{c.card} {current.position + 1} {c.of} 13 · {card.identity}</Text><Button size="lg" isDisabled={current.position === 12} label={c.next} onClick={() => move(1)} /></HStack>
-      <div data-game-card onTouchStart={event => { const t = event.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; }} onTouchEnd={event => {
+      <p className="pt-label pt-game-stage">{c.explore}</p>
+      <div className="pt-game-pager">
+        <button type="button" className="pt-btn is-ghost" disabled={current.position === 0} onClick={() => move(-1)}>{c.previous}</button>
+        <p className="pt-game-count" aria-live="polite">{c.card} {current.position + 1} {c.of} 13 · {card.identity}</p>
+        <button type="button" className="pt-btn is-ghost" disabled={current.position === 12} onClick={() => move(1)}>{c.next}</button>
+      </div>
+      <div className="pt-game-card" data-game-card onTouchStart={event => { const t = event.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; }} onTouchEnd={event => {
         const t = event.changedTouches[0], start = touch.current; touch.current = null;
         if (start && Math.abs(t.clientX - start.x) > 60 && Math.abs(t.clientX - start.x) > Math.abs(t.clientY - start.y) * 1.5) move(t.clientX < start.x ? 1 : -1);
       }}>
-        <Card padding={5}><VStack gap={4}>
-          <Heading level={3}>{card.identity} · <span lang="en">{card.title}</span></Heading>
-          <Button size="lg" aria-pressed={current.flipped} label={current.flipped ? c.artwork : c.flip} onClick={() => update({ flipped: !current.flipped })} />
-          {current.flipped ? <VStack gap={2}><Heading level={4}>{labels.printed}</Heading><p lang="en">{card.printed_content}</p><Text type="supporting" color="secondary">{labels.printedLanguage}</Text></VStack> : <CardImageViewer key={card.id} card={preview} language={language} />}
-        </VStack></Card>
+        <h3 className="pt-h2">{card.identity} · <span lang="en">{card.title}</span></h3>
+        <div className="pt-row"><button type="button" className="pt-btn is-soft" aria-pressed={current.flipped} onClick={() => update({ flipped: !current.flipped })}>{current.flipped ? c.artwork : c.flip}</button></div>
+        {current.flipped ? <div className="pt-stack"><h4 className="pt-h3">{labels.printed}</h4><p lang="en" className="pt-player-text">{card.printed_content}</p><p className="pt-meta">{labels.printedLanguage}</p></div> : <CardImageViewer key={card.id} card={preview} language={language} />}
       </div>
-      <Button variant="primary" size="lg" width="100%" label={labels.about} onClick={() => onPrepareQuestion(card)} />
-      <Text type="supporting" color="secondary">{labels.cardHelp}</Text>
-      <Card padding={5} variant="muted"><VStack gap={3}><Text>{c.finalChallenge}</Text><Button variant="primary" size="lg" width="100%" label={c.arrange} onClick={() => { update({ stage: 'arrange', order: current.order.length === 13 && !isCorrectOrder(current.order) ? current.order : shuffledRanks() }); setFinished(false); setMoved([]); setSelected(null); setFeedback(''); focusHeading(); }} /></VStack></Card>
+      <button type="button" className="pt-btn is-primary is-block" onClick={() => onPrepareQuestion(card)}>{labels.about}</button>
+      <p className="pt-meta">{labels.cardHelp}</p>
+      <div className="pt-game-challenge"><p className="pt-player-text">{c.finalChallenge}</p><button type="button" className="pt-btn is-primary is-block" onClick={() => { update({ stage: 'arrange', order: current.order.length === 13 && !isCorrectOrder(current.order) ? current.order : shuffledRanks() }); setFinished(false); setMoved([]); setSelected(null); setFeedback(''); focusHeading(); }}>{c.arrange}</button></div>
     </> : <>
-      {finished && <Banner role="status" status="success" collapsible={false} title={c.success} description={c.completion}><VStack gap={1}><Heading level={4}>{c.levels[topicIndex]}</Heading><Text>{c.coming}</Text></VStack></Banner>}
-      {!finished && <VStack gap={1}><Heading level={3}>{c.order}</Heading><Text id="arrange-help" color="secondary">{c.swap}</Text></VStack>}
-        <Grid columns={{ minWidth: 96 }} gap={2} data-game-arrangement role={finished ? 'list' : 'group'} aria-describedby={finished ? undefined : 'arrange-help'} aria-label={c.order}>{current.order.map((rank, index) => {
-          const item = cards.find(card => card.rank === rank)!;
-          const face = <span key={rank} className="block">
-            <strong aria-hidden="true">{rank}{topic.symbol}</strong>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.url} alt="" width={item.width} height={item.height} loading="lazy" className="block h-auto w-full" />
-          </span>;
-          if (finished) return <Card key={index} padding={1}><div role="listitem" aria-label={item.name}>{face}</div></Card>;
-          return <Card key={index} padding={1} variant={selected === index ? 'teal' : moved.includes(index) ? 'muted' : 'default'}><button type="button" className="block w-full" aria-pressed={selected === index} aria-label={`${c.position} ${index + 1}: ${item.name}${selected === index ? `, ${c.selected}` : ''}`} onClick={() => {
-            if (selected === null) { setSelected(index); setFeedback(''); }
-            else if (selected === index) setSelected(null);
-            else { update({ order: swapCards(current.order, selected, index) }); setMoved([selected, index]); setSelected(null); setFeedback(c.swapped); }
-          }} onKeyDown={event => {
-            if (event.key === 'Escape') { setSelected(null); setFeedback(''); }
-            const offset = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
-            if (offset) { event.preventDefault(); const target = event.currentTarget.parentElement?.parentElement?.children[Math.max(0, Math.min(12, index + offset))]?.querySelector('button') as HTMLButtonElement | null | undefined; target?.focus(); }
-          }}>{face}
-          </button></Card>;
-        })}</Grid>
-        {!finished && selected !== null && <Button size="lg" width="100%" label={c.cancel} onClick={() => setSelected(null)} />}
-        {!finished && <Button variant="primary" size="lg" width="100%" label={c.check} onClick={() => { if (isCorrectOrder(current.order)) { update({ completed: true }); setFinished(true); setSelected(null); setFeedback(''); focusHeading(); } else setFeedback(c.retry); }} />}
-        <Text role="status" aria-live="polite">{feedback}</Text>
-      {finished && <VStack gap={2}><Button variant="primary" size="lg" width="100%" label={c.replay} onClick={() => { update({ order: shuffledRanks(), stage: 'arrange' }); setFinished(false); setSelected(null); setMoved([]); setFeedback(''); focusHeading(); }} /><Button size="lg" width="100%" label={c.backGames} onClick={back} /></VStack>}
+      {finished && <div className="pt-player-done" role="status"><p className="pt-h2">{c.success}</p><p className="pt-player-text">{c.completion}</p><h4 className="pt-h3">{c.levels[topicIndex]}</h4><p className="pt-meta">{c.coming}</p></div>}
+      {!finished && <div className="pt-stack is-tight"><h3 className="pt-h2">{c.order}</h3><p id="arrange-help" className="pt-meta">{c.swap}</p></div>}
+      <div className="pt-game-grid" data-game-arrangement role={finished ? 'list' : 'group'} aria-describedby={finished ? undefined : 'arrange-help'} aria-label={c.order}>{current.order.map((rank, index) => {
+        const item = cards.find(card => card.rank === rank)!;
+        const face = <span key={rank} className="pt-game-face">
+          <strong aria-hidden="true">{rank}{topic.symbol}</strong>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={item.url} alt="" width={item.width} height={item.height} loading="lazy" />
+        </span>;
+        if (finished) return <div key={index} className="pt-game-slot"><div role="listitem" aria-label={item.name}>{face}</div></div>;
+        return <div key={index} className={`pt-game-slot${selected === index ? ' is-selected' : moved.includes(index) ? ' is-moved' : ''}`}><button type="button" aria-pressed={selected === index} aria-label={`${c.position} ${index + 1}: ${item.name}${selected === index ? `, ${c.selected}` : ''}`} onClick={() => {
+          if (selected === null) { setSelected(index); setFeedback(''); }
+          else if (selected === index) setSelected(null);
+          else { update({ order: swapCards(current.order, selected, index) }); setMoved([selected, index]); setSelected(null); setFeedback(c.swapped); }
+        }} onKeyDown={event => {
+          if (event.key === 'Escape') { setSelected(null); setFeedback(''); }
+          const offset = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 0;
+          if (offset) { event.preventDefault(); const target = event.currentTarget.parentElement?.parentElement?.children[Math.max(0, Math.min(12, index + offset))]?.querySelector('button') as HTMLButtonElement | null | undefined; target?.focus(); }
+        }}>{face}
+        </button></div>;
+      })}</div>
+      {!finished && selected !== null && <button type="button" className="pt-btn is-ghost is-block" onClick={() => setSelected(null)}>{c.cancel}</button>}
+      {!finished && <button type="button" className="pt-btn is-primary is-block" onClick={() => { if (isCorrectOrder(current.order)) { update({ completed: true }); setFinished(true); setSelected(null); setFeedback(''); focusHeading(); } else setFeedback(c.retry); }}>{c.check}</button>}
+      <p className="pt-player-text" role="status" aria-live="polite">{feedback}</p>
+      {finished && <div className="pt-stack"><button type="button" className="pt-btn is-primary is-block" onClick={() => { update({ order: shuffledRanks(), stage: 'arrange' }); setFinished(false); setSelected(null); setMoved([]); setFeedback(''); focusHeading(); }}>{c.replay}</button><button type="button" className="pt-btn is-ghost is-block" onClick={back}>{c.backGames}</button></div>}
     </>}
-    {storageFailed && <Text role="status" type="supporting" color="secondary">{c.unavailable}</Text>}
-  </VStack>;
+    {storageFailed && <p className="pt-meta" role="status">{c.unavailable}</p>}
+  </section>;
 }

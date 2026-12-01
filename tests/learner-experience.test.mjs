@@ -178,11 +178,13 @@ test('learner card enlargement opens a lightbox that closes (Escape, outside tap
   const h = hooks(); const Viewer = load('app/assistant/card-image-viewer.tsx', { react: h.react, '@/lib/learner-copy': copy }).default;
   const card = { ...images.images[6], name: 'Seven of Spades' };
   const render = () => { h.reset(); return nodes(Viewer({ card })); };
-  let tree = render(); const opener = tree.find(node => node.type?.__astryxFake === 'ClickableCard');
-  assert.ok(opener.props.label.includes('Seven of Spades')); assert.equal(tree.some(node => node.type?.__astryxFake === 'Lightbox' && node.props.isOpen), false, 'closed until opened');
-  opener.props.onClick(); tree = render(); const box = tree.find(node => node.type?.__astryxFake === 'Lightbox');
-  assert.equal(box.props.isOpen, true); assert.equal(box.props.media.alt, 'Seven of Spades'); assert.equal(box.props.hasZoom, true);
-  box.props.onOpenChange(false); tree = render(); assert.equal(tree.find(node => node.type?.__astryxFake === 'Lightbox').props.isOpen, false);
+  const lightbox = t => t.find(node => node.props?.['data-card-lightbox'] !== undefined);
+  let tree = render(); const opener = tree.find(node => node.props?.['data-card-open'] !== undefined);
+  assert.ok(opener.props['aria-label'].includes('Seven of Spades')); assert.equal(lightbox(tree), undefined, 'closed until opened');
+  opener.props.onClick(); tree = render(); const box = lightbox(tree);
+  assert.equal(box.props.role, 'dialog'); assert.ok(tree.some(node => node.type === 'img' && node.props.alt === 'Seven of Spades' && node.props.onClick), 'full-size picture; tap to zoom');
+  box.props.onKeyDown({ key: 'Escape', stopPropagation() {} }); tree = render(); assert.equal(lightbox(tree), undefined, 'Escape closes');
+  opener.props.onClick(); tree = render(); lightbox(tree).props.onClick({ target: 'backdrop', currentTarget: 'backdrop' }); assert.equal(lightbox(render()), undefined, 'a tap outside the picture closes');
   assert.ok(!tree.some(node => node.type === 'a' && node.props.target === '_blank'));
 });
 
