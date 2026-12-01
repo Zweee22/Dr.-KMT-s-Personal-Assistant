@@ -71,6 +71,12 @@ test('a paired learner can open caregiver login without a redirect loop or chang
  assert.deepEqual(f.calls, []);
 });
 
+const lineArt = new Proxy({}, { get: (_, key) => String(key) });
+const portalKit = {
+ Brand: 'brand',
+ PortalPage: Object.assign(props => jsx.jsxs('div', { children: [props.header, props.children] }), { __astryxFake: true }),
+};
+
 test('the shared learning home offers samples, catalogue, and role-appropriate navigation', async () => {
  for (const role of ['visitor', 'learner', 'pending', 'caregiver', 'administrator']) {
    const exports = {};
@@ -88,6 +94,9 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
      'next/navigation': { redirect: path => { redirects.push(path); throw new Error('redirect'); } },
      'lucide-react': { CarFront: 'car', Languages: 'translate', MapPin: 'map' },
      '@/app/companion-logo': { default: 'logo' },
+     'next/link': { default: 'a' },
+     './ui/portal/kit': portalKit, '@/app/ui/portal/kit': portalKit,
+     './ui/portal/line-art': lineArt, '@/app/ui/portal/line-art': lineArt,
      './courses/draft-start': { default: 'draft-start' },
      '@/app/home-account': { default: 'home-account' },
      './ui/caregiver-header': { default: 'caregiver-header' },

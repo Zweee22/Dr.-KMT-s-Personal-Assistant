@@ -1,0 +1,136 @@
+/**
+ * Line-art set drawn in the logo's hand: loose single strokes, round caps, the surrounding text colour.
+ * All drawings are decorative (aria-hidden); the text next to them carries the meaning.
+ */
+type Art = (props: { className?: string }) => React.ReactElement;
+
+function draw(viewBox: string, paths: string[]): Art {
+  return function LineArt({ className }) {
+    return <svg className={`pt-art ${className ?? ""}`} viewBox={viewBox} aria-hidden="true" focusable="false"
+      fill="none" stroke="currentColor" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round">
+      {paths.map(d => <path key={d} d={d} />)}
+    </svg>;
+  };
+}
+
+export const LogoArt = draw("0 0 100 100", [
+  "M85 42 C71 36 53 28 34 28 C22 28 12 33 9 41 C6 48 8 57 15 63 C23 70 35 75 48 76 C63 78 79 76 87 70 C95 64 95 56 90 48 C84 37 73 28 59 24",
+]);
+
+/* ----- Topics ----- */
+export const MapsArt = draw("0 0 140 100", [
+  "M70 72 C58 57 50 45 50 33 C50 21 59 13 70 13 C81 13 90 21 90 33 C90 45 82 57 70 72",
+  "M64 33 C64 29 66 27 70 27 C74 27 76 30 76 33 C76 37 73 39 70 39",
+  "M8 88 C28 79 45 93 66 86 C86 79 99 70 132 78",
+]);
+export const TranslateArt = draw("0 0 140 100", [
+  "M14 22 C14 14 20 10 28 10 H74 C82 10 88 14 88 22 V48 C88 56 82 60 74 60 H44 L28 74 L30 60 C20 60 14 56 14 48 Z",
+  "M35 47 L45 22 L55 47 M39 38 H51",
+  "M62 42 C82 39 106 39 121 45 C129 49 129 75 119 81 C109 87 87 87 79 81",
+  "M93 58 C101 52 111 56 109 64 C107 72 97 72 97 66",
+]);
+export const CarArt = draw("0 0 140 100", [
+  "M16 66 V54 C16 48 20 46 26 44 L40 26 C43 22 47 20 52 20 H86 C92 20 96 22 100 28 L110 44 C120 46 124 50 124 56 V66 H16",
+  "M36 66 C36 74 42 80 48 80 C54 80 58 74 58 66 M86 66 C86 74 92 80 98 80 C104 80 108 74 108 66",
+  "M48 44 L56 31 H82 L90 44 Z",
+]);
+export const RideArt = draw("0 0 140 100", [
+  "M46 10 H82 C88 10 92 14 92 20 V82 C92 88 88 92 82 92 H46 C40 92 36 88 36 82 V20 C36 14 40 10 46 10",
+  "M58 80 H70",
+  "M64 54 C57 45 53 39 53 33 C53 27 58 23 64 23 C70 23 75 27 75 33 C75 39 71 45 64 54",
+  "M104 30 C116 36 124 50 118 64 M112 22 C128 32 136 52 126 72",
+]);
+export const FoodArt = draw("0 0 140 100", [
+  "M18 50 H122 C120 72 98 86 70 86 C42 86 20 72 18 50",
+  "M52 86 L48 94 H92 L88 86",
+  "M52 40 C46 32 58 26 52 16 M70 40 C64 32 76 26 70 16 M88 40 C82 32 94 26 88 16",
+  "M104 8 L84 46 M116 12 L94 48",
+]);
+export const PayArt = draw("0 0 140 100", [
+  "M14 28 C14 22 18 18 24 18 H100 C106 18 110 22 110 28 V68 C110 74 106 78 100 78 H24 C18 78 14 74 14 68 Z",
+  "M14 36 H110 M26 62 H52",
+  "M112 50 C124 50 130 58 130 66 C130 76 122 82 112 82 C104 82 96 76 96 66",
+  "M113 58 V74 M108 62 C108 59 118 58 118 62 C118 66 108 65 108 69 C108 73 118 72 118 70",
+]);
+export const HotelArt = draw("0 0 140 100", [
+  "M14 26 V82 M14 66 H126 V82 M14 52 H126 C126 44 120 40 112 40 H62",
+  "M24 52 C24 44 30 40 38 40 H50 C56 40 58 44 58 52",
+  "M96 14 C100 10 106 10 108 14 C110 18 106 22 102 22 C98 22 94 20 96 14 M104 22 L104 32 M104 27 H109",
+]);
+export const LessonArt = draw("0 0 140 100", [
+  "M48 8 H92 C97 8 100 11 100 16 V84 C100 89 97 92 92 92 H48 C43 92 40 89 40 84 V16 C40 11 43 8 48 8",
+  "M54 40 L64 50 L86 28",
+  "M54 66 H86 M54 76 H74",
+]);
+
+export const topicArt: Record<string, Art> = {
+  "google-maps": MapsArt, "google-translate": TranslateArt, grab: CarArt, uber: RideArt,
+  "food-ordering": FoodArt, "online-payments": PayArt, "hotel-booking": HotelArt,
+};
+
+/** Accepts the slug ("google-maps") or the spaced public form ("google maps"). */
+export function topicSlug(topic: string) { return topic.trim().toLowerCase().replaceAll(" ", "-"); }
+
+export function TopicArt({ topic, className }: { topic: string; className?: string }) {
+  const Drawing = topicArt[topicSlug(topic)] ?? LessonArt;
+  return <Drawing className={className} />;
+}
+
+/* ----- Moments and states ----- */
+export const TogetherArt = draw("0 0 160 100", [
+  "M40 40 C40 30 46 24 54 24 C62 24 68 30 68 40 C68 48 62 54 54 54 C46 54 40 48 40 40",
+  "M30 92 C30 74 40 64 54 64 C66 64 74 70 78 80",
+  "M98 46 C98 37 104 32 111 32 C118 32 124 37 124 46 C124 53 118 58 111 58 C104 58 98 53 98 46",
+  "M90 92 C90 76 98 68 111 68 C124 68 132 76 132 92",
+  "M74 30 C76 22 84 20 86 28 C88 20 96 22 96 30 C96 38 86 44 86 44 C86 44 74 38 74 30",
+]);
+export const AiArt = draw("0 0 140 100", [
+  "M30 84 L36 64 L92 12 C96 8 102 8 106 12 C110 16 110 22 106 26 L52 78 Z",
+  "M86 18 L100 32 M36 64 L52 78",
+  "M110 54 V74 M100 64 H120 M118 84 V92 M114 88 H122",
+]);
+export const BlankArt = draw("0 0 140 100", [
+  "M34 10 H86 L106 30 V88 C106 91 104 92 102 92 H34 C31 92 30 91 30 88 V14 C30 11 31 10 34 10",
+  "M86 10 V30 H106",
+  "M50 52 H86 M50 64 H78",
+]);
+export const EmptyAlbumArt = draw("0 0 160 110", [
+  "M20 22 C20 16 24 12 30 12 H130 C136 12 140 16 140 22 V88 C140 94 136 98 130 98 H30 C24 98 20 94 20 88 Z",
+  "M38 30 H74 V62 H38 Z M86 30 H122 V62 H86 Z",
+  "M38 76 H74 M86 76 H110",
+  "M48 54 L56 44 L66 54 M96 54 C100 46 108 46 112 54",
+]);
+export const SearchArt = draw("0 0 140 100", [
+  "M58 70 C40 70 28 58 28 42 C28 26 40 14 58 14 C76 14 88 26 88 42 C88 58 76 70 58 70",
+  "M80 62 L112 90",
+  "M46 40 C50 34 58 32 64 36",
+]);
+export const ShareArt = draw("0 0 140 100", [
+  "M70 84 C70 84 30 62 30 36 C30 24 38 16 50 16 C60 16 66 22 70 30 C74 22 80 16 90 16 C102 16 110 24 110 36 C110 62 70 84 70 84",
+  "M118 24 L132 16 M120 38 H134",
+]);
+export const CloudArt = draw("0 0 140 100", [
+  "M38 70 C24 70 16 62 16 52 C16 42 24 34 36 36 C38 22 50 14 64 14 C80 14 90 24 92 36 C106 34 122 42 122 54 C122 64 114 70 102 70 Z",
+  "M64 52 L74 62 M74 52 L64 62",
+]);
+
+/* ----- Small interface glyphs, same hand ----- */
+const glyph = (paths: string[]) => draw("0 0 24 24", paths);
+export const ArrowLeft = glyph(["M19 12 H5 M11 6 L5 12 L11 18"]);
+export const ArrowRight = glyph(["M5 12 H19 M13 6 L19 12 L13 18"]);
+export const ChevronRight = glyph(["M9 5 L16 12 L9 19"]);
+export const ArrowUp = glyph(["M12 19 V5 M6 11 L12 5 L18 11"]);
+export const ArrowDown = glyph(["M12 5 V19 M6 13 L12 19 L18 13"]);
+export const PlusGlyph = glyph(["M12 5 V19 M5 12 H19"]);
+export const SparkGlyph = glyph(["M12 3 C12 9 15 12 21 12 C15 12 12 15 12 21 C12 15 9 12 3 12 C9 12 12 9 12 3"]);
+export const LinkGlyph = glyph(["M10 14 C11.5 15.5 14 15.5 15.5 14 L19 10.5 C20.5 9 20.5 6.5 19 5 C17.5 3.5 15 3.5 13.5 5 L12 6.5", "M14 10 C12.5 8.5 10 8.5 8.5 10 L5 13.5 C3.5 15 3.5 17.5 5 19 C6.5 20.5 9 20.5 10.5 19 L12 17.5"]);
+export const HeartGlyph = glyph(["M12 20 C12 20 4 15 4 9 C4 6 6 4 8.5 4 C10 4 11.3 5 12 6.5 C12.7 5 14 4 15.5 4 C18 4 20 6 20 9 C20 15 12 20 12 20"]);
+export const UserGlyph = glyph(["M12 12 C9.8 12 8 10.2 8 8 C8 5.8 9.8 4 12 4 C14.2 4 16 5.8 16 8 C16 10.2 14.2 12 12 12", "M5 20 C5 16.5 8 14.5 12 14.5 C16 14.5 19 16.5 19 20"]);
+export const GearGlyph = glyph(["M12 15 C10.3 15 9 13.7 9 12 C9 10.3 10.3 9 12 9 C13.7 9 15 10.3 15 12 C15 13.7 13.7 15 12 15", "M12 3 V5.5 M12 18.5 V21 M3 12 H5.5 M18.5 12 H21 M5.6 5.6 L7.4 7.4 M16.6 16.6 L18.4 18.4 M5.6 18.4 L7.4 16.6 M16.6 7.4 L18.4 5.6"]);
+export const GridGlyph = glyph(["M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z"]);
+export const ExitGlyph = glyph(["M10 4 H6 C5 4 4 5 4 6 V18 C4 19 5 20 6 20 H10", "M15 8 L19 12 L15 16 M19 12 H9"]);
+export const InfoGlyph = glyph(["M12 21 C7 21 3 17 3 12 C3 7 7 3 12 3 C17 3 21 7 21 12 C21 17 17 21 12 21", "M12 11 V16 M12 7.5 V8"]);
+export const CheckGlyph = glyph(["M5 12.5 L10 17 L19 7"]);
+export const AlertGlyph = glyph(["M12 4 L21 19 H3 Z", "M12 10 V14 M12 16.8 V17"]);
+export const TrashGlyph = glyph(["M5 7 H19 M10 7 V5 H14 V7 M7 7 L8 20 H16 L17 7"]);
+export const EyeGlyph = glyph(["M2 12 C4.5 7 8 5 12 5 C16 5 19.5 7 22 12 C19.5 17 16 19 12 19 C8 19 4.5 17 2 12", "M12 15 C10.3 15 9 13.7 9 12 C9 10.3 10.3 9 12 9 C13.7 9 15 10.3 15 12 C15 13.7 13.7 15 12 15"]);

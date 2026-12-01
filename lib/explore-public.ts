@@ -36,7 +36,7 @@ export async function publicLesson(db: SupabaseClient, language: string, lessonI
 
 export async function publicCourses(db: SupabaseClient, search: string, language: string, page: number) {
   const deadline = AbortSignal.timeout(3000);
-  const items: { id: string; language: PublicLanguage; title: string; topic: string }[] = [];
+  const items: { id: string; language: PublicLanguage; title: string; topic: string; steps: number }[] = [];
   const needle = search.trim().slice(0, 120).toLowerCase();
   let skipped = 0;
   for (let offset = 0; ; offset += 100) {
@@ -54,7 +54,7 @@ export async function publicCourses(db: SupabaseClient, search: string, language
       if (!`${lesson.guide.title} ${topic}`.toLowerCase().includes(needle)) continue;
       if (skipped < page * PAGE_SIZE) { skipped++; continue; }
       if (items.length === PAGE_SIZE) return { items, more: true };
-      items.push({ id: row.lesson_id, language: row.language, title: lesson.guide.title, topic });
+      items.push({ id: row.lesson_id, language: row.language, title: lesson.guide.title, topic, steps: lesson.guide.steps.length });
     }
     if (rows.length < 100) return { items, more: false };
   }

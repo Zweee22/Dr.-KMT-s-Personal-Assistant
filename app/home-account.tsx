@@ -1,15 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
-import { LayoutDashboard, LogOut, Settings, User } from "lucide-react";
+import Link from "next/link";
 import ChangePassword from "@/app/dashboard/change-password";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
+import { ExitGlyph, GearGlyph, GridGlyph, UserGlyph } from "@/app/ui/portal/line-art";
 
+/** Account menu on a native <details>: keyboard and screen-reader friendly without extra hooks. */
 export default function HomeAccount({ approved, administrator, globalLogout }: {
   approved: boolean;
   administrator: boolean;
@@ -32,19 +29,27 @@ export default function HomeAccount({ approved, administrator, globalLogout }: {
     }
   }
 
-  return <VStack gap={1}>
-    <DropdownMenu button={{ label: "Account", variant: "ghost", icon: <Icon icon={User} />, isDisabled: busy }}
-      placement="below" alignment="end"
-      items={[
-        approved ? { label: "Account settings", icon: Settings, onClick: () => setSettingsOpen(true) }
-          : { label: "Caregiver access", icon: User, href: "/dashboard" },
-        ...(approved && administrator ? [{ label: "Administration", icon: LayoutDashboard, href: "/admin" }] : []),
-        { label: "Log out", icon: LogOut, onClick: () => void logOut() },
-      ]} />
-    {error && <Text role="alert">Unable to log out. Please try again.</Text>}
-    {approved && <Dialog isOpen={settingsOpen} onOpenChange={setSettingsOpen} width={480} purpose="form">
-      <DialogHeader title="Account settings" subtitle="Change your caregiver password" onOpenChange={setSettingsOpen} />
-      <ChangePassword />
-    </Dialog>}
-  </VStack>;
+  return <div>
+    <details className="pt-menu">
+      <summary aria-label="Account menu"><span className="pt-avatar"><UserGlyph /></span>Account</summary>
+      <div className="pt-menu-list" role="menu">
+        {approved
+          ? <button type="button" role="menuitem" onClick={() => setSettingsOpen(true)}><GearGlyph />Account settings</button>
+          : <Link role="menuitem" href="/dashboard"><UserGlyph />Caregiver access</Link>}
+        {approved && administrator && <Link role="menuitem" href="/admin"><GridGlyph />Administration</Link>}
+        <button type="button" role="menuitem" disabled={busy} onClick={() => void logOut()}><ExitGlyph />Log out</button>
+      </div>
+    </details>
+    {error && <p className="pt-error-text" role="alert">Unable to log out. Please try again.</p>}
+    {approved && <dialog open={settingsOpen} className="pt-dialog" aria-modal="true" aria-labelledby="pt-settings-title"
+      onKeyDown={event => { if (event.key === "Escape") setSettingsOpen(false); }}>
+      <div className="pt-dialog-card">
+        <div className="pt-between">
+          <div><h2 className="pt-h2" id="pt-settings-title">Account settings</h2><p className="pt-meta">Change your caregiver password</p></div>
+          <button type="button" className="pt-btn is-ghost" onClick={() => setSettingsOpen(false)}>Close</button>
+        </div>
+        <ChangePassword />
+      </div>
+    </dialog>}
+  </div>;
 }

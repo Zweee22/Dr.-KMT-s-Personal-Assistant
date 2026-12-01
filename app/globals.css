@@ -3,6 +3,7 @@
 @import "@astryxdesign/core/reset.css";
 @import "@astryxdesign/core/astryx.css";
 @import "./ui/theme.css";
+@import "./ui/portal/portal.css";
 
 /* Light only: a dark system setting used to turn pages near-black while cards stayed white.
    Page colours come from the Astryx theme. */
