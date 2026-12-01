@@ -1,17 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { FormLayout } from "@astryxdesign/core/FormLayout";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { TextInput } from "@astryxdesign/core/TextInput";
-import { VStack } from "@astryxdesign/core/VStack";
 import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 type HomeServices = {
@@ -235,95 +224,90 @@ export default function HomeServicesSection({
     setSavingSection(null);
   };
 
+  // Plain elements with portal classes: the home-services test reads this tree directly.
   const input = (field: keyof HomeServicesForm, type: "text" | "tel" = "text") => (
-    <TextInput key={field} label={LABELS[field]} type={type} isOptional value={form[field]} onChange={(value) => setField(field, value)} />
+    <div key={field} className="pt-field">
+      <label className="pt-label" htmlFor={`home-${field}`}>{LABELS[field]} <span className="pt-optional">(optional)</span></label>
+      <input id={`home-${field}`} className="pt-input" type={type} value={form[field]} onChange={(event) => setField(field, event.target.value)} />
+    </div>
   );
 
   const textarea = (field: keyof HomeServicesForm) => (
-    <TextArea key={field} label={LABELS[field]} rows={3} isOptional value={form[field]} onChange={(value) => setField(field, value)} />
+    <div key={field} className="pt-field">
+      <label className="pt-label" htmlFor={`home-${field}`}>{LABELS[field]} <span className="pt-optional">(optional)</span></label>
+      <textarea id={`home-${field}`} className="pt-textarea" rows={3} value={form[field]} onChange={(event) => setField(field, event.target.value)} />
+    </div>
   );
 
   const saveButton = (section: Section, label: string) => (
-    <VStack gap={2} hAlign="start">
-      <Button type="submit" variant="primary" isLoading={savingSection === section} isDisabled={savingSection !== null} label={`Save ${label}`} />
-      {savedSection === section && <Banner role="status" status="success" title="Changes saved." collapsible={false} />}
-    </VStack>
+    <div className="pt-row">
+      <button type="submit" className="pt-btn is-primary" disabled={savingSection !== null}>{savingSection === section ? "Saving…" : `Save ${label}`}</button>
+      {savedSection === section && <p className="pt-notice is-ok" role="status">Changes saved.</p>}
+    </div>
   );
 
-  if (isLoading) return <VStack gap={2}><Text role="status" color="secondary">Loading home and services…</Text><Skeleton height={160} /></VStack>;
+  if (isLoading) return <div className="pt-stack" aria-busy="true"><p className="pt-sr" role="status">Loading home and services…</p><div className="pt-skel is-row" /><div className="pt-skel is-row" /></div>;
 
   return (
-    <VStack gap={5}>
-      {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
+    <div className="pt-stack is-loose">
+      {error && <p className="pt-notice is-error" role="alert">{error}</p>}
       {loadingFailed ? null : (
         <>
-          <Card padding={6}>
-            <form noValidate onSubmit={(event) => void saveSection("home", event)}>
-              <VStack gap={5} maxWidth={640}>
-                <VStack gap={2}>
-                  <Heading level={3} accessibilityLevel={2}>Home Information</Heading>
-                  <Text color="secondary">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</Text>
-                  <Text color="secondary">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</Text>
-                </VStack>
-                <FormLayout>
-                  {input("home_address")}
-                  {input("home_type")}
-                  {input("floor")}
-                  <Selector
-                    label="Elevator"
-                    isOptional
-                    options={[{ value: "unset", label: "Not specified" }, { value: "yes", label: "Yes" }, { value: "no", label: "No" }]}
-                    value={form.has_elevator === "" ? "unset" : form.has_elevator}
-                    onChange={(value) => setField("has_elevator", (value === "yes" || value === "no" ? value : "") as HomeServicesForm["has_elevator"])}
-                  />
-                  {textarea("home_notes")}
-                </FormLayout>
-                {saveButton("home", "home details")}
-              </VStack>
-            </form>
-          </Card>
+          <form noValidate className="pt-panel pt-form" aria-labelledby="home-title" onSubmit={(event) => void saveSection("home", event)}>
+            <div className="pt-stack is-tight">
+              <h2 className="pt-h2" id="home-title">Home Information</h2>
+              <p className="pt-text">These details appear in the learner’s Home Information. Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
+              <p className="pt-hint">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat. Keep passwords and access codes outside Care Companion.</p>
+            </div>
+            {input("home_address")}
+            <div className="pt-form-row">
+              {input("home_type")}
+              {input("floor")}
+              <div className="pt-field">
+                <label className="pt-label" htmlFor="home-elevator">Elevator <span className="pt-optional">(optional)</span></label>
+                <select id="home-elevator" className="pt-select" value={form.has_elevator === "" ? "unset" : form.has_elevator}
+                  onChange={(event) => { const value = event.target.value; setField("has_elevator", (value === "yes" || value === "no" ? value : "") as HomeServicesForm["has_elevator"]); }}>
+                  <option value="unset">Not specified</option><option value="yes">Yes</option><option value="no">No</option>
+                </select>
+              </div>
+            </div>
+            {textarea("home_notes")}
+            {saveButton("home", "home details")}
+          </form>
 
-          <Card padding={6}>
-            <form noValidate onSubmit={(event) => void saveSection("internet", event)}>
-              <VStack gap={5} maxWidth={640}>
-                <VStack gap={2}>
-                  <Heading level={3} accessibilityLevel={2}>Internet / Wi-Fi</Heading>
-                  <Text color="secondary">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</Text>
-                </VStack>
-                <FormLayout>
-                  {input("internet_provider")}
-                  {input("internet_service_phone", "tel")}
-                  {input("wifi_network_name")}
-                </FormLayout>
-                {saveButton("internet", "internet details")}
-              </VStack>
-            </form>
-          </Card>
+          <form noValidate className="pt-panel pt-form" aria-labelledby="internet-title" onSubmit={(event) => void saveSection("internet", event)}>
+            <div className="pt-stack is-tight">
+              <h2 className="pt-h2" id="internet-title">Internet / Wi-Fi</h2>
+              <p className="pt-notice">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
+            </div>
+            <div className="pt-form-row">
+              {input("internet_provider")}
+              {input("internet_service_phone", "tel")}
+              {input("wifi_network_name")}
+            </div>
+            {saveButton("internet", "internet details")}
+          </form>
 
-          <Card padding={6}>
-            <form noValidate onSubmit={(event) => void saveSection("utilities", event)}>
-              <VStack gap={5} maxWidth={640}>
-                <Heading level={3} accessibilityLevel={2}>Utilities</Heading>
-                {(["Electricity", "Gas", "Water"] as const).map((utility) => {
-                  const prefix = utility.toLowerCase() as "electricity" | "gas" | "water";
-                  return (
-                    <VStack key={utility} gap={3}>
-                      <Heading level={4} accessibilityLevel={3}>{utility}</Heading>
-                      <FormLayout>
-                        {input(`${prefix}_provider`)}
-                        {input(`${prefix}_service_phone`, "tel")}
-                        {textarea(`${prefix}_notes`)}
-                      </FormLayout>
-                    </VStack>
-                  );
-                })}
-                <FormLayout>{textarea("notes")}</FormLayout>
-                {saveButton("utilities", "utilities")}
-              </VStack>
-            </form>
-          </Card>
+          <form noValidate className="pt-panel pt-form" aria-labelledby="utilities-title" onSubmit={(event) => void saveSection("utilities", event)}>
+            <h2 className="pt-h2" id="utilities-title">Utilities</h2>
+            <div className="pt-utilities">
+              {(["Electricity", "Gas", "Water"] as const).map((utility) => {
+                const prefix = utility.toLowerCase() as "electricity" | "gas" | "water";
+                return (
+                  <fieldset key={utility} className="pt-fieldset pt-stack pt-utility">
+                    <legend className="pt-h3">{utility}</legend>
+                    {input(`${prefix}_provider`)}
+                    {input(`${prefix}_service_phone`, "tel")}
+                    {textarea(`${prefix}_notes`)}
+                  </fieldset>
+                );
+              })}
+            </div>
+            {textarea("notes")}
+            {saveButton("utilities", "utilities")}
+          </form>
         </>
       )}
-    </VStack>
+    </div>
   );
 }

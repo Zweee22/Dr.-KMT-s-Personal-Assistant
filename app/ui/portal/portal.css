@@ -306,3 +306,18 @@ button.pt-list-item { width: 100%; border: 0; font: inherit; text-align: left; c
 .pt-day { min-width: 64px; min-height: 52px; padding: 0 14px; border-radius: 16px; border: 2px solid var(--pt-line); background: var(--pt-surface); font: 700 17px var(--pt-font); color: var(--pt-muted); cursor: pointer; }
 .pt-day[aria-pressed="true"] { background: var(--pt-teal); border-color: var(--pt-teal); color: #fff; }
 .pt-empty > svg.pt-empty-glyph { width: 56px; height: 56px; color: var(--pt-teal); }
+
+/* ---------- Contacts (health, home) ---------- */
+.pt-contacts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pt-contact { display: grid; grid-template-columns: 52px 1fr; gap: 16px; align-items: start; padding: 16px; border-radius: var(--pt-radius-inner); background: var(--pt-ground); }
+.pt-empty-line { padding: 14px 16px; border-radius: var(--pt-radius-inner); border: 2px dashed var(--pt-line); }
+.pt-utilities { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.pt-utility { padding: 16px; border-radius: var(--pt-radius-inner); background: var(--pt-ground); }
+.pt-utility > legend { float: left; width: 100%; margin-bottom: 4px; }
+@media (max-width: 420px) {
+  .pt-header { gap: 12px; }
+  .pt-brand { font-size: 18px; gap: 8px; }
+  .pt-brand svg { width: 34px; height: 34px; }
+  .pt-menu > summary { gap: 6px; padding-right: 10px; }
+}
+.pt-form-row.is-two { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
