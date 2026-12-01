@@ -142,3 +142,17 @@ export function PublicHeader() {
     <div className="pt-header-end"><Btn href="/login" label="Caregiver log in" variant="ghost" /></div>
   </header>;
 }
+
+/** Sign-in gate for caregiver-only pages: one centred snapshot, one next step. */
+export function PortalGate({ title, children, href }: { title: string; children: React.ReactNode; href: string }) {
+  return <div className="pt-page">
+    <main className="pt-gate">
+      <Brand />
+      <section className="pt-panel pt-stack" aria-labelledby="gate-title">
+        <h1 className="pt-h2" id="gate-title">{title}</h1>
+        <p className="pt-text">{children}</p>
+        <Btn href={href} label="Sign in" block />
+      </section>
+    </main>
+  </div>;
+}
