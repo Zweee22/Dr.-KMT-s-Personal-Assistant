@@ -17,8 +17,9 @@ Master's-thesis app: caregivers (email/password, admin-approved) manage profiles
 | `docs/acceptance/StageN_*.md` | Per-stage test/acceptance records — every stage ends with one |
 | `docs/Admin_Settings.md`, `docs/Stage2_Caregiver_Help.md` | Feature notes **and live-database activation records** |
 | `docs/Stage2_Burmese_Review.md` | Burmese strings awaiting native review (before the study) |
+| `docs/acceptance/Companion_Redesign.md` | **Companion (parent app) redesign in progress** — handoff: branch, decisions, milestones C1–C5, how to test, what's next |
 
-Current state (1 Dec 2026): `main` = `2bcff7b` (co-worker's course library, Phases 1–5.1). Release 4 PR open: caregiver portal + My people redesign ("Photo Album", `DESIGN.md`). Next candidates: Stage 2 iPhone acceptance, custom SMTP (Stage 1), Stage 1.5 foundation (CI, README/.env.example, logging), Stage 3/4.
+Current state (1 Dec 2026): `main` = `ed0ec5c` — Release 4 live (PR #6 merged, Vercel success): caregiver portal + My people redesign ("Photo Album", `DESIGN.md`). In progress: companion redesign on `design/companion-album` (C1–C3 done, C4 next) — see `docs/acceptance/Companion_Redesign.md`. Next candidates: Stage 2 iPhone acceptance, custom SMTP (Stage 1), Stage 1.5 foundation (CI, README/.env.example, logging), Stage 3/4.
 
 ## Workflow
 1. **Plan non-trivial work** (plan mode) with milestones; each milestone ends working, tested and committed.
@@ -45,7 +46,7 @@ Current state (1 Dec 2026): `main` = `2bcff7b` (co-worker's course library, Phas
 
 ## UI: two systems, split by area (owner decision, 1 Dec 2026)
 - **Caregiver portal → `DESIGN.md` ("Photo Album").** Explore (`/`), `/learn`, lesson pages, My courses, Create, the lesson editor, published courses, My people (`/dashboard` and all its sections), the caregiver catalogue and Shared courses. Styles live only in `app/ui/portal/portal.css` (tokens + `pt-*` classes), components in `app/ui/portal/kit.tsx`, line art in `app/ui/portal/line-art.tsx`. Rules: type scale 12·16·20·25·31·39, weights 400/600, spacing scale 4·8·12·16·24·32·48·64, **every edge on the 8px grid**, teal `#0F5E59` the only action colour. Verify with Playwright (sizes, weights, spacing, grid) before a screen is done. Shared parts shown inside the portal (lesson player, medication report, password field, push toggle) keep their Astryx look inside a portal frame — style them only through scoped portal selectors, never in the shared component.
-- **Everything else stays on Astryx (rules below):** the parent companion app, login/sign-up, administration and the admin lesson CMS.
+- **Everything else stays on Astryx (rules below):** login/sign-up, administration and the admin lesson CMS. The parent companion app is **moving to the portal look (learner scale)** on `design/companion-album` — screens already converted there follow DESIGN.md (see `docs/acceptance/Companion_Redesign.md`).
 
 ## UI: Astryx (parent app, login, administration)
 - **Every** component, layout, grid, typography, icon and colour comes from Astryx (`@astryxdesign/core`) and the `care-neutral` theme (`src/themes/care-neutral/`: Neutral's greys and Figtree, with a deep-teal primary colour `#0F5E59` and accessibility overrides). **Teal/green stays the primary colour** (owner, 2026-11-26): set it through the theme's `--color-accent`, never per page. App-specific glyphs: `lucide-react` (Neutral's icon set).
