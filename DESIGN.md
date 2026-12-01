@@ -34,7 +34,7 @@ Lesson player: restyled only inside `.pt-lesson` (76px Yes/No, large question); 
 ## Type
 Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Burmese (`:lang(my)`, line-height 1.9).
 
-**One type scale, ratio 1.25, five sizes only** (tokens `--fs-1`…`--fs-5`; no other font sizes anywhere, including shared parts shown in portal pages):
+**Type scale: six sizes, nothing else** (tokens `--fs-0`…`--fs-5`, owner decision):
 
 | Token | Size | Used for |
 |---|---|---|
@@ -42,9 +42,12 @@ Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Bur
 | `--fs-4` | 31px | Lesson-page title, lesson question (25px under 720px) |
 | `--fs-3` | 25px | Section headings (`.pt-h2`), Yes/No buttons |
 | `--fs-2` | 20px | Card titles (`.pt-h3`), lede, logo name, learner lesson text |
-| `--fs-1` | 16px | Body, labels, buttons, hints, meta (the floor) |
+| `--fs-1` | 16px | Body/paragraphs, buttons, inputs, checkbox and radio option text |
+| `--fs-0` | 12px | Captions and labels: form labels, meta, hints, tags, counts, field errors |
 
-Headings 800 weight, -0.03em.
+**Weights:** 400 (regular) and 600 (semibold) only. **Line height:** 1.5 for body and paragraphs, 1.2 for headings; Burmese text keeps 1.9 so stacked marks are not clipped. Headings -0.03em.
+
+**Width:** every page shares the same full-width header and content column; only the public lesson page uses the narrow reading column (900px), and its header stays full width.
 
 ## Rules
 - Controls at least 48px (buttons 52px). Focus ring: 3px teal.

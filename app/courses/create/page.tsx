@@ -12,7 +12,7 @@ export default async function CreateLessonPage() {
   const access = await caregiverDraftSession();
   if (!access) return <PortalGate title="Caregiver access" href={signInHref("/courses/create")}>An approved caregiver account is required to create a lesson.</PortalGate>;
   const profiles = await access.session.from("profiles").select("id,name,preferred_name").eq("caregiver_id", access.owner);
-  return <CourseFrame narrow>
+  return <CourseFrame>
     <div className="pt-stack">
       <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
       <div className="pt-stack is-tight">

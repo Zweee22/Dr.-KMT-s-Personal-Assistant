@@ -177,7 +177,7 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
       <aside className="pt-editor-side" aria-label="Draft actions">
         <div className="pt-panel pt-stack">
           <div className="pt-stack is-tight">
-            <p className="pt-label">{lesson.guide.title.trim() || "Untitled lesson"}</p>
+            <h2 className="pt-h3">{lesson.guide.title.trim() || "Untitled lesson"}</h2>
             <p className="pt-meta" role="status">{busy ? "Working…" : dirty ? "Unsaved changes" : "All changes saved"}</p>
             <Strip total={count} label={`${count} checkpoint${count === 1 ? "" : "s"}`} />
           </div>

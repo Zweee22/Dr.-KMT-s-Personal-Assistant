@@ -31,7 +31,7 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
       .in("private_edition_id", editions.map(edition => edition.id)),
     getCaregiverDraft(access.session, access.owner, courseId),
   ]);
-  if (profiles.error || shares.error) return <CourseFrame narrow><Notice tone="error" title="Could not load household access." /></CourseFrame>;
+  if (profiles.error || shares.error) return <CourseFrame><Notice tone="error" title="Could not load household access." /></CourseFrame>;
   const recipients = profiles.data.map(person => {
     const share = shares.data.find(row => row.profile_id === person.id);
     return { id: person.id as string, name: person.preferred_name || person.name || "Household member",
@@ -40,7 +40,7 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
   const latest = data[0] as PrivateEdition;
   const topic = (latest.content as { topic?: string }).topic ?? "";
   const steps = (latest.content as { guide?: { steps?: unknown[] } }).guide?.steps?.length ?? 0;
-  return <CourseFrame narrow>
+  return <CourseFrame>
     <div className="pt-stack">
       <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
       <section className="pt-lesson-hero is-snapshot" aria-labelledby="course-title">

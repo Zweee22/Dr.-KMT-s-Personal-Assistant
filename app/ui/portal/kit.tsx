@@ -129,9 +129,10 @@ export function Brand({ href = "/" }: { href?: string }) {
 /** Page frame for every portal screen: off-white ground, header slot, main column. */
 export function PortalPage({ header, children, narrow = false }: { header: React.ReactNode; children: React.ReactNode; narrow?: boolean }) {
   return <div className="pt-page">
-    <div className={`pt-wrap${narrow ? " is-narrow" : ""}`}>
+    <div className="pt-wrap">
       {header}
-      <main className="pt-main pt-enter">{children}</main>
+      {/* Narrow pages keep the full-width header; only the reading column narrows. */}
+      <main className={`pt-main pt-enter${narrow ? " is-narrow" : ""}`}>{children}</main>
     </div>
   </div>;
 }
