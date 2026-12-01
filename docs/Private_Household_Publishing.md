@@ -30,3 +30,12 @@ Use designated test profiles on a disposable or staging Supabase stack with Verc
 2. Publish without choosing a learner. Preview the edition, share it, and open it through the learner’s existing QR/PIN session. Check Yes/No, media, local Listen, Save, and Resume. Test direct private table and bucket access with real Supabase Auth tokens as an owner, another caregiver, a paired learner and an unauthenticated client.
 3. Publish a revision and confirm the original grant stays pinned. Update access, withdraw it, and verify former saved guides disappear without consuming capacity. Repeat with caregiver suspension, ownership transfer and archive. Try the private identifiers through the public catalogue and public media routes.
 4. Replace an unreachable or unlicensed illustration, cancel an archive or withdrawal, and check that deleting a draft never damages its edition’s media. Rehearse failed or interrupted publication and rollback with populated data. Verify public lesson discovery, administrator CMS, People, household recommendations and QR/PIN entry.
+
+## Activation record — "Other" category (1 December 2026)
+
+Owner-approved. `supabase/migrations/20261201120000_explore_other_category.sql`, SHA-256 `826e0803b30d9ec2cc68ae51ce6f8430b62424ed5f8b984b45de7086d42b14cb`, applied once as `postgres` through the Session pooler in its own transaction. It only adds `'other'` to the topic list in `public.explore_lesson_structure_valid`.
+
+- Before (read-only): live function body identical to `20261110180000_explore_cms_media.sql`; grants `{postgres=X/postgres}`; fixture lesson valid for `google-maps`, invalid for `other` and `bogus`.
+- Disposable test: `supabase/tests/explore_other_category.sql` fails on the old function and passes on the new one.
+- After (read-only): `other` valid, `google-maps` valid, `bogus` invalid; grants unchanged.
+- Undo: re-run the function from `20261110180000_explore_cms_media.sql`, after recategorising any lessons published as `other`.
