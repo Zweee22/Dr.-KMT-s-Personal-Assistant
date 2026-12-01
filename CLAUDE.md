@@ -18,7 +18,7 @@ Master's-thesis app: caregivers (email/password, admin-approved) manage profiles
 | `docs/Admin_Settings.md`, `docs/Stage2_Caregiver_Help.md` | Feature notes **and live-database activation records** |
 | `docs/Stage2_Burmese_Review.md` | Burmese strings awaiting native review (before the study) |
 
-Current state (16 Nov 2026): Release 2 live (`efcfebe`) — Stage 2 "Ask my caregiver" + push. Next candidates: Stage 2 iPhone acceptance, custom SMTP (Stage 1), Stage 1.5 foundation (CI, README/.env.example, logging), Stage 3/4.
+Current state (1 Dec 2026): `main` = `2bcff7b` (co-worker's course library, Phases 1–5.1). Release 4 PR open: caregiver portal + My people redesign ("Photo Album", `DESIGN.md`). Next candidates: Stage 2 iPhone acceptance, custom SMTP (Stage 1), Stage 1.5 foundation (CI, README/.env.example, logging), Stage 3/4.
 
 ## Workflow
 1. **Plan non-trivial work** (plan mode) with milestones; each milestone ends working, tested and committed.
@@ -43,10 +43,14 @@ Current state (16 Nov 2026): Release 2 live (`efcfebe`) — Stage 2 "Ask my care
 - Next route/page files may only export allowed fields — put shared constants in `lib/`.
 - **Tests** transpile real source into `node:vm` with hand-made fakes: every import must be provided (`tests/helpers/app-settings-fake.mjs` supplies settings), React hook fakes are **order-based** (avoid adding hooks to existing components — put new state in new components), and cross-realm objects need `JSON` comparison instead of `deepEqual`.
 
-## UI: Astryx only (owner decision, 25 Nov 2026)
+## UI: two systems, split by area (owner decision, 1 Dec 2026)
+- **Caregiver portal → `DESIGN.md` ("Photo Album").** Explore (`/`), `/learn`, lesson pages, My courses, Create, the lesson editor, published courses, My people (`/dashboard` and all its sections), the caregiver catalogue and Shared courses. Styles live only in `app/ui/portal/portal.css` (tokens + `pt-*` classes), components in `app/ui/portal/kit.tsx`, line art in `app/ui/portal/line-art.tsx`. Rules: type scale 12·16·20·25·31·39, weights 400/600, spacing scale 4·8·12·16·24·32·48·64, **every edge on the 8px grid**, teal `#0F5E59` the only action colour. Verify with Playwright (sizes, weights, spacing, grid) before a screen is done. Shared parts shown inside the portal (lesson player, medication report, password field, push toggle) keep their Astryx look inside a portal frame — style them only through scoped portal selectors, never in the shared component.
+- **Everything else stays on Astryx (rules below):** the parent companion app, login/sign-up, administration and the admin lesson CMS.
+
+## UI: Astryx (parent app, login, administration)
 - **Every** component, layout, grid, typography, icon and colour comes from Astryx (`@astryxdesign/core`) and the `care-neutral` theme (`src/themes/care-neutral/`: Neutral's greys and Figtree, with a deep-teal primary colour `#0F5E59` and accessibility overrides). **Teal/green stays the primary colour** (owner, 2026-11-26): set it through the theme's `--color-accent`, never per page. App-specific glyphs: `lucide-react` (Neutral's icon set).
 - Reference = the CLI: `npm run astryx -- component <Name>`, `-- build "<idea>"`, `-- template <name> --skeleton`, `-- docs <topic>`. Read a component's props before using it. Conventions are in the ASTRYX block of `AGENTS.md`.
 - Do **not** use other UI/UX skills or plugins (disabled in `.claude/settings.json`), `cc-*` classes, new CSS files, inline styles, or hex/px values. Change the look only through the theme (`theme build`), never per page.
-- Older adults: 16px body (18px parent screens), 44px controls (48px parent screens), Burmese copy unchanged.
+- Older adults: 16px body (18px parent screens), 44px controls (48px parent screens), Burmese copy unchanged. (The caregiver portal follows `DESIGN.md` instead: owner chose 12px labels/captions there.)
 - Check with `npm run astryx -- doctor` and the `npm run astryx -- docs is-my-code-good` review before a screen is done.
 - Migration status and plan: `docs/acceptance/Astryx_Migration.md` (legacy `app/ui/theme.css`, `parent-chat.css`, `admin.css` are being removed screen by screen).
