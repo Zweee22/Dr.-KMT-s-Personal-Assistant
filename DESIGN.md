@@ -1,0 +1,41 @@
+# Design: Care Companion e-learning portal ("Photo Album")
+
+Experiment branch `exp/ui-elearning`. Chosen with Impeccable (safer re-roll, owner steer: cleaner, smooth, casual, modern). Teal is owner-pinned.
+
+## Idea
+Each lesson is a **snapshot** of something you learn together: a white rounded card, a large single-stroke line drawing on a soft topic tint, the title, and a **checkpoint strip** (one segment per checkpoint). The catalogue is the album.
+
+## Where it lives
+- `app/ui/portal/portal.css`: tokens and every class (`pt-*`). Unlayered, so it sits above the Astryx layers.
+- `app/ui/portal/kit.tsx`: `Btn`, `TextField`, `TextAreaField`, `SelectField`, `Checkbox`, `Notice`, `Empty`, `Strip`, `Confirm`, `Brand`, `PortalPage`, `PublicHeader`, `PortalGate`.
+- `app/ui/portal/line-art.tsx`: drawings in the logo's hand (topics, states, small glyphs).
+
+## Tokens
+| Token | Value | Use |
+|---|---|---|
+| `--pt-teal` | `#0F5E59` | The only action colour: primary buttons, active nav, done strip segments |
+| `--pt-teal-soft` | `#e9f2f0` | Soft buttons, tinted panels, avatars |
+| `--pt-ground` | `#fbfaf7` | Page |
+| `--pt-surface` | `#ffffff` | Cards and panels |
+| `--pt-ink` / `--pt-muted` | `#1f2421` / `#565d59` | Text (AA on ground and surface) |
+| `--pt-line` | `#e6e2d9` | Field borders, empty strip segments |
+| `--pt-danger` | `#b3261e` on `#fdeceb` | Delete, archive, errors |
+| Radius | 24px cards, 16px inner and controls, pill nav | |
+| Shadow | soft two-layer, teal-tinted; lifts 3px on hover | |
+
+Topic tints (`.pt-pic[data-topic]`): maps peach, translate teal, grab lilac, uber sky, food rose, payments mint, hotel sand.
+
+## Type
+Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Burmese (`:lang(my)`, line-height 1.9). Body 18px; headings 800 weight, -0.03em; nothing under 16px.
+
+## Rules
+- Controls at least 48px (buttons 52px). Focus ring: 3px teal.
+- State never by colour alone: status tags carry words, strip segments are counted in their label.
+- One primary action per area; destructive actions sit apart (own panel).
+- Drawings are decorative (`aria-hidden`); text carries meaning. No emoji or text characters as icons.
+- No invented progress or claims: the strip shows checkpoint counts; progress only where the app tracks it.
+- The shared lesson player (`app/assistant/explore-adaptive.tsx`) keeps its own look inside a `.pt-lesson` frame, so the parent app is untouched.
+- Phones: nav pills take their own full row; button rows stack full-width under 560px.
+
+## Previews (local only, 404 in production)
+`/zz-preview/portal`, `/zz-preview/portal/lesson`, `/zz-preview/portal/editor`, `/zz-preview/portal/published`.
