@@ -47,6 +47,17 @@ Figtree for everything (already shipped by the theme), Noto Sans Myanmar for Bur
 
 **Weights:** 400 (regular) and 600 (semibold) only. **Line height:** 1.5 for body and paragraphs, 1.2 for headings; Burmese text keeps 1.9 so stacked marks are not clipped. Headings -0.03em.
 
+## Spacing
+**One spacing scale, 4/8 base:** `--sp-1`…`--sp-8` = **4 · 8 · 12 · 16 · 24 · 32 · 48 · 64px**. Every gap, padding and margin uses it; no fluid in-between values.
+
+| Role | Phone | ≥720px | ≥1200px |
+|---|---|---|---|
+| Page gutter (`--pt-gutter`) | 16 | 32 | 64 |
+| Panel padding (`--pt-pad`) | 24 | 32 | 32 |
+| Lesson frame padding | 16 | 24 | 24 |
+
+Typical gaps: 4 (pill groups), 8 (tight rows, tags), 12 (buttons, rows), 16 (stacks, form fields), 24 (forms, sections inside a panel), 32 (page sections, editor columns). Control heights (48/52px) are sizes, not spacing.
+
 **Width:** every page shares the same full-width header and content column; only the public lesson page uses the narrow reading column (900px), and its header stays full width.
 
 ## Rules
