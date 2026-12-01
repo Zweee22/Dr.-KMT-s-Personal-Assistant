@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { VStack } from "@astryxdesign/core/VStack";
-import EntryPage from "@/app/ui/entry-page";
+import Link from "next/link";
 import DraftStart from "@/app/courses/draft-start";
+import CaregiverHeader from "@/app/ui/caregiver-header";
+import { PortalPage, PublicHeader, Strip } from "@/app/ui/portal/kit";
+import { ArrowLeft, TopicArt, topicSlug } from "@/app/ui/portal/line-art";
 import HouseholdShare from "./household-share";
 import { resolveCourseLibraryCaregiver } from "@/lib/caregiver-approval";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -19,11 +19,24 @@ export default async function PublicLessonPage({ params }: { params: Promise<{ l
   const edition = await publicLesson(createPrivilegedSupabaseClient(), language, lessonId);
   if (!edition) notFound();
   const caregiver = await resolveCourseLibraryCaregiver(await createServerSupabaseClient()).catch(() => null);
-  return <EntryPage large><VStack gap={4}>
-    <Button href="/learn" variant="ghost" label={language === "my" ? "သင်ခန်းစာများ" : "Browse lessons"} />
-    <Heading level={1}>{edition.guide.title}</Heading>
+  const burmese = language === "my";
+  const topic = edition.topic ?? "";
+  const steps = edition.guide.steps?.length ?? 0;
+  return <PortalPage narrow header={caregiver ? <CaregiverHeader active="explore" /> : <PublicHeader />}>
+    <div className="pt-stack">
+      <Link href="/learn" className="pt-back" lang={language}><ArrowLeft />{burmese ? "သင်ခန်းစာများ" : "Browse lessons"}</Link>
+      <section className="pt-lesson-hero is-snapshot" aria-labelledby="lesson-title">
+        <div className="pt-pic" data-topic={topicSlug(topic)}><TopicArt topic={topic} /></div>
+        <div className="pt-stack is-tight">
+          <h1 className="pt-h1" id="lesson-title" lang={language}>{edition.guide.title}</h1>
+          {steps > 0 && <p className="pt-meta">{steps} checkpoints · {burmese ? "Burmese" : "English"}</p>}
+          {steps > 0 && <Strip total={steps} />}
+        </div>
+      </section>
+    </div>
+    <PublicLessonViewer key={edition.version} language={language} lessonId={lessonId} lesson={edition.guide}>
+      {caregiver && <DraftStart source={{ lessonId, version: edition.version, language }} />}
+    </PublicLessonViewer>
     {caregiver && <HouseholdShare key={edition.version} lessonId={lessonId} version={edition.version} language={language} />}
-    {caregiver && <DraftStart source={{ lessonId, version: edition.version, language }} />}
-    <PublicLessonViewer key={edition.version} language={language} lessonId={lessonId} lesson={edition.guide} />
-  </VStack></EntryPage>;
+  </PortalPage>;
 }

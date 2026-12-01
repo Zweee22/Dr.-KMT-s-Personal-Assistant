@@ -1,20 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge } from "@astryxdesign/core/Badge";
-import { ArrowLeft } from "lucide-react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { ChatMessage, ChatMessageBubble, ChatMessageList } from "@astryxdesign/core/Chat";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
-import { HStack } from "@astryxdesign/core/HStack";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { Token } from "@astryxdesign/core/Token";
-import { VStack } from "@astryxdesign/core/VStack";
+import { Notice, TextAreaField } from "@/app/ui/portal/kit";
+import { ArrowLeft, ChevronRight, MessageGlyph, TogetherArt } from "@/app/ui/portal/line-art";
 import PushToggle from "@/app/push-toggle";
 
 const CAREGIVER_PUSH_TEXT = {
@@ -51,7 +39,9 @@ export function HelpRequestsBadge({ onOpen }: { onOpen: (profileId: string) => v
   }, []);
   if (!state.unread) return null;
   const first = Object.keys(state.byProfile)[0];
-  return <Button label="Help requests" endContent={<Badge label={state.unread} variant="error" />} onClick={() => first && onOpen(first)} />;
+  return <button type="button" className="pt-btn is-soft" onClick={() => first && onOpen(first)}>
+    <MessageGlyph />Help requests<span className="pt-count" aria-label={`${state.unread} unread`}>{state.unread}</span>
+  </button>;
 }
 
 export default function HelpRequestsSection({ profileId, personName }: { profileId: string; personName: string }) {
@@ -136,75 +126,78 @@ export default function HelpRequestsSection({ profileId, personName }: { profile
   }
 
   if (threads === null) {
-    return error ? <Banner role="alert" status="error" title={error} collapsible={false} /> : <Text role="status" color="secondary">Loading help requests…</Text>;
+    return error ? <Notice tone="error" title={error} /> : <p className="pt-meta" role="status">Loading help requests…</p>;
   }
 
   if (thread) {
     const c = thread.context;
     return (
-      <Card padding={6}>
-        <VStack gap={5}>
-          <HStack><Button variant="ghost" label="All help requests" icon={<Icon icon={ArrowLeft} />} onClick={() => setOpenId(null)} /></HStack>
-          <HStack gap={2} vAlign="center" wrap="wrap" justify="between">
-            <Heading level={3} accessibilityLevel={2}>{c.lessonTitle}</Heading>
-            <Token label={thread.status === "open" ? "Open" : "Resolved"} color={thread.status === "open" ? "orange" : "green"} />
-          </HStack>
-          <Banner status="info" title={`Where ${personName} was`} collapsible={false}>
-            <VStack gap={1}>
-              <Text>Step {c.step} of {c.stepCount}: {c.question}</Text>
-              {c.answer && <Text>They answered: <Text weight="bold">{c.answer === "yes" ? "Yes" : "No"}</Text></Text>}
-              {c.shownInstruction && <Text color="secondary">Instruction shown: “{c.shownInstruction}”</Text>}
-              {c.device !== "unknown" && <Text color="secondary">Device: {c.device === "iphone" ? "iPhone" : "Android"}</Text>}
-            </VStack>
-          </Banner>
-          <ChatMessageList aria-label="Conversation">
-            {thread.messages.map(message => (
-              <ChatMessage key={message.id} sender={message.from === "parent" ? "assistant" : "user"} name={message.from === "parent" ? personName : "You"} metadata={when(message.createdAt)}>
-                <ChatMessageBubble>{message.body}</ChatMessageBubble>
-              </ChatMessage>
-            ))}
-          </ChatMessageList>
-          <form noValidate onSubmit={event => { event.preventDefault(); void reply(); }}>
-            <VStack gap={3}>
-              <TextArea label="Your reply" rows={3} maxLength={1000} placeholder="Short, simple steps work best." value={text} isDisabled={busy} onChange={setText} />
-              {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-              <HStack gap={2} wrap="wrap">
-                <Button type="submit" variant="primary" isLoading={busy} isDisabled={!text.trim()} label="Send reply" />
-                {thread.status === "open"
-                  ? <Button isDisabled={busy} onClick={() => void setStatus("resolved")} label="Mark resolved" />
-                  : <Button isDisabled={busy} onClick={() => void setStatus("open")} label="Reopen" />}
-              </HStack>
-            </VStack>
-          </form>
-        </VStack>
-      </Card>
+      <section className="pt-panel pt-stack" aria-labelledby="thread-title">
+        <button type="button" className="pt-back" onClick={() => setOpenId(null)}><ArrowLeft />All help requests</button>
+        <div className="pt-between">
+          <h2 className="pt-h2" id="thread-title">{c.lessonTitle}</h2>
+          <span className={`pt-tag${thread.status === "open" ? " is-warn" : ""}`}>{thread.status === "open" ? "Open" : "Resolved"}</span>
+        </div>
+        <div className="pt-panel is-tint pt-stack is-tight">
+          <p className="pt-label">Where {personName} was</p>
+          <p className="pt-text">Step {c.step} of {c.stepCount}: {c.question}</p>
+          {c.answer && <p className="pt-text">They answered: <strong>{c.answer === "yes" ? "Yes" : "No"}</strong></p>}
+          {c.shownInstruction && <p className="pt-meta">Instruction shown: “{c.shownInstruction}”</p>}
+          {c.device !== "unknown" && <p className="pt-meta">Device: {c.device === "iphone" ? "iPhone" : "Android"}</p>}
+        </div>
+        <ol className="pt-chat" aria-label="Conversation">
+          {thread.messages.map(message => (
+            <li key={message.id} className={message.from === "parent" ? "is-them" : "is-me"}>
+              <p className="pt-meta">{message.from === "parent" ? personName : "You"} · {when(message.createdAt)}</p>
+              <p className="pt-bubble">{message.body}</p>
+            </li>
+          ))}
+        </ol>
+        <form noValidate className="pt-form" onSubmit={event => { event.preventDefault(); void reply(); }}>
+          <TextAreaField id="help-reply" label="Your reply" rows={3} maxLength={1000} hint="Short, simple steps work best." value={text} disabled={busy} onChange={setText} />
+          {error && <Notice tone="error" title={error} />}
+          <div className="pt-row">
+            <button type="submit" className="pt-btn is-primary" disabled={busy || !text.trim()}>{busy ? "Sending…" : "Send reply"}</button>
+            {thread.status === "open"
+              ? <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => void setStatus("resolved")}>Mark resolved</button>
+              : <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => void setStatus("open")}>Reopen</button>}
+          </div>
+        </form>
+      </section>
     );
   }
 
   const ordered = [...threads].sort((a, b) => Number(b.unread) - Number(a.unread) || Number(a.status === "resolved") - Number(b.status === "resolved"));
   return (
-    <Card padding={6}>
-      <VStack gap={4}>
-        <VStack gap={1}>
-          <Heading level={3} accessibilityLevel={2}>Help requests from {personName}</Heading>
-          <Text color="secondary">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</Text>
-        </VStack>
-        <PushToggle scope="/dashboard/" script="/dashboard/sw.js" text={CAREGIVER_PUSH_TEXT} className="mt-3 text-sm" />
-        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-        {ordered.length === 0 ? <Text color="secondary">No help requests yet.</Text> : (
-          <List hasDividers edge="flush">
-            {ordered.map(item => (
-              <ListItem
-                key={item.id}
-                onClick={() => void open(item)}
-                label={item.context.lessonTitle}
-                description={<Text color="secondary">Step {item.context.step}: {item.context.question} — “{item.messages.at(-1)?.body ?? ""}”</Text>}
-                endContent={<VStack gap={1} hAlign="end">{item.unread && <Token label="New" color="orange" />}<Text type="supporting" color="secondary">{item.status === "resolved" ? "Resolved · " : ""}{when(item.lastMessageAt)}</Text></VStack>}
-              />
-            ))}
-          </List>
-        )}
-      </VStack>
-    </Card>
+    <section className="pt-stack" aria-labelledby="help-title">
+      <div className="pt-intro pt-stack">
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h2" id="help-title">Help requests from {personName}</h2>
+          <p className="pt-text">Sent from a lesson step. {personName} sees your replies in “Messages from my caregiver”.</p>
+        </div>
+        <PushToggle scope="/dashboard/" script="/dashboard/sw.js" text={CAREGIVER_PUSH_TEXT} />
+        {error && <Notice tone="error" title={error} />}
+      </div>
+      {ordered.length === 0 ? <div className="pt-empty"><TogetherArt /><h3 className="pt-h3">No help requests yet</h3>
+        <p className="pt-meta">When {personName} asks for help during a lesson, it appears here.</p></div> : (
+        <ul className="pt-list">
+          {ordered.map(item => (
+            <li key={item.id}><button type="button" className="pt-list-item is-thread" onClick={() => void open(item)}>
+              <span className="pt-avatar is-large"><MessageGlyph /></span>
+              <span className="pt-stack is-tight">
+                <span className="pt-h3">{item.context.lessonTitle}</span>
+                <span className="pt-meta">Step {item.context.step}: {item.context.question} — “{item.messages.at(-1)?.body ?? ""}”</span>
+                <span className="pt-row is-tight">
+                  {item.unread && <span className="pt-tag is-warn">New</span>}
+                  {item.status === "resolved" && <span className="pt-tag is-muted">Resolved</span>}
+                  <span className="pt-meta">{when(item.lastMessageAt)}</span>
+                </span>
+              </span>
+              <ChevronRight className="pt-chevron" />
+            </button></li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

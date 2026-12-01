@@ -1,14 +1,27 @@
+import Link from "next/link";
 import CourseSearch from "./course-search";
-import { Button } from "@astryxdesign/core/Button";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { List, ListItem } from "@astryxdesign/core/List";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 import { publicCourses } from "@/lib/explore-public";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
+import { Empty, Strip } from "@/app/ui/portal/kit";
+import { CloudArt, SearchArt, TopicArt, topicSlug } from "@/app/ui/portal/line-art";
 
 import { catalogueFilters, catalogueHref, type CatalogueParams } from "./catalogue-query";
+
+const languageName = (language: string) => language === "en" ? "English" : "Burmese";
+const topicName = (topic: string) => topic.replace(/\b\w/g, letter => letter.toUpperCase());
+
+type CatalogueItem = { id: string; language: "en" | "my"; title: string; topic: string; steps: number };
+
+/** Snapshot cards for public lessons. Shared with the local preview page. */
+export function CatalogueGrid({ items }: { items: CatalogueItem[] }) {
+  return <div className="pt-grid">{items.map(course =>
+    <Link key={`${course.language}/${course.id}`} href={`/learn/${course.language}/${course.id}`} className="pt-card is-snapshot">
+      <div className="pt-pic" data-topic={topicSlug(course.topic)}><TopicArt topic={course.topic} /></div>
+      <h3 className="pt-h3" lang={course.language}>{course.title}</h3>
+      <p className="pt-meta">{topicName(course.topic)} · {languageName(course.language)} · {course.steps} checkpoints</p>
+      <Strip total={course.steps} />
+    </Link>)}</div>;
+}
 
 export async function PublicCatalogue({ params, path, headingLevel = 2 }: {
   params: CatalogueParams;
@@ -17,17 +30,22 @@ export async function PublicCatalogue({ params, path, headingLevel = 2 }: {
 }) {
   const { search, language, page } = catalogueFilters(params);
   const courses = await publicCourses(createPrivilegedSupabaseClient(), search, language, page).catch(() => null);
-  return <VStack as="section" aria-labelledby="public-catalogue" gap={4}>
-    <Heading id="public-catalogue" level={headingLevel}>Public course catalogue</Heading>
+  const Heading = `h${headingLevel}` as const;
+  const filtered = !!(search || language || page);
+  return <section className="pt-stack" aria-labelledby="public-catalogue">
+    <Heading id="public-catalogue" className={headingLevel === 1 ? "pt-h1" : "pt-h2"}>Public lessons</Heading>
     <CourseSearch key={`${search}:${language}`} path={path} search={search} language={language} />
-    {courses === null ? <Text role="status">Lessons are unavailable right now.</Text>
-      : courses.items.length ? <List hasDividers>{courses.items.map(course =>
-        <ListItem key={`${course.language}/${course.id}`} href={`/learn/${course.language}/${course.id}`}
-          label={course.title} description={`${course.topic} · ${course.language === "en" ? "English" : "Burmese"}`} />)}</List>
-        : <Text>{search || language || page ? "No matching public lessons." : "There are no public lessons yet."}</Text>}
-    <HStack gap={2} wrap="wrap">
-      {page > 0 && <Button href={catalogueHref(path, search, language, page - 1)} label="Previous page" />}
-      {courses?.more && page < 999 && <Button href={catalogueHref(path, search, language, page + 1)} label="Next page" />}
-    </HStack>
-  </VStack>;
+    {courses === null
+      ? <Empty art={<CloudArt />} title="Lessons are unavailable right now" headingLevel={3}>Please try again in a moment.</Empty>
+      : courses.items.length
+        ? <CatalogueGrid items={courses.items} />
+        : filtered
+          ? <Empty art={<SearchArt />} title="No matching public lessons" headingLevel={3}
+            actions={<Link href={path} className="pt-btn is-soft">Show all lessons</Link>}>Try another word, or choose All languages.</Empty>
+          : <p className="pt-meta pt-empty-line">There are no public lessons yet. New lessons will appear here once they are published.</p>}
+    {(page > 0 || courses?.more) && <nav className="pt-row" aria-label="Lesson pages">
+      {page > 0 && <Link className="pt-btn is-ghost" href={catalogueHref(path, search, language, page - 1)}>Previous page</Link>}
+      {courses?.more && page < 999 && <Link className="pt-btn is-soft" href={catalogueHref(path, search, language, page + 1)}>Next page</Link>}
+    </nav>}
+  </section>;
 }

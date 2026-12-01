@@ -2,15 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@astryxdesign/core/Button";
-import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { TextArea } from "@astryxdesign/core/TextArea";
-import { VStack } from "@astryxdesign/core/VStack";
 import { authoringTopics, devices, paces, startingPoints } from "@/lib/explore-authoring-input";
+import { Checkbox, Notice, SelectField, TextAreaField } from "@/app/ui/portal/kit";
+import { AiArt, BlankArt, SparkGlyph } from "@/app/ui/portal/line-art";
 import DraftStart from "../draft-start";
 
 export default function LessonCreation({ people }: { people: { value: string; label: string }[] }) {
@@ -56,48 +50,74 @@ export default function LessonCreation({ people }: { people: { value: string; la
     } finally { setBusy(false); pending.current = false; }
   }
 
-  if (!withAi) return <HStack gap={3} wrap="wrap">
-    <Button variant="primary" label="Create with AI" onClick={() => setWithAi(true)} />
-    <DraftStart manual={{}} />
-  </HStack>;
-  return <VStack gap={4}>
-    <Heading level={2}>Create with AI</Heading>
-    <Text>AI creates a private draft for you to review. Choose one of the seven topics supported by the editor.</Text>
-    <form onSubmit={event => { event.preventDefault(); void generate(); }}>
-      <VStack gap={3}>
-        <Selector label="Topic" value={topic} options={authoringTopics} isDisabled={busy} onChange={value => {
-          setTopic(value ?? ""); setQuestion(""); setAnswer("");
-        }} />
-        <Selector label="Lesson language" value={language} options={[{ value: "en", label: "English" }, { value: "my", label: "Burmese" }]}
-          isDisabled={busy} onChange={value => { setLanguage(value ?? "en"); setQuestion(""); setAnswer(""); }} />
-        <TextArea label="What do you want to teach?" maxLength={1200} value={task} isDisabled={busy}
-          onChange={value => { setTask(value); setQuestion(""); setAnswer(""); }} />
-        <TextArea label="Additional teaching instructions" isOptional maxLength={800} value={guidance} isDisabled={busy} onChange={setGuidance}
-          description="Keep names, contact details, health information, and credentials out of the request." />
-        {!!people.length && <Selector label="Personalize for a household member" value={person || "general"}
-          options={[{ value: "general", label: "General lesson" }, ...people]} isDisabled={busy}
-          onChange={value => { setPerson(value === "general" ? "" : value ?? ""); setConfirmed(false); }} />}
-        {person && <VStack gap={3}>
-          <Text weight="semibold">Preferences sent to AI</Text>
-          <Selector label="Device" value={device} options={devices} isDisabled={busy} onChange={value => { setDevice(value ?? "unknown"); setConfirmed(false); }} />
-          <Selector label="Teaching pace" value={pace} options={paces} isDisabled={busy} onChange={value => { setPace(value ?? "standard"); setConfirmed(false); }} />
-          <Selector label="Starting point" value={startingPoint} options={startingPoints} isDisabled={busy}
-            onChange={value => { setStartingPoint(value ?? "beginning"); setConfirmed(false); }} />
-          <Text>Only the three selected preferences are sent, along with the lesson request. The person’s name and profile details stay in Care Companion.</Text>
-          <CheckboxInput label="Use these preferences in the AI request" value={confirmed} onChange={setConfirmed} isDisabled={busy} />
-        </VStack>}
-        {question && <VStack gap={2}>
-          <Text role="status">{question}</Text>
-          <TextArea label="Your answer" maxLength={400} value={answer} onChange={setAnswer} isDisabled={busy} />
-        </VStack>}
-        {error && <Text role="alert">{error}</Text>}
-        {busy && <Text role="status">Preparing a private draft…</Text>}
-        <HStack gap={2} wrap="wrap">
-          <Button type="submit" variant="primary" label={question ? "Continue with answer" : "Generate draft"}
-            isDisabled={busy || !topic || !task.trim() || (!!person && !confirmed) || (!!question && !answer.trim())} />
-        </HStack>
-      </VStack>
+  if (!withAi) return <div className="pt-choices">
+    <section className="pt-choice" aria-labelledby="choice-ai">
+      <div className="pt-pic"><AiArt /></div>
+      <h2 className="pt-h2" id="choice-ai">Create with AI</h2>
+      <p className="pt-text">Tell us what to teach. AI drafts the checkpoints, then you review and edit every one.</p>
+      <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={() => setWithAi(true)}><SparkGlyph />Create with AI</button></div>
+    </section>
+    <section className="pt-choice" aria-labelledby="choice-blank">
+      <div className="pt-pic" data-topic="hotel-booking"><BlankArt /></div>
+      <h2 className="pt-h2" id="choice-blank">Start from scratch</h2>
+      <p className="pt-text">Open an empty lesson and write the checkpoints yourself.</p>
+      <div className="pt-row"><DraftStart manual={{}} /></div>
+    </section>
+  </div>;
+
+  const reset = () => { setQuestion(""); setAnswer(""); };
+  return <div className="pt-stack">
+    <form className="pt-panel pt-form" aria-labelledby="ai-title" onSubmit={event => { event.preventDefault(); void generate(); }}>
+      <div className="pt-make">
+        <AiArt />
+        <div className="pt-stack is-tight">
+          <h2 className="pt-h2" id="ai-title">Create with AI</h2>
+          <p className="pt-text">AI creates a private draft for you to review. Choose one of the seven topics the editor supports.</p>
+        </div>
+      </div>
+      <div className="pt-form-row">
+        <SelectField label="Topic" value={topic} disabled={busy}
+          options={[{ value: "", label: "Choose a topic" }, ...authoringTopics]}
+          onChange={value => { setTopic(value); reset(); }} />
+        <SelectField label="Lesson language" value={language} disabled={busy}
+          options={[{ value: "en", label: "English" }, { value: "my", label: "Burmese" }]}
+          onChange={value => { setLanguage(value || "en"); reset(); }} />
+      </div>
+      <TextAreaField label="What do you want to teach?" maxLength={1200} value={task} disabled={busy}
+        hint="For example: how to find the clinic on Google Maps and start directions."
+        onChange={value => { setTask(value); reset(); }} />
+      <TextAreaField label="Additional teaching instructions" optional maxLength={800} value={guidance} disabled={busy} onChange={setGuidance}
+        hint="Keep names, contact details, health information, and credentials out of the request." />
+
+      {!!people.length && <SelectField label="Personalize for a household member" value={person || "general"}
+        options={[{ value: "general", label: "General lesson" }, ...people]} disabled={busy}
+        onChange={value => { setPerson(value === "general" ? "" : value); setConfirmed(false); }} />}
+      {person && <section className="pt-panel is-tint pt-form" aria-labelledby="prefs-title">
+        <h3 className="pt-h3" id="prefs-title">Preferences sent to AI</h3>
+        <div className="pt-form-row">
+          <SelectField label="Device" value={device} options={devices} disabled={busy} onChange={value => { setDevice(value || "unknown"); setConfirmed(false); }} />
+          <SelectField label="Teaching pace" value={pace} options={paces} disabled={busy} onChange={value => { setPace(value || "standard"); setConfirmed(false); }} />
+          <SelectField label="Starting point" value={startingPoint} options={startingPoints} disabled={busy}
+            onChange={value => { setStartingPoint(value || "beginning"); setConfirmed(false); }} />
+        </div>
+        <p className="pt-text">Only the three selected preferences are sent, along with the lesson request. The person’s name and profile details stay in Care Companion.</p>
+        <Checkbox label="Use these preferences in the AI request" checked={confirmed} onChange={setConfirmed} disabled={busy} />
+      </section>}
+
+      {question && <div className="pt-stack">
+        <Notice title="AI has a question before it drafts">{question}</Notice>
+        <TextAreaField label="Your answer" maxLength={400} value={answer} onChange={setAnswer} disabled={busy} />
+      </div>}
+      {error && <Notice tone="error" title={error} />}
+      {busy && <Notice title="Preparing a private draft…">This can take up to a minute.</Notice>}
+      <div className="pt-row">
+        <button type="submit" className="pt-btn is-primary"
+          disabled={busy || !topic || !task.trim() || (!!person && !confirmed) || (!!question && !answer.trim())}>
+          <SparkGlyph />{question ? "Continue with answer" : "Generate draft"}
+        </button>
+        {!busy && <button type="button" className="pt-btn is-ghost" onClick={() => setWithAi(false)}>Back</button>}
+      </div>
     </form>
-    {!busy && <DraftStart manual={{ topic, language }} />}
-  </VStack>;
+    {!busy && <div className="pt-row"><span className="pt-meta">Prefer to write it yourself?</span><DraftStart manual={{ topic, language }} /></div>}
+  </div>;
 }

@@ -1,24 +1,13 @@
-"use client";
-
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Center } from "@astryxdesign/core/Center";
-import { Grid } from "@astryxdesign/core/Grid";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Text } from "@astryxdesign/core/Text";
-import { Theme } from "@astryxdesign/core/theme";
-import { themes } from "../astryx-themes";
-import { VStack } from "@astryxdesign/core/VStack";
-import { CarFront, Languages, MapPin } from "lucide-react";
+import Link from "next/link";
 import CaregiverHeader from "./ui/caregiver-header";
 import DraftStart from "./courses/draft-start";
+import { PortalPage } from "./ui/portal/kit";
+import { CarArt, MapsArt, TogetherArt, TranslateArt } from "./ui/portal/line-art";
 
 const sampleCourses = [
-  { title: "Using Google Translate", illustration: Languages },
-  { title: "Using Google Maps", illustration: MapPin },
-  { title: "Booking a Grab ride", illustration: CarFront },
+  { title: "Using Google Translate", topic: "google-translate", Art: TranslateArt, steps: 5 },
+  { title: "Using Google Maps", topic: "google-maps", Art: MapsArt, steps: 6 },
+  { title: "Booking a Grab ride", topic: "grab", Art: CarArt, steps: 7 },
 ];
 
 export default function LearningHome({ signedIn, approved, administrator, children }: {
@@ -27,34 +16,45 @@ export default function LearningHome({ signedIn, approved, administrator, childr
   administrator: boolean;
   children: React.ReactNode;
 }) {
-  return <Theme theme={themes["care-large"]} mode="light">
-    <Center axis="horizontal">
-      <VStack width="100%" maxWidth={960} padding={4} gap={6}>
-        <CaregiverHeader active="explore" signedIn={signedIn} approved={approved} administrator={administrator} />
-        <VStack as="main" gap={6}>
-          <VStack gap={3}>
-            <Heading level={1}>Learn with Care Companion</Heading>
-            <Text>Explore published lessons and practise at your own pace.</Text>
-            {approved && <HStack gap={2} wrap="wrap">
-              <DraftStart />
-              <Button href="/dashboard?library=1" label="Browse caregiver lesson catalogue" />
-            </HStack>}
-          </VStack>
-          <VStack as="section" aria-labelledby="featured-lessons" gap={3}>
-            <Heading id="featured-lessons" level={2}>Featured lesson samples</Heading>
-            <Text color="secondary">These examples are placeholders and aren’t available to open.</Text>
-            <Grid columns={{ minWidth: 200, max: 3 }} gap={3}>
-              {sampleCourses.map(({ title, illustration }) => <Card key={title} padding={4}>
-                <VStack gap={3}>
-                  <Icon icon={illustration} size="lg" />
-                  <Heading level={3}>{title}</Heading>
-                </VStack>
-              </Card>)}
-            </Grid>
-          </VStack>
-          {children}
-        </VStack>
-      </VStack>
-    </Center>
-  </Theme>;
+  return <PortalPage header={<CaregiverHeader active="explore" signedIn={signedIn} approved={approved} administrator={administrator} />}>
+    <section className="pt-stack" aria-labelledby="home-title">
+      <h1 className="pt-h1" id="home-title">Learn something new together</h1>
+      <p className="pt-lede">Short lessons for everyday phone skills. Each one is a few Yes/No checkpoints: Yes moves you on, No brings help.</p>
+    </section>
+
+    {approved && <section className="pt-panel is-tint" aria-labelledby="make-title">
+      <div className="pt-between">
+        <div className="pt-make">
+          <TogetherArt />
+          <div className="pt-stack is-tight">
+            <h2 className="pt-h2" id="make-title">Make a lesson for someone you care for</h2>
+            <p className="pt-text">Describe what they need to learn. AI drafts the checkpoints, you review every one, and it stays private until you share it.</p>
+          </div>
+        </div>
+        <div className="pt-row">
+          <DraftStart />
+          <Link href="/dashboard?library=1" className="pt-btn is-ghost">Browse caregiver lesson catalogue</Link>
+        </div>
+      </div>
+    </section>}
+
+
+    <section className="pt-stack" aria-labelledby="featured-lessons">
+      <div className="pt-stack is-tight">
+        <h2 className="pt-h2" id="featured-lessons">Lesson ideas</h2>
+        <p className="pt-meta">Examples of the kind of lessons you can make. They aren’t available to open.</p>
+      </div>
+      <div className="pt-grid">
+        {sampleCourses.map(({ title, topic, Art, steps }) => <article key={title} className="pt-card is-snapshot" aria-label={`${title}, example`}>
+          <div className="pt-pic" data-topic={topic}><Art /></div>
+          <h3 className="pt-h3">{title}</h3>
+          <p className="pt-meta">Example · {steps} checkpoints</p>
+          <span className="pt-tag is-muted">Example</span>
+        </article>)}
+      </div>
+    </section>
+
+    {children}
+
+  </PortalPage>;
 }

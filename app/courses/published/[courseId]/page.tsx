@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { Heading } from "@astryxdesign/core/Heading";
-import { Text } from "@astryxdesign/core/Text";
+import Link from "next/link";
+import { Notice, Strip } from "@/app/ui/portal/kit";
+import { ArrowLeft, TopicArt, topicSlug } from "@/app/ui/portal/line-art";
 import { caregiverDraftSession, getCaregiverDraft } from "@/lib/caregiver-drafts-server";
 import { draftIdPattern } from "@/lib/caregiver-draft-content";
 import { exploreLanguage } from "@/lib/explore-approved-server";
@@ -30,14 +31,27 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
       .in("private_edition_id", editions.map(edition => edition.id)),
     getCaregiverDraft(access.session, access.owner, courseId),
   ]);
-  if (profiles.error || shares.error) return <CourseFrame><Text role="alert">Could not load household access.</Text></CourseFrame>;
+  if (profiles.error || shares.error) return <CourseFrame><Notice tone="error" title="Could not load household access." /></CourseFrame>;
   const recipients = profiles.data.map(person => {
     const share = shares.data.find(row => row.profile_id === person.id);
     return { id: person.id as string, name: person.preferred_name || person.name || "Household member",
       language: exploreLanguage(person.language), grant: share?.id ?? null, editionId: share?.private_edition_id ?? null };
   });
+  const latest = data[0] as PrivateEdition;
+  const topic = (latest.content as { topic?: string }).topic ?? "";
+  const steps = (latest.content as { guide?: { steps?: unknown[] } }).guide?.steps?.length ?? 0;
   return <CourseFrame>
-    <Heading level={1}>{editions[0].title}</Heading>
+    <div className="pt-stack">
+      <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
+      <section className="pt-lesson-hero is-snapshot" aria-labelledby="course-title">
+        <div className="pt-pic" data-topic={topicSlug(topic)}><TopicArt topic={topic} /></div>
+        <div className="pt-stack is-tight">
+          <h1 className="pt-h1" id="course-title" lang={editions[0].language}>{editions[0].title}</h1>
+          {steps > 0 && <p className="pt-meta">{steps} checkpoints · {editions[0].language === "my" ? "Burmese" : "English"}</p>}
+          {steps > 0 && <Strip total={steps} />}
+        </div>
+      </section>
+    </div>
     <PublishedCourse courseId={courseId} editions={editions} recipients={recipients} hasDraft={!!draft} />
   </CourseFrame>;
 }

@@ -17,6 +17,7 @@ function load(path, deps = {}) {
 test('caregiver header highlights exactly one destination and links the same three areas on every page', () => {
  const Header = load('app/ui/caregiver-header.tsx', {
    'react/jsx-runtime': jsx, '@/app/companion-logo': { default: 'logo' }, '@/app/home-account': { default: 'account' },
+   'next/link': { default: 'a' }, '@/app/ui/portal/kit': { Brand: 'brand' },
  }).default;
  for (const [active, expected] of [['explore','/'],['courses','/courses'],['people','/dashboard']]) {
    const items = nodes(Header({ active })).filter(node => node.type === 'a');
@@ -25,7 +26,7 @@ test('caregiver header highlights exactly one destination and links the same thr
  }
 });
 
-test('the Astryx account menu exposes real password settings and restricts Administration to approved administrators', () => {
+test('the account menu exposes real password settings and restricts Administration to approved administrators', () => {
  let states = [], index = 0;
  const account = load('app/home-account.tsx', {
    'react/jsx-runtime': jsx,
@@ -34,9 +35,12 @@ test('the Astryx account menu exposes real password settings and restricts Admin
      states[slot] ??= value;
      return [states[slot], next => { states[slot] = next; }];
    } },
+   'next/link': { default: 'a' },
+   '@/app/ui/portal/line-art': new Proxy({}, { get: (_, key) => String(key) }),
    '@/app/dashboard/change-password': { default: 'change-password' },
    '@/lib/supabase/client': {},
  }).default;
+ const text = node => [].concat(node.props.children).filter(part => typeof part === 'string').join('');
  for (const [approved, administrator, labels] of [
    [false, true, ['Caregiver access','Log out']],
    [true, false, ['Account settings','Log out']],
@@ -44,11 +48,11 @@ test('the Astryx account menu exposes real password settings and restricts Admin
  ]) {
    states = []; index = 0;
    const tree = nodes(account({ approved, administrator, globalLogout: false }));
-   const menu = tree.find(node => node.type?.__astryxFake === 'DropdownMenu');
-   assert.equal(menu.props.button.label, 'Account');
-   assert.deepEqual(Array.from(menu.props.items, item => item.label), labels);
+   assert.equal(text(tree.find(node => node.type === 'summary')), 'Account');
+   const items = tree.filter(node => node.props?.role === 'menuitem');
+   assert.deepEqual(items.map(text), labels);
    if (approved) {
-     menu.props.items[0].onClick();
+     items[0].props.onClick();
      index = 0;
      const opened = nodes(account({ approved, administrator, globalLogout: false }));
      assert.equal(opened.find(node => node.type === 'dialog').props.open, true);

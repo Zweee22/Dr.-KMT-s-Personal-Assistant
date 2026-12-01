@@ -1,13 +1,5 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
-import { Button } from "@astryxdesign/core/Button";
-import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
-import { HStack } from "@astryxdesign/core/HStack";
-import { Selector } from "@astryxdesign/core/Selector";
-import { Text } from "@astryxdesign/core/Text";
-import { VStack } from "@astryxdesign/core/VStack";
 
 const friendly: Record<string, string> = { "Asia/Yangon": "Yangon (Myanmar)", "Europe/Berlin": "Berlin (Germany)", "Europe/London": "London (United Kingdom)", "Asia/Bangkok": "Bangkok (Thailand)", "Asia/Singapore": "Singapore", "UTC": "UTC (Universal time)" };
 export function timezoneLabel(zone: string) {
@@ -35,19 +27,25 @@ export default function TimezoneSection({ profileId, timezone, onSaved }: { prof
     } catch { setError("Could not save timezone. Please try again."); }
     finally { setSaving(false); }
   }
-  const options = timezoneOptions().map(zone => ({ value: zone, label: `${timezoneLabel(zone)} — ${zone}` }));
-  return <form onSubmit={save} noValidate>
-    <Card padding={6}>
-      <VStack gap={4} maxWidth={640}>
-        <VStack gap={1}>
-          <Heading level={3} accessibilityLevel={2}>Local timezone</Heading>
-          <Text color="secondary">Currently: {timezoneLabel(timezone)} — {timezone}</Text>
-        </VStack>
-        <Selector label="Parent’s timezone" hasSearch searchPlaceholder="Type a city or timezone" description="Type a city or timezone to find a suggestion. The chat clock changes immediately. Medication schedules retain their historical timezones; future versions change no earlier than the next midnight in the previous timezone. Daylight-saving gaps will require review before reminders are enabled." options={options} value={value} onChange={next => { if (next) setValue(next); }} isDisabled={saving} />
-        {error && <Banner role="alert" status="error" title={error} collapsible={false} />}
-        {feedback && <Banner role="status" status="success" title={feedback} collapsible={false} />}
-        <HStack><Button type="submit" variant="primary" isLoading={saving} label="Save timezone" /></HStack>
-      </VStack>
-    </Card>
+  const options = timezoneOptions();
+  // Type-to-search: a text box with suggestions. Only a real zone is saved (the server re-checks).
+  return <form onSubmit={save} noValidate className="pt-panel pt-form" aria-labelledby="tz-title">
+    <div className="pt-stack is-tight">
+      <h2 className="pt-h2" id="tz-title">Local timezone</h2>
+      <p className="pt-meta">Currently: {timezoneLabel(timezone)} — {timezone}</p>
+    </div>
+    <div className="pt-field">
+      <label className="pt-label" htmlFor="tz-input">Parent’s timezone</label>
+      <input id="tz-input" className="pt-input" list="tz-options" value={value} disabled={saving} autoComplete="off"
+        placeholder="Type a city or timezone" aria-describedby="tz-hint" onChange={event => setValue(event.target.value)} />
+      <datalist id="tz-options">{options.map(zone => <option key={zone} value={zone}>{timezoneLabel(zone)}</option>)}</datalist>
+      <p className="pt-hint" id="tz-hint">Type a city or timezone to find a suggestion. The chat clock changes immediately.</p>
+      <details className="pt-about"><summary>How this affects medications</summary>
+        <p className="pt-hint">Medication schedules retain their historical timezones; future versions change no earlier than the next midnight in the previous timezone. Daylight-saving gaps will require review before reminders are enabled.</p>
+      </details>
+    </div>
+    {error && <p className="pt-notice is-error" role="alert">{error}</p>}
+    {feedback && <p className="pt-notice is-ok" role="status">{feedback}</p>}
+    <div className="pt-row"><button type="submit" className="pt-btn is-primary" disabled={saving}>{saving ? "Saving…" : "Save timezone"}</button></div>
   </form>;
 }

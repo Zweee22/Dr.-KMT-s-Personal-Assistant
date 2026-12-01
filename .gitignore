@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Impeccable runtime files (decision pages, sketches, review shots)
+/.impeccable/mocks/
+/.impeccable/questions/
+/.impeccable/review/

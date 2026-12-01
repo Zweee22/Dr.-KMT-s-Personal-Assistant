@@ -1,6 +1,6 @@
-import { Button } from "@astryxdesign/core/Button";
-import { VStack } from "@astryxdesign/core/VStack";
-import EntryPage from "@/app/ui/entry-page";
+import Link from "next/link";
+import { PortalPage, PublicHeader } from "@/app/ui/portal/kit";
+import { ArrowLeft } from "@/app/ui/portal/line-art";
 import { PublicCatalogue } from "./public-catalogue";
 import { type CatalogueParams } from "./catalogue-query";
 
@@ -10,8 +10,10 @@ export default async function LearnPage({ searchParams }: {
   searchParams: Promise<CatalogueParams>;
 }) {
   const params = await searchParams;
-  return <EntryPage large><VStack gap={4}>
-    <Button href="/" variant="ghost" label="Home" />
-    <PublicCatalogue params={params} path="/learn" headingLevel={1} />
-  </VStack></EntryPage>;
+  return <PortalPage header={<PublicHeader />}>
+    <div className="pt-stack">
+      <Link href="/" className="pt-back"><ArrowLeft />Home</Link>
+      <PublicCatalogue params={params} path="/learn" headingLevel={1} />
+    </div>
+  </PortalPage>;
 }

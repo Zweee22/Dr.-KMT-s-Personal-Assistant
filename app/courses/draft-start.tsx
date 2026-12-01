@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@astryxdesign/core/Button";
-import { Text } from "@astryxdesign/core/Text";
+import Link from "next/link";
+import { PlusGlyph } from "@/app/ui/portal/line-art";
 
 export default function DraftStart({ source, manual }: {
   source?: { lessonId: string; version: number; language: string };
@@ -28,9 +28,11 @@ export default function DraftStart({ source, manual }: {
       setBusy(false);
     }
   }
-  if (!source && !manual) return <Button href="/courses/create" label="Create a lesson" variant="primary" />;
+  if (!source && !manual) return <Link href="/courses/create" className="pt-btn is-primary"><PlusGlyph />Create a lesson</Link>;
   return <>
-    <Button label={source ? "Adapt this lesson" : "Create from scratch"} variant={source ? undefined : "primary"} isDisabled={busy} onClick={start} />
-    {error && <Text role="alert">{error}</Text>}
+    <button type="button" className={`pt-btn ${source ? "is-ghost" : "is-soft"}`} disabled={busy} onClick={start}>
+      {busy ? "Starting…" : source ? "Adapt this lesson" : "Create from scratch"}
+    </button>
+    {error && <p className="pt-error-text" role="alert">{error}</p>}
   </>;
 }
