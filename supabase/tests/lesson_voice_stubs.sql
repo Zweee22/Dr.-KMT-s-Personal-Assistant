@@ -10,3 +10,6 @@ ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO anon, authenticated;
 -- A broad permissive policy like Supabase projects often have; the voice guards must still block the bucket.
 CREATE POLICY fixture_broad_access ON storage.objects FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+-- Supabase's default privileges on new public objects, so the migration's REVOKEs are really tested.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;

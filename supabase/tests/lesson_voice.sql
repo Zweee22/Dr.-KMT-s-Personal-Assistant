@@ -56,6 +56,15 @@ BEGIN
     RAISE EXCEPTION 'bad kind admitted';
   EXCEPTION WHEN check_violation THEN NULL; END;
   PERFORM public.finish_lesson_voice(id1, 2.5, 0.00015);
+  PERFORM public.finish_lesson_voice(id1, 99, 99); -- already finished: ignored
+  BEGIN
+    PERFORM public.finish_lesson_voice(id2, -1, 0);
+    RAISE EXCEPTION 'negative seconds stored';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM public.finish_lesson_voice(id2, 1, -0.5);
+    RAISE EXCEPTION 'negative cost stored';
+  EXCEPTION WHEN check_violation THEN NULL; END;
   PERFORM public.count_lesson_voice_play();
   PERFORM public.count_lesson_voice_play();
   SELECT * INTO r FROM public.lesson_voice_month_summary();
@@ -97,6 +106,14 @@ BEGIN
   ASSERT (SELECT ROW(public, file_size_limit, allowed_mime_types)::text FROM storage.buckets WHERE id = 'lesson-voice')
     = ROW(false, 2097152, ARRAY['audio/mpeg'])::text, 'bucket config';
   ASSERT NOT pg_catalog.has_function_privilege('authenticated', 'private.settings_voice_valid(jsonb)', 'EXECUTE'), 'validator private';
+  ASSERT NOT pg_catalog.has_sequence_privilege('authenticated', 'public.lesson_voice_usage_id_seq', 'USAGE'), 'sequence private (authenticated)';
+  ASSERT NOT pg_catalog.has_sequence_privilege('anon', 'public.lesson_voice_usage_id_seq', 'USAGE'), 'sequence private (anon)';
+  ASSERT NOT pg_catalog.has_function_privilege('anon', 'public.admit_lesson_voice(text,text,text,integer,integer,integer)', 'EXECUTE')
+     AND NOT pg_catalog.has_function_privilege('anon', 'public.finish_lesson_voice(bigint,numeric,numeric)', 'EXECUTE')
+     AND NOT pg_catalog.has_function_privilege('anon', 'public.count_lesson_voice_play()', 'EXECUTE')
+     AND NOT pg_catalog.has_function_privilege('anon', 'public.lesson_voice_month_summary()', 'EXECUTE'), 'anon RPCs';
+  ASSERT (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+          AND policyname LIKE 'lesson\_voice\_%\_guard' AND permissive = 'RESTRICTIVE') = 5, 'five restrictive guards';
   RAISE NOTICE 'lesson_voice tests passed';
 END;
 $test$;

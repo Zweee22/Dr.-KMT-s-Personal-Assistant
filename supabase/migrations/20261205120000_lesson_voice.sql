@@ -90,13 +90,14 @@ CREATE TABLE public.lesson_voice_usage (
   actor_ref text NOT NULL CHECK (char_length(actor_ref) <= 80),
   model text NOT NULL,
   chars integer NOT NULL CHECK (chars BETWEEN 1 AND 1500),
-  seconds numeric,
-  est_cost_usd numeric
+  seconds numeric CHECK (seconds >= 0),
+  est_cost_usd numeric CHECK (est_cost_usd >= 0)
 );
 CREATE INDEX lesson_voice_usage_day_actor ON public.lesson_voice_usage (usage_day, actor_kind, actor_ref);
 ALTER TABLE public.lesson_voice_usage OWNER TO postgres;
 ALTER TABLE public.lesson_voice_usage ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.lesson_voice_usage FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON SEQUENCE public.lesson_voice_usage_id_seq FROM PUBLIC, anon, authenticated, service_role;
 
 -- Plays (cached or fresh) per UTC day, for the admin summary.
 CREATE TABLE public.lesson_voice_daily_plays (
@@ -132,7 +133,7 @@ $$;
 
 CREATE FUNCTION public.finish_lesson_voice(p_id bigint, p_seconds numeric, p_cost numeric)
 RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
-  UPDATE public.lesson_voice_usage SET seconds = p_seconds, est_cost_usd = p_cost WHERE id = p_id;
+  UPDATE public.lesson_voice_usage SET seconds = p_seconds, est_cost_usd = p_cost WHERE id = p_id AND seconds IS NULL;
 $$;
 
 CREATE FUNCTION public.count_lesson_voice_play()
@@ -184,9 +185,16 @@ COMMENT ON TABLE public.lesson_voice_usage IS 'One row per generated lesson-voic
 COMMENT ON TABLE public.lesson_voice_daily_plays IS 'Lesson-voice plays per UTC day (cached or fresh). Written only via count_lesson_voice_play().';
 COMMIT;
 
--- Read-only post-checks (expected: t, f, f, f, t):
+-- Read-only post-checks (expected: t, f, f, f, f, f, 5, f, t):
 -- SELECT pg_catalog.has_function_privilege('service_role','public.admit_lesson_voice(text,text,text,integer,integer,integer)','EXECUTE'),
 --        pg_catalog.has_function_privilege('authenticated','public.admit_lesson_voice(text,text,text,integer,integer,integer)','EXECUTE'),
+--        (SELECT pg_catalog.bool_or(pg_catalog.has_function_privilege('anon', f, 'EXECUTE')) FROM pg_catalog.unnest(ARRAY[
+--          'public.admit_lesson_voice(text,text,text,integer,integer,integer)','public.finish_lesson_voice(bigint,numeric,numeric)',
+--          'public.count_lesson_voice_play()','public.lesson_voice_month_summary()']) AS f),
 --        pg_catalog.has_table_privilege('authenticated','public.lesson_voice_usage','SELECT'),
+--        pg_catalog.has_sequence_privilege('authenticated','public.lesson_voice_usage_id_seq','USAGE'),
+--        pg_catalog.has_sequence_privilege('anon','public.lesson_voice_usage_id_seq','USAGE'),
+--        (SELECT pg_catalog.count(*) FROM pg_catalog.pg_policies WHERE schemaname='storage' AND tablename='objects'
+--          AND policyname LIKE 'lesson\_voice\_%\_guard' AND permissive='RESTRICTIVE'),
 --        (SELECT public FROM storage.buckets WHERE id='lesson-voice'),
 --        private.app_settings_valid((SELECT settings FROM public.app_settings_versions ORDER BY version DESC LIMIT 1));
