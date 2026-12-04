@@ -104,7 +104,7 @@ BEGIN
   RESET role;
   ASSERT (SELECT name FROM storage.objects WHERE bucket_id = 'lesson-voice') = 'a.mp3', 'object untouched by browsers';
   ASSERT (SELECT ROW(public, file_size_limit, allowed_mime_types)::text FROM storage.buckets WHERE id = 'lesson-voice')
-    = ROW(false, 2097152, ARRAY['audio/mpeg'])::text, 'bucket config';
+    = ROW(false, 5242880, ARRAY['audio/mpeg'])::text, 'bucket config';
   ASSERT NOT pg_catalog.has_function_privilege('authenticated', 'private.settings_voice_valid(jsonb)', 'EXECUTE'), 'validator private';
   ASSERT NOT pg_catalog.has_sequence_privilege('authenticated', 'public.lesson_voice_usage_id_seq', 'USAGE'), 'sequence private (authenticated)';
   ASSERT NOT pg_catalog.has_sequence_privilege('anon', 'public.lesson_voice_usage_id_seq', 'USAGE'), 'sequence private (anon)';

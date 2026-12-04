@@ -168,7 +168,7 @@ GRANT EXECUTE ON FUNCTION public.admit_lesson_voice(text, text, text, integer, i
 
 -- Private cached audio. Only the server (service_role) reads/writes; no client policies.
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
-VALUES ('lesson-voice','lesson-voice',false,2097152,ARRAY['audio/mpeg']);
+VALUES ('lesson-voice','lesson-voice',false,5242880,ARRAY['audio/mpeg']);
 -- Restrictive guards keep unrelated broad Storage policies from exposing or mutating this bucket.
 CREATE POLICY lesson_voice_anon_guard ON storage.objects AS RESTRICTIVE FOR ALL TO anon
  USING (bucket_id<>'lesson-voice') WITH CHECK (bucket_id<>'lesson-voice');

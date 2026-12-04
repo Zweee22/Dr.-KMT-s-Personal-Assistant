@@ -21,7 +21,7 @@ function route(o = {}) {
   const db = {
     rpc: async (name, args) => { calls.push(['rpc', name, args]); return name === 'admit_lesson_voice' ? (o.admit ?? { data: 7, error: null }) : { data: null, error: null }; },
     storage: { from: bucket => ({
-      download: async path => { calls.push(['download', bucket, path]); return o.stored ? { data: new Blob([o.stored]), error: null } : { data: null, error: { message: 'Object not found' } }; },
+      download: async path => { calls.push(['download', bucket, path]); return o.stored ? { data: new Blob([o.stored]), error: null } : { data: null, error: o.downloadError ?? { status: 400, statusCode: '404', message: 'Object not found' } }; },
       upload: async (path, body, opts) => { calls.push(['upload', bucket, path, body.length, opts]); return o.upload ?? { data: {}, error: null }; },
     }) },
   };
@@ -135,4 +135,13 @@ test('never logs text', async () => {
     }
   } finally { Object.assign(console, saved); }
   assert.ok(!logged.some(l => l.includes(TEXT) || l.includes('profile-1')));
+});
+
+test('a download error that is not "not found" returns 503 without admitting or calling OpenAI', async () => {
+  const f = route({ downloadError: { status: 500, statusCode: '500', message: 'Internal Server Error' } }), r = await f.post();
+  assert.equal(r.status, 503);
+  assert.equal(f.calls.some(c => c[0] === 'openai' || c[1] === 'admit_lesson_voice'), false);
+  for (const downloadError of [{ status: 404, statusCode: 'NoSuchKey', message: 'x' }, { message: 'Object not found' }]) {
+    assert.equal((await route({ downloadError }).post()).status, 200);
+  }
 });

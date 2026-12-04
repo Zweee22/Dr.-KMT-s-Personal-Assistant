@@ -18,6 +18,12 @@ export function voiceCacheKey(v: VoiceSettings, text: string): string {
 
 const noActor = () => null;
 
+// storage-js StorageApiError: a missing object comes back as status 400 with statusCode "404" and "Object not found".
+function isMissingObject(error: unknown): boolean {
+  const e = (error ?? {}) as { status?: unknown; statusCode?: unknown; message?: unknown };
+  return e.status === 404 || String(e.statusCode) === "404" || /not found/i.test(String(e.message ?? ""));
+}
+
 /** Parent (end-user session) first, then administrator, then approved caregiver. Failures mean no actor. */
 export async function resolveVoiceActor(): Promise<VoiceActor | null> {
   const access = await resolveCompanionAccess().catch(noActor);
@@ -49,6 +55,7 @@ export async function getOrCreateClip(v: VoiceSettings, text: string, actor: Voi
     await db.rpc("count_lesson_voice_play");
     return { audio: Buffer.from(await stored.data.arrayBuffer()), cached: true };
   }
+  if (!isMissingObject(stored.error)) return { refused: "failed" }; // never pay for a clip that may already exist
   const admit = await db.rpc("admit_lesson_voice", {
     p_kind: actor.kind, p_ref: actor.ref, p_model: v.model, p_chars: text.length,
     p_per_actor: v.dailyListensPerProfile, p_global: v.dailyListensGlobal,

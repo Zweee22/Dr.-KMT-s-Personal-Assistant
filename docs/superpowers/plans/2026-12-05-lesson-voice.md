@@ -20,7 +20,7 @@
 - Models: `gpt-4o-mini-tts`, `tts-1`, `tts-1-hd`. Voices: `alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse`. Style only applies to `gpt-4o-mini-tts`.
 - Prices (checked 5 Dec 2026, developers.openai.com model pages): `tts-1` $15 / 1M chars; `tts-1-hd` $30 / 1M chars; `gpt-4o-mini-tts` estimated $0.015 per audio minute.
 - MP3 from OpenAI is 128 kbps CBR → `seconds = bytes / 16000`.
-- Bucket `lesson-voice` (private, `audio/mpeg`, 2 MiB limit, no client policies). Migrations: new forward file only; test in disposable Docker Postgres; apply to live only with explicit owner approval.
+- Bucket `lesson-voice` (private, `audio/mpeg`, 5 MiB limit (raised from 2 MiB in Task 4 review), no client policies). Migrations: new forward file only; test in disposable Docker Postgres; apply to live only with explicit owner approval.
 - Admin UI is Astryx (like the rest of `app/admin/settings`); parent UI is portal (`pt-*`).
 
 ## Review Focus
@@ -100,7 +100,7 @@
   - `public.finish_lesson_voice(p_id bigint, p_seconds numeric, p_cost numeric) RETURNS void`.
   - `public.count_lesson_voice_play() RETURNS void` — upsert +1 for today.
   - `public.lesson_voice_month_summary() RETURNS TABLE(clips bigint, seconds numeric, est_cost_usd numeric, plays bigint)` for the current UTC month.
-  - Bucket insert `('lesson-voice','lesson-voice',false,2097152,ARRAY['audio/mpeg'])` plus restrictive guards for anon/authenticated on all operations (copy the `explore-lesson-media` guard pattern from `20261110180000_explore_cms_media.sql`).
+  - Bucket insert `('lesson-voice','lesson-voice',false,5242880,ARRAY['audio/mpeg'])` plus restrictive guards for anon/authenticated on all operations (copy the `explore-lesson-media` guard pattern from `20261110180000_explore_cms_media.sql`).
   - Header: "PREPARED ONLY… trusted migration owner" guard block like other migrations; undo notes.
 
 - [ ] **Step 1: Write `supabase/tests/lesson_voice.sql`** (`SET plpgsql.check_asserts = on`, one DO block, ends in ROLLBACK):
