@@ -68,3 +68,6 @@ export function estimateVoiceCostUsd(model: VoiceModel, chars: number, seconds: 
   const usd = p.unit === "chars" ? chars * p.usd : (seconds / 60) * p.usd;
   return Math.round(usd * 1e6) / 1e6;
 }
+
+// Price guide for admins: a 10-step lesson ≈ 10 × 150 characters, spoken at ~12 characters per second at speed 1.0.
+export const lessonEstimateUsd = (model: VoiceModel, speed: number): number => estimateVoiceCostUsd(model, 1500, 1500 / 12 / speed);
