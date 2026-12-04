@@ -137,6 +137,12 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
+### 5 December 2026 — Release 7: AI lesson voice (PR pending)
+- **Listen in English lessons now uses an OpenAI voice** (`gpt-4o-mini-tts`, Coral, "Calm instructor", speed 0.9), made once per step and shared by everyone from the private `lesson-voice` bucket. Falls back to the phone voice on any failure; Burmese keeps the phone voice.
+- **Admin → Settings → Lesson voice:** model, voice, style, speed, daily limits, **▶ Try this voice**, price guide and this month's estimated spend.
+- **Owner decision:** caregiver private lessons use the AI voice too (text goes to OpenAI to make audio; recorded in `docs/Private_Household_Publishing.md`).
+- **Migration `20261205120000_lesson_voice.sql` applied to the live database on 5 Dec 2026** — record in `docs/Admin_Settings.md`. Owner real-iPhone check pending (clip plays; phone voice still speaks when the voice is off or a limit is hit).
+
 ### 1 December 2026 — Release 6: caregiver lesson fixes (live: PR #8 merged as `485c124`, Vercel success)
 - **Lesson player:** "Still need help" removed from the Yes/No sheet (and its help view); Ask my caregiver stays.
 - **Introductory guidance** now shows above step 1 of caregiver lessons (private editions and caregiver previews); admin/public lessons keep it hidden.

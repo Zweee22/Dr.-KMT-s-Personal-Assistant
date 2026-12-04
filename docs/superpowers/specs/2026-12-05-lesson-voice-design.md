@@ -1,6 +1,6 @@
 # Lesson voice (AI text-to-speech for Listen) — design
 
-Date: 5 Dec 2026 · Status: draft for owner approval · Branch: `feature/lesson-voice`
+Date: 5 Dec 2026 · Status: approved 5 Dec 2026; implemented on `feature/lesson-voice`; migration applied 5 Dec 2026 · Branch: `feature/lesson-voice`
 
 ## Why
 The lesson **Listen** button (`app/assistant/step-listen.tsx`) reads steps with the phone/browser's built-in
