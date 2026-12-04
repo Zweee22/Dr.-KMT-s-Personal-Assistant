@@ -15,7 +15,7 @@ const catalog = "/api/explore/course-library";
 const recipientUrl = (id: string) => `/api/profiles/${encodeURIComponent(id)}/explore`;
 const languageName = { en: "English", my: "Burmese" };
 
-export default function CourseLibrarySection({ sharedOnly = false, profileId, title = "Course Library" }: { sharedOnly?: boolean; profileId?: string; title?: string }) {
+export default function CourseLibrarySection({ sharedOnly = false, profileId, title = "Course Library", voiceEnabled = false }: { sharedOnly?: boolean; profileId?: string; title?: string; voiceEnabled?: boolean }) {
   const [library, setLibrary] = useState<Library | null>(null);
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<{ course: Course; envelope: SaveEnvelope } | null>(null);
@@ -114,7 +114,7 @@ export default function CourseLibrarySection({ sharedOnly = false, profileId, ti
       <section className="pt-panel pt-lesson" data-parent-chat="true" data-preview-frame aria-label="Lesson preview">
         <AdaptiveExplore key={preview.envelope.snapshot.id} preview previewLanguage={preview.course.language} scope="caregiver-preview" active
           lesson={preview.envelope.snapshot.guide} envelope={preview.envelope} language={preview.course.language}
-          onExit={() => setPreview(null)} />
+          voiceEnabled={voiceEnabled} onExit={() => setPreview(null)} />
       </section>
     </div> : <>
       {!sharedOnly && <div className="pt-field">

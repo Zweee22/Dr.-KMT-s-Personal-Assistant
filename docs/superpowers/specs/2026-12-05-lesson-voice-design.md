@@ -66,12 +66,15 @@ voice: {
   the set with `voice`, with `private.settings_voice_valid` checking every field (same pattern as `behavior`).
 
 ### Listen flow (client, `step-listen.tsx`)
-- If the step language is English and `voice.enabled`: POST `/api/companion/listen` with the text; play the
+- The server pages pass `voiceEnabled` (= `voice.enabled`, via `toPublicSettings` / `getAppSettings`) down to
+  `Explore`/`AdaptiveExplore`; when it is off, Listen uses the phone voice without any network request.
+- If the step language is English and `voiceEnabled`: POST `/api/companion/listen` with the text; play the
   returned MP3 with an `<audio>` element. Stop/visibility/one-at-a-time behaviour stays as today.
-- **Fallback:** any failure (feature off, limit reached, network, timeout ~10 s, playback blocked) → today's
+- **Fallback:** any failure (feature off → 503 `feature_disabled`, limit reached → 429, network, timeout ~10 s, playback blocked) → today's
   `speechSynthesis` path, so Listen never silently fails.
 - iPhone: playback must start from the tap (unlock/prime the audio element synchronously in the click handler,
-  then set the source after the fetch). Must be verified on a real iPhone.
+  then set the source after the fetch). The same tap also speaks one silent utterance so the phone-voice fallback
+  may still speak after the network. Must be verified on a real iPhone.
 - Burmese steps: unchanged (phone voice).
 
 ### Server route `POST /api/companion/listen`
@@ -79,11 +82,13 @@ voice: {
 - Who may use it: paired parents (`resolveCompanionAccess` end-user), approved caregivers (their previews),
   and admins. Anonymous public visitors (`/learn/...`) keep the phone voice.
 - Cache key = SHA-256 of `model|voice|style text (gpt-4o-mini-tts only)|speed|normalised text`.
-  Object `lesson-audio/<key>.mp3` in a new **private** bucket (service-role only; no client policies).
+  Object `<key>.mp3` at the root of a new **private** bucket `lesson-voice` (`audio/mpeg`, 5 MiB limit;
+  service-role only; no client policies).
 - Hit → stream the stored MP3 (`Cache-Control: private, max-age=86400`). Miss → admit against the daily limit
   (parents: per profile; caregivers/admins: per account, same number) → call OpenAI (`store` not applicable;
   timeout 20 s, no retries) → upload (no upsert; a concurrent duplicate upload is ignored) → log usage → stream.
-- Never log text, IDs or audio. The usage log holds no text.
+- Voice off → 503 `{ code: "feature_disabled" }`. Never log text, IDs or audio (failed uploads/finishes log a
+  status code only). The usage log holds no text.
 
 ### Usage log + cost
 - New table `public.lesson_voice_usage(id, created_at, model, chars integer, seconds numeric, est_cost_usd numeric,
@@ -101,7 +106,7 @@ voice: {
 New "Lesson voice" `SettingCard` on the Features/Limits tab: On switch, Model, Voice, Style (+ Custom text),
 Speed, Daily new clips per parent, Test text (default: the Google Maps step), **▶ Try this voice** (calls a new
 admin-only `POST /api/admin/settings/try-voice` with the unsaved draft; returns audio; capped per admin per hour
-like the existing Try; not cached, logged as `admin`), price guide, this-month spend. Saving uses the existing
+like the existing Try; not cached, logged as `admin`; admin clips are left out of the global daily cap), price guide, this-month spend. Saving uses the existing
 versioned settings save.
 
 ### Rollout

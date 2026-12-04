@@ -261,12 +261,13 @@ export function changedSettingPaths(before: unknown, after: unknown, prefix = ""
 }
 
 /** Settings that are safe to send to browsers (no instructions, no limits other than the input cap). */
-export type PublicSettings = { features: AppSettings["features"]; notice: AppSettings["notice"]; maxMessageChars: number };
+export type PublicSettings = { features: AppSettings["features"]; notice: AppSettings["notice"]; maxMessageChars: number; voiceEnabled: boolean };
 export function toPublicSettings(settings: AppSettings, audience: "parents" | "caregivers"): PublicSettings {
   const showNotice = settings.notice.enabled && (settings.notice.audience === "all" || settings.notice.audience === audience);
   return {
     features: { ...settings.features },
     notice: showNotice ? { ...settings.notice } : { enabled: false, message: "", audience: settings.notice.audience },
     maxMessageChars: settings.limits.maxMessageChars,
+    voiceEnabled: settings.voice.enabled,
   };
 }

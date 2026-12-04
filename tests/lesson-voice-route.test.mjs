@@ -19,7 +19,7 @@ const AUDIO = Buffer.alloc(32000, 7);
 function route(o = {}) {
   const calls = [];
   const db = {
-    rpc: async (name, args) => { calls.push(['rpc', name, args]); return name === 'admit_lesson_voice' ? (o.admit ?? { data: 7, error: null }) : { data: null, error: null }; },
+    rpc: async (name, args) => { calls.push(['rpc', name, args]); return name === 'admit_lesson_voice' ? (o.admit ?? { data: 7, error: null }) : name === 'finish_lesson_voice' && o.finish ? o.finish : { data: null, error: null }; },
     storage: { from: bucket => ({
       download: async path => { calls.push(['download', bucket, path]); return o.stored ? { data: new Blob([o.stored]), error: null } : { data: null, error: o.downloadError ?? { status: 400, statusCode: '404', message: 'Object not found' } }; },
       upload: async (path, body, opts) => { calls.push(['upload', bucket, path, body.length, opts]); return o.upload ?? { data: {}, error: null }; },
@@ -130,11 +130,17 @@ test('never logs text', async () => {
   const logged = [], saved = {};
   for (const k of ['log', 'info', 'warn', 'error', 'debug']) { saved[k] = console[k]; console[k] = (...a) => logged.push(a.map(String).join(' ')); }
   try {
-    for (const o of [{}, { stored: Buffer.from('x') }, { admit: { data: null, error: { message: 'e' } } }, { upload: { error: { statusCode: '500' } } }]) {
+    for (const o of [{}, { stored: Buffer.from('x') }, { admit: { data: null, error: { message: 'e' } } }, { upload: { error: { statusCode: '409', message: 'The resource already exists' } } }]) {
       const r = await route(o).post(); assert.ok(!(await r.text()).includes(TEXT));
     }
+    assert.equal(logged.length, 0, 'no warning for success, cached, refused or already-stored');
+    // Failures that would otherwise be invisible: a status code only, never text, key, ids or error messages.
+    const r = await route({ upload: { data: null, error: { statusCode: '500', message: TEXT } }, finish: { data: null, error: { code: '42501', message: `profile-1 ${TEXT}` } } }).post();
+    assert.equal(r.status, 200, 'the paid-for audio is still served');
   } finally { Object.assign(console, saved); }
-  assert.ok(!logged.some(l => l.includes(TEXT) || l.includes('profile-1')));
+  const key = route().server.voiceCacheKey(lessonVoice.DEFAULT_VOICE_SETTINGS, TEXT);
+  assert.equal(JSON.stringify(logged), JSON.stringify(['lesson-voice: upload failed 500', 'lesson-voice: finish failed 42501']));
+  assert.ok(!logged.some(l => l.includes(TEXT) || l.includes('profile-1') || l.includes(key)));
 });
 
 test('a download error that is not "not found" returns 503 without admitting or calling OpenAI', async () => {

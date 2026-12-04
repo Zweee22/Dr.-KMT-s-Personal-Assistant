@@ -65,11 +65,13 @@ test('icon-only control retains localized accessible Listen/Stop labels, native 
 });
 
 const clipPlays=f=>f.audios.flatMap(a=>a.plays).filter(src=>src==='blob:clip');
+// The cloud path primes speechSynthesis inside the tap with one silent utterance (iPhone fallback); count only audible ones.
+const voiced=f=>f.spoken.filter(u=>u.volume!==0);
 test('cloud voice plays the server clip and does not use speechSynthesis',async()=>{
  const f=fixture();button(f.render({cloudVoice:true})).props.onClick();
  assert.deepEqual(f.audios[0].plays,[''],'the player is primed inside the tap');await flush();
  assert.equal(f.fetches[0][0],'/api/companion/listen');assert.equal(JSON.parse(f.fetches[0][1].body).text,'Find a place. Type a destination. Stay still.');
- assert.deepEqual(clipPlays(f),['blob:clip']);assert.equal(f.spoken.length,0);
+ assert.deepEqual(clipPlays(f),['blob:clip']);assert.equal(voiced(f).length,0);
  let tree=f.render();assert.equal(button(tree).props['aria-pressed'],true);assert.ok(tree.some(n=>textOf(n)===labels.getExploreCopy().audioPlaying));
  f.audios[0].onended();assert.equal(button(f.render()).props['aria-pressed'],false);assert.deepEqual(f.revoked,['blob:clip']);f.unmount();
  const g=fixture();button(g.render({cloudVoice:true})).props.onClick();await flush();g.doc.hidden=true;g.docEvents.visibilitychange();
@@ -77,16 +79,16 @@ test('cloud voice plays the server clip and does not use speechSynthesis',async(
 });
 test('server refusal, timeout and play rejection fall back to the phone voice',async()=>{
  const f=fixture({fetchImpl:async()=>({ok:false,status:429})});button(f.render({cloudVoice:true})).props.onClick();await flush();
- assert.equal(f.spoken.length,1);assert.ok(!f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();
+ assert.equal(voiced(f).length,1);assert.ok(!f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();
  const g=fixture({fetchImpl:(url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted'))))});
- button(g.render({cloudVoice:true})).props.onClick();await flush();assert.equal(g.spoken.length,0);[...g.timers.values()][0]();await flush();assert.equal(g.spoken.length,1);g.unmount();
+ button(g.render({cloudVoice:true})).props.onClick();await flush();assert.equal(voiced(g).length,0);[...g.timers.values()][0]();await flush();assert.equal(voiced(g).length,1);g.unmount();
  const h=fixture({playImpl:a=>a.src?Promise.reject(new Error('NotAllowedError')):Promise.resolve()});button(h.render({cloudVoice:true})).props.onClick();await flush();
- assert.equal(h.spoken.length,1);assert.deepEqual(h.revoked,['blob:clip']);h.unmount();
+ assert.equal(voiced(h).length,1);assert.deepEqual(h.revoked,['blob:clip']);h.unmount();
 });
 test('stop during fetch never plays',async()=>{
  let answer;const f=fixture({fetchImpl:()=>new Promise(resolve=>answer=resolve)});button(f.render({cloudVoice:true})).props.onClick();
  assert.equal(button(f.render()).props['aria-pressed'],true);button(f.render()).props.onClick();assert.ok(f.fetches[0][1].signal.aborted);
- answer({ok:true,blob:async()=>({})});await flush();assert.deepEqual(clipPlays(f),[]);assert.equal(f.spoken.length,0);assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
+ answer({ok:true,blob:async()=>({})});await flush();assert.deepEqual(clipPlays(f),[]);assert.equal(voiced(f).length,0);assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
 });
 test('a prop change during cloud playback restores the Listen button',async()=>{
  const f=fixture();button(f.render({cloudVoice:true})).props.onClick();await flush();assert.equal(button(f.render()).props['aria-pressed'],true);
@@ -94,6 +96,19 @@ test('a prop change during cloud playback restores the Listen button',async()=>{
 });
 test('Burmese text never calls the server',async()=>{
  const f=fixture({voices:[{lang:'my-MM',localService:true}]});button(f.render({cloudVoice:true,title:'နေရာကို ရှာပါ။'})).props.onClick();await flush();
- assert.equal(f.fetches.length,0);assert.equal(f.spoken.length,1);f.unmount();
- const g=fixture();button(g.render({cloudVoice:true,instruction:'x'.repeat(1600)})).props.onClick();await flush();assert.equal(g.fetches.length,0);assert.equal(g.spoken.length,1);g.unmount();
+ assert.equal(f.fetches.length,0);assert.equal(voiced(f).length,1);f.unmount();
+ const g=fixture();button(g.render({cloudVoice:true,instruction:'x'.repeat(1600)})).props.onClick();await flush();assert.equal(g.fetches.length,0);assert.equal(voiced(g).length,1);g.unmount();
+});
+test('cloud tap primes speech silently inside the tap so the phone-voice fallback can speak on iPhone',async()=>{
+ const f=fixture({fetchImpl:async()=>({ok:false,status:503})});button(f.render({cloudVoice:true})).props.onClick();
+ assert.equal(f.spoken.length,1,'primed synchronously, before any await');assert.equal(f.spoken[0].volume,0);assert.equal(f.spoken[0].text.trim(),'');
+ await flush();assert.equal(voiced(f).length,1);assert.ok(voiced(f)[0].text.includes('Find a place.'));f.unmount();
+ const g=fixture();button(g.render()).props.onClick();assert.equal(g.spoken.length,1,'the phone-only path is unchanged');assert.notEqual(g.spoken[0].volume,0);g.unmount();
+ const h=fixture({unsupported:true});button(h.render({cloudVoice:true})).props.onClick();await flush();assert.equal(h.fetches.length,1,'unsupported speech still tries the AI clip');h.unmount();
+});
+test('English steps that will use the AI clip do not warn about a missing English phone voice',async()=>{
+ const f=fixture({voices:[]});let tree=f.render({cloudVoice:true});await flush();tree=f.render();
+ assert.ok(!tree.some(n=>textOf(n)===labels.getExploreCopy().noEnglishVoice));f.unmount();
+ const g=fixture({voices:[]});g.render();await flush();assert.ok(g.render().some(n=>textOf(n)===labels.getExploreCopy().noEnglishVoice),'phone-only steps still warn');g.unmount();
+ const h=fixture({voices:[]});h.render({cloudVoice:true,title:'နေရာကို ရှာပါ။'});await flush();assert.ok(h.render().some(n=>textOf(n)===labels.getExploreCopy().noBurmeseVoice),'Burmese still warns');h.unmount();
 });

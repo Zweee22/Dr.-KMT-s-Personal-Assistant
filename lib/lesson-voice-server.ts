@@ -24,6 +24,16 @@ function isMissingObject(error: unknown): boolean {
   return e.status === 404 || String(e.statusCode) === "404" || /not found/i.test(String(e.message ?? ""));
 }
 
+function isAlreadyStored(error: unknown): boolean {
+  const e = error as { statusCode?: unknown; message?: unknown };
+  return String(e.statusCode) === "409" || /already exists/i.test(String(e.message ?? ""));
+}
+/** Status code only: error messages may echo the object key. */
+function errorCode(error: unknown): string {
+  const e = error as { statusCode?: unknown; status?: unknown; code?: unknown };
+  return String(e.statusCode ?? e.status ?? e.code ?? "unknown");
+}
+
 /** Parent (end-user session) first, then administrator, then approved caregiver. Failures mean no actor. */
 export async function resolveVoiceActor(): Promise<VoiceActor | null> {
   const access = await resolveCompanionAccess().catch(noActor);
@@ -65,8 +75,10 @@ export async function getOrCreateClip(v: VoiceSettings, text: string, actor: Voi
   let audio: Buffer;
   try { audio = await synthesizeClip(v, text); } catch { return { refused: "failed" }; }
   // Upload errors (including 409: another request stored it first) still serve the paid-for audio.
-  await bucket.upload(path, audio, { contentType: "audio/mpeg", upsert: false });
+  const upload = await bucket.upload(path, audio, { contentType: "audio/mpeg", upsert: false });
+  if (upload.error && !isAlreadyStored(upload.error)) console.warn("lesson-voice: upload failed", errorCode(upload.error));
   const seconds = mp3Seconds(audio.length);
-  await db.rpc("finish_lesson_voice", { p_id: admit.data, p_seconds: seconds, p_cost: estimateVoiceCostUsd(v.model, text.length, seconds) });
+  const finish = await db.rpc("finish_lesson_voice", { p_id: admit.data, p_seconds: seconds, p_cost: estimateVoiceCostUsd(v.model, text.length, seconds) });
+  if (finish.error) console.warn("lesson-voice: finish failed", errorCode(finish.error));
   return { audio, cached: false };
 }

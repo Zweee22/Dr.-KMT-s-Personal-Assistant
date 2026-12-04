@@ -99,7 +99,8 @@ test('history comparison lists exactly the changed field paths', () => {
 test('browser-safe settings exclude instructions and daily limits, and filter the notice by audience', () => {
   const settings = defaults(); settings.notice = { enabled: true, message: 'Maintenance tonight', audience: 'caregivers' };
   const parents = schema.toPublicSettings(settings, 'parents'), caregivers = schema.toPublicSettings(settings, 'caregivers');
-  assert.deepEqual(clone(Object.keys(parents)).sort(), ['features', 'maxMessageChars', 'notice']);
+  assert.deepEqual(clone(Object.keys(parents)).sort(), ['features', 'maxMessageChars', 'notice', 'voiceEnabled']);
+  assert.equal(parents.voiceEnabled, true); settings.voice.enabled = false; assert.equal(schema.toPublicSettings(settings, 'parents').voiceEnabled, false);
   assert.equal(parents.notice.enabled, false); assert.equal(parents.notice.message, '');
   assert.equal(caregivers.notice.message, 'Maintenance tonight');
   assert.ok(!JSON.stringify(parents).includes('Care Companion.'), 'no instruction text');

@@ -27,6 +27,8 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
 }) {
   const c = getExploreCopy(language);
   const lang = /[\u1000-\u109f]/.test(title + instruction + safetyNote) ? "my" : getLearnerCopy(language).lang;
+  const text = [title, instruction, safetyNote].filter(Boolean).map(text => /[.!?။]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`).join(" ");
+  const serverText = cloudVoice && lang === "en" ? normalizeSpeechText(text) : null;
   const [playing, setPlaying] = useState(false);
   const [feedback, setFeedback] = useState("");
   const utterance = useRef<SpeechSynthesisUtterance | null>(null);
@@ -39,6 +41,8 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
     const synthesis = window.speechSynthesis;
     const available = () => {
       if (!mounted || !active) return;
+      // The AI clip will play, so a missing phone voice is not worth a warning before the tap.
+      if (serverText) { setFeedback(""); return; }
       const supported = !!synthesis && typeof window.SpeechSynthesisUtterance === "function";
       try { setFeedback(!supported ? c.audioUnavailable : selectStepVoice(synthesis.getVoices(), lang, localOnly) ? "" : lang === "my" ? c.noBurmeseVoice : c.noEnglishVoice); }
       catch { setFeedback(c.audioUnavailable); }
@@ -60,7 +64,7 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
       synthesis?.removeEventListener?.("voiceschanged", available);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [active, lang, localOnly, title, instruction, safetyNote, c.audioUnavailable, c.noBurmeseVoice, c.noEnglishVoice]);
+  }, [active, lang, localOnly, title, instruction, safetyNote, c.audioUnavailable, c.noBurmeseVoice, c.noEnglishVoice, serverText]);
 
   function stop() {
     attempt.current++;
@@ -72,9 +76,16 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
   function listen() {
     if (!active) return;
     if (playing || utterance.current) { stop(); return; }
-    const text = [title, instruction, safetyNote].filter(Boolean).map(text => /[.!?။]$/.test(text.trim()) ? text.trim() : `${text.trim()}.`).join(" ");
-    const serverText = cloudVoice && lang === "en" ? normalizeSpeechText(text) : null;
-    if (serverText) playClip(serverText, text); else speak(text);
+    if (serverText) { primeSpeech(); playClip(serverText, text); } else speak(text);
+  }
+  // iPhone Safari blocks speak() outside a tap; a silent utterance now lets the phone-voice fallback speak after the network.
+  function primeSpeech() {
+    try {
+      if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") return;
+      const silent = new window.SpeechSynthesisUtterance(" ");
+      silent.volume = 0;
+      window.speechSynthesis.speak(silent);
+    } catch {}
   }
   async function playClip(serverText: string, text: string) {
     const current = ++attempt.current;

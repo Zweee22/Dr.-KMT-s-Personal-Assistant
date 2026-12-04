@@ -99,7 +99,7 @@ ALTER TABLE public.lesson_voice_usage ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.lesson_voice_usage FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON SEQUENCE public.lesson_voice_usage_id_seq FROM PUBLIC, anon, authenticated, service_role;
 
--- Plays (cached or fresh) per UTC day, for the admin summary.
+-- Plays served from saved audio (cached hits only) per UTC day, for the admin summary.
 CREATE TABLE public.lesson_voice_daily_plays (
   usage_day date PRIMARY KEY,
   plays integer NOT NULL DEFAULT 0
@@ -109,6 +109,7 @@ ALTER TABLE public.lesson_voice_daily_plays ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.lesson_voice_daily_plays FROM PUBLIC, anon, authenticated, service_role;
 
 -- Server admission: NULL when the actor's daily cap (or the global cap, if > 0) is reached; else logs the clip and returns its id.
+-- Admin "Try" clips have their own per-actor cap and are left out of the global count, so they never use up the parents' cap.
 CREATE FUNCTION public.admit_lesson_voice(p_kind text, p_ref text, p_model text, p_chars integer, p_per_actor integer, p_global integer)
 RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
@@ -121,7 +122,7 @@ BEGIN
       WHERE usage_day = today AND actor_kind = p_kind AND actor_ref = p_ref) >= p_per_actor THEN
     RETURN NULL;
   END IF;
-  IF p_global > 0 AND (SELECT pg_catalog.count(*) FROM public.lesson_voice_usage WHERE usage_day = today) >= p_global THEN
+  IF p_global > 0 AND (SELECT pg_catalog.count(*) FROM public.lesson_voice_usage WHERE usage_day = today AND actor_kind <> 'admin') >= p_global THEN
     RETURN NULL;
   END IF;
   INSERT INTO public.lesson_voice_usage (usage_day, actor_kind, actor_ref, model, chars)
@@ -143,7 +144,7 @@ RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $$
   ON CONFLICT (usage_day) DO UPDATE SET plays = d.plays + 1;
 $$;
 
--- Current UTC month: generated clips, their audio seconds and estimated cost, and all plays.
+-- Current UTC month: generated clips, their audio seconds and estimated cost, and plays from saved audio.
 CREATE FUNCTION public.lesson_voice_month_summary()
 RETURNS TABLE(clips bigint, seconds numeric, est_cost_usd numeric, plays bigint)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
@@ -182,7 +183,7 @@ CREATE POLICY lesson_voice_delete_guard ON storage.objects AS RESTRICTIVE FOR DE
  USING (bucket_id<>'lesson-voice');
 
 COMMENT ON TABLE public.lesson_voice_usage IS 'One row per generated lesson-voice clip; no text or audio. Written only via admit/finish_lesson_voice().';
-COMMENT ON TABLE public.lesson_voice_daily_plays IS 'Lesson-voice plays per UTC day (cached or fresh). Written only via count_lesson_voice_play().';
+COMMENT ON TABLE public.lesson_voice_daily_plays IS 'Lesson-voice plays served from saved audio per UTC day (cached hits only). Written only via count_lesson_voice_play().';
 COMMIT;
 
 -- Read-only post-checks (expected: t, f, f, f, f, f, 5, f, t):

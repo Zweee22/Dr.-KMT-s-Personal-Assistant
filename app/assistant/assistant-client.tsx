@@ -16,6 +16,7 @@ const DEFAULT_PUBLIC_SETTINGS: PublicSettings = {
   features: { webSearch: true, explore: true, cardGames: true, medications: true, voiceInput: true, caregiverHelp: false, pushNotifications: false, lessonPhotos: false },
   notice: { enabled: false, message: "", audience: "all" },
   maxMessageChars: MAX_MESSAGE_CHARS,
+  voiceEnabled: false,
 };
 import CompanionLogout from "./companion-logout";
 import Icon from "@/app/ui/icons";
@@ -89,7 +90,7 @@ function objectUrl(file: Blob) {
 }
 
 export default function AssistantClient({ profileId, profileName, profileLanguage, mode, learnerProgressId, exploreScope, publicSettings = DEFAULT_PUBLIC_SETTINGS }: AssistantClientProps) {
-  const { features, notice, maxMessageChars } = publicSettings;
+  const { features, notice, maxMessageChars, voiceEnabled } = publicSettings;
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -451,7 +452,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       {notice.enabled && notice.message && <p role="status" data-admin-notice className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-base text-amber-950">{notice.message}</p>}
       {mode === "end-user" && <OfflineBanner language={lang === "my" ? "my" : "en"} stillWorks={lang === "my" ? "ကတ်ဂိမ်းများနှင့် မျက်နှာပြင်ပေါ်ရှိ သင်ခန်းစာကို ဆက်သုံးနိုင်ပါသည်။" : "Card games and the lesson on screen still work."} />}
       {mode === "end-user" && learnerView === "home" && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><LearnerHome name={profileName} labels={labels} suggestionsTitle={exploreCopy.suggestions} suggestions={[{ id: "maps", title: exploreCopy.maps, task: "How do I use Google Maps?" }, { id: "grab", title: exploreCopy.grab, task: "How do I book a Grab taxi?" }, { id: "wifi", title: exploreCopy.wifi, task: "How do I connect to Wi-Fi?" }]} onAsk={() => openConversation(true)} onStartLesson={task => { setExploreStartTask(task); openExplore(); }} onStartShared={(id, title) => { setExploreStartTask(title, id); openExplore(); }} showExplore={features.explore} showGames={features.cardGames} messagesBanner={features.caregiverHelp ? <CaregiverMessagesTile variant="banner" language={lang === "my" ? "my" : "en"} onOpen={openMessages} /> : null} onExplore={openExplore} onGames={openGames} onHealth={() => openReference("health")} onHousehold={() => openReference("household")} /></div>}
-      {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><Explore key={`${exploreScope || "unscoped"}:${exploreSession}`} onAskAi={prepareQuestion} caregiverHelp={features.caregiverHelp} lessonPhotos={features.lessonPhotos} scope={exploreScope} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
+      {mode === "end-user" && <div hidden={learnerView !== "explore"} className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><Explore key={`${exploreScope || "unscoped"}:${exploreSession}`} onAskAi={prepareQuestion} caregiverHelp={features.caregiverHelp} lessonPhotos={features.lessonPhotos} voiceEnabled={voiceEnabled} scope={exploreScope} language={profileLanguage} active={learnerView === "explore"} onHome={() => { goHome(); if (window.history?.state?.careCompanionView === "explore") window.history.back(); }} /></div>}
       {mode === "end-user" && <div hidden={learnerView !== "cards"} className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><CardLearningGame language={profileLanguage} learnerId={learnerProgressId} active={learnerView === "cards"} onPrepareQuestion={prepareCardQuestion} /></div>}
       {mode === "end-user" && learnerView === "messages" && features.caregiverHelp && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><CaregiverMessages language={lang === "my" ? "my" : "en"} /></div>}
       {mode === "end-user" && (learnerView === "health" || learnerView === "household") && <div className="learning-surface *:mx-auto *:w-full *:max-w-5xl" data-learning-surface><ReferenceInformation key={learnerView} kind={learnerView === "health" ? "health" : "home"} language={profileLanguage} showMedications={features.medications} /></div>}

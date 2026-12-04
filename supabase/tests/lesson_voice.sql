@@ -71,6 +71,12 @@ BEGIN
   ASSERT r.clips = 4, 'clips ' || r.clips;
   ASSERT r.seconds = 2.5 AND r.est_cost_usd = 0.00015, 'sums';
   ASSERT r.plays = 2, 'plays ' || r.plays;
+  -- Admin "Try" clips have their own per-actor cap but never use up the parents' global cap.
+  ASSERT public.admit_lesson_voice('admin', 'a1', 'tts-1', 10, 2, 5) IS NOT NULL, 'admin admitted (1)';
+  ASSERT public.admit_lesson_voice('admin', 'a1', 'tts-1', 10, 2, 5) IS NOT NULL, 'admin admitted (2)';
+  ASSERT public.admit_lesson_voice('admin', 'a1', 'tts-1', 10, 2, 5) IS NULL, 'admin per-actor cap';
+  ASSERT public.admit_lesson_voice('parent', 'p3', 'tts-1', 10, 2, 5) IS NOT NULL, 'admin clips not counted in global cap';
+  ASSERT public.admit_lesson_voice('parent', 'p4', 'tts-1', 10, 2, 5) IS NULL, 'global cap still applies to non-admins';
   RESET role;
   ASSERT (SELECT plays FROM public.lesson_voice_daily_plays WHERE usage_day = (now() AT TIME ZONE 'utc')::date) = 2, 'plays row';
 
