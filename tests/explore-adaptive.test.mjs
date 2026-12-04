@@ -204,7 +204,7 @@ test('a public visitor completes the existing viewer with local listening and wi
  });
  v.render(); await tick();
  let tree = v.render();
- assert.ok(tree.some(node => node.type === 'listen' && node.props.localOnly));
+ assert.ok(tree.some(node => node.type === 'listen' && node.props.localOnly === true && node.props.cloudVoice === false));
  for (let index = 0; index < model.adaptiveCheckpoints('en').length; index++) {
    button(tree, 'Yes').props.onClick();
    tree = v.render();
@@ -227,4 +227,13 @@ test('introductory guidance shows on step 1 of caregiver lessons only', async ()
   assert.equal(!!intro(tree), shown, scope);
   if (shown) { button(tree, 'Yes').props.onClick(); tree = v.render(); button(tree, 'Okay').props.onClick(); tree = v.render(); assert.equal(intro(tree), undefined); }
  }
+});
+
+test('private caregiver lessons use the AI voice; public pages stay on-device', async () => {
+ const lesson = dynamicLesson(); const issued = savedServer.issueSavedGuide(lesson, 'owned', 'en', 'unknown');
+ const envelope = { ...issued, snapshot: { ...issued.snapshot, curated: { ...issued.snapshot.curated, privateGrant: 'grant-1' } } };
+ const v = viewer(new Map(), 'en', { lesson, envelope }); v.render(); await tick(); let tree = v.render();
+ button(tree, 'No').props.onClick(); tree = v.render();
+ const listens = tree.filter(node => node.type === 'listen'); assert.equal(listens.length, 2);
+ assert.ok(listens.every(node => node.props.cloudVoice === true && node.props.localOnly === false));
 });

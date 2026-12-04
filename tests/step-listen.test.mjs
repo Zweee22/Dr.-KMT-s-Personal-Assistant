@@ -9,16 +9,18 @@ function load(file, deps = {}, globals = {}) {
  const exports = {}; vm.runInNewContext(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText,{exports,require:n=>deps[n]??astryxModule(n),...globals}); return exports;
 }
 const copy=load('lib/learner-copy.ts'), labels=load('lib/explore-copy.ts',{'./learner-copy':copy});
-const nodes=walk;
-function fixture({language='English', voices=[{lang:'en-GB',localService:true}],unsupported=false}={}){
+const nodes=walk;const voice=load('lib/lesson-voice.ts');
+function fixture({language='English', voices=[{lang:'en-GB',localService:true}],unsupported=false,fetchImpl=async()=>({ok:true,blob:async()=>({})}),playImpl=()=>Promise.resolve()}={}){
+ const fetches=[],audios=[],revoked=[];
+ class Audio{constructor(){this.src='';this.plays=[];audios.push(this);}play(){this.plays.push(this.src);return playImpl(this);}pause(){this.paused=true;}}
  const states=[],refs=[],slots=[],events={},docEvents={},spoken=[],timers=new Map();let s=0,r=0,e=0,cancelled=0,id=0;
  const synth={getVoices:()=>voices,speak:u=>spoken.push(u),cancel:()=>cancelled++,addEventListener:(name,fn)=>events[name]=fn,removeEventListener:name=>delete events[name]};
  const doc={hidden:false,addEventListener:(name,fn)=>docEvents[name]=fn,removeEventListener:name=>delete docEvents[name]};
  const react={useState:v=>{const i=s++;if(!(i in states))states[i]=v;return[states[i],next=>states[i]=next];},useRef:v=>refs[r++]??={current:v},useEffect:(fn,deps)=>{const i=e++,old=slots[i];if(!old||deps.some((v,j)=>v!==old.deps[j])){old?.cleanup?.();slots[i]={deps,run:fn};}}};
- const mod=load('app/assistant/step-listen.tsx',{react,'react/jsx-runtime':jsx,'@/lib/learner-copy':copy,'@/lib/explore-copy':labels},{window:unsupported?{}:{speechSynthesis:synth,SpeechSynthesisUtterance:class{constructor(text){this.text=text;}}},document:doc,queueMicrotask, setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:n=>timers.delete(n)});
+ const mod=load('app/assistant/step-listen.tsx',{react,'react/jsx-runtime':jsx,'@/lib/learner-copy':copy,'@/lib/explore-copy':labels,'@/lib/lesson-voice':voice},{window:unsupported?{}:{speechSynthesis:synth,SpeechSynthesisUtterance:class{constructor(text){this.text=text;}}},document:doc,queueMicrotask, setTimeout:fn=>{timers.set(++id,fn);return id;},clearTimeout:n=>timers.delete(n),Audio,AbortController,fetch:(...args)=>{fetches.push(args);return fetchImpl(...args);},URL:{createObjectURL:()=>'blob:clip',revokeObjectURL:u=>revoked.push(u)}});
  let props={title:'Find a place',instruction:'Type a destination.',safetyNote:'Stay still.',active:true,language};
  const render=(next={})=>{props={...props,...next};s=r=e=0;const tree=nodes(mod.default(props));for(const slot of slots)if(slot.run){slot.cleanup=slot.run();delete slot.run;}return tree;};
- return{render,spoken,events,docEvents,doc,timers,voices,mod,cancelled:()=>cancelled,unmount:()=>slots.forEach(slot=>slot.cleanup?.())};
+ return{fetches,audios,revoked,render,spoken,events,docEvents,doc,timers,voices,mod,cancelled:()=>cancelled,unmount:()=>slots.forEach(slot=>slot.cleanup?.())};
 }
 const button=tree=>tree.find(n=>n.type==='button');const flush=()=>new Promise(resolve=>setImmediate(resolve));
 
@@ -60,4 +62,34 @@ test('icon-only control retains localized accessible Listen/Stop labels, native 
   assert.ok(!nodes(control).some(n=>n.props.children===c.listen));control.props.onClick();assert.equal(f.spoken.length,1);
   tree=f.render();control=button(tree);assert.equal(control.props['aria-label'],c.stopAudio);assert.equal(control.props['aria-pressed'],true);control.props.onClick();assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
  }
+});
+
+const clipPlays=f=>f.audios.flatMap(a=>a.plays).filter(src=>src==='blob:clip');
+test('cloud voice plays the server clip and does not use speechSynthesis',async()=>{
+ const f=fixture();button(f.render({cloudVoice:true})).props.onClick();
+ assert.deepEqual(f.audios[0].plays,[''],'the player is primed inside the tap');await flush();
+ assert.equal(f.fetches[0][0],'/api/companion/listen');assert.equal(JSON.parse(f.fetches[0][1].body).text,'Find a place. Type a destination. Stay still.');
+ assert.deepEqual(clipPlays(f),['blob:clip']);assert.equal(f.spoken.length,0);
+ let tree=f.render();assert.equal(button(tree).props['aria-pressed'],true);assert.ok(tree.some(n=>textOf(n)===labels.getExploreCopy().audioPlaying));
+ f.audios[0].onended();assert.equal(button(f.render()).props['aria-pressed'],false);assert.deepEqual(f.revoked,['blob:clip']);f.unmount();
+ const g=fixture();button(g.render({cloudVoice:true})).props.onClick();await flush();g.doc.hidden=true;g.docEvents.visibilitychange();
+ assert.ok(g.audios[0].paused);assert.deepEqual(g.revoked,['blob:clip']);assert.equal(button(g.render()).props['aria-pressed'],false);g.unmount();
+});
+test('server refusal, timeout and play rejection fall back to the phone voice',async()=>{
+ const f=fixture({fetchImpl:async()=>({ok:false,status:429})});button(f.render({cloudVoice:true})).props.onClick();await flush();
+ assert.equal(f.spoken.length,1);assert.ok(!f.render().some(n=>textOf(n)===labels.getExploreCopy().audioUnavailable));f.unmount();
+ const g=fixture({fetchImpl:(url,{signal})=>new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted'))))});
+ button(g.render({cloudVoice:true})).props.onClick();await flush();assert.equal(g.spoken.length,0);[...g.timers.values()][0]();await flush();assert.equal(g.spoken.length,1);g.unmount();
+ const h=fixture({playImpl:a=>a.src?Promise.reject(new Error('NotAllowedError')):Promise.resolve()});button(h.render({cloudVoice:true})).props.onClick();await flush();
+ assert.equal(h.spoken.length,1);assert.deepEqual(h.revoked,['blob:clip']);h.unmount();
+});
+test('stop during fetch never plays',async()=>{
+ let answer;const f=fixture({fetchImpl:()=>new Promise(resolve=>answer=resolve)});button(f.render({cloudVoice:true})).props.onClick();
+ assert.equal(button(f.render()).props['aria-pressed'],true);button(f.render()).props.onClick();assert.ok(f.fetches[0][1].signal.aborted);
+ answer({ok:true,blob:async()=>({})});await flush();assert.deepEqual(clipPlays(f),[]);assert.equal(f.spoken.length,0);assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
+});
+test('Burmese text never calls the server',async()=>{
+ const f=fixture({voices:[{lang:'my-MM',localService:true}]});button(f.render({cloudVoice:true,title:'နေရာကို ရှာပါ။'})).props.onClick();await flush();
+ assert.equal(f.fetches.length,0);assert.equal(f.spoken.length,1);f.unmount();
+ const g=fixture();button(g.render({cloudVoice:true,instruction:'x'.repeat(1600)})).props.onClick();await flush();assert.equal(g.fetches.length,0);assert.equal(g.spoken.length,1);g.unmount();
 });

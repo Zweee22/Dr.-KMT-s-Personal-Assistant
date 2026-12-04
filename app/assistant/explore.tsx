@@ -291,7 +291,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
           <p className="pt-player-text" data-explore-instruction>{step.instruction}</p>
           {step.safetyNote && <p className="pt-notice is-warn" role="note" data-explore-safety><AlertGlyph />{step.safetyNote}</p>}
           {!guideUnchecked && !step.sourceIds.length && <p className="pt-meta pt-player-note" data-explore-note>{step.visualIntent === "open-app" && step.application !== "other" ? c.briefLimit : c.briefUnchecked}</p>}
-          {active && <StepListen key={`${index}:${step.heading}`} title={step.heading} instruction={step.instruction} safetyNote={step.safetyNote} language={contentLanguage ?? language} active={active} />}
+          {active && <StepListen key={`${index}:${step.heading}`} cloudVoice title={step.heading} instruction={step.instruction} safetyNote={step.safetyNote} language={contentLanguage ?? language} active={active} />}
           <div className="pt-player-nav" data-explore-pagination><button type="button" className="pt-btn is-ghost" disabled={index === 0} onClick={() => move(index - 1)}>{c.previous}</button><button type="button" className="pt-btn is-primary" onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }}>{index === result.steps.length - 1 ? c.finish : c.next}</button></div>
         </article>}
     </>}
