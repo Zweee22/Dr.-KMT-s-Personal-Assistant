@@ -55,6 +55,8 @@ export default function StepListen({ title, instruction, safetyNote = "", langua
     document.addEventListener("visibilitychange", hidden);
     return () => {
       mounted = false; stop();
+      // Props changed while mounted (unkeyed callers): show Listen again, not a stuck Stop.
+      setPlaying(false); setFeedback("");
       synthesis?.removeEventListener?.("voiceschanged", available);
       document.removeEventListener("visibilitychange", hidden);
     };

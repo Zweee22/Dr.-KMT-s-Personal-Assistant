@@ -229,11 +229,11 @@ test('introductory guidance shows on step 1 of caregiver lessons only', async ()
  }
 });
 
-test('private caregiver lessons use the AI voice; public pages stay on-device', async () => {
+test('private caregiver lessons use the AI voice with an on-device-only fallback; public pages stay on-device', async () => {
  const lesson = dynamicLesson(); const issued = savedServer.issueSavedGuide(lesson, 'owned', 'en', 'unknown');
  const envelope = { ...issued, snapshot: { ...issued.snapshot, curated: { ...issued.snapshot.curated, privateGrant: 'grant-1' } } };
  const v = viewer(new Map(), 'en', { lesson, envelope }); v.render(); await tick(); let tree = v.render();
  button(tree, 'No').props.onClick(); tree = v.render();
  const listens = tree.filter(node => node.type === 'listen'); assert.equal(listens.length, 2);
- assert.ok(listens.every(node => node.props.cloudVoice === true && node.props.localOnly === false));
+ assert.ok(listens.every(node => node.props.cloudVoice === true && node.props.localOnly === true));
 });

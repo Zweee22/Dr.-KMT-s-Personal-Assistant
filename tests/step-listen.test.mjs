@@ -88,6 +88,10 @@ test('stop during fetch never plays',async()=>{
  assert.equal(button(f.render()).props['aria-pressed'],true);button(f.render()).props.onClick();assert.ok(f.fetches[0][1].signal.aborted);
  answer({ok:true,blob:async()=>({})});await flush();assert.deepEqual(clipPlays(f),[]);assert.equal(f.spoken.length,0);assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
 });
+test('a prop change during cloud playback restores the Listen button',async()=>{
+ const f=fixture();button(f.render({cloudVoice:true})).props.onClick();await flush();assert.equal(button(f.render()).props['aria-pressed'],true);
+ f.render({title:'Next step'});assert.ok(f.audios[0].paused);assert.deepEqual(f.revoked,['blob:clip']);assert.equal(button(f.render()).props['aria-pressed'],false);f.unmount();
+});
 test('Burmese text never calls the server',async()=>{
  const f=fixture({voices:[{lang:'my-MM',localService:true}]});button(f.render({cloudVoice:true,title:'နေရာကို ရှာပါ။'})).props.onClick();await flush();
  assert.equal(f.fetches.length,0);assert.equal(f.spoken.length,1);f.unmount();
