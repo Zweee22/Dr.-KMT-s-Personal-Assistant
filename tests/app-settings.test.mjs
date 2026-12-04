@@ -51,6 +51,33 @@ test('validation rejects unknown or missing keys, wrong types, out-of-range numb
   assert.equal(schema.validateAppSettings([]).ok, false);
 });
 
+test('voice settings: defaults, validation and old stored rows', () => {
+  const d = defaults();
+  assert.equal(schema.validateAppSettings(d).ok, true);
+  assert.deepEqual(clone(d.voice), { enabled: true, model: 'gpt-4o-mini-tts', voice: 'coral', style: 'instructor', customStyle: '', speed: 0.9, dailyListensPerProfile: 100, dailyListensGlobal: 2000 });
+  const cases = [
+    [s => { s.voice.model = 'gpt-5'; }, 'voice.model'],
+    [s => { s.voice.voice = 'bob'; }, 'voice.voice'],
+    [s => { s.voice.style = 'loud'; }, 'voice.style'],
+    [s => { s.voice.speed = 0.81; }, 'voice.speed'],
+    [s => { s.voice.speed = 2; }, 'voice.speed'],
+    [s => { s.voice.dailyListensPerProfile = 501; }, 'voice.dailyListensPerProfile'],
+    [s => { s.voice.dailyListensGlobal = 20001; }, 'voice.dailyListensGlobal'],
+    [s => { s.voice.customStyle = 'x'.repeat(601); }, 'voice.customStyle'],
+    [s => { s.voice.extra = 1; }, 'voice.extra'],
+  ];
+  for (const [mutate, expected] of cases) {
+    const settings = defaults(); mutate(settings);
+    const result = schema.validateAppSettings(settings);
+    assert.equal(result.ok, false, expected);
+    assert.ok(result.errors.some(error => error.includes(expected)), `${expected}: ${result.errors}`);
+  }
+  const ok = defaults(); ok.voice.speed = 1.25; ok.voice.dailyListensGlobal = 0;
+  assert.equal(schema.validateAppSettings(ok).ok, true);
+  const old = defaults(); delete old.voice;
+  assert.deepEqual(clone(schema.resolveStoredSettings(old).voice), clone(d.voice));
+});
+
 test('stored settings fill missing keys from defaults, and invalid stored data falls back to defaults', () => {
   const partial = { features: { webSearch: false }, ai: { chat: { maxOutputTokens: 1200 } } };
   const resolved = schema.resolveStoredSettings(partial);

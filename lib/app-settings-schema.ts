@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SETTINGS, VOICE_MODELS, VOICE_NAMES, VOICE_STYLES, type VoiceSettings } from "./lesson-voice";
 import { DEFAULT_HELP_PERSONA, DEFAULT_HELP_RULES, DEFAULT_PERSONA, LOCKED_RULES } from "./companion-instructions";
 
 /**
@@ -55,6 +56,8 @@ export type AppSettings = {
   instructions: { persona: string; extraGuidance: string };
   /** AI behaviour & knowledge controls (chat + Explore AI Help). */
   behavior: AppBehavior;
+  /** Lesson voice (AI text-to-speech for the Listen button). */
+  voice: VoiceSettings;
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -83,6 +86,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
       knowledge: { preferredName: true, homeInternet: false },
     },
   },
+  voice: { ...DEFAULT_VOICE_SETTINGS },
 };
 
 type Range = { min: number; max: number };
@@ -97,6 +101,11 @@ export const LIMIT_RANGES: Record<keyof AppSettings["limits"], Range> = {
   dailyAiMessagesGlobal: { min: 0, max: 50_000 },
   maxMessageChars: { min: 500, max: 8000 },
 };
+export const VOICE_RANGES = {
+  speed: { min: 0.75, max: 1.25 },
+  dailyListensPerProfile: { min: 0, max: 500 },
+  dailyListensGlobal: { min: 0, max: 20_000 },
+} as const;
 export const TEXT_LIMITS = { noticeMessage: 300, persona: 4000, extraGuidance: 4000, note: 500, coreRules: 8000, topicList: 1000, blockedReply: 300 } as const;
 
 export type ValidationResult = { ok: true; value: AppSettings } | { ok: false; errors: string[] };
@@ -129,7 +138,7 @@ export function validateAppSettings(input: unknown): ValidationResult {
     if (typeof value !== "string" || !options.includes(value)) errors.push(`${path} must be one of: ${options.join(", ")}.`);
   };
 
-  const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions", "behavior"]);
+  const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions", "behavior", "voice"]);
   if (root) {
     const features = object(root.features, "features", Object.keys(DEFAULT_APP_SETTINGS.features));
     if (features) for (const key of Object.keys(DEFAULT_APP_SETTINGS.features)) if (key in features) bool(features[key], `features.${key}`);
@@ -207,6 +216,21 @@ export function validateAppSettings(input: unknown): ValidationResult {
         const k = object(help.knowledge, "behavior.help.knowledge", ["preferredName", "homeInternet"]);
         if (k) { bool(k.preferredName, "behavior.help.knowledge.preferredName"); bool(k.homeInternet, "behavior.help.knowledge.homeInternet"); }
       }
+    }
+
+    const voice = object(root.voice, "voice", Object.keys(DEFAULT_VOICE_SETTINGS));
+    if (voice) {
+      bool(voice.enabled, "voice.enabled");
+      oneOf(voice.model, "voice.model", VOICE_MODELS);
+      oneOf(voice.voice, "voice.voice", VOICE_NAMES);
+      oneOf(voice.style, "voice.style", VOICE_STYLES);
+      text(voice.customStyle, "voice.customStyle", 600);
+      const { min, max } = VOICE_RANGES.speed;
+      if (typeof voice.speed !== "number" || voice.speed < min || voice.speed > max || Math.abs(voice.speed * 20 - Math.round(voice.speed * 20)) > 1e-9) {
+        errors.push(`voice.speed must be from ${min} to ${max} in steps of 0.05.`);
+      }
+      int(voice.dailyListensPerProfile, "voice.dailyListensPerProfile", VOICE_RANGES.dailyListensPerProfile);
+      int(voice.dailyListensGlobal, "voice.dailyListensGlobal", VOICE_RANGES.dailyListensGlobal);
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true, value: input as AppSettings };
