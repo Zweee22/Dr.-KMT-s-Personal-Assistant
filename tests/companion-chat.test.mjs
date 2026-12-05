@@ -147,7 +147,7 @@ test('parent rendering requires the exact active pairing row and exposes no inte
   const result = await page.default({ params: Promise.resolve({ pairingId: 'pair-a' }) });
   assert.equal(result.type, Chat);
   assert.deepEqual(Object.keys(result.props).sort(), ['exploreScope','learnerProgressId','mode','profileLanguage','profileName','publicSettings']);
-  assert.deepEqual(Object.keys(result.props.publicSettings).sort(), ['features','maxMessageChars','notice'], 'parents never receive AI instructions or daily limits');
+  assert.deepEqual(Object.keys(result.props.publicSettings).sort(), ['features','maxMessageChars','notice','voiceEnabled'], 'parents never receive AI instructions or daily limits');
   assert.equal(result.props.mode, 'end-user');
   assert.match(result.props.learnerProgressId, /^[a-f0-9]{64}$/);
   assert.notEqual(result.props.learnerProgressId, 'profile-a');

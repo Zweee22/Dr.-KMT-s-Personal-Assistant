@@ -33,7 +33,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return <CaregiverAccessStatus message={await caregiverAccessMessage(supabase)} />;
   }
 
-  const { notice, features } = toPublicSettings(settings, "caregivers");
+  const { notice, features, voiceEnabled } = toPublicSettings(settings, "caregivers");
   const privateShares = library ? [] : await privateSharedLessons(supabase, caregiverId).catch(() => null);
-  return <DashboardClient key={path} initialLibrary={library} sharedOverview={shared} initialProfileId={profile} privateShares={privateShares} caregiverId={caregiverId} administrator={!!administrator} notice={notice.enabled ? notice.message : ""} caregiverHelp={features.caregiverHelp} />;
+  return <DashboardClient key={path} initialLibrary={library} sharedOverview={shared} initialProfileId={profile} privateShares={privateShares} caregiverId={caregiverId} administrator={!!administrator} notice={notice.enabled ? notice.message : ""} caregiverHelp={features.caregiverHelp} voiceEnabled={voiceEnabled} />;
 }

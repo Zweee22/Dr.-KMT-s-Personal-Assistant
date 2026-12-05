@@ -21,9 +21,9 @@ import VoiceInput from "./voice-input";
 import AdaptiveExplore from "./explore-adaptive";
 import { guideCheckpoints } from "@/lib/explore-adaptive";
 
-export default function Explore({ language, active, onHome, onAskAi, scope, caregiverHelp = false, lessonPhotos = false }: {
+export default function Explore({ language, active, onHome, onAskAi, scope, caregiverHelp = false, lessonPhotos = false, voiceEnabled = false }: {
   /** "Ask the AI instead": opens the chat with this question ready to review (the guide could not be made). */ onAskAi?: (question: string) => void;
-  scope?: string; onHome: () => void; language?: string | null; active: boolean; caregiverHelp?: boolean; lessonPhotos?: boolean;
+  scope?: string; onHome: () => void; language?: string | null; active: boolean; caregiverHelp?: boolean; lessonPhotos?: boolean; /** settings.voice.enabled: off skips the AI voice request. */ voiceEnabled?: boolean;
 }) {
   const c = getExploreCopy(language);
   const [task, setTask] = useState("");
@@ -211,7 +211,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
       <button type="button" className="pt-btn is-ghost" onClick={() => { clearActiveGuide(); onHome(); }}>{c.goHome}</button>
     </div>
   </section>;
-  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<div className="pt-stack" data-explore-saved-controls>
+  if (scope && result?.kind === 'guide' && saveEnvelope && guideCheckpoints(result)) return <AdaptiveExplore key={saveEnvelope.snapshot.id} caregiverHelp={caregiverHelp} lessonPhotos={lessonPhotos} voiceEnabled={voiceEnabled} scope={scope} active={active} language={contentLanguage ?? language} lesson={result} envelope={saveEnvelope} initialIndex={index} initialFinished={finished} onProgress={recordProgress} onExit={backToExplore} controls={<div className="pt-stack" data-explore-saved-controls>
     <div className="pt-row"><button type="button" className="pt-btn is-ghost" disabled={savedBusy} aria-pressed={!!savedId} onClick={() => void updateSaved(savedId ? "remove" : "save", savedId ?? undefined)}>{savedId ? c.saved : c.save}</button></div>
     {historical && <p className="pt-meta" data-explore-note>{c.historical}</p>}
     {savedMessage && <p className="pt-meta" role={savedFailed ? "alert" : "status"}>{savedMessage}</p>}
@@ -291,7 +291,7 @@ export default function Explore({ language, active, onHome, onAskAi, scope, care
           <p className="pt-player-text" data-explore-instruction>{step.instruction}</p>
           {step.safetyNote && <p className="pt-notice is-warn" role="note" data-explore-safety><AlertGlyph />{step.safetyNote}</p>}
           {!guideUnchecked && !step.sourceIds.length && <p className="pt-meta pt-player-note" data-explore-note>{step.visualIntent === "open-app" && step.application !== "other" ? c.briefLimit : c.briefUnchecked}</p>}
-          {active && <StepListen key={`${index}:${step.heading}`} title={step.heading} instruction={step.instruction} safetyNote={step.safetyNote} language={contentLanguage ?? language} active={active} />}
+          {active && <StepListen key={`${index}:${step.heading}`} cloudVoice={voiceEnabled} title={step.heading} instruction={step.instruction} safetyNote={step.safetyNote} language={contentLanguage ?? language} active={active} />}
           <div className="pt-player-nav" data-explore-pagination><button type="button" className="pt-btn is-ghost" disabled={index === 0} onClick={() => move(index - 1)}>{c.previous}</button><button type="button" className="pt-btn is-primary" onClick={() => { if (index < result.steps.length - 1) move(index + 1); else { setFinished(true); focus(); } }}>{index === result.steps.length - 1 ? c.finish : c.next}</button></div>
         </article>}
     </>}

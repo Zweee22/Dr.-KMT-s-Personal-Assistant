@@ -48,7 +48,7 @@ async function request(body:object):Promise<Validation>{
  const response=await fetch('/api/admin/explore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  const data=await response.json();if(!response.ok)throw Error(readableError(data));return data;
 }
-export default function LessonCms({mode}:{mode:Mode}) {
+export default function LessonCms({mode,voiceEnabled=false}:{mode:Mode;voiceEnabled?:boolean}) {
  const [lesson,setLesson]=useState<CmsLesson|null>(null),[revision,setRevision]=useState(0);
  const [readOnly,setReadOnly]=useState(false),[edition,setEdition]=useState<number|null>(null),[dirty,setDirty]=useState(false),[autoQuestions,setAutoQuestions]=useState(false);
  const [rows,setRows]=useState<Row[]>([]),[visuals,setVisuals]=useState<EditorVisual[]>([]),[page,setPage]=useState(0),[search,setSearch]=useState(''),[more,setMore]=useState(false),[refresh,setRefresh]=useState(0);
@@ -156,7 +156,7 @@ export default function LessonCms({mode}:{mode:Mode}) {
    <HStack gap={3} vAlign="center" wrap="wrap" justify="between"><VStack gap={1}><Heading level={3} accessibilityLevel={2} tabIndex={-1} ref={previewHeading}>Preview</Heading><Text color="secondary">Practice without changing learner progress. Shown at phone or tablet width, as a parent sees it.</Text></VStack>
     <SegmentedControl label="Preview size" size="lg" value={device} onChange={value=>setDevice(value==='tablet'?'tablet':'phone')}><SegmentedControlItem value="phone" label="Phone"/><SegmentedControlItem value="tablet" label="Tablet"/></SegmentedControl></HStack>
    <Card padding={0} width="100%" maxWidth={device==='phone'?390:820}>
-    <section data-parent-chat="true" data-preview-frame aria-label="Lesson preview"><AdaptiveExplore key={preview.envelope.snapshot.id} preview scope="admin-preview" active lesson={preview.guide} envelope={preview.envelope} language={preview.envelope.snapshot.language} onExit={()=>setPreview(null)}/></section>
+    <section data-parent-chat="true" data-preview-frame aria-label="Lesson preview"><AdaptiveExplore key={preview.envelope.snapshot.id} preview scope="admin-preview" active lesson={preview.guide} envelope={preview.envelope} language={preview.envelope.snapshot.language} voiceEnabled={voiceEnabled} onExit={()=>setPreview(null)}/></section>
    </Card>
   </VStack>}
   {dialog}

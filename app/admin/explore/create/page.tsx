@@ -1,2 +1,3 @@
+import { getAppSettings } from '@/lib/app-settings';
 import LessonCms from '../lesson-cms';
-export default function CreateLessonsPage(){return <LessonCms mode="create"/>;}
+export default async function CreateLessonsPage(){return <LessonCms mode="create" voiceEnabled={(await getAppSettings()).voice.enabled}/>;}

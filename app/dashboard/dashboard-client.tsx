@@ -67,8 +67,8 @@ function profileToAboutForm(profile: EndUserProfile): AboutForm {
   };
 }
 
-export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false, initialLibrary = false, sharedOverview = false, initialProfileId, privateShares = null }: {
-  caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean;
+export default function DashboardClient({ caregiverId, administrator = false, notice = "", caregiverHelp = false, initialLibrary = false, sharedOverview = false, initialProfileId, privateShares = null, voiceEnabled = false }: {
+  caregiverId: string; administrator?: boolean; notice?: string; caregiverHelp?: boolean; voiceEnabled?: boolean;
   initialLibrary?: boolean; sharedOverview?: boolean; initialProfileId?: string; privateShares?: PrivateSharedLesson[] | null;
 }) {
   const supabase = createBrowserSupabaseClient();
@@ -315,7 +315,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     section === "help" && caregiverHelp ? (
       <HelpRequestsSection key={selectedProfile.id} profileId={selectedProfile.id} personName={personName(selectedProfile) || "your person"} />
     ) : section === "shared" ? (
-      <SharedLessonsSection profileId={selectedProfile.id} privateShares={privateShares} />
+      <SharedLessonsSection profileId={selectedProfile.id} privateShares={privateShares} voiceEnabled={voiceEnabled} />
     ) : section === "medications" ? (
       <MedicationsSection key={`${selectedProfile.id}:${selectedProfile.timezone}`} profileId={selectedProfile.id} timezone={selectedProfile.timezone} />
     ) : section === "about" ? (
@@ -350,14 +350,14 @@ export default function DashboardClient({ caregiverId, administrator = false, no
   if (initialLibrary) return <PortalPage header={header}>
     <div className="pt-stack">
       <Link href="/" className="pt-back"><ArrowLeft />Back to Explore</Link>
-      <CourseLibrarySection title="Caregiver lesson catalogue" />
+      <CourseLibrarySection title="Caregiver lesson catalogue" voiceEnabled={voiceEnabled} />
     </div>
   </PortalPage>;
   if (sharedOverview) return <PortalPage header={header}>
     <div className="pt-stack">
       <Link href="/dashboard" className="pt-back"><ArrowLeft />Back to My people</Link>
       <h1 className="pt-h1">Shared courses</h1>
-      <SharedLessonsSection privateShares={privateShares} />
+      <SharedLessonsSection privateShares={privateShares} voiceEnabled={voiceEnabled} />
     </div>
   </PortalPage>;
 

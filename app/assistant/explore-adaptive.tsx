@@ -15,11 +15,12 @@ import type { SaveEnvelope } from '@/lib/explore-saved';
 import type { ReactNode } from 'react';
 
 type Config = { title?: string; scope: string; language: string; checkpoints: (AdaptiveCheckpoint & { visualId: string | null })[] };
-export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, previewLanguage, publicMediaBase, caregiverHelp = false, lessonPhotos = false }: {
+export default function AdaptiveExplore({ scope, active, onExit, language, lesson, envelope, initialIndex = 0, initialFinished = false, onProgress, controls, preview = false, previewLanguage, publicMediaBase, caregiverHelp = false, lessonPhotos = false, voiceEnabled = false }: {
  scope: string; active: boolean; onExit: () => void; language?: string | null; lesson?: ExploreResult; envelope?: SaveEnvelope;
  initialIndex?: number; initialFinished?: boolean; onProgress?: (index: number, finished: boolean) => void; controls?: ReactNode; preview?: boolean; previewLanguage?: "en" | "my"; publicMediaBase?: string;
  /** Stage 2: show "Ask my caregiver" (admin switch features.caregiverHelp). */ caregiverHelp?: boolean;
  /** Stage 3: the parent's own matching photo above the lesson image (features.lessonPhotos). */ lessonPhotos?: boolean;
+ /** settings.voice.enabled: off skips the AI voice request. */ voiceEnabled?: boolean;
 }) {
  // Review navigation is deliberately separate from persisted learning progress.
  const [review, setReview] = useState<'overview' | number | null>(null);
@@ -98,7 +99,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
    <div className="pt-review-card is-no"><h3 className="pt-h3">{t('If No','မဟုတ်ပါက')}</h3><p>{selected.no}</p></div>
  </div>
  {selected.safetyNote && safety(selected.safetyNote)}
- <StepListen localOnly={publicMode || !!privateGrant} iconOnly title={selected.question} instruction={`${t('If Yes','ဟုတ်ပါက')}: ${selected.yes} ${t('If No','မဟုတ်ပါက')}: ${selected.no}`} safetyNote={selected.safetyNote} language={config.language} active={active} />
+ <StepListen localOnly={publicMode || !!privateGrant} cloudVoice={!publicMode && voiceEnabled} iconOnly title={selected.question} instruction={`${t('If Yes','ဟုတ်ပါက')}: ${selected.yes} ${t('If No','မဟုတ်ပါက')}: ${selected.no}`} safetyNote={selected.safetyNote} language={config.language} active={active} />
  <div className="pt-row"><button type="button" className="pt-btn is-ghost" onClick={() => setReview('overview')}>{t('Back to overview','အကျဉ်းချုပ်သို့ ပြန်ရန်')}</button></div>
  </> : <ol className="pt-overview" data-adaptive-overview>{config.checkpoints.map((item, index) => <li key={item.id}><button type="button" className="pt-overview-step" onClick={() => setReview(index)}><span className="pt-step-num" aria-hidden="true">{index + 1}</span><span>{item.question}</span></button></li>)}</ol>}
  {!lesson?.sources.length && lesson && unchecked}
@@ -130,7 +131,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
  <ExploreVisual key={checkpoint.id} media={checkpoint.media} publicMediaBase={mediaBase} previewLanguage={preview ? previewLanguage : undefined} id={checkpoint.visualId} language={config.language} />
  {checkpoint.safetyNote && safety(checkpoint.safetyNote)}
  {lesson && lesson.sources.length > 0 && !lesson.steps[state.index].sourceIds.length && <p className="pt-meta pt-player-note" data-explore-note>{lesson.steps[state.index].visualIntent === 'open-app' && lesson.steps[state.index].application !== 'other' ? c.briefLimit : c.briefUnchecked}</p>}
- <StepListen localOnly={publicMode || !!privateGrant} iconOnly safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} />
+ <StepListen localOnly={publicMode || !!privateGrant} cloudVoice={!publicMode && voiceEnabled} iconOnly safetyNote={checkpoint.safetyNote} title={checkpoint.question} instruction="" language={config.language} active={active && !state.popup} />
  <div className="pt-answers" data-adaptive-answers>
    <button type="button" ref={answerButton} className="pt-answer is-yes" onClick={() => update({ answer: 'yes', popup: true, messages: state.answer === 'yes' ? state.messages : [] })}>{t('Yes','ဟုတ်ပါသည်')}</button>
    <button type="button" ref={noAnswerButton} className="pt-answer is-no" onClick={() => update({ answer: 'no', popup: true, messages: state.answer === 'no' ? state.messages : [] })}>{t('No','မဟုတ်ပါ')}</button>
@@ -150,7 +151,7 @@ export default function AdaptiveExplore({ scope, active, onExit, language, lesso
      <p className="pt-player-text" id="adaptive-explanation-text">{explanation}</p>
      {state.popup && state.answer && checkpoint.popupVisuals?.[state.answer]?.visualId && <ExploreVisual key={`${checkpoint.id}:${state.answer}`} id={checkpoint.popupVisuals[state.answer].visualId} language={config.language} />}
      {checkpoint.safetyNote && safety(checkpoint.safetyNote)}
-     <StepListen localOnly={publicMode || !!privateGrant} iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={popupOpen} />
+     <StepListen localOnly={publicMode || !!privateGrant} cloudVoice={!publicMode && voiceEnabled} iconOnly safetyNote={checkpoint.safetyNote} title="" instruction={explanation} language={config.language} active={popupOpen} />
      <div className="pt-stack" data-adaptive-popup-actions>
        <button type="button" className="pt-btn is-primary is-block pt-sheet-ok" autoFocus onClick={() => { setState(adaptiveAdvance(state, config.checkpoints.length)); setError(''); }}>{t('Okay','ကောင်းပါပြီ')}</button>
        {caregiverHelp && !standalone && <AskCaregiver {...askProps} />}

@@ -401,6 +401,7 @@ test('Listen is mounted only for the active current step and removed for chat/hi
   const f = ui(); submitSuggested(f, 'Use Google Maps'); await tick();
   let tree = f.render(); let audio = tree.find(node => node.type === 'step-listen');
   assert.equal(audio.props.title, content.steps[0].heading); assert.equal(audio.props.instruction, content.steps[0].instruction);
+  assert.equal(audio.props.cloudVoice, false, 'AI voice off unless the settings say it is on');
   assert.ok(!f.render(false).some(node => node.type === 'step-listen'));
   button(f.render(), 'Next Step').props.onClick(); tree = f.render(); audio = tree.find(node => node.type === 'step-listen');
   assert.equal(audio.props.title, content.steps[1].heading);

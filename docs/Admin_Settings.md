@@ -90,3 +90,18 @@ New feature switch **Explore lessons: caregiver photos** (`features.lessonPhotos
   - The index exists.
 - **Undo:** unlinks shared copies (each copy stays as an ordinary photo) and drops the switch.
 - **Docker test:** `supabase/tests/photo_sharing.sql`.
+
+## Lesson voice (AI text-to-speech) — activation record (5 December 2026)
+
+Admin → Settings → Features & notice → **Lesson voice**: on/off, model (`gpt-4o-mini-tts`, `tts-1`, `tts-1-hd`), voice, style (Calm instructor / Patient guide / Tutorial narrator / custom text; `gpt-4o-mini-tts` only), speed 0.75–1.25, new clips per person per day (0–500, default 100) and overall per day (0–20000, default 2000; admin Try clips don't count toward it), **▶ Try this voice**, price guide (checked 5 Dec 2026) and "This month" spend estimate. Each clip is generated once per text + voice settings, stored in the private `lesson-voice` bucket and replayed for everyone. Design: `docs/superpowers/specs/2026-12-05-lesson-voice-design.md`.
+
+- **Migration:** `supabase/migrations/20261205120000_lesson_voice.sql`, SHA-256 `29a673d36508e78ab274149fc52e9678191b590168c4ee9eab560dea90680700`. Owner-approved, applied once as `postgres` through the Session pooler, in one transaction.
+- **Pre-checks (read-only):** `private.app_settings_valid` identical to the `20261116220000_lesson_photos.sql` version; no `lesson-voice` bucket, tables, functions or policies; the current settings version valid.
+- **Post-checks (read-only):**
+  - The four RPCs are `SECURITY DEFINER`, ACL `{postgres=X, service_role=X}`; `authenticated` and `anon` cannot execute them.
+  - `authenticated` cannot read `lesson_voice_usage` or use its id sequence; `anon` cannot use the sequence or read `lesson_voice_daily_plays`.
+  - 5 restrictive `lesson_voice_*_guard` storage policies; bucket private, 5 MiB, `audio/mpeg`.
+  - The current settings version is still valid, and also valid with the default `voice` block added.
+- **Order:** the database change must be live before the app that saves `voice` is deployed (otherwise admin settings saves fail). Done before the release PR.
+- **Undo:** see the migration header.
+- **Docker test:** `supabase/tests/lesson_voice.sql` (with `supabase/tests/lesson_voice_stubs.sql`).

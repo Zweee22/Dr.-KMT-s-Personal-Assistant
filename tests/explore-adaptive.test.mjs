@@ -200,11 +200,11 @@ test('a public visitor completes the existing viewer with local listening and wi
  const store = new Map([[model.ADAPTIVE_KEY, 'original paired-session state']]);
  const v = viewer(store, 'en', {
    envelope: undefined, publicMediaBase: '/api/learn/en/maps/media',
-   lessonPhotos: true, caregiverHelp: true,
+   lessonPhotos: true, caregiverHelp: true, voiceEnabled: true,
  });
  v.render(); await tick();
  let tree = v.render();
- assert.ok(tree.some(node => node.type === 'listen' && node.props.localOnly));
+ assert.ok(tree.some(node => node.type === 'listen' && node.props.localOnly === true && node.props.cloudVoice === false));
  for (let index = 0; index < model.adaptiveCheckpoints('en').length; index++) {
    button(tree, 'Yes').props.onClick();
    tree = v.render();
@@ -226,5 +226,17 @@ test('introductory guidance shows on step 1 of caregiver lessons only', async ()
   const v = viewer(new Map(), 'en', { lesson, envelope, preview: true, scope }); v.render(); await tick(); let tree = v.render();
   assert.equal(!!intro(tree), shown, scope);
   if (shown) { button(tree, 'Yes').props.onClick(); tree = v.render(); button(tree, 'Okay').props.onClick(); tree = v.render(); assert.equal(intro(tree), undefined); }
+ }
+});
+
+test('private caregiver lessons use the AI voice with an on-device-only fallback; public pages stay on-device', async () => {
+ const lesson = dynamicLesson(); const issued = savedServer.issueSavedGuide(lesson, 'owned', 'en', 'unknown');
+ const envelope = { ...issued, snapshot: { ...issued.snapshot, curated: { ...issued.snapshot.curated, privateGrant: 'grant-1' } } };
+ for (const voiceEnabled of [true, false, undefined]) {
+ const v = viewer(new Map(), 'en', { lesson, envelope, ...(voiceEnabled === undefined ? {} : { voiceEnabled }) }); v.render(); await tick(); let tree = v.render();
+ button(tree, 'No').props.onClick(); tree = v.render();
+ const listens = tree.filter(node => node.type === 'listen'); assert.equal(listens.length, 2);
+ // AI voice off (or not passed) skips the network entirely.
+ assert.ok(listens.every(node => node.props.cloudVoice === (voiceEnabled === true) && node.props.localOnly === true), String(voiceEnabled));
  }
 });
