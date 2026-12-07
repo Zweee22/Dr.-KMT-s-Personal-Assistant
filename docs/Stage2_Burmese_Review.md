@@ -94,3 +94,14 @@ Also reuse existing reviewed phrases where possible (e.g. the privacy line alrea
 - `sharedTag`: "Shared with you" — needs Burmese.
 - `savedOn` (lib/explore-copy.ts): "Saved" before a date on My Saved Guides — draft "သိမ်းခဲ့သည်"; check the word order with the date.
 - Explore shared-lessons tag (app/assistant/shared-lessons.tsx): "Shared with you" — draft "သင့်အတွက် မျှဝေထားသည်".
+
+## Lesson QR code (`app/learn/[language]/[lessonId]/lesson-qr.tsx`)
+
+| Key | English | Burmese (draft) | Reviewed |
+|---|---|---|---|
+| open | QR code | QR ကုဒ် | ☐ |
+| title | Lesson QR code | သင်ခန်းစာ QR ကုဒ် | ☐ |
+| scan | Scan to open this lesson (also printed on the QR card) | ဤသင်ခန်းစာကို ဖွင့်ရန် စကင်ဖတ်ပါ | ☐ |
+| download | Download QR card (PNG) | QR ကတ် ဒေါင်းလုဒ်ရယူရန် (PNG) | ☐ |
+| close | Close | ပိတ်ရန် | ☐ |
+| error | Could not make the QR card. Please try again. | QR ကတ် မပြုလုပ်နိုင်ပါ။ ထပ်ကြိုးစားပါ။ | ☐ |

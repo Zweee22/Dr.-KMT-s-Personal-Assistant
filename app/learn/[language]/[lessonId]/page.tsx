@@ -8,6 +8,7 @@ import HouseholdShare from "./household-share";
 import { resolveCourseLibraryCaregiver } from "@/lib/caregiver-approval";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import PublicLessonViewer from "./public-lesson-viewer";
+import LessonQr from "./lesson-qr";
 import { publicCourseIdentity, publicLesson } from "@/lib/explore-public";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
@@ -35,6 +36,7 @@ export default async function PublicLessonPage({ params }: { params: Promise<{ l
       </section>
     </div>
     <PublicLessonViewer key={edition.version} language={language} lessonId={lessonId} lesson={edition.guide}>
+      <LessonQr path={`/learn/${language}/${lessonId}`} title={edition.guide.title} language={language} lessonId={lessonId} />
       {caregiver && <DraftStart source={{ lessonId, version: edition.version, language }} />}
     </PublicLessonViewer>
     {caregiver && <HouseholdShare key={edition.version} lessonId={lessonId} version={edition.version} language={language} />}

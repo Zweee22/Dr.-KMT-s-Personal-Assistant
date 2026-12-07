@@ -137,7 +137,12 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 7 December 2026 — Release 8: slow-tech.net is the one address (PR pending)
+### 7 December 2026 — Release 9: QR code for every public lesson (PR pending)
+- **Every public lesson page (`/learn/en|my/<lesson>`) has a "QR code" button** next to "Copy lesson link" (Burmese labels on Burmese lessons). It shows the lesson's QR large on screen and downloads a print-ready **QR card (PNG)**: Care Companion, lesson title, QR, "Scan to open this lesson", slow-tech.net. The QR holds the same link as "Copy lesson link". Owner decision: anyone can get it; the lesson is already public.
+- **Fix:** bottom sheets on portal pages were trapped inside the page (the entry animation kept a transform, and the 8px-grid width rule shrank the sheet's backdrop). Now they cover the screen.
+- **No database migration, no settings change.** New Burmese strings are in `docs/Stage2_Burmese_Review.md`. At release time there were no public lessons yet: approve lessons as public in Admin → Explore for them to appear (and get a QR).
+
+### 7 December 2026 — Release 8: slow-tech.net is the one address (live: PR #10 merged as `5329642`, Vercel success; old address 308 → slow-tech.net verified)
 - **Production links and QR codes now use `https://slow-tech.net`** (companion access link + its QR). Preview deployments and localhost keep their own address.
 - **The old `dr-kmt-s-personal-assistant.vercel.app` address permanently redirects (308) to slow-tech.net**, same path and query. Owner decision: nothing shared and no pilot yet, so only TEST parents need to re-scan and re-enter their PIN.
 - **Dashboard settings to change (outside the code):** Supabase → Authentication → URL Configuration: Site URL `https://slow-tech.net`, add `https://slow-tech.net/**` to Redirect URLs; Vercel → Production env `ADMIN_PASSWORD_RESET_ORIGIN=https://slow-tech.net`, then redeploy.

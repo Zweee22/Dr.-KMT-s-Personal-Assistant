@@ -156,6 +156,7 @@ test('a public lesson offers household sharing only to an approved caregiver and
      '@/app/ui/portal/kit': portalKit, '@/app/ui/portal/line-art': lineArt,
      '@/app/ui/caregiver-header': { default: 'caregiver-header' },
      './public-lesson-viewer': { default: 'lesson-viewer' },
+     './lesson-qr': { default: 'lesson-qr' },
      '@/app/courses/draft-start': { default: 'draft-start' },
      './household-share': { default: 'household-share' },
      '@/lib/caregiver-approval': { resolveCourseLibraryCaregiver: async () => approved ? { id: 'caregiver' } : null },
