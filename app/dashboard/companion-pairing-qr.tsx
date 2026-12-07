@@ -45,12 +45,12 @@ export default function CompanionPairingQr({ pairingUrl, disabled }: { pairingUr
         marginSize={4}
         bgColor="#ffffff"
         fgColor="#000000"
-        title="Care Companion pairing QR code"
+        title="Slow Tech pairing QR code"
         role="img"
         className="pt-qr-code"
       />
       <QRCodeCanvas ref={canvas} value={pairingUrl} size={1024} level="Q" marginSize={4} bgColor="#ffffff" fgColor="#000000" className="hidden" aria-hidden="true" />
-      <figcaption className="pt-hint">Scan this QR code to open Care Companion. The PIN is still required to connect.</figcaption>
+      <figcaption className="pt-hint">Scan this QR code to open Slow Tech. The PIN is still required to connect.</figcaption>
       <button type="button" className="pt-btn is-soft is-block" onClick={() => void download()} disabled={disabled}>Download QR (PNG)</button>
       {error && <p className="pt-notice is-error" role="alert">{error}</p>}
     </figure>

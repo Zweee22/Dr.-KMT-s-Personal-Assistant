@@ -79,7 +79,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 test('the options menu offers Medications (when allowed) and Log out; cancelling sends no request; confirming returns to the same safe pairing route', async () => {
   const f = uiFixture(Response.json({ ok: true }), { showMedications: true });
   const menu = f.find(f.render(), 'DropdownMenu');
-  assert.equal(menu.props.button.label, 'Care Companion options');
+  assert.equal(menu.props.button.label, 'Slow Tech options');
   assert.equal(JSON.stringify(menu.props.items.map(item => item.label)), JSON.stringify(['Medications', 'Log out']));
   assert.equal(menu.props.items[0].href, '/companion/medications');
   assert.equal(f.dialog().props.isOpen, false);

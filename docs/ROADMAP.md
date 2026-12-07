@@ -137,7 +137,8 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 7 December 2026 — Release 9: QR code for every public lesson (PR pending)
+### 7 December 2026 — Release 9: product renamed to Slow Tech + QR code for every public lesson (PR pending)
+- **The product is now called "Slow Tech"** everywhere people see it: header logo text, page titles, Home Screen app names (parent + caregiver), notifications, messages (English and Burmese), admin pages and the QR cards. Owner decisions (7 Dec 2026): "Companion" stays the name of the older adult's app inside Slow Tech ("Companion access"); **the AI keeps its own name, Care Companion** (persona, "Care Companion is replying…", its daily-limit message); `/companion` web addresses, code names and docs unchanged. Phones that already added the app to their Home Screen keep the old name until it is re-added.
 - **Every public lesson page (`/learn/en|my/<lesson>`) has a "QR code" button** next to "Copy lesson link" (Burmese labels on Burmese lessons). It shows the lesson's QR large on screen and downloads a print-ready **QR card (PNG)**: Care Companion, lesson title, QR, "Scan to open this lesson", slow-tech.net. The QR holds the same link as "Copy lesson link". Owner decision: anyone can get it; the lesson is already public.
 - **Fix:** bottom sheets on portal pages were trapped inside the page (the entry animation kept a transform, and the 8px-grid width rule shrank the sheet's backdrop). Now they cover the screen.
 - **No database migration, no settings change.** New Burmese strings are in `docs/Stage2_Burmese_Review.md`. At release time there were no public lessons yet: approve lessons as public in Admin → Explore for them to appear (and get a QR).

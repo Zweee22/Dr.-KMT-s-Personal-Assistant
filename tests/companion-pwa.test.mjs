@@ -33,7 +33,7 @@ test('parent manifest includes its stable launch URL and existing pairing routes
  const route = load('app/companion/manifest.webmanifest/route.ts', {}, { Response });
  const response = route.GET(), manifest = await response.json();
  assert.equal(response.headers.get('content-type'), 'application/manifest+json');
- assert.equal(manifest.name, 'Care Companion');
+ assert.equal(manifest.name, 'Slow Tech');
  assert.equal(manifest.display, 'standalone');
  assert.equal(manifest.start_url, '/companion');
  assert.equal(manifest.scope, '/companion');
@@ -65,7 +65,7 @@ test('actual caregiver-generated production and preview links navigate only with
    }, { URL, FormData: class { get() { return '  ' + pairingUrl + '  '; } }, window: { location: { origin: appOrigin, replace: path => navigations.push(path) } } }).default();
    form.props.onSubmit({ preventDefault() {}, currentTarget: {} });
    if (appOrigin === origin) assert.deepEqual(navigations, ['/companion/' + id]);
-   else { assert.equal(navigations.length, 0); assert.match(errors.at(-1), /different Care Companion address/); }
+   else { assert.equal(navigations.length, 0); assert.match(errors.at(-1), /different Slow Tech address/); }
   }
  }
 });

@@ -77,7 +77,7 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
         <TogetherArt />
         <div className="pt-stack is-tight">
           <h2 className="pt-h2" id="access-title">Household access</h2>
-          <p className="pt-text">Choose who can open this lesson in their Care Companion.</p>
+          <p className="pt-text">Choose who can open this lesson in their Slow Tech.</p>
         </div>
       </div>
       {!recipients.length && <Notice title="No household members are available." />}

@@ -1,5 +1,5 @@
 /**
- * Care Companion theme: Astryx Neutral (greys and Figtree) with a deep-teal primary colour
+ * Slow Tech theme: Astryx Neutral (greys and Figtree) with a deep-teal primary colour
  * (owner decision 2026-11-26) and the adjustments older adults need (Astryx-only UI, 2026-11-25):
  * - 16px body text and 14px smallest text (Neutral: 14px / 13px)
  * - 44px controls, 52px large controls, and 44px rows for checkboxes, switches, radios and disclosures

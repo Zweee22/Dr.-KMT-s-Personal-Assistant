@@ -15,7 +15,7 @@ export default async function AdministrationLayout({ children }: { children: Rea
         <VStack gap={5}>
           <VStack gap={2}>
             <Heading level={1}>Administrator access required</Heading>
-            <Text color="secondary">This area is only for Care Companion administrators. If you are a caregiver, your own pages are on the dashboard. If you think you should have access, sign in with your administrator account.</Text>
+            <Text color="secondary">This area is only for Slow Tech administrators. If you are a caregiver, your own pages are on the dashboard. If you think you should have access, sign in with your administrator account.</Text>
           </VStack>
           <VStack gap={2}>
             <Button href="/dashboard" variant="primary" size="lg" width="100%" label="Go to my dashboard" />

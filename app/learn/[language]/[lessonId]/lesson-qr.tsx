@@ -45,7 +45,7 @@ function drawCard(qr: HTMLCanvasElement, title: string, scan: string, host: stri
   if (!c) throw new Error("QR unavailable.");
   c.fillStyle = "#ffffff"; c.fillRect(0, 0, W, H);
   c.textAlign = "center"; c.textBaseline = "alphabetic";
-  c.fillStyle = "#0F5E59"; c.font = `600 40px ${font}`; c.fillText("Care Companion", W / 2, 144);
+  c.fillStyle = "#0F5E59"; c.font = `600 40px ${font}`; c.fillText("Slow Tech", W / 2, 144);
   c.fillStyle = "#1F2A28"; c.font = `600 60px ${font}`;
   wrapTitle(title, value => c.measureText(value).width, W - PAD * 2, 3).forEach((line, i) => c.fillText(line, W / 2, 248 + i * 88));
   c.imageSmoothingEnabled = false;

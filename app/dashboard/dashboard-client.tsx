@@ -365,7 +365,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
     <div className="pt-stack">
       <div className="pt-stack is-tight">
         <h1 className="pt-h1">My people</h1>
-        <p className="pt-lede">The people you care for, their information, and how they use Care Companion.</p>
+        <p className="pt-lede">The people you care for, their information, and how they use Slow Tech.</p>
       </div>
       <div className="pt-row">
         {caregiverHelp && <HelpRequestsBadge onOpen={openHelpFor} />}
@@ -423,7 +423,7 @@ export default function DashboardClient({ caregiverId, administrator = false, no
         <div className="pt-empty">
           <TogetherArt />
           <h2 className="pt-h2">Set up your first person</h2>
-          <p className="pt-lede">Add the person you care for to manage their information and connect their Care Companion.</p>
+          <p className="pt-lede">Add the person you care for to manage their information and connect their Slow Tech.</p>
           <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={openCreate}><PlusGlyph />Create first person</button></div>
         </div>
       </div>

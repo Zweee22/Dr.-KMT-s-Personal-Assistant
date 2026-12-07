@@ -182,7 +182,7 @@ function json(data: object, status = 200) {
 }
 
 function denied(status: number) {
-  return json({ error: "Could not open Care Companion. Please try again." }, status);
+  return json({ error: "Could not open Slow Tech. Please try again." }, status);
 }
 
 const IMAGE_MAX_BYTES = TRANSPORT_IMAGE_BYTES;

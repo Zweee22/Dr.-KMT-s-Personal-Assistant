@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   try {
   if (!(await getAppSettings()).features.voiceInput) return featureDisabledResponse();
   const access = await resolveCompanionAccess();
-  if (!access.ok || access.mode !== "end-user") return json({ error: "Please reconnect to Care Companion." }, 403);
+  if (!access.ok || access.mode !== "end-user") return json({ error: "Please reconnect to Slow Tech." }, 403);
   const mime = request.headers.get("content-type")?.split(';')[0].trim().toLowerCase();
   if (!request.body || !['audio/mp4', 'audio/webm'].includes(mime || '')) return json({ error: "Unsupported recording format." }, 400);
     const chunks: Uint8Array[] = [];

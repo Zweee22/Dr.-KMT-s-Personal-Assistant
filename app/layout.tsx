@@ -14,8 +14,8 @@ const myanmar = Noto_Sans_Myanmar({
 });
 
 export const metadata: Metadata = {
-  title: "Care Companion",
-  description: "Care Companion helps older adults learn everyday digital skills, with support from their caregivers.",
+  title: "Slow Tech",
+  description: "Slow Tech helps older adults learn everyday digital skills, with support from their caregivers.",
 };
 
 export const viewport: Viewport = {

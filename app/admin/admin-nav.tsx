@@ -18,7 +18,7 @@ export default function AdminNav({ email }: { email: string }) {
   const pathname = usePathname() ?? "";
   return (
     <SideNav
-      header={<SideNavHeading heading="Care Companion" subheading="Administration" icon={<Icon icon={CompanionLogo} size="lg" />} />}
+      header={<SideNavHeading heading="Slow Tech" subheading="Administration" icon={<Icon icon={CompanionLogo} size="lg" />} />}
       footer={
         <SideNavSection title="Account" isHeaderHidden>
           {email && <Text type="supporting" color="secondary">Signed in as {email}</Text>}

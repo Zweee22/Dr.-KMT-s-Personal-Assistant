@@ -35,12 +35,12 @@ const descriptions: Record<Exclude<VisualAction, "none">, VisualAsset["descripti
   search: { en: "A magnifying glass represents searching for something. Follow the step to enter your search.", my: "မှန်ဘီလူးပုံသည် ရှာဖွေခြင်းကို ဆိုလိုသည်။ အဆင့်အတိုင်း ရှာလိုသောစာကို ရိုက်ထည့်ပါ။" },
   "go-back": { en: "A left-pointing arrow represents returning to the previous screen. Follow the step to find the back control.", my: "ဘယ်ဘက်သို့ ညွှန်သောမြားသည် ယခင်မျက်နှာပြင်သို့ ပြန်သွားခြင်းကို ဆိုလိုသည်။ အဆင့်အတိုင်း ပြန်သွားရန် ခလုတ်ကို ရှာပါ။" },
 };
-// Original Care Companion artwork; no third-party UI or brand assets.
+// Original Slow Tech artwork; no third-party UI or brand assets.
 const actionVisuals: readonly VisualAsset[] = (["tap", "swipe", "type", "search", "go-back"] as const).map(action => ({
   id: `action-${action}-v1`, category: "action", kind: "illustration", path: `/explore-visuals/${action}.svg`, width: 320, height: 180,
   action, application: "any", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
   status: "active", permission: "established", origin: "Original SVG artwork created for Care Companion Explore 1.1",
-  reuseBasis: "Project-original artwork; contains no third-party assets.", attribution: "Care Companion",
+  reuseBasis: "Project-original artwork; contains no third-party assets.", attribution: "Slow Tech",
   reviewedBy: "Codex implementation review; learner comprehension review pending", reviewedOn: "2026-11-04", reviewDue: "2027-02-04",
   description: descriptions[action],
 }));
@@ -55,7 +55,7 @@ const translateExamples: readonly VisualAsset[] = [
     description: { en: "Example text-translation result: an upper area represents your original words and a lower area represents the translated text. Lines are placeholders, not an actual translation or your result.", my: "စာသားဘာသာပြန်ရလဒ် နမူနာပုံဖြစ်သည်။ အပေါ်ပိုင်းမှာ မူရင်းစာနှင့် အောက်ပိုင်းမှာ ဘာသာပြန်စာကို ကိုယ်စားပြုသည်။ မျဉ်းများသည် နမူနာသာဖြစ်ပြီး သင့်ရလဒ်အမှန် မဟုတ်ပါ။" } },
 ].map(asset => ({ ...asset, application: "google-translate", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
   status: "active", permission: "established", origin: "Original Care Companion SVGs informed by three user-provided tutorial references; no reference pixels or Google logo reproduced.",
-  reuseBasis: "Project-original illustrative artwork; not authentic Google product icons or screenshots.", attribution: "Care Companion illustrative example",
+  reuseBasis: "Project-original illustrative artwork; not authentic Google product icons or screenshots.", attribution: "Slow Tech illustrative example",
   reviewedBy: "Implementation review; learner comprehension review pending", reviewedOn: "2026-11-05", reviewDue: "2027-02-05" } as VisualAsset));
 const officialTranslateIcon: VisualAsset = {
   id: "google-translate-official-v1", category: "recognition", visualIntent: "open-app", compatibleActions: ["none", "tap"], kind: "app-icon",
@@ -79,7 +79,7 @@ const mapsExamples: readonly VisualAsset[] = [
     description: { en: "Two separate example states: first a fictional destination with Directions; after tapping Directions, travel-mode choices and a fictional route appear. These are not one simultaneous app screen, a real route, or proof that navigation has started.", my: "နမူနာအခြေအနေနှစ်ခုကို ပြထားသည်။ ပထမတွင် နမူနာနေရာနှင့် Directions ခလုတ်ကို ပြသည်။ Directions ကို နှိပ်ပြီးမှ သွားလာမှုပုံစံရွေးချယ်မှုများနှင့် နမူနာလမ်းကြောင်းကို ပြသည်။ တစ်ချိန်တည်းပေါ်သော မျက်နှာပြင်တစ်ခု မဟုတ်ပါ။ လမ်းကြောင်းအမှန် သို့မဟုတ် လမ်းညွှန်မှုစတင်ပြီးကြောင်း အတည်ပြုချက် မဟုတ်ပါ။" } },
 ].map(asset => ({ ...asset, application: "google-maps", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
   status: "active", permission: "established", reuseBasis: "Owner approved these generated, fictional example illustrations for the thesis MVP on 2026-11-06. No real map tiles or personal locations deliberately composited. Not authentic Google screenshots, official artwork or a blanket trademark license; provenance and limitations in docs/Explore_Google_Maps_Visuals.md.",
-  attribution: "Care Companion AI-generated Google Maps learning example; not an official screenshot.", reviewedBy: "Owner approved Destination Search v2 and Route Overview v3 for MVP integration on 2026-11-06; implementation provenance review",
+  attribution: "Slow Tech AI-generated Google Maps learning example; not an official screenshot.", reviewedBy: "Owner approved Destination Search v2 and Route Overview v3 for MVP integration on 2026-11-06; implementation provenance review",
   reviewedOn: "2026-11-06", reviewDue: "2027-02-06" } as VisualAsset));
 const officialMapsIcon: VisualAsset = {
   id: "google-maps-official-v1", category: "recognition", visualIntent: "open-app", compatibleActions: ["none", "tap"], kind: "app-icon",
@@ -111,7 +111,7 @@ const conceptVisuals: readonly VisualAsset[] = commonConcepts.map(item => ({
   path: `/explore-visuals/concept-${item.concept}-v1.svg`, displayPath: `/explore-visuals/concept-${item.concept}-v1.svg?rev=2`, width: 320, height: 180, action: "none",
   application: "any", device: "any", interfaceLanguage: "any", appVersion: null, osVersion: null, country: null,
   status: "active", permission: "established", origin: "Original Care Companion SVG geometry; no external pixels or copied interface artwork.",
-  reuseBasis: "Project-original conceptual teaching symbols; not official app icons or screenshots.", attribution: "Care Companion conceptual symbol",
+  reuseBasis: "Project-original conceptual teaching symbols; not official app icons or screenshots.", attribution: "Slow Tech conceptual symbol",
   reviewedBy: "Implementation review: original geometry, conceptual labeling and no device-interface claims; learner comprehension review pending",
   reviewedOn: "2026-11-24", reviewDue: "2027-02-24",
   description: { en: `${item.label} concept symbol. Not an exact app icon, button or screenshot; appearance and position vary.`, my: `${item.my} ကို ကိုယ်စားပြုသော နမူနာသင်္ကေတဖြစ်သည်။ အက်ပ်အိုင်ကွန်၊ ခလုတ် သို့မဟုတ် မျက်နှာပြင်အမှန် မဟုတ်ပါ။ ပုံစံနှင့် နေရာ ကွာနိုင်သည်။` },

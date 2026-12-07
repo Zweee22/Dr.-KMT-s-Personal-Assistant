@@ -21,7 +21,7 @@ const items = [{ id: 'home', label: 'Home', icon: 'x' }, { id: 'chat', label: 'A
 function render(extra = {}) {
   const calls = [];
   registered = extra.registered ?? null; delete extra.registered;
-  const tree = nodes(Shell({ appName: 'Care Companion', personName: 'Daw Mya', menuLabel: 'Menu', items, current: 'home', onSelect: id => calls.push(['select', id]), title: 'Hello, Daw Mya!', accountMenu: 'account-menu', accountMenuSmall: 'account-menu-small', homeBack: { label: 'Back to Home', onClick: () => calls.push(['home']) }, children: 'content', ...extra }));
+  const tree = nodes(Shell({ appName: 'Slow Tech', personName: 'Daw Mya', menuLabel: 'Menu', items, current: 'home', onSelect: id => calls.push(['select', id]), title: 'Hello, Daw Mya!', accountMenu: 'account-menu', accountMenuSmall: 'account-menu-small', homeBack: { label: 'Back to Home', onClick: () => calls.push(['home']) }, children: 'content', ...extra }));
   return { tree, calls };
 }
 // The two bars are plain <header> elements marked data-companion-bar; CSS shows one per screen size (1024px).
@@ -33,7 +33,7 @@ test('laptops: a top bar with the app name, the account menu (name) and Log out;
   const { tree } = render();
   const bar = barOf(tree, 'wide'); assert.ok(bar, 'the laptop top bar');
   assert.match(bar.props.className, /\bis-wide\b/); assert.match(css, /\.pt-cbar\.is-wide, \.pt-cwide-head \{ display: none; \}/, 'hidden below 1024px');
-  assert.ok(textOf(bar).includes('Care Companion') && textOf(bar).includes('account-menu'), 'logo/name and the account menu (which holds Log out)');
+  assert.ok(textOf(bar).includes('Slow Tech') && textOf(bar).includes('account-menu'), 'logo/name and the account menu (which holds Log out)');
   assert.ok(!tree.some(n => n.type === 'aside' || n.props?.['data-companion-drawer'] !== undefined), 'no sidebar and no drawer on any screen size');
   assert.ok(!tree.some(n => n.props?.['data-companion-ask'] !== undefined), 'Ask lives on Home and in the bottom bar, not in the top bar');
 });
@@ -42,7 +42,7 @@ test('tablets and phones: a slim top bar with the app name and the account menu 
   const { tree } = render();
   const bar = barOf(tree, 'narrow'); assert.ok(bar); assert.match(bar.props.className, /\bis-narrow\b/);
   assert.match(css, /\.pt-cbar\.is-narrow, \.pt-cbottom \{ display: none; \}/, 'hidden on laptops');
-  assert.equal(titleOf(bar), 'Care Companion'); assert.ok(textOf(bar).includes('account-menu-small'));
+  assert.equal(titleOf(bar), 'Slow Tech'); assert.ok(textOf(bar).includes('account-menu-small'));
 });
 
 test('tablets and phones: a bottom bar with the main places; the current one is marked, choosing one selects it', () => {

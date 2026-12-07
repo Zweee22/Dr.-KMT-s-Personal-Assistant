@@ -40,13 +40,13 @@ export const PARENT_PUSH_TEXT = {
   en: {
     enable: "Notify me when my caregiver replies", disable: "Turn off reply notifications", on: "Notifications are on for this phone.",
     working: "Turning on…", denied: "Notifications are not allowed. You can still check “Messages from my caregiver”.",
-    unsupported: "This phone or browser cannot show notifications.", installFirst: "First add Care Companion to your Home Screen, open it from there, then try again.",
+    unsupported: "This phone or browser cannot show notifications.", installFirst: "First add Slow Tech to your Home Screen, open it from there, then try again.",
     failed: "Could not change notifications. Please try again.",
   },
   my: {
     enable: "စောင့်ရှောက်သူ ပြန်စာပို့လျှင် အသိပေးပါ", disable: "ပြန်စာ အသိပေးချက် ပိတ်ရန်", on: "ဤဖုန်းတွင် အသိပေးချက်များ ဖွင့်ထားပါသည်။",
     working: "ဖွင့်နေသည်…", denied: "အသိပေးချက်ကို ခွင့်မပြုထားပါ။ “စောင့်ရှောက်သူ၏ စာများ” တွင် ဆက်ကြည့်နိုင်ပါသည်။",
-    unsupported: "ဤဖုန်း သို့မဟုတ် ဘရောက်ဇာတွင် အသိပေးချက် မပြနိုင်ပါ။", installFirst: "Care Companion ကို Home Screen တွင် အရင်ထည့်ပြီး ထိုနေရာမှဖွင့်၍ ထပ်ကြိုးစားပါ။",
+    unsupported: "ဤဖုန်း သို့မဟုတ် ဘရောက်ဇာတွင် အသိပေးချက် မပြနိုင်ပါ။", installFirst: "Slow Tech ကို Home Screen တွင် အရင်ထည့်ပြီး ထိုနေရာမှဖွင့်၍ ထပ်ကြိုးစားပါ။",
     failed: "အသိပေးချက်ကို မပြောင်းနိုင်ပါ။ ထပ်ကြိုးစားပါ။",
   },
 } as const;

@@ -7,7 +7,7 @@ import { clearActiveGuide } from "@/lib/explore-session";
 
 export default function CompanionLogout({ showMedications = false, optionsLabel, medicationsLabel = "Medications", iconOnly = false, asNavItem = false, asButton = false, asAccount = false, accountName = "", look = "dark", language }: { /** The account menu (companion top bar): the person's name or icon opens "Signed in as…", Medications and Log out. */ asAccount?: boolean; accountName?: string; iconOnly?: boolean; /** asButton: "dark" teal pill (laptop top bar), "light" small grey pill (phone top bar), as on the Stitch design. */ look?: "dark" | "light"; /** A drawer row (companion shell, tablets and phones). */ asNavItem?: boolean; /** A big labelled button (companion shell top bar, laptops). */ asButton?: boolean; language?: string | null; showMedications?: boolean; optionsLabel?: string; medicationsLabel?: string } = {}) {
   const my = /^(my|burmese|myanmar|မြန်မာ)/i.test(language || "");
-  const copy = my ? { out: "ထွက်မယ်", signedIn: "Signed in as", title: "Care Companion မှ ထွက်မလား။", detail: "ပြန်ချိတ်ဆက်ရန် သင့် PIN လိုအပ်ပါမည်။", cancel: "မထွက်တော့ပါ", error: "မထွက်နိုင်ပါ။ ပြန်ကြိုးစားပါ။" } : { out: "Log out", signedIn: "Signed in as", title: "Log out of Care Companion?", detail: "You'll need your PIN to connect this or another device again.", cancel: "Cancel", error: "Could not log out. Please try again." };
+  const copy = my ? { out: "ထွက်မယ်", signedIn: "Signed in as", title: "Slow Tech မှ ထွက်မလား။", detail: "ပြန်ချိတ်ဆက်ရန် သင့် PIN လိုအပ်ပါမည်။", cancel: "မထွက်တော့ပါ", error: "မထွက်နိုင်ပါ။ ပြန်ကြိုးစားပါ။" } : { out: "Log out", signedIn: "Signed in as", title: "Log out of Slow Tech?", detail: "You'll need your PIN to connect this or another device again.", cancel: "Cancel", error: "Could not log out. Please try again." };
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -56,7 +56,7 @@ export default function CompanionLogout({ showMedications = false, optionsLabel,
         : asNavItem || iconOnly
         ? <button type="button" className="pt-btn is-ghost" aria-label={copy.out} onClick={ask}><ExitGlyph />{asNavItem ? copy.out : null}</button>
         : <details className="pt-menu is-icon">
-            <summary aria-label={optionsLabel || "Care Companion options"}><span className="pt-avatar"><UserGlyph /></span>{optionsLabel || null}</summary>
+            <summary aria-label={optionsLabel || "Slow Tech options"}><span className="pt-avatar"><UserGlyph /></span>{optionsLabel || null}</summary>
             <div className="pt-menu-list" role="menu">{menuItems}</div>
           </details>}
       {confirming && <dialog open className="pt-dialog" aria-modal="true" aria-labelledby="logout-title" data-logout-dialog
