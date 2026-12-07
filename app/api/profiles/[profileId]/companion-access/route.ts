@@ -3,6 +3,7 @@ import { createCompanionPinVerifier, isValidCompanionPin } from "@/lib/companion
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
+import { PRODUCTION_ORIGIN } from "@/lib/production-origin";
 
 const MAX_PIN_BODY_BYTES = 1024;
 
@@ -80,10 +81,9 @@ export async function GET(_request: Request, context: RouteContext) {
       .maybeSingle();
 
     if (error) return json({ error: "Could not load Companion access status." }, 500);
-    // Vercel production aliases and deployment URLs must share one pairing origin.
+    // Every Production alias hands out the one public address (slow-tech.net).
     // Preview and local development deliberately retain their current origin.
-    const pairingOrigin = process.env.VERCEL_ENV === "production"
-      ? "https://dr-kmt-s-personal-assistant.vercel.app" : null;
+    const pairingOrigin = process.env.VERCEL_ENV === "production" ? PRODUCTION_ORIGIN : null;
     return json({ hasAccessCode: Boolean(data), pairingId: data?.pairing_id ?? null, pairingOrigin });
   } catch {
     return json({ error: "Could not load Companion access status." }, 500);

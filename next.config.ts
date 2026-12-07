@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { LEGACY_PRODUCTION_HOST, PRODUCTION_ORIGIN } from "./lib/production-origin";
 
 const nextConfig: NextConfig = {
   // Sharp's addon loads libvips dynamically; automatic tracing can omit the
@@ -13,6 +14,15 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: process.env.NODE_ENV === "development"
     ? (process.env.DEV_ALLOWED_ORIGINS ?? "").split(",").map(origin => origin.trim()).filter(Boolean)
     : undefined,
+  async redirects() {
+    // The old Vercel address sends everyone to the one public address, same path and query.
+    return [{
+      source: "/:path*",
+      has: [{ type: "host", value: LEGACY_PRODUCTION_HOST }],
+      destination: `${PRODUCTION_ORIGIN}/:path*`,
+      permanent: true,
+    }];
+  },
   async headers() {
     // Global first: for the same header key, a later matching rule wins, so the
     // stricter /companion rule below keeps `Referrer-Policy: no-referrer`.

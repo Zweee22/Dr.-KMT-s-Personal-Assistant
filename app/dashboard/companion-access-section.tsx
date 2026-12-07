@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import PasswordField from "@/app/ui/password-field";
 import CompanionPairingQr from "./companion-pairing-qr";
+import { PRODUCTION_ORIGIN } from "@/lib/production-origin";
 
 type Props = { profileId: string };
 
@@ -44,7 +45,7 @@ async function fetchAccessStatus(profileId: string): Promise<AccessStatus> {
   }
   return {
     hasAccessCode,
-    pairingUrl: hasAccessCode ? new URL(`/companion/${result.pairingId}`, (result.pairingOrigin === "https://dr-kmt-s-personal-assistant.vercel.app"
+    pairingUrl: hasAccessCode ? new URL(`/companion/${result.pairingId}`, (result.pairingOrigin === PRODUCTION_ORIGIN
       ? result.pairingOrigin : window.location.origin)).href : "",
   };
 }

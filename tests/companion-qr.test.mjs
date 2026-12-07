@@ -19,10 +19,11 @@ function load(file, deps, extra = {}) {
   return exports;
 }
 const elements = walk;
+const productionOrigin = load('lib/production-origin.ts', {});
 function accessFixture() {
   const states = [], calls = [], copied = []; let index = 0, effect; let target = null;
   const react = { useState: initial => { const i = index++; if (!(i in states)) states[i] = initial; return [states[i], value => { states[i] = value; }]; }, useEffect: fn => { effect = fn; } };
-  const component = load('app/dashboard/companion-access-section.tsx', { react, 'react/jsx-runtime': runtime, './companion-pairing-qr': { default: 'pairing-qr' } }, {
+  const component = load('app/dashboard/companion-access-section.tsx', { react, 'react/jsx-runtime': runtime, './companion-pairing-qr': { default: 'pairing-qr' }, '@/lib/production-origin': productionOrigin }, {
     window: { location: { origin } }, navigator: { clipboard: { writeText: async value => copied.push(value) } },
     fetch: async (url, options) => { calls.push({ url, options });
       if (options?.method === 'POST') { target ??= pairingId; return Response.json({ ok: true }); }
@@ -107,8 +108,16 @@ test('production access response selects canonical origin; preview and developme
       '@/lib/companion-access-pin': {},
       '@/lib/supabase/server': { createServerSupabaseClient: async () => ({ auth: { getUser: async () => ({ data: { user: { id: 'owner', is_anonymous: false } } }) }, from: () => ({ ...chain, maybeSingle: async () => ({ data: { id: 'owned-profile' } }) }) }) },
       '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({ from: () => chain }) },
+      '@/lib/production-origin': productionOrigin,
     }, { process: { env: { VERCEL_ENV: environment } } });
     const result = await (await route.GET(new Request('https://preview.example'), { params: Promise.resolve({ profileId: 'owned-profile' }) })).json();
-    assert.equal(result.pairingOrigin, environment === 'production' ? 'https://dr-kmt-s-personal-assistant.vercel.app' : null);
+    assert.equal(result.pairingOrigin, environment === 'production' ? 'https://slow-tech.net' : null);
   }
+});
+
+test('old Vercel address permanently redirects to slow-tech.net, and only that exact host', async () => {
+  const config = load('next.config.ts', { './lib/production-origin': productionOrigin }).default;
+  const rules = await config.redirects();
+  assert.equal(rules.length, 1);
+  assert.equal(JSON.stringify(rules[0]), JSON.stringify({ source: '/:path*', has: [{ type: 'host', value: 'dr-kmt-s-personal-assistant.vercel.app' }], destination: 'https://slow-tech.net/:path*', permanent: true }));
 });

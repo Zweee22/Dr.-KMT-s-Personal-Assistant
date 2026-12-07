@@ -54,7 +54,7 @@ test('actual caregiver-generated production and preview links navigate only with
  const id = 'a'.repeat(42) + 'A';
  for (const origin of ['https://care.example', 'https://care-preview.vercel.app']) {
   const generator = load('app/dashboard/companion-access-section.tsx', {
-   react: {}, 'react/jsx-runtime': jsx, './companion-pairing-qr': { default: 'qr' },
+   react: {}, 'react/jsx-runtime': jsx, './companion-pairing-qr': { default: 'qr' }, '@/lib/production-origin': { PRODUCTION_ORIGIN: 'https://slow-tech.net' },
   }, { URL, window: { location: { origin } }, fetch: async () => Response.json({ hasAccessCode: true, pairingId: id }) }, '\nexport { fetchAccessStatus };');
   const { pairingUrl } = await generator.fetchAccessStatus('synthetic-profile');
   assert.equal(pairingUrl, origin + '/companion/' + id);
@@ -83,11 +83,12 @@ test('malformed, credential-bearing, noncanonical and secret-bearing links are r
 
 test('shared caregiver generator uses canonical production origin and keeps local/preview origins explicit', async () => {
  for (const [origin, pairingOrigin, expected] of [
-  ['https://deployment.vercel.app', 'https://dr-kmt-s-personal-assistant.vercel.app', 'https://dr-kmt-s-personal-assistant.vercel.app'],
+  ['https://deployment.vercel.app', 'https://slow-tech.net', 'https://slow-tech.net'],
+  ['https://deployment.vercel.app', 'https://dr-kmt-s-personal-assistant.vercel.app', 'https://deployment.vercel.app'],
   ['https://preview.vercel.app', null, 'https://preview.vercel.app'],
   ['http://localhost:3000', null, 'http://localhost:3000'],
  ]) {
-  const generator = load('app/dashboard/companion-access-section.tsx', { react: {}, 'react/jsx-runtime': jsx, './companion-pairing-qr': { default: 'qr' } }, { URL, window: { location: { origin } }, fetch: async () => Response.json({ hasAccessCode: true, pairingId: 'A'.repeat(43), pairingOrigin }) }, '\nexport { fetchAccessStatus };');
+  const generator = load('app/dashboard/companion-access-section.tsx', { react: {}, 'react/jsx-runtime': jsx, './companion-pairing-qr': { default: 'qr' }, '@/lib/production-origin': { PRODUCTION_ORIGIN: 'https://slow-tech.net' } }, { URL, window: { location: { origin } }, fetch: async () => Response.json({ hasAccessCode: true, pairingId: 'A'.repeat(43), pairingOrigin }) }, '\nexport { fetchAccessStatus };');
   assert.equal((await generator.fetchAccessStatus('synthetic-profile')).pairingUrl, expected + '/companion/' + 'A'.repeat(43));
  }
 });

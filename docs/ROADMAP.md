@@ -137,7 +137,13 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 5 December 2026 — Release 7: AI lesson voice (PR pending)
+### 7 December 2026 — Release 8: slow-tech.net is the one address (PR pending)
+- **Production links and QR codes now use `https://slow-tech.net`** (companion access link + its QR). Preview deployments and localhost keep their own address.
+- **The old `dr-kmt-s-personal-assistant.vercel.app` address permanently redirects (308) to slow-tech.net**, same path and query. Owner decision: nothing shared and no pilot yet, so only TEST parents need to re-scan and re-enter their PIN.
+- **Dashboard settings to change (outside the code):** Supabase → Authentication → URL Configuration: Site URL `https://slow-tech.net`, add `https://slow-tech.net/**` to Redirect URLs; Vercel → Production env `ADMIN_PASSWORD_RESET_ORIGIN=https://slow-tech.net`, then redeploy.
+- **No database migration, no settings change.** Design: `docs/superpowers/specs/2026-12-07-slow-tech-domain-design.md`.
+
+### 5 December 2026 — Release 7: AI lesson voice (live: PR #9 merged as `df3f141`, Vercel success)
 - **Listen in English lessons now uses an OpenAI voice** (`gpt-4o-mini-tts`, Coral, "Calm instructor", speed 0.9), made once per step and shared by everyone from the private `lesson-voice` bucket. Falls back to the phone voice on any failure; Burmese keeps the phone voice.
 - **Admin → Settings → Lesson voice:** model, voice, style, speed, daily limits, **▶ Try this voice**, price guide and this month's estimated spend.
 - **Owner decision:** caregiver private lessons use the AI voice too (text goes to OpenAI to make audio; recorded in `docs/Private_Household_Publishing.md`).
