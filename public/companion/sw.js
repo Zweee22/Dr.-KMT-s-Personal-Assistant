@@ -1,10 +1,10 @@
-/* Care Companion parent service worker (scope /companion/).
+/* Slow Tech parent service worker (scope /companion/).
    Notifications only: no fetch handler, no cache, no stored content. The push payload carries
    only a type and language; wording and destination are fixed here. */
 const TEXT = {
   'help-reply': {
-    en: { title: 'Care Companion', body: 'Your caregiver replied. Open Care Companion to read it.' },
-    my: { title: 'Care Companion', body: 'စောင့်ရှောက်သူက ပြန်စာ ပို့ထားပါသည်။ ဖတ်ရန် Care Companion ကို ဖွင့်ပါ။' },
+    en: { title: 'Slow Tech', body: 'Your caregiver replied. Open Slow Tech to read it.' },
+    my: { title: 'Slow Tech', body: 'စောင့်ရှောက်သူက ပြန်စာ ပို့ထားပါသည်။ ဖတ်ရန် Slow Tech ကို ဖွင့်ပါ။' },
   },
 };
 self.addEventListener('install', () => self.skipWaiting());

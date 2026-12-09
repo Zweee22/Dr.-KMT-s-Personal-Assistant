@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 // Screen, which iOS requires before it allows push notifications. No personal data.
 const manifest: MetadataRoute.Manifest = {
   id: "/dashboard",
-  name: "Care Companion — Caregiver",
+  name: "Slow Tech — Caregiver",
   short_name: "Caregiver",
   start_url: "/dashboard",
   scope: "/dashboard",

@@ -62,14 +62,14 @@ Generated from the source; edit the Burmese in the listed file, keeping the mean
 | working | Turning on… | ဖွင့်နေသည်… | ☐ |
 | denied | Notifications are not allowed. You can still check “Messages from my caregiver”. | အသိပေးချက်ကို ခွင့်မပြုထားပါ။ “စောင့်ရှောက်သူ၏ စာများ” တွင် ဆက်ကြည့်နိုင်ပါသည်။ | ☐ |
 | unsupported | This phone or browser cannot show notifications. | ဤဖုန်း သို့မဟုတ် ဘရောက်ဇာတွင် အသိပေးချက် မပြနိုင်ပါ။ | ☐ |
-| installFirst | First add Care Companion to your Home Screen, open it from there, then try again. | Care Companion ကို Home Screen တွင် အရင်ထည့်ပြီး ထိုနေရာမှဖွင့်၍ ထပ်ကြိုးစားပါ။ | ☐ |
+| installFirst | First add Slow Tech to your Home Screen, open it from there, then try again. | Slow Tech ကို Home Screen တွင် အရင်ထည့်ပြီး ထိုနေရာမှဖွင့်၍ ထပ်ကြိုးစားပါ။ | ☐ |
 | failed | Could not change notifications. Please try again. | အသိပေးချက်ကို မပြောင်းနိုင်ပါ။ ထပ်ကြိုးစားပါ။ | ☐ |
 
 ## Parent notification (`public/companion/sw.js`)
 
 | Key | English | Burmese (draft) | Reviewed |
 |---|---|---|---|
-| body | Your caregiver replied. Open Care Companion to read it. | စောင့်ရှောက်သူက ပြန်စာ ပို့ထားပါသည်။ ဖတ်ရန် Care Companion ကို ဖွင့်ပါ။ | ☐ |
+| body | Your caregiver replied. Open Slow Tech to read it. | စောင့်ရှောက်သူက ပြန်စာ ပို့ထားပါသည်။ ဖတ်ရန် Slow Tech ကို ဖွင့်ပါ။ | ☐ |
 
 Also reuse existing reviewed phrases where possible (e.g. the privacy line already used in AI Help).
 
@@ -94,3 +94,14 @@ Also reuse existing reviewed phrases where possible (e.g. the privacy line alrea
 - `sharedTag`: "Shared with you" — needs Burmese.
 - `savedOn` (lib/explore-copy.ts): "Saved" before a date on My Saved Guides — draft "သိမ်းခဲ့သည်"; check the word order with the date.
 - Explore shared-lessons tag (app/assistant/shared-lessons.tsx): "Shared with you" — draft "သင့်အတွက် မျှဝေထားသည်".
+
+## Lesson QR code (`app/learn/[language]/[lessonId]/lesson-qr.tsx`)
+
+| Key | English | Burmese (draft) | Reviewed |
+|---|---|---|---|
+| open | QR code | QR ကုဒ် | ☐ |
+| title | Lesson QR code | သင်ခန်းစာ QR ကုဒ် | ☐ |
+| scan | Scan to open this lesson (also printed on the QR card) | ဤသင်ခန်းစာကို ဖွင့်ရန် စကင်ဖတ်ပါ | ☐ |
+| download | Download QR card (PNG) | QR ကတ် ဒေါင်းလုဒ်ရယူရန် (PNG) | ☐ |
+| close | Close | ပိတ်ရန် | ☐ |
+| error | Could not make the QR card. Please try again. | QR ကတ် မပြုလုပ်နိုင်ပါ။ ထပ်ကြိုးစားပါ။ | ☐ |

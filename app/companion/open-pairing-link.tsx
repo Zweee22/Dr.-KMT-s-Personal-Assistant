@@ -23,7 +23,7 @@ export default function OpenPairingLink() {
       return;
     }
     if (url.origin !== window.location.origin) {
-      setError("This link is for a different Care Companion address. Ask your family member for a link from the same address as this app.");
+      setError("This link is for a different Slow Tech address. Ask your family member for a link from the same address as this app.");
       return;
     }
     setError("");

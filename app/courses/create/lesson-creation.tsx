@@ -100,7 +100,7 @@ export default function LessonCreation({ people }: { people: { value: string; la
           <SelectField label="Starting point" value={startingPoint} options={startingPoints} disabled={busy}
             onChange={value => { setStartingPoint(value || "beginning"); setConfirmed(false); }} />
         </div>
-        <p className="pt-text">Only the three selected preferences are sent, along with the lesson request. The person’s name and profile details stay in Care Companion.</p>
+        <p className="pt-text">Only the three selected preferences are sent, along with the lesson request. The person’s name and profile details stay in Slow Tech.</p>
         <Checkbox label="Use these preferences in the AI request" checked={confirmed} onChange={setConfirmed} disabled={busy} />
       </section>}
 

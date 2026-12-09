@@ -144,7 +144,7 @@ export function Sheet({ label, onClose, children, ...data }: { label: string; on
 }
 
 export function Brand({ href = "/" }: { href?: string }) {
-  return <Link href={href} className="pt-brand"><CompanionLogo className="pt-art" />Care Companion</Link>;
+  return <Link href={href} className="pt-brand"><CompanionLogo className="pt-art" />Slow Tech</Link>;
 }
 
 /** Page frame for every portal screen: off-white ground, header slot, main column. */

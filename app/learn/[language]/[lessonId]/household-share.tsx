@@ -62,7 +62,7 @@ export default function HouseholdShare({ lessonId, version, language }: {
       <div className="pt-stack">
         <div className="pt-stack is-tight">
           <h2 className="pt-h2" id="share-title">Share with someone you care for</h2>
-          <p className="pt-text">They will find it in their Care Companion lessons.</p>
+          <p className="pt-text">They will find it in their Slow Tech lessons.</p>
         </div>
         {recipients === null ? <div className="pt-row">
           <button type="button" className="pt-btn is-primary" disabled={busy} onClick={chooseRecipient}>

@@ -1,10 +1,10 @@
-/* Care Companion caregiver service worker (scope /dashboard/).
+/* Slow Tech caregiver service worker (scope /dashboard/).
    Notifications only: no fetch handler, no cache, no stored content. The payload carries only
    a type; wording is fixed and contains no names or message text (lock-screen privacy). */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('push', event => {
-  event.waitUntil(self.registration.showNotification('Care Companion', {
+  event.waitUntil(self.registration.showNotification('Slow Tech', {
     body: 'New help request. Open your dashboard to reply.',
     icon: '/companion/icon-192.png', badge: '/companion/icon-192.png', tag: 'care-companion-help-request',
   }));

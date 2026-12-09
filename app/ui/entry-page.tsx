@@ -21,7 +21,7 @@ export default function EntryPage({ children, large = false }: { children: React
       <VStack gap={4} hAlign="stretch" width="100%" maxWidth={440}>
         <HStack gap={2} hAlign="center" vAlign="center">
           <Icon icon={CompanionLogo} size="lg" />
-          <Text type="large" weight="bold">Care Companion</Text>
+          <Text type="large" weight="bold">Slow Tech</Text>
         </HStack>
         <Card padding={6} width="100%">{children}</Card>
       </VStack>

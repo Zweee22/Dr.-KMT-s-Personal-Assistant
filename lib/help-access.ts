@@ -12,7 +12,7 @@ export const helpJson = (body: object, status = 200) =>
 export async function requireHelpParent() {
   if (!(await getAppSettings()).features.caregiverHelp) return { response: featureDisabledResponse() };
   const access = await resolveCompanionAccess();
-  if (!access.ok || access.mode !== "end-user") return { response: helpJson({ error: "Please reconnect to Care Companion." }, 403) };
+  if (!access.ok || access.mode !== "end-user") return { response: helpJson({ error: "Please reconnect to Slow Tech." }, 403) };
   const language: "en" | "my" = getLearnerCopy(access.profile.language).lang === "my" ? "my" : "en";
   return { profileId: access.profile.id as string, userId: access.user.id as string, language };
 }

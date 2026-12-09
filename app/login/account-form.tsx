@@ -139,7 +139,7 @@ export default function AccountForm({ initialMode = "login" }: { initialMode?: "
           <VStack gap={1} hAlign="center">
             <Heading level={1}>{mode === "signup" ? "Create your account" : "Welcome back"}</Heading>
             <Text color="secondary" justify="center">
-              {mode === "signup" ? "Set up Care Companion for someone you look after." : "Log in to look after your people in Care Companion."}
+              {mode === "signup" ? "Set up Slow Tech for someone you look after." : "Log in to look after your people in Slow Tech."}
             </Text>
           </VStack>
 

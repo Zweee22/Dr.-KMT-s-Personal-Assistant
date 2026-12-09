@@ -28,7 +28,7 @@ async function subscriber() {
   if (error || !data.user) return { response: helpJson({ error: "Please sign in again." }, 401) };
   if (data.user.is_anonymous === true) {
     const access = await resolveCompanionAccess();
-    if (!access.ok || access.mode !== "end-user") return { response: helpJson({ error: "Please reconnect to Care Companion." }, 403) };
+    if (!access.ok || access.mode !== "end-user") return { response: helpJson({ error: "Please reconnect to Slow Tech." }, 403) };
     return { userId: access.user.id as string, role: "parent" as const, profileId: access.profile.id as string };
   }
   if (data.user.is_anonymous === false && await isApprovedCaregiver(supabase)) return { userId: data.user.id, role: "caregiver" as const, profileId: null };

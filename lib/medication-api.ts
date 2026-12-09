@@ -10,7 +10,7 @@ function rpcFailure(error: { code?: string }) {
 }
 export async function readMedicationDay(request: Request, profileId?: string) {
   const access = await resolveCompanionAccess(profileId ?? null);
-  if (!access.ok) return medicationJson({ error: 'Please reconnect to Care Companion.' }, access.status);
+  if (!access.ok) return medicationJson({ error: 'Please reconnect to Slow Tech.' }, access.status);
   if (access.mode !== (profileId === undefined ? 'end-user' : 'caregiver')) return medicationJson({ error: 'Not authorized.' }, 403);
   let date: string | null;
   try { date = medicationDate(new URL(request.url).searchParams.get('date')); }
@@ -25,7 +25,7 @@ export async function readMedicationDay(request: Request, profileId?: string) {
 export async function submitMedicationReport(request: Request, occurrenceId: string) {
   if (!isSameOriginCompanionRequest(request)) return medicationJson({ error: 'Not authorized.' }, 403);
   const access = await resolveCompanionAccess();
-  if (!access.ok) return medicationJson({ error: 'Please reconnect to Care Companion.' }, access.status);
+  if (!access.ok) return medicationJson({ error: 'Please reconnect to Slow Tech.' }, access.status);
   if (access.mode !== 'end-user') return medicationJson({ error: 'Only the parent can report medications.' }, 403);
   try {
     if (!isUuid(occurrenceId)) throw new Error();

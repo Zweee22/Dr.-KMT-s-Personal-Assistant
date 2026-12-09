@@ -55,7 +55,7 @@ export default async function AdministrationPage() {
       <VStack gap={6}>
         <VStack gap={1}>
           <Heading level={1}>Overview</Heading>
-          <Text color="secondary">Status of Care Companion at a glance.</Text>
+          <Text color="secondary">Status of Slow Tech at a glance.</Text>
         </VStack>
 
         <Grid columns={{ minWidth: 220 }} gap={4}>

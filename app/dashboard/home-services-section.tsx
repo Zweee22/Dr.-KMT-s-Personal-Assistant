@@ -261,7 +261,7 @@ export default function HomeServicesSection({
                 <p className="pt-text">Use household instructions for router location and everyday tasks; use Other household instructions and useful service contacts below for additional contacts.</p>
                 <p className="pt-hint">Household and utility notes are not automatically sent to the AI. Provider names, service numbers, address and Wi-Fi network name can still support chat.</p>
               </details>
-              <p className="pt-hint">Keep passwords and access codes outside Care Companion.</p>
+              <p className="pt-hint">Keep passwords and access codes outside Slow Tech.</p>
             </div>
             {input("home_address")}
             <div className="pt-form-row">
@@ -282,7 +282,7 @@ export default function HomeServicesSection({
           <form noValidate className="pt-panel pt-form" aria-labelledby="internet-title" onSubmit={(event) => void saveSection("internet", event)}>
             <div className="pt-stack is-tight">
               <h2 className="pt-h2" id="internet-title">Internet / Wi-Fi</h2>
-              <p className="pt-notice">Keep passwords outside Care Companion. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
+              <p className="pt-notice">Keep passwords outside Slow Tech. Do not enter actual passwords in notes or photos. You can write instructions such as “The Wi-Fi password is written on a card near the router” in Home notes.</p>
             </div>
             <div className="pt-form-row">
               {input("internet_provider")}

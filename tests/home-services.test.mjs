@@ -29,7 +29,7 @@ test('caregiver retains home, internet, utilities and instructions without crede
   assert.ok(!Object.hasOwn(f.state[0], 'wifi_password'));
   const nodes = f.nodes(f.render());
   assert.equal(nodes.filter(n => n.type === 'input' && n.props.type === 'password').length, 0);
-  assert.ok(JSON.stringify(nodes).includes('Keep passwords outside Care Companion'));
+  assert.ok(JSON.stringify(nodes).includes('Keep passwords outside Slow Tech'));
   for (let i = 0; i < 3; i++) {
     const forms = f.nodes(f.render()).filter(n => n.type === 'form');
     forms[i].props.onSubmit({ preventDefault() {} });

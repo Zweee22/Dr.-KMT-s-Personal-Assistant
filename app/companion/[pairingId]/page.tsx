@@ -16,8 +16,8 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: "Care Companion",
-  description: "Connect to Care Companion with the PIN your family provided.",
+  title: "Slow Tech",
+  description: "Connect to Slow Tech with the PIN your family provided.",
   robots: { index: false, follow: false },
 };
 

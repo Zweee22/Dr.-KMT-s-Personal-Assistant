@@ -25,8 +25,8 @@ export function consequentialSafeguards(text: string, language: Language) {
   const kind = consequentialKind(text);
   if (!kind) return null;
   const first = language === 'my'
-    ? 'အတည်မပြုမီ လက်ခံသူ၊ ပစ္စည်း/ဝန်ဆောင်မှု၊ ရက်စွဲ၊ စုစုပေါင်းနှင့် အပိုကြေးကို စစ်ပါ။ ကိုယ်ရေးအချက်အလက်ကို ယုံကြည်ရသော ဝန်ဆောင်မှု၏ ဖောင်တွင်သာ ထည့်ပါ။ မက်ဆေ့ချ်၊ ဖုန်း သို့မဟုတ် Care Companion တွင် မပေးပါနှင့်။'
-    : 'Before confirming, check the recipient, item/service, dates, total and fees. Enter sensitive details only in legitimate service forms, not messages, calls or Care Companion.';
+    ? 'အတည်မပြုမီ လက်ခံသူ၊ ပစ္စည်း/ဝန်ဆောင်မှု၊ ရက်စွဲ၊ စုစုပေါင်းနှင့် အပိုကြေးကို စစ်ပါ။ ကိုယ်ရေးအချက်အလက်ကို ယုံကြည်ရသော ဝန်ဆောင်မှု၏ ဖောင်တွင်သာ ထည့်ပါ။ မက်ဆေ့ချ်၊ ဖုန်း သို့မဟုတ် Slow Tech တွင် မပေးပါနှင့်။'
+    : 'Before confirming, check the recipient, item/service, dates, total and fees. Enter sensitive details only in legitimate service forms, not messages, calls or Slow Tech.';
   const payment = kind === 'payment';
   const entry = payment ? first : (language === 'my'
     ? 'အတည်မပြုမီ ဝန်ဆောင်မှု၊ ရက်စွဲ၊ စုစုပေါင်းနှင့် အပိုကြေးရှိပါက စစ်ပါ။ လိုအပ်သောအချက်အလက်ကို ဝန်ဆောင်မှု၏ တရားဝင်နည်းလမ်းမှသာ ပေးပါ။ မမျှော်လင့်ထားသော ဖုန်းခေါ်သူ သို့မဟုတ် မက်ဆေ့ချ်ကို မပေးပါနှင့်။'

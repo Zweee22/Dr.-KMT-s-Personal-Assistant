@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Parent-only metadata: no session, profile, pairing identifier, or cached chat.
 const manifest: MetadataRoute.Manifest = {
   id: "/companion",
-  name: "Care Companion",
-  short_name: "Care Companion",
+  name: "Slow Tech",
+  short_name: "Slow Tech",
   start_url: "/companion",
   scope: "/companion",
   display: "standalone",

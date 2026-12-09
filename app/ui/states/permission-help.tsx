@@ -18,7 +18,7 @@ const COPY: Record<Lang, Record<Kind, { why: string; denied: string; steps: { la
     notifications: {
       why: 'Notifications let you know when your caregiver replies, even when the app is closed.',
       denied: 'Notifications are turned off for this app.',
-      steps: [{ label: 'iPhone / iPad', how: 'Settings → Notifications → Care Companion → Allow Notifications.' }, { label: 'Android', how: 'Tap the lock icon next to the address → Notifications → Allow.' }],
+      steps: [{ label: 'iPhone / iPad', how: 'Settings → Notifications → Slow Tech → Allow Notifications.' }, { label: 'Android', how: 'Tap the lock icon next to the address → Notifications → Allow.' }],
       instead: 'You can still open "Messages from my caregiver" on the home screen at any time.',
     },
   },
@@ -32,7 +32,7 @@ const COPY: Record<Lang, Record<Kind, { why: string; denied: string; steps: { la
     notifications: {
       why: 'အက်ပ်ပိတ်ထားချိန်တွင်ပင် စောင့်ရှောက်သူ ပြန်စာပို့လျှင် အသိပေးချက်ဖြင့် သိနိုင်ပါသည်။',
       denied: 'ဤအက်ပ်အတွက် အသိပေးချက်များကို ပိတ်ထားပါသည်။',
-      steps: [{ label: 'iPhone / iPad', how: 'Settings → Notifications → Care Companion → Allow Notifications' }, { label: 'Android', how: 'လိပ်စာဘေးရှိ သော့ပုံ → Notifications → Allow' }],
+      steps: [{ label: 'iPhone / iPad', how: 'Settings → Notifications → Slow Tech → Allow Notifications' }, { label: 'Android', how: 'လိပ်စာဘေးရှိ သော့ပုံ → Notifications → Allow' }],
       instead: 'ပင်မစာမျက်နှာရှိ "စောင့်ရှောက်သူထံမှ စာများ" ကို အချိန်မရွေး ဖွင့်နိုင်ပါသည်။',
     },
   },

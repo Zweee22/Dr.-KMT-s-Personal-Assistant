@@ -405,7 +405,7 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
       if (mode === "caregiver") setMessage(userMessage);
       else setPendingSend({ id: localId, text: userMessage, image: selectedImage, status: notSent ? "retry" : "uncertain" });
       setError(signedOut
-        ? "You were disconnected from Care Companion. This is not something you did. Your message is kept — reconnect, then send it again."
+        ? "You were disconnected from Slow Tech. This is not something you did. Your message is kept — reconnect, then send it again."
         : offline
         ? "You are offline, so your message was not sent. It is kept here — send it again when you are back online."
         : dailyLimitReached
