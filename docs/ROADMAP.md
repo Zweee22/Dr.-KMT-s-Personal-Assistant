@@ -137,9 +137,10 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 9 December 2026 — Release 10: "Create with AI" no longer throws away good drafts (PR pending)
+### 9 December 2026 — Release 10: "Create with AI" keeps good drafts + why "Share" is missing on published courses (PR pending)
 - **Bug:** about 1 in 3 AI lessons failed with "AI could not produce a complete, reliable draft" (HTTP 422). A safety rule rejected the whole draft when any step named an exact button in quotes, a menu path (› or →) or a screen position without a matching help page, and the AI writes that way often.
 - **Fix (owner decision: keep, mark for review):** the draft is kept. The editor's "Started with AI" notice names those checkpoints and asks the caregiver to check the button and menu names on their family member's phone. The caregiver already reviews every step before publishing.
+- **Published course, "Share" missing on some editions:** a household member can only receive an edition in their Slow Tech's language (enforced in the app and the database). When a course was revised into another language (e.g. editions 1–2 English, 3–4 Burmese) and the person's primary language was unset (= English), the Share button disappeared on the newer editions without a word. Now each person shows why and how to fix it: set their primary language in My people. Owner decision: sharing across languages (Burmese lesson inside an English app) is a later release; it needs a live-database migration.
 - **No database migration, no settings change.**
 
 ### 7 December 2026 — Release 9: product renamed to Slow Tech + QR code for every public lesson (live: PR #11 merged as `e5fecab`)

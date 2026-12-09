@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import AdaptiveExplore from "@/app/assistant/explore-adaptive";
 import type { ExploreResult } from "@/lib/explore";
 import { Confirm, Notice, SelectField } from "@/app/ui/portal/kit";
@@ -9,6 +10,7 @@ import "@/app/assistant/parent-chat.css";
 
 type Edition = { id: string; version: number; language: "en" | "my"; archived: boolean; eligible: boolean; preview: ExploreResult | null };
 type Recipient = { id: string; name: string; language: string; grant: string | null; editionId: string | null };
+const languageName = { en: "English", my: "Burmese" };
 type Action = "share" | "withdraw" | "archive" | "revise";
 
 export default function PublishedCourse({ courseId, editions, recipients, hasDraft }: { courseId: string; editions: Edition[]; recipients: Recipient[]; hasDraft: boolean }) {
@@ -88,7 +90,11 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
           ? "No current access" : pinned.id === latest.id ? "Using the latest edition" : `Using earlier edition ${pinned.version}`;
         return <li key={person.id} className="pt-list-item is-person">
           <span className="pt-avatar is-large"><UserGlyph /></span>
-          <div className="pt-stack is-tight"><h3 className="pt-h3">{person.name}</h3><p className="pt-meta">{access}</p></div>
+          <div className="pt-stack is-tight"><h3 className="pt-h3">{person.name}</h3><p className="pt-meta">{access}</p>
+            {/* Their Slow Tech only opens lessons in its own language, so say why Share is missing. */}
+            {!latest.archived && edition.eligible && person.language !== edition.language && <p className="pt-hint">
+              This edition is in {languageName[edition.language]}; {person.name}’s Slow Tech is in {languageName[person.language as "en" | "my"] ?? "English"}.
+              To share it, set their primary language to {languageName[edition.language]} in <Link href="/dashboard">My people</Link>.</p>}</div>
           <div className="pt-row is-tight">
             {canShare && <button type="button" className="pt-btn is-primary" disabled={busy} onClick={() => {
               if (!pinned) { void perform("share", person); return; }
