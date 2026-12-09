@@ -2,6 +2,9 @@ import type { CmsLesson } from './explore-cms';
 import type { GuideStep } from './explore';
 import { cleanPhotoKeywords } from './lesson-photo-match';
 export const categoryLabels:Record<CmsLesson['topic'],string>={'google-maps':'Google Maps','google-translate':'Google Translate',grab:'Grab',uber:'Uber','food-ordering':'Food ordering','online-payments':'Online payments','hotel-booking':'Hotel booking',other:'Other'};
+/** 1-based numbers of steps that name exact buttons, menu paths or screen positions without a documentation source. */
+export const unverifiedControlSteps=(steps:GuideStep[])=>steps.flatMap((step,i)=>!step.sourceIds?.length
+  &&/[“"「][^”"」]{1,80}[”"」]|[→›]|\b(?:top|bottom)[ -](?:right|left)\b|\b(?:scroll|swipe)\s+(?:past|until)\b/i.test(`${step.heading} ${step.instruction} ${step.checkpoint?.noInstruction??''}`)?[i+1]:[]);
 export const emptyCheckpoint=():GuideStep=>({heading:'',instruction:'',checkpoint:{version:1,noInstruction:'',completion:true},safetyNote:'',sourceIds:[],action:'none',application:'other',visualIntent:'none'});
 export function newCmsLesson(id:string):CmsLesson {
  return {id,topic:'google-maps',language:'en',aliases:[],reviewDue:new Date(Date.now()+90*86400000).toISOString().slice(0,10),guide:{kind:'guide',title:'',notice:'',question:'',steps:[emptyCheckpoint()]}};

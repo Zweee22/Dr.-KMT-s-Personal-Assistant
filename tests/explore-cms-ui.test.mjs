@@ -96,3 +96,8 @@ test('caregiver dashboard and administration share one explicit light, Astryx-th
  // The Astryx theme supplies the page colours and the provider sits at the app root.
  const root=fs.readFileSync('app/layout.tsx','utf8');assert.ok(root.includes('Providers'));assert.ok(fs.readFileSync('app/providers.tsx','utf8').includes('mode={themeModes[defaultThemeSlug]'));
 });
+
+test('AI steps naming exact controls without a help page are flagged for caregiver review, not rejected', () => {
+ const step=(text,sourceIds=[])=>({...editor.emptyCheckpoint(),heading:'Is it open?',instruction:text,checkpoint:{version:1,noInstruction:'Ask for help.',completion:false},sourceIds});
+ assert.deepEqual(JSON.parse(JSON.stringify(editor.unverifiedControlSteps([step('Open the app.'),step('Tap “Camera”.'),step('Tap “Camera”.',['google-help']),step('Settings › Privacy')]))),[2,4]);
+});
