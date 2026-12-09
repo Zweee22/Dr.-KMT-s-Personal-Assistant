@@ -10,7 +10,7 @@ import type { EditorVisual } from "@/app/ui/lesson-editor/fields";
 import type { CmsLesson } from "@/lib/explore-cms";
 import type { ExploreResult } from "@/lib/explore";
 import { normalizeCmsSteps } from "@/lib/explore-cms-format";
-import { cmsEditorErrors } from "@/lib/explore-cms-editor";
+import { cmsEditorErrors, unverifiedControlSteps } from "@/lib/explore-cms-editor";
 import { Confirm, Notice, Strip } from "@/app/ui/portal/kit";
 import { ArrowLeft, CheckGlyph, EyeGlyph, TrashGlyph } from "@/app/ui/portal/line-art";
 import "@/app/assistant/parent-chat.css";
@@ -150,6 +150,7 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
   </div>;
 
   const count = lesson.guide.steps.length;
+  const unverified = unverifiedControlSteps(lesson.guide.steps);
   return <>
     <div className="pt-stack">
       <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
@@ -157,7 +158,8 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
         <h1 className="pt-h1">Edit lesson draft</h1>
         {sourceTitle && <p className="pt-meta">Adapted from {sourceTitle}, edition {sourceVersion}.</p>}
       </div>
-      {aiGenerated && <Notice title="Started with AI">Review every instruction and illustration before publishing. AI output may be inaccurate.</Notice>}
+      {aiGenerated && <Notice title="Started with AI">Review every instruction and illustration before publishing. AI output may be inaccurate.
+        {unverified.length > 0 && <> Check the button and menu names in {unverified.length > 1 ? "checkpoints" : "checkpoint"} {unverified.join(", ")} on your family member’s phone; no help page confirms them.</>}</Notice>}
     </div>
     <div className="pt-editor">
       <div className="pt-stack is-loose">

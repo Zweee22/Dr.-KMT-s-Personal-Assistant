@@ -327,12 +327,15 @@ export default function AssistantClient({ profileId, profileName, profileLanguag
   // iOS Safari may resize the visual viewport rather than the layout viewport
   // when its keyboard opens. Do not override pinch-zoom or conversation scroll.
   useEffect(() => {
-    if (mode !== "end-user" || !window.visualViewport) return;
+    // Only touch screens have an on-screen keyboard. On a laptop, Safari's scroll bounce moves the visual viewport,
+    // and reacting to it changed the page height mid-scroll (the page "fought" the trackpad).
+    if (mode !== "end-user" || !window.visualViewport || !window.matchMedia?.("(pointer: coarse)").matches) return;
     const viewport = window.visualViewport;
     const resize = () => {
       if (viewport.scale !== 1) return;
       // The space the on-screen keyboard takes from the bottom of the layout viewport (0 without a keyboard).
-      chatLayout.current?.style.setProperty("--keyboard-inset", `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`);
+      const inset = window.innerHeight - viewport.height - viewport.offsetTop;
+      chatLayout.current?.style.setProperty("--keyboard-inset", `${inset >= 120 ? inset : 0}px`);
     };
     resize();
     viewport.addEventListener("resize", resize);

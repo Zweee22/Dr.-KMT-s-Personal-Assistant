@@ -26,10 +26,7 @@ export function aiDraft(id: string, topic: CmsLesson["topic"], language: CmsLess
     !safeAuthoringText(step.heading, 180) || !safeAuthoringText(step.instruction, 700)
     || !safeAuthoringText(step.checkpoint?.noInstruction, 700) || safeAuthoringText(step.safetyNote ?? "", 500) === null)
     || safeAuthoringText(guide.notice, 900) === null) return null;
-  // Without applicable documentation, block specific controls and deep menu
-  // paths. A general explanation with observable checks can still be useful.
-  if (guide.steps.some(step => !step.sourceIds.length
-    && /[“"「][^”"」]{1,80}[”"」]|[→›]|\b(?:top|bottom)[ -](?:right|left)\b|\b(?:scroll|swipe)\s+(?:past|until)\b/i.test(`${step.heading} ${step.instruction} ${step.checkpoint?.noInstruction ?? ""}`))) return null;
+  // Steps naming exact controls without documentation are kept; the editor asks the caregiver to check them (unverifiedControlSteps).
   const base = newCmsLesson(id);
   const checked = validateCmsLesson({ ...base, topic, language, aliases: [guide.title], guide: {
     kind: "guide", title: guide.title, question: "", notice: guide.notice,
