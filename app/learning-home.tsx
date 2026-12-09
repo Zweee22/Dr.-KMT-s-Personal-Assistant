@@ -38,6 +38,7 @@ export default function LearningHome({ signedIn, approved, administrator, childr
       </div>
     </section>}
 
+    {children}
 
     <section className="pt-stack" aria-labelledby="featured-lessons">
       <div className="pt-stack is-tight">
@@ -53,8 +54,5 @@ export default function LearningHome({ signedIn, approved, administrator, childr
         </article>)}
       </div>
     </section>
-
-    {children}
-
   </PortalPage>;
 }
