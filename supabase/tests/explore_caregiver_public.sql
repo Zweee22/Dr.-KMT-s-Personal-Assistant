@@ -38,15 +38,23 @@ BEGIN
   ASSERT public.withdraw_caregiver_public_edition(course), 'admin withdraws';
   ASSERT (SELECT withdrawn_by FROM public.explore_caregiver_public_editions WHERE course_id = course) = other, 'withdrawn_by admin';
   PERFORM set_config('test.admin', 'off', true);
+  ASSERT NOT public.set_caregiver_public_edition(owner, course, v2, true), 'admin withdrawal sticks';
+  ASSERT (SELECT withdrawn_at IS NOT NULL FROM public.explore_caregiver_public_editions WHERE course_id = course), 'still withdrawn';
 
-  ASSERT public.set_caregiver_public_edition(owner, course, v2, true), 'republish again';
+  DELETE FROM public.explore_caregiver_public_editions WHERE course_id = course;
+  ASSERT public.set_caregiver_public_edition(owner, course, v2, true), 'publish again';
   UPDATE private.caregiver_accounts SET status = 'suspended' WHERE auth_user_id = owner;
+  ASSERT (SELECT withdrawn_at IS NOT NULL AND withdrawn_by IS NULL FROM public.explore_caregiver_public_editions WHERE course_id = course), 'suspension withdraws their lessons';
   ASSERT NOT public.set_caregiver_public_edition(owner, course, v1, true), 'suspended caregiver denied';
+  UPDATE private.caregiver_accounts SET status = 'approved' WHERE auth_user_id = owner;
+  ASSERT public.set_caregiver_public_edition(owner, course, v2, true), 'reinstated caregiver can republish';
 
   ASSERT NOT has_table_privilege('authenticated', 'public.explore_caregiver_public_editions', 'SELECT'), 'no direct reads';
   ASSERT NOT has_table_privilege('anon', 'public.explore_caregiver_public_editions', 'SELECT'), 'no anon reads';
   ASSERT NOT has_function_privilege('authenticated', 'public.set_caregiver_public_edition(uuid,text,uuid,boolean)', 'EXECUTE'), 'caregiver RPC service-only';
   ASSERT NOT has_function_privilege('anon', 'public.withdraw_caregiver_public_edition(text)', 'EXECUTE'), 'admin RPC not for anon';
+  DELETE FROM private.caregiver_accounts WHERE auth_user_id = owner;
+  ASSERT (SELECT withdrawn_at IS NOT NULL FROM public.explore_caregiver_public_editions WHERE course_id = course), 'removed caregiver loses lessons';
   RAISE NOTICE 'explore_caregiver_public tests passed';
 END
 $test$;

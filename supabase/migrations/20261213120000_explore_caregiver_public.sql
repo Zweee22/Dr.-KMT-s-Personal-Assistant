@@ -42,7 +42,9 @@ BEGIN
   VALUES (p_course, e.id, p_owner, e.language, author)
   ON CONFLICT (course_id) DO UPDATE SET edition_id = EXCLUDED.edition_id, language = EXCLUDED.language,
     author_name = EXCLUDED.author_name, published_at = now(), withdrawn_at = NULL, withdrawn_by = NULL
-  WHERE current_row.owner_id = EXCLUDED.owner_id;
+  -- Only the owner's own (or a suspension's) withdrawal can be undone; an admin's stays.
+  WHERE current_row.owner_id = EXCLUDED.owner_id
+    AND (current_row.withdrawn_by IS NULL OR current_row.withdrawn_by = current_row.owner_id);
   RETURN FOUND;
 END;
 $$;
@@ -56,6 +58,23 @@ BEGIN
   RETURN FOUND;
 END;
 $$;
+
+-- A caregiver who stops being approved (suspended, removed) loses their public lessons; withdrawn_by NULL lets them republish if reinstated.
+CREATE FUNCTION private.withdraw_public_lessons_of_unapproved_caregiver() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+  UPDATE public.explore_caregiver_public_editions SET withdrawn_at = now(), withdrawn_by = NULL
+  WHERE owner_id = OLD.auth_user_id AND withdrawn_at IS NULL;
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.withdraw_public_lessons_of_unapproved_caregiver() FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER withdraw_public_lessons_when_unapproved
+  AFTER UPDATE OF status ON private.caregiver_accounts
+  FOR EACH ROW WHEN (NEW.status IS DISTINCT FROM 'approved') EXECUTE FUNCTION private.withdraw_public_lessons_of_unapproved_caregiver();
+CREATE TRIGGER withdraw_public_lessons_when_removed
+  AFTER DELETE ON private.caregiver_accounts
+  FOR EACH ROW EXECUTE FUNCTION private.withdraw_public_lessons_of_unapproved_caregiver();
 
 REVOKE ALL ON FUNCTION public.set_caregiver_public_edition(uuid,text,uuid,boolean), public.withdraw_caregiver_public_edition(text)
   FROM PUBLIC, anon, authenticated, service_role;

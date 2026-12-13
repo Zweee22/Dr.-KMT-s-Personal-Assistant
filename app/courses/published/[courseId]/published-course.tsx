@@ -37,7 +37,7 @@ export function PublicAccess({ courseId, editions, publicEdition }: { courseId: 
   return <section className="pt-panel pt-stack" aria-labelledby="public-title">
     <h2 className="pt-h3" id="public-title">Public lesson</h2>
     <p className="pt-text">{shown ? shown.id === latest.id ? "The latest edition is in the public catalogue." : `Edition ${shown.version} is in the public catalogue.`
-      : "Anyone with the link can see this lesson and its pictures, with your name."}</p>
+      : "If you make it public, anyone with the link can see this lesson and its pictures, with your name."}</p>
     {error && <Notice tone="error" title={error} />}
     <div className="pt-row">
       {latest.eligible && shown?.id !== latest.id && <button type="button" className="pt-btn is-soft" disabled={busy} onClick={() => void change("public")}>Make public</button>}

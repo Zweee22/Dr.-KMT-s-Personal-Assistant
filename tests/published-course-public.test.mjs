@@ -32,7 +32,7 @@ test('published course passes the public edition to the public section', () => {
 test('not public: Make public with the plain-language warning', () => {
   const tree = render({ publicEdition: null });
   assert.deepEqual(buttons(tree), ['Make public']);
-  assert.match(textOf(tree), /Anyone with the link can see this lesson and its pictures, with your name\./);
+  assert.match(textOf(tree), /If you make it public, anyone with the link can see this lesson and its pictures, with your name\./);
 });
 
 test('latest edition public: Withdraw and a link to the public lesson in its language', () => {
