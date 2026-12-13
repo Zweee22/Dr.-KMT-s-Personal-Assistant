@@ -759,7 +759,8 @@ li[aria-current="true"] > .pt-letter { box-shadow: inset 0 0 0 3px var(--pt-teal
 /* "Try this" bottom sheet: one answer, one big Okay. */
 .pt-sheet-wrap { position: fixed; inset: 0; width: auto; z-index: 60; display: grid; align-items: end; justify-items: center; }
 .pt-sheet-backdrop { position: absolute; inset: 0; background: rgb(20 30 28 / 45%); }
-.pt-sheet { position: relative; display: grid; gap: var(--sp-4); width: min(720px, 100%); max-height: 88dvh; overflow: auto; padding: var(--sp-4) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; background: var(--pt-surface); box-shadow: 0 -16px 48px rgb(15 94 89 / 20%); animation: pt-sheet-up .35s var(--pt-ease); font-family: var(--pt-font); }
+html:has(.pt-sheet-wrap) { overflow: hidden; } /* the page behind an open sheet stays put */
+.pt-sheet { position: relative; display: grid; gap: var(--sp-4); width: min(720px, 100%); max-height: 88dvh; overflow: auto; overscroll-behavior: contain; padding: var(--sp-4) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom)); border-radius: 32px 32px 0 0; background: var(--pt-surface); box-shadow: 0 -16px 48px rgb(15 94 89 / 20%); animation: pt-sheet-up .35s var(--pt-ease); font-family: var(--pt-font); }
 @media (min-width: 1024px) { .pt-sheet-wrap { align-items: center; } .pt-sheet { border-radius: 32px; } }
 .pt-sheet-grip { justify-self: center; width: 48px; height: 8px; border-radius: 4px; background: var(--pt-line); }
 .pt-sheet-ok { min-height: 72px; font-size: var(--fs-2); }
