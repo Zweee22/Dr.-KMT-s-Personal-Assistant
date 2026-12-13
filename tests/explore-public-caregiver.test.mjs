@@ -74,3 +74,37 @@ test('caregiver table unavailable (not yet migrated): admin lessons still list, 
   assert.equal((await api.publicCourses(db, '', '', 0)).items.length, 1);
   assert.equal(await api.publicLesson(db, 'my', course), null);
 });
+
+test('public media for a caregiver lesson comes from its pinned edition folder in the private bucket', async () => {
+  const key = '12345678-1234-1234-1234-123456789abc.webp';
+  const downloads = [];
+  const db = { storage: { from: bucket => ({ download: async path => { downloads.push(`${bucket}:${path}`); return { data: new Blob(['RIFF1234WEBPdata']) }; } }) } };
+  const route = load('app/api/learn/[language]/[lessonId]/media/[key]/route.ts', {
+    '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => db },
+    '@/lib/explore-private': { PRIVATE_EDITION_BUCKET: 'explore-private-edition-media' },
+    '@/lib/explore-public': { publicLesson: async (_db, language, id) => id === course && language === 'my'
+      ? { editionId: 'e1', author: 'Daw Aye', guide: { steps: [{ media: { key, reviewed: true } }] } } : null },
+  });
+  const get = (k, id = course) => route.GET(new Request('https://example.test'), { params: Promise.resolve({ language: 'my', lessonId: id, key: k }) });
+  assert.equal((await get(key)).status, 200);
+  assert.deepEqual(downloads, [`explore-private-edition-media:e1/${key}`]);
+  assert.equal((await get('12345678-1234-1234-1234-123456789abd.webp')).status, 404, 'key from another edition');
+  assert.equal((await get(key, 'draft-00000000-0000-0000-0000-000000000000')).status, 404, 'not public');
+  assert.equal(downloads.length, 1);
+});
+
+test('catalogue cards show the caregiver author in the card language', () => {
+  const jsx = (type, props) => ({ type, props });
+  const exports = {};
+  const code = ts.transpileModule(fs.readFileSync('app/learn/public-catalogue.tsx', 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  vm.runInNewContext(code, { exports, require: name => ({
+    'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'a' }, './course-search': { default: 'search' },
+    '@/lib/explore-public': {}, '@/lib/supabase/admin': {}, '@/app/ui/portal/kit': { Strip: 'strip' },
+    '@/app/ui/portal/line-art': { TopicArt: 'art', topicSlug: t => t }, './catalogue-query': {},
+  })[name] });
+  const text = items => JSON.stringify(exports.CatalogueGrid({ items }));
+  const base = { id: 'x', language: 'en', title: 'T', topic: 'messaging', steps: 2 };
+  assert.match(text([{ ...base, author: 'Daw Aye' }]), /By Daw Aye/);
+  assert.match(text([{ ...base, language: 'my', author: 'Daw Aye' }]), /Daw Aye ရေးသားသည်/);
+  assert.doesNotMatch(text([base]), /By |ရေးသားသည်/);
+});

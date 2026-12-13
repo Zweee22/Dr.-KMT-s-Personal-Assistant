@@ -10,7 +10,9 @@ import { catalogueFilters, catalogueHref, type CatalogueParams } from "./catalog
 const languageName = (language: string) => language === "en" ? "English" : "Burmese";
 const topicName = (topic: string) => topic.replace(/\b\w/g, letter => letter.toUpperCase());
 
-type CatalogueItem = { id: string; language: "en" | "my"; title: string; topic: string; steps: number };
+type CatalogueItem = { id: string; language: "en" | "my"; title: string; topic: string; steps: number; author?: string };
+
+export const byAuthor = (name: string, language: "en" | "my") => language === "my" ? `${name} ရေးသားသည်` : `By ${name}`;
 
 /** Snapshot cards for public lessons. Shared with the local preview page. */
 export function CatalogueGrid({ items }: { items: CatalogueItem[] }) {
@@ -19,6 +21,7 @@ export function CatalogueGrid({ items }: { items: CatalogueItem[] }) {
       <div className="pt-pic" data-topic={topicSlug(course.topic)}><TopicArt topic={course.topic} /></div>
       <h3 className="pt-h3" lang={course.language}>{course.title}</h3>
       <p className="pt-meta">{topicName(course.topic)} · {languageName(course.language)} · {course.steps} checkpoints</p>
+      {course.author && <p className="pt-meta" lang={course.language}>{byAuthor(course.author, course.language)}</p>}
       <Strip total={course.steps} />
     </Link>)}</div>;
 }

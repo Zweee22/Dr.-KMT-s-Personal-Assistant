@@ -164,7 +164,8 @@ test('a public lesson offers household sharing only to an approved caregiver and
      '@/lib/supabase/admin': { createPrivilegedSupabaseClient: () => ({}) },
      '@/lib/explore-public': {
        publicCourseIdentity: () => true,
-       publicLesson: async (_db, _language, id) => id === 'maps' ? { version: 2, guide: { title: 'Maps' } } : null,
+       publicLesson: async (_db, _language, id) => id === 'maps' ? { version: 2, guide: { title: 'Maps' } }
+         : id === 'mine' ? { version: 3, guide: { title: 'Viber' }, author: 'Daw Aye', editionId: 'e1' } : null,
      },
    }[name] });
    const render = lessonId => exports.default({ params: Promise.resolve({ language: 'en', lessonId }) });
@@ -175,5 +176,8 @@ test('a public lesson offers household sharing only to an approved caregiver and
    if (share) assert.deepEqual({ ...share.props }, { lessonId: 'maps', version: 2, language: 'en' });
    assert.ok(tree.some(node => node.type === 'lesson-viewer'));
    await assert.rejects(render('withdrawn'), /not found/);
+   const caregiverLesson = walk(await render('mine'));
+   assert.equal(caregiverLesson.some(node => node.type === 'household-share' || node.type === 'draft-start'), false, 'caregiver lessons offer no copy or household share');
+   assert.match(JSON.stringify(caregiverLesson.map(node => node.props?.children)), /By Daw Aye/);
  }
 });
