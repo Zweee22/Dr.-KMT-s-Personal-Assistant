@@ -2,14 +2,14 @@
 
 // The parent (companion) frame after login, in the portal's learner scale (DESIGN.md). Navigation model unchanged
 // (docs/Companion_Layout.md, owner decisions 2026-11-25/26):
-//   >= 1024px (laptop): a top bar (logo and app name; account menu and Log out); inner screens get a big
+//   >= 1024px (laptop): a top bar (the "slow tech" wordmark; account menu and Log out); inner screens get a big
 //                       "← Back …" button and title above the content. No sidebar.
-//   <  1024px (tablet, phone): a slim top bar (logo and name, or a back arrow and the screen title on inner screens)
+//   <  1024px (tablet, phone): a slim top bar (the wordmark, or a back arrow and the screen title on inner screens)
 //                       and a fixed bottom bar with the main places.
 // The two views are switched by CSS (1024px), not by a script hook: both are in the markup, one is display:none.
 import type { LucideIcon } from "lucide-react";
-import CompanionLogo from "@/app/companion-logo";
 import { ArrowLeft, CardsGlyph, CompassGlyph, HouseGlyph, MailGlyph, MessageGlyph, UserGlyph } from "@/app/ui/portal/line-art";
+import { Wordmark } from "@/app/ui/portal/kit";
 import { useCompanionBackValue, type CompanionBackAction } from "./companion-back";
 
 /** `wideOnly`: shown in the laptop top nav but not in the phone bottom bar (which keeps at most five places). */
@@ -48,13 +48,12 @@ export default function CompanionShell({ appName, menuLabel, items, current, onS
   // Laptop title: screens a top-nav place opens with a back button (Ask from a lesson) need no title — the nav shows
   // where you are. Screens that register their own back (a lesson: its name) and places outside the nav keep it.
   const showWideTitle = hasWideHeader || (hasWideBack && (Boolean(registeredBack) || !items.some(item => item.id === current)));
-  const logo = <CompanionLogo className="pt-art" />;
 
   return (
     <div className="pt-page is-learner pt-companion">
       {/* Laptops: logo and app name on the left; the account menu and Log out on the right. */}
       <header className="pt-cbar is-wide" data-companion-bar="wide">
-        <span className="pt-brand">{logo}<span role="heading" aria-level={current === "home" || showWideTitle ? 2 : 1}>{appName}</span></span>
+        <span className="pt-brand" role="heading" aria-level={current === "home" || showWideTitle ? 2 : 1}><Wordmark alt={appName} /></span>
         <nav className="pt-nav pt-cnav" aria-label={`${menuLabel} (${appName})`} data-companion-wide-nav>
           {items.map(item => <button key={item.id} type="button" aria-current={current === item.id ? "page" : undefined} onClick={() => onSelect(item.id)}>{item.label}</button>)}
         </nav>
@@ -64,8 +63,8 @@ export default function CompanionShell({ appName, menuLabel, items, current, onS
       <header className="pt-cbar is-narrow" data-companion-bar="narrow">
         {back
           ? <button type="button" className="pt-cback" aria-label={back.label} onClick={back.onClick} data-companion-back><ArrowLeft /></button>
-          : <span className="pt-brand">{logo}</span>}
-        <span className="pt-cbar-title" role="heading" aria-level={back || current !== "home" ? 1 : 2}>{back ? title : appName}</span>
+          : null}
+        <span className="pt-cbar-title" role="heading" aria-level={back || current !== "home" ? 1 : 2}>{back ? title : <Wordmark alt={appName} />}</span>
         <div className="pt-cbar-end">{accountMenuSmall}</div>
       </header>
       <div className="pt-wrap">

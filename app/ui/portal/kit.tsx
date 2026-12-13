@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AlertGlyph, CheckGlyph, InfoGlyph } from "./line-art";
-import CompanionLogo from "@/app/companion-logo";
 
 type Variant = "primary" | "soft" | "ghost" | "light" | "on-dark" | "danger";
 
@@ -144,7 +143,13 @@ export function Sheet({ label, onClose, children, ...data }: { label: string; on
 }
 
 export function Brand({ href = "/" }: { href?: string }) {
-  return <Link href={href} className="pt-brand"><CompanionLogo className="pt-art" />Slow Tech</Link>;
+  return <Link href={href} className="pt-brand"><Wordmark /></Link>;
+}
+
+/** The "slow tech" wordmark with the snail as the "o" (public/brand/slow-tech.png, 871×144). */
+export function Wordmark({ alt = "Slow Tech" }: { alt?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a tiny static logo; next/image adds nothing here
+  return <img className="pt-wordmark" src="/brand/slow-tech.png" alt={alt} width={871} height={144} />;
 }
 
 /** Page frame for every portal screen: off-white ground, header slot, main column. */

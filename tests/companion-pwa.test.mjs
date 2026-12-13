@@ -19,8 +19,8 @@ test('unsigned, caregiver, unmapped, revoked and failed lookup never disclose pr
   const f=launch(access,row),tree=await f.page.default(),text=JSON.stringify(tree);assert.ok(!text.includes('private'));assert.ok(!text.includes('/dashboard'));assert.ok(!text.includes('auth_user'));if(!access.ok||access.mode==='caregiver')assert.equal(f.calls.length,0);
  }
 });
-test('icons have exact dimensions, opaque cream backgrounds and forest-green artwork',async()=>{
- for(const size of [180,192,512]){const path=`public/companion/icon-${size}.png`,metadata=await sharp(path).metadata();assert.equal(metadata.width,size);assert.equal(metadata.height,size);assert.equal(metadata.hasAlpha,false);const {data,info}=await sharp(path).raw().toBuffer({resolveWithObject:true});assert.deepEqual([...data.subarray(0,3)],[247,241,230]);assert.ok(info.channels===3);let green=false;for(let i=0;i<data.length;i+=3){if(data[i]===37&&data[i+1]===75&&data[i+2]===61){green=true;break;}}assert.ok(green);}
+test('icons have exact dimensions, opaque white backgrounds and the teal snail',async()=>{
+ for(const size of [180,192,512]){const path=`public/companion/icon-${size}.png`,metadata=await sharp(path).metadata();assert.equal(metadata.width,size);assert.equal(metadata.height,size);assert.equal(metadata.hasAlpha,false);const {data,info}=await sharp(path).raw().toBuffer({resolveWithObject:true});assert.deepEqual([...data.subarray(0,3)],[255,255,255]);assert.ok(info.channels===3);let green=false;for(let i=0;i<data.length;i+=3){if(data[i]===15&&data[i+1]===94&&data[i+2]===89){green=true;break;}}assert.ok(green);}
 });
 test('link handoff accepts only same-origin pairing navigation, no automatic pairing',()=>{
  const navigations=[],errors=[];const component=load('app/companion/open-pairing-link.tsx',{'react/jsx-runtime':jsx,react:{useState:()=>['',value=>errors.push(value)]}},{URL,FormData:class{constructor(form){this.form=form;}get(){return this.form.value;}},window:{location:{origin:'https://app.example',replace:path=>navigations.push(path)}}});

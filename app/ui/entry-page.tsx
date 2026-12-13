@@ -3,11 +3,8 @@
 import { Card } from "@astryxdesign/core/Card";
 import { Center } from "@astryxdesign/core/Center";
 import { HStack } from "@astryxdesign/core/HStack";
-import { Icon } from "@astryxdesign/core/Icon";
-import { Text } from "@astryxdesign/core/Text";
 import { Theme } from "@astryxdesign/core/theme";
 import { VStack } from "@astryxdesign/core/VStack";
-import CompanionLogo from "@/app/companion-logo";
 import { themes } from "../../astryx-themes";
 
 /**
@@ -19,9 +16,10 @@ export default function EntryPage({ children, large = false }: { children: React
   const frame = (
     <Center role="main" axis="both" padding={4} minHeight="100dvh">
       <VStack gap={4} hAlign="stretch" width="100%" maxWidth={440}>
-        <HStack gap={2} hAlign="center" vAlign="center">
-          <Icon icon={CompanionLogo} size="lg" />
-          <Text type="large" weight="bold">Slow Tech</Text>
+        <HStack hAlign="center" vAlign="center">
+          {/* The "slow tech" wordmark (public/brand/slow-tech.png, 871×144); Astryx has no image component. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/slow-tech.png" alt="Slow Tech" width={194} height={32} />
         </HStack>
         <Card padding={6} width="100%">{children}</Card>
       </VStack>
