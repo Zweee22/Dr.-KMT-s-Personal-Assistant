@@ -40,3 +40,7 @@ Owner-approved. `supabase/migrations/20261201120000_explore_other_category.sql`,
 - Disposable test: `supabase/tests/explore_other_category.sql` fails on the old function and passes on the new one.
 - After (read-only): `other` valid, `google-maps` valid, `bogus` invalid; grants unchanged.
 - Undo: re-run the function from `20261110180000_explore_cms_media.sql`, after recategorising any lessons published as `other`.
+
+## Activation record — caregiver public lessons (pending)
+
+`supabase/migrations/20261213120000_explore_caregiver_public.sql` — **not applied.** Disposable test: `supabase/tests/explore_caregiver_public_stubs.sql` → migration → `supabase/tests/explore_caregiver_public.sql` on postgres:16 prints `explore_caregiver_public tests passed`. Undo: `DROP FUNCTION public.withdraw_caregiver_public_edition(text); DROP FUNCTION public.set_caregiver_public_edition(uuid,text,uuid,boolean); DROP TABLE public.explore_caregiver_public_editions;`
