@@ -26,17 +26,22 @@ export function CatalogueGrid({ items }: { items: CatalogueItem[] }) {
     </Link>)}</div>;
 }
 
-export async function PublicCatalogue({ params, path, headingLevel = 2 }: {
+export async function PublicCatalogue({ params, path, headingLevel = 2, title = "Public lessons", intro }: {
   params: CatalogueParams;
   path: "/" | "/learn";
   headingLevel?: 1 | 2;
+  title?: string;
+  intro?: string;
 }) {
   const { search, language, page } = catalogueFilters(params);
   const courses = await publicCourses(createPrivilegedSupabaseClient(), search, language, page).catch(() => null);
   const Heading = `h${headingLevel}` as const;
   const filtered = !!(search || language || page);
   return <section className="pt-stack" aria-labelledby="public-catalogue">
-    <Heading id="public-catalogue" className={headingLevel === 1 ? "pt-h1" : "pt-h2"}>Public lessons</Heading>
+    <div className="pt-stack is-tight">
+      <Heading id="public-catalogue" className={headingLevel === 1 ? "pt-h1" : "pt-h2"}>{title}</Heading>
+      {intro && <p className="pt-text">{intro}</p>}
+    </div>
     <CourseSearch key={`${search}:${language}`} path={path} search={search} language={language} />
     {courses === null
       ? <Empty art={<CloudArt />} title="Lessons are unavailable right now" headingLevel={3}>Please try again in a moment.</Empty>
