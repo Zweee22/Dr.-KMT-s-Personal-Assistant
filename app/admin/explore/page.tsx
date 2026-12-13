@@ -4,6 +4,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { VStack } from '@astryxdesign/core/VStack';
 import AdminPage from '../admin-page';
+import CaregiverPublicList from './caregiver-public-list';
 
 export default function ExploreAdminPage() {
  return <AdminPage><VStack gap={5}>
@@ -15,5 +16,6 @@ export default function ExploreAdminPage() {
    <ListItem href="/admin/explore/drafts" label="Review Drafts" description="Continue, preview or delete unpublished drafts." endContent={<Icon icon="chevronRight" />} />
    <ListItem href="/admin/explore/library" label="Course Library" description="Browse, preview and share published lessons." endContent={<Icon icon="chevronRight" />} />
   </List>
+  <CaregiverPublicList />
  </VStack></AdminPage>;
 }
