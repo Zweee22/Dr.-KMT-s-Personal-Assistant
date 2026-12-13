@@ -152,11 +152,13 @@ test('published media requires the same approved content validation and learner 
 });
 
 const publicApi = load('lib/explore-public.ts', {
-  './explore-cms': cms, './explore-published': published,
+  './explore-cms': cms, './explore-published': published, 'server-only': {},
+  './explore-private': { privateEditionLesson: () => null }, './caregiver-draft-content': { draftIdPattern: /^draft-/ },
 });
 const approval = { lesson_id: edition.lesson_id, language: 'en', version: 4, withdrawn_at: null, edition };
 function publicDb(rows) {
   return { from(table) {
+    if (table === 'explore_caregiver_public_editions') { const none = { then: resolve => resolve({ data: [] }) }; for (const m of ['select', 'eq', 'is', 'order', 'range', 'abortSignal']) none[m] = () => none; return none; }
     assert.equal(table, 'explore_public_editions');
     const filters = {};
     let from = 0, to = 99;
