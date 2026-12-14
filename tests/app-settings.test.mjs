@@ -244,16 +244,23 @@ test('lessonAuthoring settings: defaults, validation and old stored rows', () =>
   const d = defaults();
   assert.equal(schema.validateAppSettings(d).ok, true);
   const categories = { 'google-maps': true, 'google-translate': true, grab: true, uber: true, 'food-ordering': true, 'online-payments': true, 'hotel-booking': true, other: true };
-  assert.deepEqual(clone(d.lessonAuthoring), { dailyPerCaregiver: 8, dailyGlobal: 100, categories, allowedTopics: '', blockedTopics: '', blockedReply: '' });
+  assert.deepEqual(Object.keys(d.lessonAuthoring), ['dailyPerCaregiver','dailyGlobal','categories','scopeInstructions','safetyRules']);
+  assert.equal(d.lessonAuthoring.dailyPerCaregiver, 8); assert.equal(d.lessonAuthoring.dailyGlobal, 100);
+  assert.deepEqual(clone(d.lessonAuthoring.categories), categories);
+  assert.match(d.lessonAuthoring.scopeInstructions, /^Explore supports digital inclusion/);
+  assert.match(d.lessonAuthoring.scopeInstructions, /Do not generate physical household, appliance or gardening tutorials\.$/);
+  assert.match(d.lessonAuthoring.safetyRules, /Never include personal or household identifiers/);
+  assert.match(d.lessonAuthoring.safetyRules, /Consequential-action safety:/);
+  assert.match(d.lessonAuthoring.safetyRules, /Financial privacy:/);
   const cases = [
     [s => { s.lessonAuthoring.dailyPerCaregiver = 101; }, 'lessonAuthoring.dailyPerCaregiver'],
     [s => { s.lessonAuthoring.dailyGlobal = 0; }, 'lessonAuthoring.dailyGlobal'],
     [s => { s.lessonAuthoring.categories.crypto = true; }, 'lessonAuthoring.categories.crypto'],
     [s => { delete s.lessonAuthoring.categories.grab; }, 'lessonAuthoring.categories.grab'],
     [s => { s.lessonAuthoring.categories.grab = 'yes'; }, 'lessonAuthoring.categories.grab'],
-    [s => { s.lessonAuthoring.allowedTopics = 'x'.repeat(1001); }, 'lessonAuthoring.allowedTopics'],
-    [s => { s.lessonAuthoring.blockedTopics = 'x'.repeat(1001); }, 'lessonAuthoring.blockedTopics'],
-    [s => { s.lessonAuthoring.blockedReply = 'x'.repeat(301); }, 'lessonAuthoring.blockedReply'],
+    [s => { s.lessonAuthoring.scopeInstructions = 'x'.repeat(8001); }, 'lessonAuthoring.scopeInstructions'],
+    [s => { s.lessonAuthoring.safetyRules = 'x'.repeat(8001); }, 'lessonAuthoring.safetyRules'],
+    [s => { s.lessonAuthoring.allowedTopics = ''; }, 'lessonAuthoring.allowedTopics'],
     [s => { s.lessonAuthoring.extra = 1; }, 'lessonAuthoring.extra'],
   ];
   for (const [mutate, expected] of cases) {
@@ -266,4 +273,11 @@ test('lessonAuthoring settings: defaults, validation and old stored rows', () =>
   assert.equal(schema.validateAppSettings(ok).ok, true);
   const old = defaults(); delete old.lessonAuthoring;
   assert.deepEqual(clone(schema.resolveStoredSettings(old).lessonAuthoring), clone(d.lessonAuthoring));
+  const previous = defaults(); previous.lessonAuthoring = { dailyPerCaregiver: 3, dailyGlobal: 40, categories, allowedTopics: 'x', blockedTopics: 'y', blockedReply: 'z' };
+  const resolved = schema.resolveStoredSettings(previous).lessonAuthoring;
+  assert.equal(resolved.dailyPerCaregiver, 3);
+  assert.equal(resolved.scopeInstructions, d.lessonAuthoring.scopeInstructions);
+  assert.equal('allowedTopics' in resolved, false);
+  const empty = defaults(); empty.lessonAuthoring.scopeInstructions = ''; empty.lessonAuthoring.safetyRules = '';
+  assert.equal(schema.validateAppSettings(empty).ok, true);
 });
