@@ -232,3 +232,13 @@ test('checkpoint skipping is retained only for the corresponding built-in lesson
  const custom = await published.selectPublishedLesson(input, 'en', db);
  assert.equal(custom.provenance.startingPoint, 'beginning'); assert.equal(custom.guide.steps.length, 9);
 });
+test('an order lesson that says "try again" names the checkpoints to reword',()=>{
+ const l=lesson();l.topic='other';l.guide.title='Order food from Uber Eats';
+ l.guide.steps[1].checkpoint.noInstruction='Please contact your caregiver or try again from step one.';
+ l.guide.steps[3].checkpoint.noInstruction='Retry by going back to the home page.';
+ const {lesson:ok,errors}=cms.validateCmsLesson(l);assert.equal(ok,undefined);
+ assert.equal(errors.length,1);assert.match(errors[0],/^Checkpoints 2, 4: /);assert.match(errors[0],/try again/);assert.match(errors[0],/ask your caregiver/i);
+ l.guide.steps[1].checkpoint.noInstruction='Go back to checkpoint 1, or ask your caregiver for help.';
+ l.guide.steps[3].checkpoint.noInstruction='Go back to the home page and look again.';
+ assert.ok(cms.validateCmsLesson(l).lesson);
+});
