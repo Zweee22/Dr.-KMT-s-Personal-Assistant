@@ -250,3 +250,12 @@ test('authoringLimits reads the admin settings', () => {
  });
  assert.deepEqual(JSON.parse(JSON.stringify(server.authoringLimits({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 0, dailyGlobal: 250 } }))),{ owner: 0, global: 250 });
 });
+
+test('a blocked topic shows the admin message exactly, even with contact details', async () => {
+ const reply = 'Not in this program. Ask help@slow-tech.example.';
+ const f = fixture({ lessonAuthoring: { ...authoringDefaults, blockedTopics: 'Crypto trading', blockedReply: reply },
+   output: { kind:'unavailable', title:'', notice:'', question: ` ${reply} `, steps:[] } });
+ const response = await f.post(generate);
+ assert.equal(response.status,422);
+ assert.equal((await response.json()).error, reply);
+});

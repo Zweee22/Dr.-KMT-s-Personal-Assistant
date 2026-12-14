@@ -128,6 +128,9 @@ export async function POST(request: Request) {
         if (question) { await finish("clarify"); return json({ question }); }
         const id = `draft-${randomUUID()}`;
         const lesson = result && aiDraft(id, topic, language, result);
+        // The admin's own blocked-topic message is shown as written; other AI reasons pass the secret/link check.
+        const blockedReply = settings.lessonAuthoring.blockedReply.trim();
+        if (result?.kind === "unavailable" && blockedReply && result.question.trim() === blockedReply) return json({ error: blockedReply }, 422);
         const reason = result?.kind === "unavailable" ? safeLessonText(result.question, 300) : null;
         if (!lesson) return json({ error: reason ? `AI didn’t draft this lesson: ${reason}` : "AI could not produce a complete, reliable draft for this task. Revise the request or continue manually." }, 422);
         await finish("done", lesson);
