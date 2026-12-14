@@ -1,4 +1,5 @@
 import { DEFAULT_VOICE_SETTINGS, VOICE_MODELS, VOICE_NAMES, VOICE_STYLES, type VoiceSettings } from "./lesson-voice";
+import { DEFAULT_LESSON_SAFETY, DEFAULT_LESSON_SCOPE } from "./lesson-authoring-defaults";
 import { DEFAULT_HELP_PERSONA, DEFAULT_HELP_RULES, DEFAULT_PERSONA, LOCKED_RULES } from "./companion-instructions";
 
 /**
@@ -67,7 +68,8 @@ export const AUTHORING_CATEGORIES = ["google-maps", "google-translate", "grab", 
 export type AuthoringCategory = (typeof AUTHORING_CATEGORIES)[number];
 export type LessonAuthoringSettings = {
   dailyPerCaregiver: number; dailyGlobal: number; categories: Record<AuthoringCategory, boolean>;
-  allowedTopics: string; blockedTopics: string; blockedReply: string;
+  /** Editable prompts: what lessons may be created, and the safety rules placed last. */
+  scopeInstructions: string; safetyRules: string;
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -100,7 +102,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   lessonAuthoring: {
     dailyPerCaregiver: 8, dailyGlobal: 100,
     categories: Object.fromEntries(AUTHORING_CATEGORIES.map(category => [category, true])) as Record<AuthoringCategory, boolean>,
-    allowedTopics: "", blockedTopics: "", blockedReply: "",
+    scopeInstructions: DEFAULT_LESSON_SCOPE, safetyRules: DEFAULT_LESSON_SAFETY,
   },
 };
 
@@ -122,7 +124,7 @@ export const VOICE_RANGES = {
   dailyListensGlobal: { min: 0, max: 20_000 },
 } as const;
 // dailyGlobal starts at 1: admit_explore_authoring requires a global limit of 1–10000.
-export const LESSON_AUTHORING_RANGES = { dailyPerCaregiver: { min: 0, max: 100 }, dailyGlobal: { min: 1, max: 10_000 }, topics: 1000, blockedReply: 300 } as const;
+export const LESSON_AUTHORING_RANGES = { dailyPerCaregiver: { min: 0, max: 100 }, dailyGlobal: { min: 1, max: 10_000 }, prompt: 8000 } as const;
 export const TEXT_LIMITS = { noticeMessage: 300, persona: 4000, extraGuidance: 4000, note: 500, coreRules: 8000, topicList: 1000, blockedReply: 300 } as const;
 
 export type ValidationResult = { ok: true; value: AppSettings } | { ok: false; errors: string[] };
@@ -256,9 +258,8 @@ export function validateAppSettings(input: unknown): ValidationResult {
       int(authoring.dailyGlobal, "lessonAuthoring.dailyGlobal", LESSON_AUTHORING_RANGES.dailyGlobal);
       const categories = object(authoring.categories, "lessonAuthoring.categories", AUTHORING_CATEGORIES);
       if (categories) for (const key of AUTHORING_CATEGORIES) if (key in categories) bool(categories[key], `lessonAuthoring.categories.${key}`);
-      text(authoring.allowedTopics, "lessonAuthoring.allowedTopics", LESSON_AUTHORING_RANGES.topics);
-      text(authoring.blockedTopics, "lessonAuthoring.blockedTopics", LESSON_AUTHORING_RANGES.topics);
-      text(authoring.blockedReply, "lessonAuthoring.blockedReply", LESSON_AUTHORING_RANGES.blockedReply);
+      text(authoring.scopeInstructions, "lessonAuthoring.scopeInstructions", LESSON_AUTHORING_RANGES.prompt);
+      text(authoring.safetyRules, "lessonAuthoring.safetyRules", LESSON_AUTHORING_RANGES.prompt);
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true, value: input as AppSettings };

@@ -10,7 +10,7 @@ import { astryxModule, nodes } from './helpers/astryx-fakes.mjs';
 const id = '00000000-0000-0000-0000-000000000001';
 const draftId = 'draft-00000000-0000-0000-0000-000000000002';
 const categories = { 'google-maps': true, 'google-translate': true, grab: true, uber: true, 'food-ordering': true, 'online-payments': true, 'hotel-booking': true, other: true };
-const authoringDefaults = { dailyPerCaregiver: 8, dailyGlobal: 100, categories, allowedTopics: '', blockedTopics: '', blockedReply: '' };
+const authoringDefaults = { dailyPerCaregiver: 8, dailyGlobal: 100, categories, scopeInstructions: 'SCOPE', safetyRules: 'SAFETY' };
 const settings = { ai: { explore: { model: 'test-model', timeoutSeconds: 90, maxOutputTokens: 9999 } }, lessonAuthoring: authoringDefaults };
 const step = { heading: 'See the map?', instruction: 'Look at the map.', checkpoint: { version: 1, noInstruction: 'Open the map.', completion: true } };
 const draft = { id: draftId, revision: 2, content: { id: draftId, language: 'en', topic: 'google-maps', guide: { steps: [step] } } };
@@ -23,7 +23,7 @@ function load(path, deps, env = {}, extras = {}) {
    process: { env: { OPENAI_API_KEY: 'fixture-only', COMPANION_ACCESS_CODE_HMAC_KEY: 'fixture-key'.repeat(4), ...env } } });
  return exports;
 }
-const inputs = load('lib/explore-authoring-input.ts', { './explore-cms-editor': { categoryLabels: { 'google-maps': 'Google Maps', grab: 'Grab' } } });
+const inputs = load('lib/explore-authoring-input.ts', { './explore-cms-editor': { categoryLabels: { 'google-maps': 'Google Maps', grab: 'Grab', uber: 'Uber', 'food-ordering': 'Food ordering' } } });
 function fixture({ lessonAuthoring = authoringDefaults, approved = true, household = true, state = 'admitted', output = { kind:'guide' }, suggest = 'Read the map.', ownDraft = true, staleAfter = false, venue = false } = {}) {
  const events = [];
  let draftReads = 0;
@@ -79,7 +79,6 @@ test('AI route refuses unapproved accounts, cross-origin, out-of-scope categorie
  const f = fixture({ household:false });
  assert.equal((await f.post(generate,'https://other.invalid')).status,403);
  assert.equal((await f.post({ ...generate, topic:'unrelated' })).status,400);
- assert.equal((await f.post({ ...generate, topic:'grab' })).status,400);
  assert.equal((await f.post({ ...generate, profileId:'person' })).status,403);
  assert.ok(f.events.every(([event]) => event === 'select' || event === 'scope'));
 });
@@ -235,12 +234,10 @@ test('admin settings: AI off, category off, limits and topic scope reach the rou
  assert.equal(closedResponse.status,403);
  assert.equal((await closedResponse.json()).error,'An administrator has turned off AI drafting for this category. You can continue manually.');
  assert.deepEqual(closed.events,[]);
- const scope = { allowedTopics:'How to use Slow Tech', blockedTopics:'Crypto trading', blockedReply:'Not in this program.' };
- const tuned = fixture({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 3, dailyGlobal: 40, ...scope } });
+ const tuned = fixture({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 3, dailyGlobal: 40 } });
  assert.equal((await tuned.post(generate)).status,201);
  const admission = tuned.events.find(([event]) => event === 'admit_explore_authoring')[1];
  assert.equal(admission.p_owner_limit,3); assert.equal(admission.p_global_limit,40);
- assert.deepEqual(JSON.parse(JSON.stringify(tuned.events.find(([event]) => event === 'model')[5].scope)),scope);
 });
 
 test('authoringLimits reads the admin settings', () => {
@@ -251,11 +248,9 @@ test('authoringLimits reads the admin settings', () => {
  assert.deepEqual(JSON.parse(JSON.stringify(server.authoringLimits({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 0, dailyGlobal: 250 } }))),{ owner: 0, global: 250 });
 });
 
-test('a blocked topic shows the admin message exactly, even with contact details', async () => {
- const reply = 'Not in this program. Ask help@slow-tech.example.';
- const f = fixture({ lessonAuthoring: { ...authoringDefaults, blockedTopics: 'Crypto trading', blockedReply: reply },
-   output: { kind:'unavailable', title:'', notice:'', question: ` ${reply} `, steps:[] } });
- const response = await f.post(generate);
- assert.equal(response.status,422);
- assert.equal((await response.json()).error, reply);
+
+test('the category is only a label: any app may be taught under any enabled category', async () => {
+ for (const [topic, task] of [['food-ordering','I want to teach how to order foods from Uber Eats'],['food-ordering','Order lunch with Grab Food'],['google-maps','Book a Grab taxi'],['food-ordering','Book an Uber ride home']]) {
+   assert.equal((await fixture().post({ ...generate, topic, task })).status,201,task);
+ }
 });

@@ -11,7 +11,8 @@ function transpile(file, deps) {
 
 export const instructions = transpile('lib/companion-instructions.ts', {});
 export const lessonVoice = transpile('lib/lesson-voice.ts', {});
-export const schema = transpile('lib/app-settings-schema.ts', { './companion-instructions': instructions, './lesson-voice': lessonVoice });
+export const lessonAuthoringDefaults = transpile('lib/lesson-authoring-defaults.ts', {});
+export const schema = transpile('lib/app-settings-schema.ts', { './companion-instructions': instructions, './lesson-voice': lessonVoice, './lesson-authoring-defaults': lessonAuthoringDefaults });
 export const aiBehavior = transpile('lib/ai-behavior.ts', { './companion-instructions': instructions });
 export const clarification = transpile('lib/explore-clarification.ts', {});
 export const exploreGeneration = transpile('lib/explore-generation-instructions.ts', {});

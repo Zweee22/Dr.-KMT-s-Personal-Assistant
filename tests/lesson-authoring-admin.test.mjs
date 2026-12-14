@@ -25,26 +25,26 @@ const find = (tree, pred) => nodes(tree).find(pred);
 const byLabel = (tree, label) => find(tree, n => n.props?.label === label);
 const Card = load('app/admin/settings/lesson-authoring-card.tsx', { 'react/jsx-runtime': jsx, '@/lib/app-settings-schema': schema }).default;
 
-test('LessonAuthoringCard shows limits, the eight category switches and the topic boxes, and edits each', () => {
+test('LessonAuthoringCard shows limits, the eight category switches and the two prompt boxes, and edits each', () => {
   const changes = [];
   const value = defaults().lessonAuthoring;
   const tree = Card({ value, onChange: v => changes.push(v) });
   assert.equal(byLabel(tree, 'AI drafts per caregiver per day').props.value, 8);
   assert.equal(byLabel(tree, 'AI drafts per day, whole app').props.value, 100);
   for (const label of ['Google Maps', 'Google Translate', 'Grab', 'Uber', 'Food ordering', 'Online payments', 'Hotel booking', 'Other']) assert.equal(byLabel(tree, label).props.value, true, label);
-  for (const label of ['Also allowed topics', 'Blocked topics', 'Message for a blocked topic']) assert.equal(byLabel(tree, label).props.value, '', label);
-  assert.match(find(tree, n => n.props?.title === 'Topics').props.hint, /never ask for passwords/i);
+  assert.equal(byLabel(tree, 'Lesson scope instructions').props.value, value.scopeInstructions);
+  assert.equal(byLabel(tree, 'Lesson safety rules').props.value, value.safetyRules);
+  assert.equal(byLabel(tree, 'Lesson safety rules').props.maxLength, 8000);
+  assert.ok(find(tree, n => n.props?.status === 'warning' && /older adults/i.test(n.props?.title ?? '')), 'safety warning banner');
+  assert.equal(byLabel(tree, 'Also allowed topics'), undefined);
   byLabel(tree, 'AI drafts per caregiver per day').props.onChange(0);
   assert.equal(changes.at(-1).dailyPerCaregiver, 0);
   byLabel(tree, 'Grab').props.onChange(false);
   assert.equal(changes.at(-1).categories.grab, false);
-  assert.equal(changes.at(-1).categories.uber, true);
-  byLabel(tree, 'Also allowed topics').props.onChange('How to use Slow Tech');
-  assert.equal(changes.at(-1).allowedTopics, 'How to use Slow Tech');
-  byLabel(tree, 'Blocked topics').props.onChange('Crypto trading');
-  assert.equal(changes.at(-1).blockedTopics, 'Crypto trading');
-  byLabel(tree, 'Message for a blocked topic').props.onChange('Not in this program.');
-  assert.equal(changes.at(-1).blockedReply, 'Not in this program.');
+  byLabel(tree, 'Lesson scope instructions').props.onChange('Any lesson, including cooking.');
+  assert.equal(changes.at(-1).scopeInstructions, 'Any lesson, including cooking.');
+  byLabel(tree, 'Lesson safety rules').props.onChange('Never ask for passwords.');
+  assert.equal(changes.at(-1).safetyRules, 'Never ask for passwords.');
 });
 
 test('SettingsEditor has an "AI lesson creation" tab with the card, counting its changes', () => {

@@ -14,14 +14,6 @@ import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 export const maxDuration = 90;
 const json = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 
-function namedTopic(task: string) {
-  if (/\bgoogle\s+maps\b/i.test(task)) return "google-maps";
-  if (/\bgoogle\s+translate\b/i.test(task)) return "google-translate";
-  if (/\bgrab\b/i.test(task)) return "grab";
-  if (/\buber\b/i.test(task)) return "uber";
-  return null;
-}
-
 export async function POST(request: Request) {
   if (!isSameOriginCompanionRequest(request)) return json({ error: "Access denied." }, 403);
   try {
@@ -42,7 +34,6 @@ export async function POST(request: Request) {
       if (!isAuthoringTopic(topic) || (language !== "en" && language !== "my") || !task || guidance === null) {
         return json({ error: "Choose a supported topic and language. Use plain text without contact details, credentials or links." }, 400);
       }
-      if (namedTopic(task) && namedTopic(task) !== topic) return json({ error: "Choose the category that matches the app you want to teach." }, 400);
       if (!settings.lessonAuthoring.categories[topic]) return json({ error: "An administrator has turned off AI drafting for this category. You can continue manually." }, 403);
       const preferences: Record<string, string> = {};
       const iphone = /\biphone\b/i.test(task);
@@ -69,9 +60,7 @@ export async function POST(request: Request) {
       if (location && serviceLocationQuestion({ ...initial, country: answer }, language)) {
         return json({ error: "There is not enough location information for a reliable lesson. You can continue manually." }, 422);
       }
-      const { allowedTopics, blockedTopics, blockedReply } = settings.lessonAuthoring;
-      generation = { topic, language: language === "my" ? "my" as const : "en" as const, input, guidance, preferences, answered: !!answer,
-        scope: { allowedTopics, blockedTopics, blockedReply } };
+      generation = { topic, language: language === "my" ? "my" as const : "en" as const, input, guidance, preferences, answered: !!answer };
     } else {
       const { draftId, revision, stepIndex, mode } = body;
       const selectedMode = suggestionModes.find(option => option.value === mode);
@@ -121,16 +110,13 @@ export async function POST(request: Request) {
     try {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(capped.ai.explore.timeoutSeconds * 1000)]);
       if (generation) {
-        const { input, topic, language, guidance, preferences, answered, scope } = generation;
+        const { input, topic, language, guidance, preferences, answered } = generation;
         const result = await generateExploreDraft(input, input, language, capped, signal, undefined,
-          { category: topic, guidance, preferences, answered, scope });
+          { category: topic, guidance, preferences, answered });
         const question = result?.kind === "clarification" && !answered ? safeAuthoringText(result.question, 300) : null;
         if (question) { await finish("clarify"); return json({ question }); }
         const id = `draft-${randomUUID()}`;
         const lesson = result && aiDraft(id, topic, language, result);
-        // The admin's own blocked-topic message is shown as written; other AI reasons pass the secret/link check.
-        const blockedReply = settings.lessonAuthoring.blockedReply.trim();
-        if (result?.kind === "unavailable" && blockedReply && result.question.trim() === blockedReply) return json({ error: blockedReply }, 422);
         const reason = result?.kind === "unavailable" ? safeLessonText(result.question, 300) : null;
         if (!lesson) return json({ error: reason ? `AI didn’t draft this lesson: ${reason}` : "AI could not produce a complete, reliable draft for this task. Revise the request or continue manually." }, 422);
         await finish("done", lesson);

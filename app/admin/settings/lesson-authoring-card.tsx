@@ -1,5 +1,6 @@
 "use client";
 
+import { Banner } from "@astryxdesign/core/Banner";
 import { Card } from "@astryxdesign/core/Card";
 import { Heading } from "@astryxdesign/core/Heading";
 import { NumberInput } from "@astryxdesign/core/NumberInput";
@@ -16,11 +17,6 @@ const CATEGORY_LABELS: Record<AuthoringCategory, string> = {
 const LIMITS = [
   { key: "dailyPerCaregiver", label: "AI drafts per caregiver per day", hint: "0 turns Create with AI off." },
   { key: "dailyGlobal", label: "AI drafts per day, whole app", hint: "Safety cap across all caregivers." },
-] as const;
-const TOPICS = [
-  { key: "allowedTopics", label: "Also allowed topics", hint: "One per line, e.g. How to use Slow Tech. Still digital teaching only.", max: LESSON_AUTHORING_RANGES.topics },
-  { key: "blockedTopics", label: "Blocked topics", hint: "One per line, e.g. Crypto trading. The AI declines these.", max: LESSON_AUTHORING_RANGES.topics },
-  { key: "blockedReply", label: "Message for a blocked topic", hint: "Shown to the caregiver. Leave empty to show the AI's own reason.", max: LESSON_AUTHORING_RANGES.blockedReply },
 ] as const;
 
 function Section({ title, hint, children }: { title: string; hint: string; children: React.ReactNode }) {
@@ -61,11 +57,14 @@ export default function LessonAuthoringCard({ value, onChange, disabled = false 
             onChange={on => set({ categories: { ...value.categories, [category]: on } })} />
         ))}
       </Section>
-      <Section title="Topics" hint="Passed to the AI as guidance. The fixed safety rules always win: never ask for passwords, PINs or one-time codes, no personal details, payment safety, no health advice and no made-up buttons.">
-        {TOPICS.map(topic => (
-          <TextArea key={topic.key} label={topic.label} description={`${topic.hint} ${value[topic.key].length}/${topic.max}`} rows={3} maxLength={topic.max}
-            value={value[topic.key]} isDisabled={disabled} onChange={text => set({ [topic.key]: text })} />
-        ))}
+      <Section title="What lessons caregivers may create" hint="Instructions to the AI. Pre-filled with the original rules: digital skills only, no cooking or gardening. Rewrite them to allow or block topics, e.g. “Also allow cooking lessons. Never teach crypto trading.”">
+        <TextArea label="Lesson scope instructions" description={`${value.scopeInstructions.length}/${LESSON_AUTHORING_RANGES.prompt}`} rows={12}
+          maxLength={LESSON_AUTHORING_RANGES.prompt} value={value.scopeInstructions} isDisabled={disabled} onChange={text => set({ scopeInstructions: text })} />
+      </Section>
+      <Section title="Safety rules" hint="Always placed last in the AI instructions and take precedence over everything above.">
+        <Banner status="warning" title="These rules protect older adults (passwords and codes, personal details, payments and orders, health, made-up buttons). Changes apply to new AI drafts within about a minute. Every save is kept in History and can be restored." collapsible={false} />
+        <TextArea label="Lesson safety rules" description={`${value.safetyRules.length}/${LESSON_AUTHORING_RANGES.prompt}`} rows={12}
+          maxLength={LESSON_AUTHORING_RANGES.prompt} value={value.safetyRules} isDisabled={disabled} onChange={text => set({ safetyRules: text })} />
       </Section>
     </VStack>
   );
