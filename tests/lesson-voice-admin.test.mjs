@@ -174,6 +174,7 @@ test('SettingsEditor renders VoiceCard in the Features tab and counts voice chan
     'react/jsx-runtime': jsx, react: h.react, '@/lib/app-settings-schema': schema, '@/lib/companion-instructions': instructions,
     '@/app/ui/states/unsaved-guard': { UnsavedChangesGuard: 'unsaved-guard' }, './try-it': { default: 'try-it' }, '../admin-page': { default: 'admin-page' },
     './voice-card': { default: 'voice-card' },
+    './lesson-authoring-card': { default: 'lesson-authoring-card' },
   }, { structuredClone: v => JSON.parse(JSON.stringify(v)) }).default;
   const render = () => { h.reset(); return Editor(); };
   let tree = render();

@@ -42,6 +42,7 @@ import {
 import { DEFAULT_HELP_PERSONA, DEFAULT_HELP_RULES, LOCKED_RULES } from "@/lib/companion-instructions";
 import TryIt from "./try-it";
 import VoiceCard from "./voice-card";
+import LessonAuthoringCard from "./lesson-authoring-card";
 import AdminPage from "../admin-page";
 
 type HistoryItem = { version: number; note: string; createdBy: string | null; createdAt: string; restoredFrom: number | null };
@@ -54,12 +55,13 @@ type SettingsResponse = {
   history: HistoryItem[];
   compare?: { version: number; settings: AppSettings };
 };
-type Tab = "features" | "ai" | "limits" | "instructions" | "history";
+type Tab = "features" | "ai" | "limits" | "instructions" | "authoring" | "history";
 const TABS: { id: Tab; label: string; prefix: string[] }[] = [
   { id: "features", label: "Features & notice", prefix: ["features", "notice", "voice"] },
   { id: "ai", label: "AI models", prefix: ["ai"] },
   { id: "limits", label: "Usage limits", prefix: ["limits"] },
   { id: "instructions", label: "AI behaviour", prefix: ["instructions", "behavior"] },
+  { id: "authoring", label: "AI lesson creation", prefix: ["lessonAuthoring"] },
   { id: "history", label: "History", prefix: [] },
 ];
 
@@ -240,6 +242,10 @@ export default function SettingsEditor() {
           </SettingCard>
           <VoiceCard value={draft.voice} disabled={busy} onChange={voice => update(next => { next.voice = voice; })} />
         </>
+      )}
+
+      {tab === "authoring" && (
+        <LessonAuthoringCard value={draft.lessonAuthoring} disabled={busy} onChange={lessonAuthoring => update(next => { next.lessonAuthoring = lessonAuthoring; })} />
       )}
 
       {tab === "ai" && AI_ROUTES.map(route => (
