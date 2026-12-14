@@ -9,16 +9,9 @@ import { newCmsLesson } from "./explore-cms-editor";
 import { validExploreVisualId } from "./explore-visual-matching";
 import { safeAuthoringText, safeLessonText, stepText, suggestionModes } from "./explore-authoring-input";
 
-function allowance(raw: string | undefined, fallback: number, max: number) {
-  if (raw === undefined) return fallback;
-  if (!/^\d{1,5}$/.test(raw)) return 0;
-  return Math.min(Number(raw), max);
-}
-export function authoringLimits() {
-  return {
-    owner: allowance(process.env.EXPLORE_AUTHORING_DAILY_PER_CAREGIVER, 8, 100),
-    global: allowance(process.env.EXPLORE_AUTHORING_DAILY_GLOBAL, 100, 10000),
-  };
+/** Daily AI drafting allowances, set in Administration → Settings → AI lesson creation. */
+export function authoringLimits(settings: AppSettings) {
+  return { owner: settings.lessonAuthoring.dailyPerCaregiver, global: settings.lessonAuthoring.dailyGlobal };
 }
 
 export function aiDraft(id: string, topic: CmsLesson["topic"], language: CmsLesson["language"], guide: ExploreResult) {
