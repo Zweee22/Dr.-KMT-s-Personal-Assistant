@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { getAppSettings } from "@/lib/app-settings";
 import { caregiverDraftSession, getCaregiverDraft } from "@/lib/caregiver-drafts-server";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
-import { devices, isAuthoringTopic, paces, safeAuthoringText, startingPoints, stepText, suggestionModes } from "@/lib/explore-authoring-input";
+import { devices, isAuthoringTopic, paces, safeAuthoringText, safeLessonText, startingPoints, stepText, suggestionModes } from "@/lib/explore-authoring-input";
 import { aiDraft, authoringLimits, suggestExploreStep } from "@/lib/explore-authoring-server";
 import { validateCmsLesson } from "@/lib/explore-cms";
 import { generateExploreDraft } from "@/lib/explore-draft-server";
@@ -124,7 +124,8 @@ export async function POST(request: Request) {
         if (question) { await finish("clarify"); return json({ question }); }
         const id = `draft-${randomUUID()}`;
         const lesson = result && aiDraft(id, topic, language, result);
-        if (!lesson) return json({ error: "AI could not produce a complete, reliable draft for this task. Revise the request or continue manually." }, 422);
+        const reason = result?.kind === "unavailable" ? safeLessonText(result.question, 300) : null;
+        if (!lesson) return json({ error: reason ? `AI didn’t draft this lesson: ${reason}` : "AI could not produce a complete, reliable draft for this task. Revise the request or continue manually." }, 422);
         await finish("done", lesson);
         return json({ id }, 201);
       }

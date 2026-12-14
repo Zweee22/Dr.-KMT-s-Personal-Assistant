@@ -187,3 +187,37 @@ test('step suggestions require explicit acceptance, reject a changed source and 
  assert.equal(step.instruction,'Look at the map.');
  assert.ok(calls.every(call => call.action === 'suggest'));
 });
+
+test('a topic the AI declines shows its own reason instead of the generic failure', async () => {
+ const f = fixture({ output: { kind:'unavailable', title:'Not available', notice:'', question:'This request is outside digital teaching.', steps:[] } });
+ const response = await f.post(generate);
+ assert.equal(response.status,422);
+ assert.match((await response.json()).error,/This request is outside digital teaching\./);
+ assert.equal(f.events.at(-1)[1].p_state,'failed');
+ const unsafe = fixture({ output: { kind:'unavailable', title:'', notice:'', question:'Write to help@example.invalid', steps:[] } });
+ assert.match((await (await unsafe.post(generate)).json()).error,/^AI could not produce a complete, reliable draft/);
+});
+
+test('AI lesson text may mention a PIN or password but never contains a real secret, contact or link', () => {
+ for (const value of ['Type the PIN: it has 4 numbers.','Your PIN is the code your caregiver gave you.','Enter your password in the app.','Never share your OTP with anyone.']) {
+   assert.equal(inputs.safeLessonText(value,700),value);
+ }
+ for (const value of ['PIN: 4821','Your PIN is 482193','password: "teach123"','learner@example.invalid','+49 123 456789','https://test.invalid','<b>bold</b>']) {
+   assert.equal(inputs.safeLessonText(value,700),null,value);
+ }
+ assert.equal(inputs.safeLessonText('x'.repeat(701),700),null);
+ assert.equal(inputs.safeAuthoringText('PIN: tell me',800),null);
+});
+
+test('an AI draft that teaches PIN entry is kept', () => {
+ const server = load('lib/explore-authoring-server.ts', {
+   'server-only': {}, openai: function OpenAI() {}, './explore-generation-instructions': {},
+   './explore-cms': { validateCmsLesson: lesson => ({ lesson }) },
+   './explore-cms-editor': { newCmsLesson: id => ({ id, guide: {} }) },
+   './explore-visual-matching': { validExploreVisualId: () => null },
+   './explore-authoring-input': inputs,
+ });
+ const guide = { kind:'guide', title:'Open Slow Tech', notice:'', question:'', steps:[{ heading:'Do you see the PIN box?', instruction:'Type the PIN: it has 4 numbers.', checkpoint:{ version:1, noInstruction:'Ask your caregiver for your PIN.', completion:true }, safetyNote:'', sourceIds:[] }] };
+ assert.ok(server.aiDraft('draft-x','other','en',guide));
+ assert.equal(server.aiDraft('draft-x','other','en',{ ...guide, steps:[{ ...guide.steps[0], instruction:'Your PIN is 482193.' }] }),null);
+});

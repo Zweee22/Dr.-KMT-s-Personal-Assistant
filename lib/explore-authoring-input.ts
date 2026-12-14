@@ -22,6 +22,13 @@ export function safeAuthoringText(value: unknown, max: number): string | null {
   return value.trim();
 }
 
+// AI lesson text may teach "type your PIN"; it is rejected only for an actual secret value, contact or link.
+const secretValue = /[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b(?:pin|passcode|otp|code)\s*(?:[:=]|is)\s*\d{4,}|\b(?:password|passcode)\s*(?:[:=]|is)\s*["“'][^"”']+["”']|\b(?:\+?\d[\s-]?){8,}\d\b|https?:\/\/|www\.|<\/?[a-z]/i;
+export function safeLessonText(value: unknown, max: number): string | null {
+  if (typeof value !== "string" || value.length > max || secretValue.test(value)) return null;
+  return value.trim();
+}
+
 export function isAuthoringTopic(value: unknown): value is CmsLesson["topic"] {
   return typeof value === "string" && Object.hasOwn(categoryLabels, value);
 }
