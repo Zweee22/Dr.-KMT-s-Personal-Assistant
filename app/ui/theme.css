@@ -180,7 +180,7 @@
   .cc-pill[data-tone="warn"] { background: var(--cc-warn-soft); border-color: var(--cc-warn-line); color: var(--cc-warn); }
   .cc-pill[data-tone="danger"] { background: var(--cc-danger-soft); border-color: var(--cc-danger-line); color: var(--cc-danger); }
   .cc-pill[data-tone="info"] { background: var(--cc-info-soft); border-color: var(--cc-info-line); color: var(--cc-info); }
-  .cc-alert { display: flex; gap: .625rem; align-items: flex-start; padding: .75rem 1rem; border-radius: var(--cc-radius); border: 1px solid var(--cc-line); background: var(--cc-surface-2); color: var(--cc-ink); line-height: 1.5; animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+  .cc-alert { display: flex; gap: .625rem; align-items: flex-start; padding: .75rem 1rem; border-radius: var(--cc-radius); border: 1px solid var(--cc-line); background: var(--cc-surface-2); color: var(--cc-ink); line-height: 1.5; animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
   /* The tone icon is drawn in CSS, so alert markup stays plain words for screen readers and tests. */
   .cc-alert:is([data-tone], .cc-alert-ok, .cc-alert-warn, .cc-alert-danger, .cc-alert-info)::before { content: ""; flex-shrink: 0; width: 1.25rem; height: 1.25rem; margin-top: .15rem; background: currentColor; -webkit-mask: var(--cc-alert-icon) center / contain no-repeat; mask: var(--cc-alert-icon) center / contain no-repeat; }
   .cc-alert[data-tone="danger"], .cc-alert-danger, .cc-alert[data-tone="warn"], .cc-alert-warn { --cc-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E"); }
@@ -233,16 +233,16 @@
   .cc-tabs > button:hover { background: var(--cc-surface-2); color: var(--cc-ink); }
   .cc-tabs > button:active { transform: scale(.97); }
   .cc-tabs > button[aria-current="page"] { background: var(--cc-primary); color: var(--cc-on-primary); }
-  .cc-tabs > button[aria-current="page"] svg { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+  .cc-tabs > button[aria-current="page"] svg { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) backwards; }
   /* A section's content crossfades in when the tab or person changes. */
-  .cc-section { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+  .cc-section { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) backwards; }
 
   /* A whole card that opens and closes (e.g. Account settings) */
   .cc-disclosure-card > summary { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; font-weight: 700; list-style: none; }
   .cc-disclosure-card > summary::-webkit-details-marker { display: none; }
   .cc-disclosure-card > summary::after { content: ""; width: .55rem; height: .55rem; margin-left: auto; border-right: 2.5px solid var(--cc-primary); border-bottom: 2.5px solid var(--cc-primary); transform: rotate(45deg); transition: transform var(--cc-dur-fast) var(--cc-ease-out); }
   .cc-disclosure-card[open] > summary::after { transform: rotate(-135deg); }
-  .cc-disclosure-card[open] > :not(summary) { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+  .cc-disclosure-card[open] > :not(summary) { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) backwards; }
 
   .cc-disclosure { border: 1px solid var(--cc-line); border-radius: var(--cc-radius); background: var(--cc-surface-2); padding: .25rem 1rem; }
   .cc-disclosure[open] { padding-bottom: 1rem; }
@@ -250,7 +250,7 @@
   .cc-disclosure > summary::-webkit-details-marker { display: none; }
   .cc-disclosure > summary::before { content: ""; flex-shrink: 0; width: .55rem; height: .55rem; margin-inline: .2rem .35rem; border-right: 2.5px solid var(--cc-primary); border-bottom: 2.5px solid var(--cc-primary); transform: rotate(-45deg); transition: transform var(--cc-dur-fast) var(--cc-ease-out); }
   .cc-disclosure[open] > summary::before { transform: rotate(45deg); }
-  .cc-disclosure[open] > :not(summary) { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+  .cc-disclosure[open] > :not(summary) { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) backwards; }
 
   .cc-field-lg { min-height: 3.25rem; padding-block: .75rem; font-size: 1.0625rem; }
 }
@@ -263,11 +263,11 @@
 @keyframes cc-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes cc-pop { 0% { opacity: 0; transform: scale(.6); } 100% { opacity: 1; transform: scale(1); } }
 
-.cc-page { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-page { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
 .cc-fade-in { animation: cc-fade var(--cc-dur-base) var(--cc-ease-out) both; }
-.cc-rise { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
-.cc-pop { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
-.cc-stagger > * { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+.cc-rise { animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) backwards; }
+.cc-pop { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) backwards; }
+.cc-stagger > * { animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
 .cc-stagger > :nth-child(2) { animation-delay: 40ms; }
 .cc-stagger > :nth-child(3) { animation-delay: 80ms; }
 .cc-stagger > :nth-child(4) { animation-delay: 120ms; }

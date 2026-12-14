@@ -23,6 +23,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ cou
       if (result.error) throw result.error;
       return result.data;
     };
+    if (body.action === "public" || body.action === "unpublic") {
+      if (!validSavedId(body.edition)) return json({ error: "Choose a course action." }, 400);
+      const result = await db.rpc("set_caregiver_public_edition", {
+        p_owner: access.owner, p_course: courseId, p_edition: body.edition, p_public: body.action === "public" });
+      if (result.error) throw result.error;
+      if (result.data === true) return json({ ok: true });
+      return json({ error: body.action === "public" ? "This edition can’t be made public. Reload and try again." : "Public status changed. Reload and try again." }, 409);
+    }
     if (body.action !== "publish") {
       if (!["archive", "share", "withdraw", "revise"].includes(body.action) || !validSavedId(body.edition)) return json({ error: "Choose a course action." }, 400);
       if (body.action === "share") {

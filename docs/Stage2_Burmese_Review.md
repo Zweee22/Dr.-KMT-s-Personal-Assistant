@@ -105,3 +105,9 @@ Also reuse existing reviewed phrases where possible (e.g. the privacy line alrea
 | download | Download QR card (PNG) | QR ကတ် ဒေါင်းလုဒ်ရယူရန် (PNG) | ☐ |
 | close | Close | ပိတ်ရန် | ☐ |
 | error | Could not make the QR card. Please try again. | QR ကတ် မပြုလုပ်နိုင်ပါ။ ထပ်ကြိုးစားပါ။ | ☐ |
+
+## Caregiver public lessons (`app/learn/public-catalogue.tsx`, `app/learn/[language]/[lessonId]/page.tsx`)
+
+| Key | English | Burmese (draft) | Reviewed |
+|---|---|---|---|
+| byAuthor | By {name} | {name} ရေးသားသည် | ☐ |

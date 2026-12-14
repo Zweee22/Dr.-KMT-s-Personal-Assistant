@@ -13,7 +13,41 @@ type Recipient = { id: string; name: string; language: string; grant: string | n
 const languageName = { en: "English", my: "Burmese" };
 type Action = "share" | "withdraw" | "archive" | "revise";
 
-export default function PublishedCourse({ courseId, editions, recipients, hasDraft }: { courseId: string; editions: Edition[]; recipients: Recipient[]; hasDraft: boolean }) {
+/** Public catalogue status for the latest edition; own component so its state stays separate. */
+export function PublicAccess({ courseId, editions, publicEdition }: { courseId: string; editions: Edition[]; publicEdition: string | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const latest = editions[0];
+  if (latest.archived) return null;
+  const shown = editions.find(item => item.id === publicEdition);
+  async function change(action: "public" | "unpublic") {
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/explore/private/${courseId}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, edition: latest.id }),
+      });
+      if (!response.ok) throw new Error((await response.json()).error);
+      router.refresh();
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Could not change public status.");
+    } finally { setBusy(false); }
+  }
+  return <section className="pt-panel pt-stack" aria-labelledby="public-title">
+    <h2 className="pt-h3" id="public-title">Public lesson</h2>
+    <p className="pt-text">{shown ? shown.id === latest.id ? "The latest edition is in the public catalogue." : `Edition ${shown.version} is in the public catalogue.`
+      : "If you make it public, anyone with the link can see this lesson and its pictures, with your name."}</p>
+    {error && <Notice tone="error" title={error} />}
+    <div className="pt-row">
+      {latest.eligible && shown?.id !== latest.id && <button type="button" className="pt-btn is-soft" disabled={busy} onClick={() => void change("public")}>Make public</button>}
+      {shown && <button type="button" className="pt-btn is-ghost" disabled={busy} onClick={() => void change("unpublic")}>Withdraw from public</button>}
+      {shown && <Link href={`/learn/${shown.language}/${courseId}`} className="pt-btn is-ghost">Open public lesson</Link>}
+    </div>
+  </section>;
+}
+
+export default function PublishedCourse({ courseId, editions, recipients, hasDraft, publicEdition = null }: { courseId: string; editions: Edition[]; recipients: Recipient[]; hasDraft: boolean; publicEdition?: string | null }) {
   const router = useRouter();
   const latest = editions[0];
   const [selected, setSelected] = useState(latest.id);
@@ -109,6 +143,8 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
         </li>;
       })}</ul>
     </section>
+
+    <PublicAccess courseId={courseId} editions={editions} publicEdition={publicEdition} />
 
     {!latest.archived && <section className="pt-panel pt-stack" aria-labelledby="archive-title">
       <h2 className="pt-h3" id="archive-title">Delete this course</h2>

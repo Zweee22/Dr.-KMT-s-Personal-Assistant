@@ -331,7 +331,7 @@
   grid-template-columns: 3.5rem minmax(0, 1fr) 1.5rem; gap: 1rem; min-height: 6rem; padding: 1.125rem 1.125rem 1.125rem 1rem;
   border: 1.5px solid var(--cc-line); border-radius: var(--cc-radius-lg); background: var(--cc-surface); box-shadow: var(--cc-shadow-sm);
   transition: transform var(--cc-dur-press) var(--cc-ease-out), box-shadow var(--cc-dur-fast) var(--cc-ease-out), border-color var(--cc-dur-fast) var(--cc-ease-out);
-  animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both;
+  animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards;
 }
 [data-parent-chat="true"] .learning-actions > button:nth-child(2) { animation-delay: 50ms; }
 [data-parent-chat="true"] .learning-actions > button:nth-child(3) { animation-delay: 100ms; }
@@ -349,15 +349,15 @@
 [data-parent-chat="true"] .learning-actions > button:hover .learning-action-arrow { transform: translateX(3px); }
 
 /* Unread caregiver reply: a warm, unmistakable banner */
-[data-parent-chat="true"] .caregiver-banner { border: 2px solid var(--cc-accent); border-radius: var(--cc-radius-lg); background: var(--cc-accent-soft); color: var(--cc-ink); box-shadow: var(--cc-shadow-sm); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+[data-parent-chat="true"] .caregiver-banner { border: 2px solid var(--cc-accent); border-radius: var(--cc-radius-lg); background: var(--cc-accent-soft); color: var(--cc-ink); box-shadow: var(--cc-shadow-sm); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
 [data-parent-chat="true"] .caregiver-banner-icon { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 999px; background: var(--cc-surface); color: var(--cc-accent-ink); }
 [data-parent-chat="true"] .caregiver-banner strong { display: inline-flex; align-items: center; gap: .25rem; color: var(--cc-primary); }
 
 /* "Ask" action: a friendly pill that sits on its own reserved strip */
 
 /* Screens arrive from the side they logically come from: deeper from the right, Home from the left. */
-[data-parent-chat="true"]:not([data-learner-view="home"]) .learning-surface:not([hidden]) { animation: cc-enter-forward var(--cc-dur-base) var(--cc-ease-out) both; }
-[data-parent-chat="true"][data-learner-view="home"] .learning-surface { animation: cc-enter-back var(--cc-dur-base) var(--cc-ease-out) both; }
+[data-parent-chat="true"]:not([data-learner-view="home"]) .learning-surface:not([hidden]) { animation: cc-enter-forward var(--cc-dur-base) var(--cc-ease-out) backwards; }
+[data-parent-chat="true"][data-learner-view="home"] .learning-surface { animation: cc-enter-back var(--cc-dur-base) var(--cc-ease-out) backwards; }
 
 /* Cards and panels share one calm surface style */
 [data-parent-chat="true"] :is(.learning-physical, .learning-card-text, .learning-reference-group, .explore-step) { border-color: var(--cc-line); border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow-sm); }
@@ -381,7 +381,7 @@
 [data-parent-chat="true"] .explore-guide :is(button, summary):not(.explore-primary):not(:disabled):hover { background: var(--cc-surface-2); border-color: var(--cc-ink); }
 [data-parent-chat="true"] .explore-guide :is(button, summary) { background: var(--cc-surface); border: 1.5px solid var(--cc-field); border-radius: var(--cc-radius); color: var(--cc-ink); }
 [data-parent-chat="true"] .explore-guide .explore-primary { background: var(--cc-primary); border-color: var(--cc-primary); color: var(--cc-on-primary); }
-[data-parent-chat="true"] .explore-suggestions button { position: relative; padding-right: 3rem; border-color: var(--cc-line); border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow-sm); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+[data-parent-chat="true"] .explore-suggestions button { position: relative; padding-right: 3rem; border-color: var(--cc-line); border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow-sm); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
 [data-parent-chat="true"] .explore-suggestions button:nth-child(2) { animation-delay: 50ms; }
 [data-parent-chat="true"] .explore-suggestions button:nth-child(3) { animation-delay: 100ms; }
 [data-parent-chat="true"] .explore-suggestions button::after { content: ""; position: absolute; right: 1.25rem; top: 50%; width: .6rem; height: .6rem; border-top: 2.5px solid var(--cc-primary); border-right: 2.5px solid var(--cc-primary); transform: translateY(-50%) rotate(45deg); }
@@ -390,14 +390,14 @@
 [data-parent-chat="true"] .explore-notice { border-left-color: var(--cc-warn); border-radius: 0 var(--cc-radius) var(--cc-radius) 0; }
 [data-parent-chat="true"] .explore-progress-track { background: var(--cc-primary-soft); }
 [data-parent-chat="true"] .adaptive-answers button { border-radius: var(--cc-radius-lg); background: var(--cc-surface); box-shadow: var(--cc-shadow-sm); }
-[data-parent-chat="true"] .adaptive-answers button[aria-pressed="true"] { border-color: var(--cc-primary); background: var(--cc-primary-soft); animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+[data-parent-chat="true"] .adaptive-answers button[aria-pressed="true"] { border-color: var(--cc-primary); background: var(--cc-primary-soft); animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) backwards; }
 [data-parent-chat="true"] :is(.adaptive-explanation, .learning-card-dialog) { border: 0; border-radius: var(--cc-radius-lg); box-shadow: var(--cc-shadow); }
-[data-parent-chat="true"] .adaptive-bubble { border-color: var(--cc-line); border-radius: 1.25rem; animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) both; }
+[data-parent-chat="true"] .adaptive-bubble { border-color: var(--cc-line); border-radius: 1.25rem; animation: cc-rise var(--cc-dur-base) var(--cc-ease-out) backwards; }
 [data-parent-chat="true"] .adaptive-bubble-assistant { border-bottom-left-radius: .375rem; box-shadow: var(--cc-shadow-sm); }
 [data-parent-chat="true"] .adaptive-bubble-user { border-bottom-right-radius: .375rem; }
 
 /* Games: suits sit in a soft circle, list matches Home */
-[data-parent-chat="true"] .learning-topic-list > button { grid-template-columns: 3.5rem minmax(0, 1fr) 1.5rem; border: 1.5px solid var(--cc-line); border-radius: var(--cc-radius-lg); background: var(--cc-surface); box-shadow: var(--cc-shadow-sm); transition: transform var(--cc-dur-press) var(--cc-ease-out), border-color var(--cc-dur-fast); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+[data-parent-chat="true"] .learning-topic-list > button { grid-template-columns: 3.5rem minmax(0, 1fr) 1.5rem; border: 1.5px solid var(--cc-line); border-radius: var(--cc-radius-lg); background: var(--cc-surface); box-shadow: var(--cc-shadow-sm); transition: transform var(--cc-dur-press) var(--cc-ease-out), border-color var(--cc-dur-fast); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
 [data-parent-chat="true"] .learning-topic-list > button:nth-child(2) { animation-delay: 50ms; }
 [data-parent-chat="true"] .learning-topic-list > button:nth-child(3) { animation-delay: 100ms; }
 [data-parent-chat="true"] .learning-topic-list > button:nth-child(n + 4) { animation-delay: 150ms; }
@@ -406,13 +406,13 @@
 [data-parent-chat="true"] .game-arrangement { background: var(--cc-primary-soft); border-color: var(--cc-line); }
 [data-parent-chat="true"] .game-arrangement > :is(button, div) { border-color: var(--cc-field); transition: transform var(--cc-dur-fast) var(--cc-ease-pop), box-shadow var(--cc-dur-fast) var(--cc-ease-out), border-color var(--cc-dur-fast); }
 [data-parent-chat="true"] .game-arrangement button[aria-pressed="true"] { border-color: var(--cc-primary-strong); outline-color: var(--cc-primary-strong); }
-[data-parent-chat="true"] .game-complete { border: 1px solid var(--cc-ok-line); background: var(--cc-ok-soft); animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
-[data-parent-chat="true"] .game-celebration { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) both; }
+[data-parent-chat="true"] .game-complete { border: 1px solid var(--cc-ok-line); background: var(--cc-ok-soft); animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) backwards; }
+[data-parent-chat="true"] .game-celebration { animation: cc-pop var(--cc-dur-slow) var(--cc-ease-pop) backwards; }
 [data-parent-chat="true"] :is(.game-secondary, .game-navigation button, .learning-back) { border-color: var(--cc-field); border-radius: var(--cc-radius); background: var(--cc-surface); color: var(--cc-primary); font-weight: 700; }
 
 /* Health / Home reference: label above value, generous rows */
 [data-parent-chat="true"] .learning-reference > h2, [data-parent-chat="true"] .caregiver-messages > h2 { font-size: 1.875rem; font-weight: 700; line-height: 1.3; color: var(--cc-ink); margin-bottom: .75rem; }
-[data-parent-chat="true"] .learning-reference-group { background: var(--cc-surface); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) both; }
+[data-parent-chat="true"] .learning-reference-group { background: var(--cc-surface); animation: cc-enter var(--cc-dur-base) var(--cc-ease-out) backwards; }
 [data-parent-chat="true"] .learning-reference-group dt { font-weight: 700; color: var(--cc-muted); }
 [data-parent-chat="true"] .learning-reference > .learning-hint:first-of-type + .learning-hint { padding: 1rem 1.25rem; border: 1px dashed var(--cc-field); border-radius: var(--cc-radius-lg); background: var(--cc-surface-2); color: var(--cc-ink); }
 

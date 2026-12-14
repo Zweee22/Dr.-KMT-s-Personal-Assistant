@@ -1,4 +1,5 @@
 import { publicLesson } from "@/lib/explore-public";
+import { PRIVATE_EDITION_BUCKET } from "@/lib/explore-private";
 import { createPrivilegedSupabaseClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -12,7 +13,10 @@ export async function GET(_request: Request, context: { params: Promise<{ langua
     const db = createPrivilegedSupabaseClient();
     const edition = await publicLesson(db, language, lessonId);
     if (!edition?.guide.steps.some(step => step.media?.key === key && step.media.reviewed)) return unavailable();
-    const { data, error } = await db.storage.from("explore-lesson-media").download(key);
+    // Caregiver lessons keep images in their pinned edition's folder.
+    const { data, error } = edition.editionId
+      ? await db.storage.from(PRIVATE_EDITION_BUCKET).download(`${edition.editionId}/${key}`)
+      : await db.storage.from("explore-lesson-media").download(key);
     if (error || !data || data.size < 12 || data.size > imageLimit) return unavailable();
     const bytes = Buffer.from(await data.arrayBuffer());
     if (bytes.toString("ascii", 0, 4) !== "RIFF" || bytes.toString("ascii", 8, 12) !== "WEBP") return unavailable();

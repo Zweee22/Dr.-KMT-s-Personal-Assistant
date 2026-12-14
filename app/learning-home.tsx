@@ -18,8 +18,8 @@ export default function LearningHome({ signedIn, approved, administrator, childr
 }) {
   return <PortalPage header={<CaregiverHeader active="explore" signedIn={signedIn} approved={approved} administrator={administrator} />}>
     <section className="pt-stack" aria-labelledby="home-title">
-      <h1 className="pt-h1" id="home-title">Learn something new together</h1>
-      <p className="pt-lede">Short lessons for everyday phone skills. Each one is a few Yes/No checkpoints: Yes moves you on, No brings help.</p>
+      <h1 className="pt-h1" id="home-title">Learning together, at our own pace.</h1>
+      <p className="pt-lede">Learn everyday digital skills or help someone you care about learn something new. Create, share and explore simple, step-by-step lessons.</p>
     </section>
 
     {approved && <section className="pt-panel is-tint" aria-labelledby="make-title">
@@ -42,8 +42,8 @@ export default function LearningHome({ signedIn, approved, administrator, childr
 
     <section className="pt-stack" aria-labelledby="featured-lessons">
       <div className="pt-stack is-tight">
-        <h2 className="pt-h2" id="featured-lessons">Lesson ideas</h2>
-        <p className="pt-meta">Examples of the kind of lessons you can make. They aren’t available to open.</p>
+        <h2 className="pt-h2" id="featured-lessons">What could you teach someone?</h2>
+        <p className="pt-text">Sometimes, the simplest things make the biggest difference. Here are a few ideas to get you started.</p>
       </div>
       <div className="pt-grid">
         {sampleCourses.map(({ title, topic, Art, steps }) => <article key={title} className="pt-card is-snapshot" aria-label={`${title}, example`}>
@@ -53,6 +53,12 @@ export default function LearningHome({ signedIn, approved, administrator, childr
           <span className="pt-tag is-muted">Example</span>
         </article>)}
       </div>
+      <p className="pt-meta">Examples to inspire your own lessons.</p>
+    </section>
+
+    <section className="pt-stack is-tight" aria-labelledby="about-title">
+      <h2 className="pt-h2" id="about-title">Technology moves fast. We don’t all have to.</h2>
+      <p className="pt-text">Slow Tech is an exploration of digital inclusion, ageing and intergenerational care. We believe learning should be patient, personal and accessible to everyone.</p>
     </section>
   </PortalPage>;
 }

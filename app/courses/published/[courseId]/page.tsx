@@ -25,11 +25,13 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
     return { id: edition.id, version: edition.version, language: edition.language, archived: edition.state === "archived", eligible: !!privateEditionLesson(edition),
       title: (edition.content as { guide: { title: string } }).guide.title, preview: lesson ? materializeCmsLesson(lesson) : null };
   });
-  const [profiles, shares, draft] = await Promise.all([
+  const [profiles, shares, draft, publicRow] = await Promise.all([
     access.session.from("profiles").select("id,name,preferred_name,language").eq("caregiver_id", access.owner),
     db.from("explore_recommendations").select("id,profile_id,private_edition_id").eq("shared_by", access.owner)
       .in("private_edition_id", editions.map(edition => edition.id)),
     getCaregiverDraft(access.session, access.owner, courseId),
+    db.from("explore_caregiver_public_editions").select("edition_id").eq("course_id", courseId).eq("owner_id", access.owner)
+      .is("withdrawn_at", null).maybeSingle(),
   ]);
   if (profiles.error || shares.error) return <CourseFrame><Notice tone="error" title="Could not load household access." /></CourseFrame>;
   const recipients = profiles.data.map(person => {
@@ -52,6 +54,7 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
         </div>
       </section>
     </div>
-    <PublishedCourse courseId={courseId} editions={editions} recipients={recipients} hasDraft={!!draft} />
+    <PublishedCourse courseId={courseId} editions={editions} recipients={recipients} hasDraft={!!draft}
+      publicEdition={publicRow.data?.edition_id ?? null} />
   </CourseFrame>;
 }

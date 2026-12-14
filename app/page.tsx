@@ -19,6 +19,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Cat
     : [false, null];
 
   return <LearningHome signedIn={signedIn} approved={approved} administrator={!!administrator}>
-    <PublicCatalogue params={params} path="/" />
+    <PublicCatalogue params={params} path="/" title="Explore lessons" intro="Discover lessons created and shared by others. Find something useful for yourself or someone you care about." />
   </LearningHome>;
 }

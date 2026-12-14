@@ -16,7 +16,7 @@ function load(file, deps = {}) {
 }
 // The registered back arrow (<CompanionBack/>) is a separate module; tests set it directly.
 let registered = null;
-const Shell = load('app/assistant/companion-shell.tsx', { './companion-back': { useCompanionBackValue: () => registered }, '@/app/companion-logo': { default: 'companion-logo' }, '@/app/ui/portal/line-art': new Proxy({}, { get: (_, key) => String(key) }) }).default;
+const Shell = load('app/assistant/companion-shell.tsx', { './companion-back': { useCompanionBackValue: () => registered }, '@/app/companion-logo': { default: 'companion-logo' }, '@/app/ui/portal/kit': { Wordmark: Object.assign(props => props.alt, { __astryxFake: true }) }, '@/app/ui/portal/line-art': new Proxy({}, { get: (_, key) => String(key) }) }).default;
 const items = [{ id: 'home', label: 'Home', icon: 'x' }, { id: 'chat', label: 'Ask', icon: 'x' }, { id: 'explore', label: 'Explore', icon: 'x' }];
 function render(extra = {}) {
   const calls = [];
