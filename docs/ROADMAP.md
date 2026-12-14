@@ -137,6 +137,12 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
+### 14 December 2026 — Release 12: admins tune AI lesson creation (branch feature/ai-lesson-settings; migration NOT yet applied)
+- **Owner decision (14 Dec 2026):** admins (owner and co-worker) can loosen or restrict caregivers' Create with AI without a developer. Design: `docs/superpowers/specs/2026-12-14-ai-lesson-settings-design.md`.
+- **Admin:** Settings → **AI lesson creation**: daily drafts per caregiver (8; 0 = off) and for the whole app (100), categories AI may draft, also allowed topics (e.g. "How to use Slow Tech"), blocked topics and the blocked-topic message. Saved with History/Restore. The `EXPLORE_AUTHORING_DAILY_*` environment variables are no longer read.
+- **Caregivers:** a switched-off category disappears from Create with AI (writing by hand still works); with AI off, the page says an administrator turned it off.
+- **Database:** `supabase/migrations/20261214120000_ai_lesson_settings.sql` (settings validator only). **Must be applied live (owner approval) before merge**, or settings saves are refused. Merge after Release 11 (PR #13).
+
 ### 13 December 2026 — Release 11: caregivers can make their own lessons public, new home page copy, new logo (PR pending; migration applied 14 Dec 2026)
 - **Owner decisions (13 Dec 2026):** caregivers publish their own published-course edition to the public catalogue **directly, without admin review**; the public card and page show **"By {caregiver display name}"** (Burmese "{name} ရေးသားသည်"). Design: `docs/superpowers/specs/2026-12-13-caregiver-public-lessons-design.md`.
 - **Caregiver:** My courses → a published course → "Public lesson": **Make public** (latest edition), **Withdraw from public**, **Open public lesson**. Warning shown before: "If you make it public, anyone with the link can see this lesson and its pictures, with your name." Making a newer edition public replaces the older one; one public edition per course.
