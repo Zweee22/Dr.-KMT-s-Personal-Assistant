@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { getAppSettings } from "@/lib/app-settings";
 import { caregiverDraftSession, getCaregiverDraft } from "@/lib/caregiver-drafts-server";
 import { isSameOriginCompanionRequest } from "@/lib/companion-request-origin";
-import { devices, isAuthoringTopic, paces, safeAuthoringText, startingPoints, stepText, suggestionModes } from "@/lib/explore-authoring-input";
+import { devices, isAuthoringTopic, paces, safeAuthoringText, safeLessonText, startingPoints, stepText, suggestionModes } from "@/lib/explore-authoring-input";
 import { aiDraft, authoringLimits, suggestExploreStep } from "@/lib/explore-authoring-server";
 import { validateCmsLesson } from "@/lib/explore-cms";
 import { generateExploreDraft } from "@/lib/explore-draft-server";
@@ -30,6 +30,7 @@ export async function POST(request: Request) {
     const raw = await readJsonBody(request, 8192);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return json({ error: "Check your request." }, 400);
     const body = raw as Record<string, unknown>;
+    const settings = await getAppSettings();
     const { action, requestId } = body;
     if ((action !== "generate" && action !== "suggest") || !validSavedId(requestId)) return json({ error: "Check your request." }, 400);
     let generation;
@@ -42,6 +43,7 @@ export async function POST(request: Request) {
         return json({ error: "Choose a supported topic and language. Use plain text without contact details, credentials or links." }, 400);
       }
       if (namedTopic(task) && namedTopic(task) !== topic) return json({ error: "Choose the category that matches the app you want to teach." }, 400);
+      if (!settings.lessonAuthoring.categories[topic]) return json({ error: "An administrator has turned off AI drafting for this category. You can continue manually." }, 403);
       const preferences: Record<string, string> = {};
       const iphone = /\biphone\b/i.test(task);
       const android = /\bandroid\b/i.test(task);
@@ -67,7 +69,9 @@ export async function POST(request: Request) {
       if (location && serviceLocationQuestion({ ...initial, country: answer }, language)) {
         return json({ error: "There is not enough location information for a reliable lesson. You can continue manually." }, 422);
       }
-      generation = { topic, language: language === "my" ? "my" as const : "en" as const, input, guidance, preferences, answered: !!answer };
+      const { allowedTopics, blockedTopics, blockedReply } = settings.lessonAuthoring;
+      generation = { topic, language: language === "my" ? "my" as const : "en" as const, input, guidance, preferences, answered: !!answer,
+        scope: { allowedTopics, blockedTopics, blockedReply } };
     } else {
       const { draftId, revision, stepIndex, mode } = body;
       const selectedMode = suggestionModes.find(option => option.value === mode);
@@ -82,12 +86,12 @@ export async function POST(request: Request) {
       suggestion = { draft, step, index: stepIndex, mode: selectedMode };
     }
 
-    const limits = authoringLimits();
+    const limits = authoringLimits(settings);
+    if (!limits.owner) return json({ error: "AI drafting is turned off by an administrator. You can continue manually." }, 503);
     const secret = process.env.COMPANION_ACCESS_CODE_HMAC_KEY;
     if (!limits.owner || !limits.global || !process.env.OPENAI_API_KEY || !secret || Buffer.byteLength(secret) < 32) {
       return json({ error: "AI assistance is unavailable. You can continue manually." }, 503);
     }
-    const settings = await getAppSettings();
     const capped = { ...settings, ai: { ...settings.ai, explore: { ...settings.ai.explore,
       timeoutSeconds: Math.min(settings.ai.explore.timeoutSeconds, 65),
       maxOutputTokens: Math.min(settings.ai.explore.maxOutputTokens, 6500),
@@ -117,14 +121,18 @@ export async function POST(request: Request) {
     try {
       const signal = AbortSignal.any([request.signal, AbortSignal.timeout(capped.ai.explore.timeoutSeconds * 1000)]);
       if (generation) {
-        const { input, topic, language, guidance, preferences, answered } = generation;
+        const { input, topic, language, guidance, preferences, answered, scope } = generation;
         const result = await generateExploreDraft(input, input, language, capped, signal, undefined,
-          { category: topic, guidance, preferences, answered });
+          { category: topic, guidance, preferences, answered, scope });
         const question = result?.kind === "clarification" && !answered ? safeAuthoringText(result.question, 300) : null;
         if (question) { await finish("clarify"); return json({ question }); }
         const id = `draft-${randomUUID()}`;
         const lesson = result && aiDraft(id, topic, language, result);
-        if (!lesson) return json({ error: "AI could not produce a complete, reliable draft for this task. Revise the request or continue manually." }, 422);
+        // The admin's own blocked-topic message is shown as written; other AI reasons pass the secret/link check.
+        const blockedReply = settings.lessonAuthoring.blockedReply.trim();
+        if (result?.kind === "unavailable" && blockedReply && result.question.trim() === blockedReply) return json({ error: blockedReply }, 422);
+        const reason = result?.kind === "unavailable" ? safeLessonText(result.question, 300) : null;
+        if (!lesson) return json({ error: reason ? `AI didn’t draft this lesson: ${reason}` : "AI could not produce a complete, reliable draft for this task. Revise the request or continue manually." }, 422);
         await finish("done", lesson);
         return json({ id }, 201);
       }

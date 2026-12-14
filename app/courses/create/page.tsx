@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { getAppSettings } from "@/lib/app-settings";
+import { authoringTopics } from "@/lib/explore-authoring-input";
 import { caregiverDraftSession } from "@/lib/caregiver-drafts-server";
 import { signInHref } from "@/lib/session-draft";
 import { PortalGate } from "@/app/ui/portal/kit";
@@ -11,7 +13,11 @@ export const dynamic = "force-dynamic";
 export default async function CreateLessonPage() {
   const access = await caregiverDraftSession();
   if (!access) return <PortalGate title="Caregiver access" href={signInHref("/courses/create")}>An approved caregiver account is required to create a lesson.</PortalGate>;
-  const profiles = await access.session.from("profiles").select("id,name,preferred_name").eq("caregiver_id", access.owner);
+  const [profiles, { lessonAuthoring }] = await Promise.all([
+    access.session.from("profiles").select("id,name,preferred_name").eq("caregiver_id", access.owner), getAppSettings(),
+  ]);
+  const topics = lessonAuthoring.dailyPerCaregiver
+    ? authoringTopics.filter(topic => lessonAuthoring.categories[topic.value as keyof typeof lessonAuthoring.categories]) : [];
   return <CourseFrame>
     <div className="pt-stack">
       <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
@@ -22,6 +28,6 @@ export default async function CreateLessonPage() {
     </div>
     <LessonCreation people={(profiles.data ?? []).map(person => ({
       value: person.id, label: person.preferred_name || person.name || "Household member",
-    }))} />
+    }))} topics={topics} />
   </CourseFrame>;
 }

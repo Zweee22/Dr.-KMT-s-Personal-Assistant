@@ -2,12 +2,13 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { authoringTopics, devices, paces, startingPoints } from "@/lib/explore-authoring-input";
+import { devices, paces, startingPoints } from "@/lib/explore-authoring-input";
 import { Checkbox, Notice, SelectField, TextAreaField } from "@/app/ui/portal/kit";
 import { AiArt, BlankArt, SparkGlyph } from "@/app/ui/portal/line-art";
 import DraftStart from "../draft-start";
 
-export default function LessonCreation({ people }: { people: { value: string; label: string }[] }) {
+/** `topics`: the categories an administrator allows for AI drafting (empty = AI drafting is off). */
+export default function LessonCreation({ people, topics }: { people: { value: string; label: string }[]; topics: { value: string; label: string }[] }) {
   const router = useRouter();
   const [withAi, setWithAi] = useState(false);
   const [topic, setTopic] = useState("");
@@ -55,7 +56,9 @@ export default function LessonCreation({ people }: { people: { value: string; la
       <div className="pt-pic"><AiArt /></div>
       <h2 className="pt-h2" id="choice-ai">Create with AI</h2>
       <p className="pt-text">Tell us what to teach. AI drafts the checkpoints, then you review and edit every one.</p>
-      <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={() => setWithAi(true)}><SparkGlyph />Create with AI</button></div>
+      {topics.length
+        ? <div className="pt-row"><button type="button" className="pt-btn is-primary" onClick={() => setWithAi(true)}><SparkGlyph />Create with AI</button></div>
+        : <p className="pt-meta">An administrator has turned off AI drafting. You can still write a lesson yourself.</p>}
     </section>
     <section className="pt-choice" aria-labelledby="choice-blank">
       <div className="pt-pic" data-topic="hotel-booking"><BlankArt /></div>
@@ -72,12 +75,12 @@ export default function LessonCreation({ people }: { people: { value: string; la
         <AiArt />
         <div className="pt-stack is-tight">
           <h2 className="pt-h2" id="ai-title">Create with AI</h2>
-          <p className="pt-text">AI creates a private draft for you to review. Choose one of the seven topics the editor supports.</p>
+          <p className="pt-text">AI creates a private draft for you to review. Choose one of the topics below.</p>
         </div>
       </div>
       <div className="pt-form-row">
         <SelectField label="Topic" value={topic} disabled={busy}
-          options={[{ value: "", label: "Choose a topic" }, ...authoringTopics]}
+          options={[{ value: "", label: "Choose a topic" }, ...topics]}
           onChange={value => { setTopic(value); reset(); }} />
         <SelectField label="Lesson language" value={language} disabled={busy}
           options={[{ value: "en", label: "English" }, { value: "my", label: "Burmese" }]}

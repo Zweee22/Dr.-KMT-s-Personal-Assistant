@@ -7,25 +7,18 @@ import { validateCmsLesson, type CmsLesson } from "./explore-cms";
 import type { ExploreResult, GuideStep } from "./explore";
 import { newCmsLesson } from "./explore-cms-editor";
 import { validExploreVisualId } from "./explore-visual-matching";
-import { safeAuthoringText, stepText, suggestionModes } from "./explore-authoring-input";
+import { safeAuthoringText, safeLessonText, stepText, suggestionModes } from "./explore-authoring-input";
 
-function allowance(raw: string | undefined, fallback: number, max: number) {
-  if (raw === undefined) return fallback;
-  if (!/^\d{1,5}$/.test(raw)) return 0;
-  return Math.min(Number(raw), max);
-}
-export function authoringLimits() {
-  return {
-    owner: allowance(process.env.EXPLORE_AUTHORING_DAILY_PER_CAREGIVER, 8, 100),
-    global: allowance(process.env.EXPLORE_AUTHORING_DAILY_GLOBAL, 100, 10000),
-  };
+/** Daily AI drafting allowances, set in Administration → Settings → AI lesson creation. */
+export function authoringLimits(settings: AppSettings) {
+  return { owner: settings.lessonAuthoring.dailyPerCaregiver, global: settings.lessonAuthoring.dailyGlobal };
 }
 
 export function aiDraft(id: string, topic: CmsLesson["topic"], language: CmsLesson["language"], guide: ExploreResult) {
-  if (guide.kind !== "guide" || !safeAuthoringText(guide.title, 180) || !guide.steps.length || guide.steps.some(step =>
-    !safeAuthoringText(step.heading, 180) || !safeAuthoringText(step.instruction, 700)
-    || !safeAuthoringText(step.checkpoint?.noInstruction, 700) || safeAuthoringText(step.safetyNote ?? "", 500) === null)
-    || safeAuthoringText(guide.notice, 900) === null) return null;
+  if (guide.kind !== "guide" || !safeLessonText(guide.title, 180) || !guide.steps.length || guide.steps.some(step =>
+    !safeLessonText(step.heading, 180) || !safeLessonText(step.instruction, 700)
+    || !safeLessonText(step.checkpoint?.noInstruction, 700) || safeLessonText(step.safetyNote ?? "", 500) === null)
+    || safeLessonText(guide.notice, 900) === null) return null;
   // Steps naming exact controls without documentation are kept; the editor asks the caregiver to check them (unverifiedControlSteps).
   const base = newCmsLesson(id);
   const checked = validateCmsLesson({ ...base, topic, language, aliases: [guide.title], guide: {

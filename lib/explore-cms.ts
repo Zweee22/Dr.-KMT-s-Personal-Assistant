@@ -4,7 +4,7 @@ import { savedSourceReferences } from './explore-sources';
 import { cleanPhotoKeywords } from './lesson-photo-match';
 import { exploreVisuals, visualActions, visualApplications, visualIntents } from './explore-visuals';
 import { eligibleExploreVisual, matchGeneratedExploreVisual, validExploreVisualId } from './explore-visual-matching';
-import { consequentialKind, applyExploreReliability } from './explore-reliability';
+import { consequentialKind, applyExploreReliability, unsafeCancellationRetry, unsafeConsequentialRetry } from './explore-reliability';
 export const CMS_BYTES = 262144;
 export const cmsTopics = ['google-maps','google-translate','grab','uber','food-ordering','online-payments','hotel-booking','other'] as const;
 export type CmsLesson = { version?: number; id: string; topic: typeof cmsTopics[number]; language: 'en'|'my'; aliases: string[]; reviewDue: string; guide: GuideContent };
@@ -37,7 +37,11 @@ export function validateCmsLesson(value: unknown): { lesson?: CmsLesson; errors:
   });
   if (consequentialKind(safetyTask(v.topic,guide.title)) && !consequentialKind(guide.title)) errors.push('For a payment, booking or order lesson, give the title an explicit action such as Pay, Book or Order so contextual Help retains the same safeguards.');
   const safety = applyExploreReliability(guide,{task:safetyTask(v.topic,guide.title),device:'unknown',country:'',clarification:''},v.language === 'my'?'my':'en');
-  if (safety.kind !== 'guide') errors.push('Lesson failed existing instructional or consequential-action safeguards.');
+  // Name the checkpoints for the commonest cause; other safeguards keep the general message.
+  const retries = consequentialKind(safetyTask(v.topic,guide.title)) ? guide.steps.flatMap((s,i)=>[s.instruction,s.checkpoint?.noInstruction??'',s.safetyNote??''].some(t=>unsafeCancellationRetry(t)||unsafeConsequentialRetry(t))?[i+1]:[]) : [];
+  if (safety.kind !== 'guide') errors.push(retries.length
+   ? `Checkpoint${retries.length>1?'s':''} ${retries.join(', ')}: in an order, booking or payment lesson, don’t tell the learner to “try again”, “retry” or “order again” — they could pay twice. Say “Go back to checkpoint 1” or “Ask your caregiver for help” instead.`
+   : 'Lesson failed existing instructional or consequential-action safeguards.');
  }
  return { ...(errors.length || !guide ? {} : {lesson:{...(v.version===undefined?{}:{version:v.version}),id:v.id,topic:v.topic,language:v.language,aliases:[...new Set(v.aliases.map(a=>a.trim()).filter(Boolean))],reviewDue:v.reviewDue,guide}}), errors, warnings };
 }

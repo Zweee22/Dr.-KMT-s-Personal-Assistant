@@ -9,7 +9,9 @@ import { astryxModule, nodes } from './helpers/astryx-fakes.mjs';
 
 const id = '00000000-0000-0000-0000-000000000001';
 const draftId = 'draft-00000000-0000-0000-0000-000000000002';
-const settings = { ai: { explore: { model: 'test-model', timeoutSeconds: 90, maxOutputTokens: 9999 } } };
+const categories = { 'google-maps': true, 'google-translate': true, grab: true, uber: true, 'food-ordering': true, 'online-payments': true, 'hotel-booking': true, other: true };
+const authoringDefaults = { dailyPerCaregiver: 8, dailyGlobal: 100, categories, allowedTopics: '', blockedTopics: '', blockedReply: '' };
+const settings = { ai: { explore: { model: 'test-model', timeoutSeconds: 90, maxOutputTokens: 9999 } }, lessonAuthoring: authoringDefaults };
 const step = { heading: 'See the map?', instruction: 'Look at the map.', checkpoint: { version: 1, noInstruction: 'Open the map.', completion: true } };
 const draft = { id: draftId, revision: 2, content: { id: draftId, language: 'en', topic: 'google-maps', guide: { steps: [step] } } };
 
@@ -22,11 +24,11 @@ function load(path, deps, env = {}, extras = {}) {
  return exports;
 }
 const inputs = load('lib/explore-authoring-input.ts', { './explore-cms-editor': { categoryLabels: { 'google-maps': 'Google Maps', grab: 'Grab' } } });
-function fixture({ approved = true, household = true, state = 'admitted', output = { kind:'guide' }, suggest = 'Read the map.', ownDraft = true, staleAfter = false, venue = false } = {}) {
+function fixture({ lessonAuthoring = authoringDefaults, approved = true, household = true, state = 'admitted', output = { kind:'guide' }, suggest = 'Read the map.', ownDraft = true, staleAfter = false, venue = false } = {}) {
  const events = [];
  let draftReads = 0;
  const server = {
-   authoringLimits: () => ({ owner: 8, global: 100 }),
+   authoringLimits: configured => ({ owner: configured.lessonAuthoring.dailyPerCaregiver, global: configured.lessonAuthoring.dailyGlobal }),
    aiDraft: (newId, topic, language, result) => result.kind === 'guide' ? { id: newId, topic, language } : null,
    suggestExploreStep: async (...args) => { events.push(['suggest', args[1], args[2].value]); return suggest; },
  };
@@ -37,7 +39,7 @@ function fixture({ approved = true, household = true, state = 'admitted', output
  };
  const route = load('app/api/explore/drafts/assist/route.ts', {
    'node:crypto': { ...crypto, randomUUID: () => draftId.slice(6) },
-   '@/lib/app-settings': { getAppSettings: async () => settings },
+   '@/lib/app-settings': { getAppSettings: async () => ({ ...settings, lessonAuthoring }) },
    '@/lib/caregiver-drafts-server': {
      caregiverDraftSession: async () => approved ? { owner:'owner', session: { from: () => query } } : null,
      getCaregiverDraft: async (_session, owner, requested) => {
@@ -186,4 +188,74 @@ test('step suggestions require explicit acceptance, reject a changed source and 
  assert.equal(accepted[0][1].instruction,'Read the map.');
  assert.equal(step.instruction,'Look at the map.');
  assert.ok(calls.every(call => call.action === 'suggest'));
+});
+
+test('a topic the AI declines shows its own reason instead of the generic failure', async () => {
+ const f = fixture({ output: { kind:'unavailable', title:'Not available', notice:'', question:'This request is outside digital teaching.', steps:[] } });
+ const response = await f.post(generate);
+ assert.equal(response.status,422);
+ assert.match((await response.json()).error,/This request is outside digital teaching\./);
+ assert.equal(f.events.at(-1)[1].p_state,'failed');
+ const unsafe = fixture({ output: { kind:'unavailable', title:'', notice:'', question:'Write to help@example.invalid', steps:[] } });
+ assert.match((await (await unsafe.post(generate)).json()).error,/^AI could not produce a complete, reliable draft/);
+});
+
+test('AI lesson text may mention a PIN or password but never contains a real secret, contact or link', () => {
+ for (const value of ['Type the PIN: it has 4 numbers.','Your PIN is the code your caregiver gave you.','Enter your password in the app.','Never share your OTP with anyone.']) {
+   assert.equal(inputs.safeLessonText(value,700),value);
+ }
+ for (const value of ['PIN: 4821','Your PIN is 482193','password: "teach123"','learner@example.invalid','+49 123 456789','https://test.invalid','<b>bold</b>']) {
+   assert.equal(inputs.safeLessonText(value,700),null,value);
+ }
+ assert.equal(inputs.safeLessonText('x'.repeat(701),700),null);
+ assert.equal(inputs.safeAuthoringText('PIN: tell me',800),null);
+});
+
+test('an AI draft that teaches PIN entry is kept', () => {
+ const server = load('lib/explore-authoring-server.ts', {
+   'server-only': {}, openai: function OpenAI() {}, './explore-generation-instructions': {},
+   './explore-cms': { validateCmsLesson: lesson => ({ lesson }) },
+   './explore-cms-editor': { newCmsLesson: id => ({ id, guide: {} }) },
+   './explore-visual-matching': { validExploreVisualId: () => null },
+   './explore-authoring-input': inputs,
+ });
+ const guide = { kind:'guide', title:'Open Slow Tech', notice:'', question:'', steps:[{ heading:'Do you see the PIN box?', instruction:'Type the PIN: it has 4 numbers.', checkpoint:{ version:1, noInstruction:'Ask your caregiver for your PIN.', completion:true }, safetyNote:'', sourceIds:[] }] };
+ assert.ok(server.aiDraft('draft-x','other','en',guide));
+ assert.equal(server.aiDraft('draft-x','other','en',{ ...guide, steps:[{ ...guide.steps[0], instruction:'Your PIN is 482193.' }] }),null);
+});
+
+test('admin settings: AI off, category off, limits and topic scope reach the route', async () => {
+ const off = fixture({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 0 } });
+ const offResponse = await off.post(generate);
+ assert.equal(offResponse.status,503);
+ assert.equal((await offResponse.json()).error,'AI drafting is turned off by an administrator. You can continue manually.');
+ assert.deepEqual(off.events,[]);
+ const closed = fixture({ lessonAuthoring: { ...authoringDefaults, categories: { ...categories, 'google-maps': false } } });
+ const closedResponse = await closed.post(generate);
+ assert.equal(closedResponse.status,403);
+ assert.equal((await closedResponse.json()).error,'An administrator has turned off AI drafting for this category. You can continue manually.');
+ assert.deepEqual(closed.events,[]);
+ const scope = { allowedTopics:'How to use Slow Tech', blockedTopics:'Crypto trading', blockedReply:'Not in this program.' };
+ const tuned = fixture({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 3, dailyGlobal: 40, ...scope } });
+ assert.equal((await tuned.post(generate)).status,201);
+ const admission = tuned.events.find(([event]) => event === 'admit_explore_authoring')[1];
+ assert.equal(admission.p_owner_limit,3); assert.equal(admission.p_global_limit,40);
+ assert.deepEqual(JSON.parse(JSON.stringify(tuned.events.find(([event]) => event === 'model')[5].scope)),scope);
+});
+
+test('authoringLimits reads the admin settings', () => {
+ const server = load('lib/explore-authoring-server.ts', {
+   'server-only': {}, openai: function OpenAI() {}, './explore-generation-instructions': {}, './explore-cms': {},
+   './explore-cms-editor': {}, './explore-visual-matching': {}, './explore-authoring-input': inputs,
+ });
+ assert.deepEqual(JSON.parse(JSON.stringify(server.authoringLimits({ lessonAuthoring: { ...authoringDefaults, dailyPerCaregiver: 0, dailyGlobal: 250 } }))),{ owner: 0, global: 250 });
+});
+
+test('a blocked topic shows the admin message exactly, even with contact details', async () => {
+ const reply = 'Not in this program. Ask help@slow-tech.example.';
+ const f = fixture({ lessonAuthoring: { ...authoringDefaults, blockedTopics: 'Crypto trading', blockedReply: reply },
+   output: { kind:'unavailable', title:'', notice:'', question: ` ${reply} `, steps:[] } });
+ const response = await f.post(generate);
+ assert.equal(response.status,422);
+ assert.equal((await response.json()).error, reply);
 });

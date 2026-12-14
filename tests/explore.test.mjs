@@ -126,7 +126,7 @@ function draftFixture(options = {}) {
       if (iphone !== android) parsed.device = routingInput.device = iphone ? 'iphone' : 'android';
     }
     try {
-      const result = await draft.generateExploreDraft(parsed, routingInput, language, settings, new AbortController().signal);
+      const result = await draft.generateExploreDraft(parsed, routingInput, language, settings, new AbortController().signal, undefined, options.authoring);
       return Response.json(result, { status: result ? 200 : 502 });
     } catch { return Response.json(null, { status: 503 }); }
   } };
@@ -1556,4 +1556,17 @@ test('private recommendation opens only through the mapped profile and preserves
     { id: 'private-maps', version: 3, startingPoint: 'beginning', privateGrant: grant });
   granted = false;
   assert.equal((await fixture.post({ ...input, recommendationId: grant })).status, 404);
+});
+
+test('admin topic scope reaches the caregiver drafting instructions as data before the fixed safety rules', async () => {
+ const base = { category:'other', guidance:'', preferences:{}, answered:false };
+ const scoped = draftFixture({ authoring: { ...base, scope: { allowedTopics:'How to use Slow Tech', blockedTopics:'Crypto trading', blockedReply:'Not in this program.' } } });
+ await scoped.post();
+ const text = scoped.calls[0].instructions;
+ for (const part of ['ADMINISTRATOR TOPIC SCOPE','How to use Slow Tech','Crypto trading','Not in this program.']) assert.ok(text.includes(part), part);
+ assert.ok(text.indexOf('ADMINISTRATOR TOPIC SCOPE') < text.indexOf('Consequential-action safety'));
+ assert.match(text, /selected publishing category \(other\), unless it matches alsoAllowedTopics/);
+ const plain = draftFixture({ authoring: { ...base, scope: { allowedTopics:'', blockedTopics:'', blockedReply:'' } } });
+ await plain.post();
+ assert.equal(plain.calls[0].instructions.includes('ADMINISTRATOR TOPIC SCOPE'), false);
 });
