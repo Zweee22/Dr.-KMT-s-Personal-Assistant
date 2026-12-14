@@ -17,8 +17,9 @@ const json = (body: object, status = 200) => Response.json(body, { status, heade
 function namedTopic(task: string) {
   if (/\bgoogle\s+maps\b/i.test(task)) return "google-maps";
   if (/\bgoogle\s+translate\b/i.test(task)) return "google-translate";
-  if (/\bgrab\b/i.test(task)) return "grab";
-  if (/\buber\b/i.test(task)) return "uber";
+  // Grab Food and Uber Eats are food ordering, not ride booking.
+  if (/\bgrab\b(?!\s*food)/i.test(task)) return "grab";
+  if (/\buber\b(?!\s*eats)/i.test(task)) return "uber";
   return null;
 }
 

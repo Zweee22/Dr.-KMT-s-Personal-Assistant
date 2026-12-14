@@ -137,7 +137,10 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 14 December 2026 — Release 12: admins tune AI lesson creation (PR pending; migration applied 14 Dec 2026)
+### 14 December 2026 — Release 13: "Uber Eats" and "Grab Food" lessons can use Food ordering (PR pending)
+- Create with AI refused "order food from Uber Eats" under **Food ordering** ("Choose the category that matches the app you want to teach.") because any mention of Uber/Grab required the ride category. Uber Eats and Grab Food now count as food ordering; plain Uber/Grab still need their own category. No database change.
+
+### 14 December 2026 — Release 12: admins tune AI lesson creation (LIVE: PR #14 merged as d9f8539, Vercel Production success; migration applied 14 Dec 2026)
 - **Owner decision (14 Dec 2026):** admins (owner and co-worker) can loosen or restrict caregivers' Create with AI without a developer. Design: `docs/superpowers/specs/2026-12-14-ai-lesson-settings-design.md`.
 - **Admin:** Settings → **AI lesson creation**: daily drafts per caregiver (8; 0 = off) and for the whole app (100), categories AI may draft, also allowed topics (e.g. "How to use Slow Tech"), blocked topics and the blocked-topic message. Saved with History/Restore. The `EXPLORE_AUTHORING_DAILY_*` environment variables are no longer read.
 - **Caregivers:** a switched-off category disappears from Create with AI (writing by hand still works); with AI off, the page says an administrator turned it off.

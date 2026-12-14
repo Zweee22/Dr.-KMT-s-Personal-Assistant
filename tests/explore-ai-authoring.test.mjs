@@ -23,7 +23,7 @@ function load(path, deps, env = {}, extras = {}) {
    process: { env: { OPENAI_API_KEY: 'fixture-only', COMPANION_ACCESS_CODE_HMAC_KEY: 'fixture-key'.repeat(4), ...env } } });
  return exports;
 }
-const inputs = load('lib/explore-authoring-input.ts', { './explore-cms-editor': { categoryLabels: { 'google-maps': 'Google Maps', grab: 'Grab' } } });
+const inputs = load('lib/explore-authoring-input.ts', { './explore-cms-editor': { categoryLabels: { 'google-maps': 'Google Maps', grab: 'Grab', uber: 'Uber', 'food-ordering': 'Food ordering' } } });
 function fixture({ lessonAuthoring = authoringDefaults, approved = true, household = true, state = 'admitted', output = { kind:'guide' }, suggest = 'Read the map.', ownDraft = true, staleAfter = false, venue = false } = {}) {
  const events = [];
  let draftReads = 0;
@@ -258,4 +258,12 @@ test('a blocked topic shows the admin message exactly, even with contact details
  const response = await f.post(generate);
  assert.equal(response.status,422);
  assert.equal((await response.json()).error, reply);
+});
+
+test('Uber Eats and Grab Food are food ordering, not ride booking', async () => {
+ for (const task of ['I want to teach how to order foods from Uber Eats','Order lunch with Grab Food','Use UberEats to order dinner']) {
+   assert.equal((await fixture().post({ ...generate, topic:'food-ordering', task })).status,201,task);
+ }
+ assert.equal((await fixture().post({ ...generate, topic:'food-ordering', task:'Book an Uber ride home' })).status,400);
+ assert.equal((await fixture().post({ ...generate, topic:'google-maps', task:'Book a Grab taxi' })).status,400);
 });
