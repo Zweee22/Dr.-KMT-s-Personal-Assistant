@@ -137,12 +137,12 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 14 December 2026 — Release 13: AI lesson scope and safety are editable prompts; any app under any category (PR pending; migration NOT yet applied)
+### 14 December 2026 — Release 13: AI lesson scope and safety are editable prompts; any app under any category (PR pending; migration applied 14 Dec 2026)
 - **Owner decisions (14 Dec 2026):** what caregivers may create with AI is controlled only by instruction prompts in Settings, and the safety rules are editable too. Design: `docs/superpowers/specs/2026-12-14-lesson-prompt-settings-design.md`.
 - **Admin:** Settings → AI lesson creation now has **Lesson scope instructions** (pre-filled with the original "digital skills only, no cooking or gardening" text) and **Lesson safety rules** (pre-filled; always placed last, with a warning). They replace "Also allowed topics", "Blocked topics" and "Message for a blocked topic". Daily limits and category switches unchanged.
 - **Caregivers:** the category is only a label. The app-name check is gone, so "order food from Uber Eats" under Food ordering (refused with "Choose the category that matches the app you want to teach.") now works, and the AI no longer refuses a request for fitting another category.
 - **Still code, not prompt:** the secret/contact/link filter on AI lesson text, the publish-time "try again" check on order lessons, server-added payment safeguards, daily-limit admission and category switches.
-- **Database:** `supabase/migrations/20261214130000_lesson_prompt_settings.sql` (settings validator only; Release 12 shape stays valid). **Must be applied live (owner approval) before merge.**
+- **Database:** `supabase/migrations/20261214130000_lesson_prompt_settings.sql` (settings validator only; Release 12 shape stays valid). **Applied live 14 Dec 2026** (owner-approved; SHA-256 and checks in `docs/Admin_Settings.md`).
 
 ### 14 December 2026 — Release 12: admins tune AI lesson creation (LIVE: PR #14 merged as d9f8539, Vercel Production success; migration applied 14 Dec 2026)
 - **Owner decision (14 Dec 2026):** admins (owner and co-worker) can loosen or restrict caregivers' Create with AI without a developer. Design: `docs/superpowers/specs/2026-12-14-ai-lesson-settings-design.md`.
