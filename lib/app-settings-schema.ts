@@ -58,6 +58,16 @@ export type AppSettings = {
   behavior: AppBehavior;
   /** Lesson voice (AI text-to-speech for the Listen button). */
   voice: VoiceSettings;
+  /** Caregiver "Create with AI": daily limits, categories and topic scope. */
+  lessonAuthoring: LessonAuthoringSettings;
+};
+
+/** Lesson categories (same keys as cmsTopics in lib/explore-cms.ts, which is server-only). */
+export const AUTHORING_CATEGORIES = ["google-maps", "google-translate", "grab", "uber", "food-ordering", "online-payments", "hotel-booking", "other"] as const;
+export type AuthoringCategory = (typeof AUTHORING_CATEGORIES)[number];
+export type LessonAuthoringSettings = {
+  dailyPerCaregiver: number; dailyGlobal: number; categories: Record<AuthoringCategory, boolean>;
+  allowedTopics: string; blockedTopics: string; blockedReply: string;
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -87,6 +97,11 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     },
   },
   voice: { ...DEFAULT_VOICE_SETTINGS },
+  lessonAuthoring: {
+    dailyPerCaregiver: 8, dailyGlobal: 100,
+    categories: Object.fromEntries(AUTHORING_CATEGORIES.map(category => [category, true])) as Record<AuthoringCategory, boolean>,
+    allowedTopics: "", blockedTopics: "", blockedReply: "",
+  },
 };
 
 type Range = { min: number; max: number };
@@ -106,6 +121,8 @@ export const VOICE_RANGES = {
   dailyListensPerProfile: { min: 0, max: 500 },
   dailyListensGlobal: { min: 0, max: 20_000 },
 } as const;
+// dailyGlobal starts at 1: admit_explore_authoring requires a global limit of 1–10000.
+export const LESSON_AUTHORING_RANGES = { dailyPerCaregiver: { min: 0, max: 100 }, dailyGlobal: { min: 1, max: 10_000 }, topics: 1000, blockedReply: 300 } as const;
 export const TEXT_LIMITS = { noticeMessage: 300, persona: 4000, extraGuidance: 4000, note: 500, coreRules: 8000, topicList: 1000, blockedReply: 300 } as const;
 
 export type ValidationResult = { ok: true; value: AppSettings } | { ok: false; errors: string[] };
@@ -138,7 +155,7 @@ export function validateAppSettings(input: unknown): ValidationResult {
     if (typeof value !== "string" || !options.includes(value)) errors.push(`${path} must be one of: ${options.join(", ")}.`);
   };
 
-  const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions", "behavior", "voice"]);
+  const root = object(input, "settings", ["features", "notice", "ai", "limits", "instructions", "behavior", "voice", "lessonAuthoring"]);
   if (root) {
     const features = object(root.features, "features", Object.keys(DEFAULT_APP_SETTINGS.features));
     if (features) for (const key of Object.keys(DEFAULT_APP_SETTINGS.features)) if (key in features) bool(features[key], `features.${key}`);
@@ -231,6 +248,17 @@ export function validateAppSettings(input: unknown): ValidationResult {
       }
       int(voice.dailyListensPerProfile, "voice.dailyListensPerProfile", VOICE_RANGES.dailyListensPerProfile);
       int(voice.dailyListensGlobal, "voice.dailyListensGlobal", VOICE_RANGES.dailyListensGlobal);
+    }
+
+    const authoring = object(root.lessonAuthoring, "lessonAuthoring", Object.keys(DEFAULT_APP_SETTINGS.lessonAuthoring));
+    if (authoring) {
+      int(authoring.dailyPerCaregiver, "lessonAuthoring.dailyPerCaregiver", LESSON_AUTHORING_RANGES.dailyPerCaregiver);
+      int(authoring.dailyGlobal, "lessonAuthoring.dailyGlobal", LESSON_AUTHORING_RANGES.dailyGlobal);
+      const categories = object(authoring.categories, "lessonAuthoring.categories", AUTHORING_CATEGORIES);
+      if (categories) for (const key of AUTHORING_CATEGORIES) if (key in categories) bool(categories[key], `lessonAuthoring.categories.${key}`);
+      text(authoring.allowedTopics, "lessonAuthoring.allowedTopics", LESSON_AUTHORING_RANGES.topics);
+      text(authoring.blockedTopics, "lessonAuthoring.blockedTopics", LESSON_AUTHORING_RANGES.topics);
+      text(authoring.blockedReply, "lessonAuthoring.blockedReply", LESSON_AUTHORING_RANGES.blockedReply);
     }
   }
   return errors.length ? { ok: false, errors } : { ok: true, value: input as AppSettings };

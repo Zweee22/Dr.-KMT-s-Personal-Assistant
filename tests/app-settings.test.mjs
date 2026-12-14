@@ -239,3 +239,31 @@ test('parent medication endpoints refuse when medications are switched off, and 
     assert.deepEqual(calls, enabled ? ['read', 'report'] : []);
   }
 });
+
+test('lessonAuthoring settings: defaults, validation and old stored rows', () => {
+  const d = defaults();
+  assert.equal(schema.validateAppSettings(d).ok, true);
+  const categories = { 'google-maps': true, 'google-translate': true, grab: true, uber: true, 'food-ordering': true, 'online-payments': true, 'hotel-booking': true, other: true };
+  assert.deepEqual(clone(d.lessonAuthoring), { dailyPerCaregiver: 8, dailyGlobal: 100, categories, allowedTopics: '', blockedTopics: '', blockedReply: '' });
+  const cases = [
+    [s => { s.lessonAuthoring.dailyPerCaregiver = 101; }, 'lessonAuthoring.dailyPerCaregiver'],
+    [s => { s.lessonAuthoring.dailyGlobal = 0; }, 'lessonAuthoring.dailyGlobal'],
+    [s => { s.lessonAuthoring.categories.crypto = true; }, 'lessonAuthoring.categories.crypto'],
+    [s => { delete s.lessonAuthoring.categories.grab; }, 'lessonAuthoring.categories.grab'],
+    [s => { s.lessonAuthoring.categories.grab = 'yes'; }, 'lessonAuthoring.categories.grab'],
+    [s => { s.lessonAuthoring.allowedTopics = 'x'.repeat(1001); }, 'lessonAuthoring.allowedTopics'],
+    [s => { s.lessonAuthoring.blockedTopics = 'x'.repeat(1001); }, 'lessonAuthoring.blockedTopics'],
+    [s => { s.lessonAuthoring.blockedReply = 'x'.repeat(301); }, 'lessonAuthoring.blockedReply'],
+    [s => { s.lessonAuthoring.extra = 1; }, 'lessonAuthoring.extra'],
+  ];
+  for (const [mutate, expected] of cases) {
+    const settings = defaults(); mutate(settings);
+    const result = schema.validateAppSettings(settings);
+    assert.equal(result.ok, false, expected);
+    assert.ok(result.errors.some(error => error.includes(expected)), `${expected}: ${result.errors}`);
+  }
+  const ok = defaults(); ok.lessonAuthoring.dailyPerCaregiver = 0; ok.lessonAuthoring.categories.grab = false;
+  assert.equal(schema.validateAppSettings(ok).ok, true);
+  const old = defaults(); delete old.lessonAuthoring;
+  assert.deepEqual(clone(schema.resolveStoredSettings(old).lessonAuthoring), clone(d.lessonAuthoring));
+});
