@@ -137,7 +137,7 @@ Admin → Settings → **AI behaviour** for Companion chat and Explore AI Help: 
 
 Record: `docs/acceptance/Redesign_Warm_Calm.md`.
 
-### 14 December 2026 — Release 13: AI lesson scope and safety are editable prompts; any app under any category (PR pending; migration applied 14 Dec 2026)
+### 14 December 2026 — Release 13: AI lesson scope and safety are editable prompts; any app under any category (LIVE: PR #15 merged as 3e36907, Vercel Production success; migration applied 14 Dec 2026)
 - **Owner decisions (14 Dec 2026):** what caregivers may create with AI is controlled only by instruction prompts in Settings, and the safety rules are editable too. Design: `docs/superpowers/specs/2026-12-14-lesson-prompt-settings-design.md`.
 - **Admin:** Settings → AI lesson creation now has **Lesson scope instructions** (pre-filled with the original "digital skills only, no cooking or gardening" text) and **Lesson safety rules** (pre-filled; always placed last, with a warning). They replace "Also allowed topics", "Blocked topics" and "Message for a blocked topic". Daily limits and category switches unchanged.
 - **Caregivers:** the category is only a label. The app-name check is gone, so "order food from Uber Eats" under Food ordering (refused with "Choose the category that matches the app you want to teach.") now works, and the AI no longer refuses a request for fitting another category.
