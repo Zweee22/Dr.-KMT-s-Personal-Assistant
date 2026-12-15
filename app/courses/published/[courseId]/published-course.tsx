@@ -148,9 +148,9 @@ export default function PublishedCourse({ courseId, editions, recipients, hasDra
 
     {!latest.archived && <section className="pt-panel pt-stack" aria-labelledby="archive-title">
       <h2 className="pt-h3" id="archive-title">Delete this course</h2>
-      <p className="pt-text">Everyone loses access and it leaves My courses. A record is kept for the study.</p>
+      <p className="pt-text">Everyone loses access and it leaves My lessons. A record is kept for the study.</p>
       <div className="pt-row"><button type="button" className="pt-btn is-danger" disabled={busy} onClick={() => setConfirm({
-        action: "archive", title: "Delete this course?", description: "Everyone will lose access to all editions, including saved copies, and it will leave My courses. This cannot be undone.",
+        action: "archive", title: "Delete this course?", description: "Everyone will lose access to all editions, including saved copies, and it will leave My lessons. This cannot be undone.",
       })}><TrashGlyph />Delete course</button></div>
     </section>}
 

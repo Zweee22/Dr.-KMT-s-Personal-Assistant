@@ -31,7 +31,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
   return <CourseFrame>
     <div className="pt-between">
       <div className="pt-stack is-tight">
-        <h1 className="pt-h1">My courses</h1>
+        <h1 className="pt-h1">My lessons</h1>
         <p className="pt-lede">Lessons you made or adapted. They stay private until you share them.</p>
       </div>
       {rows.length > 0 && <div className="pt-row"><DraftStart /></div>}

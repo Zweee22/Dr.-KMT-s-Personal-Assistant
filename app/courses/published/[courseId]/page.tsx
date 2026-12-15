@@ -44,7 +44,7 @@ export default async function PublishedCoursePage({ params }: { params: Promise<
   const steps = (latest.content as { guide?: { steps?: unknown[] } }).guide?.steps?.length ?? 0;
   return <CourseFrame>
     <div className="pt-stack">
-      <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
+      <Link href="/courses" className="pt-back"><ArrowLeft />My lessons</Link>
       <section className="pt-lesson-hero is-snapshot" aria-labelledby="course-title">
         <div className="pt-pic" data-topic={topicSlug(topic)}><TopicArt topic={topic} /></div>
         <div className="pt-stack is-tight">
