@@ -40,7 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Impeccable runtime files (decision pages, sketches, review shots)
-/.impeccable/mocks/
-/.impeccable/questions/
-/.impeccable/review/
+# Local AI/design tool folders (Claude Code settings, Impeccable)
+/.claude/
+/.impeccable/

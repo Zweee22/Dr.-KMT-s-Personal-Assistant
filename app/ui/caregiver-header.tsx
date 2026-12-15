@@ -4,7 +4,7 @@ import { Brand } from "@/app/ui/portal/kit";
 
 const destinations = [
   { key: "explore", href: "/", label: "Explore" },
-  { key: "courses", href: "/courses", label: "My courses" },
+  { key: "courses", href: "/courses", label: "My lessons" },
   { key: "people", href: "/dashboard", label: "My people" },
 ] as const;
 

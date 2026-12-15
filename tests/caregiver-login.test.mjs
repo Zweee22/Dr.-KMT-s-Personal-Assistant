@@ -128,7 +128,7 @@ test('the shared learning home offers samples, catalogue, and role-appropriate n
    assert.equal(!!navLink('/login'), !user || user.is_anonymous);
    assert.equal(navLink('/login?mode=signup')?.props.children, !user || user.is_anonymous ? 'Register' : undefined);
    assert.equal(navLink('/dashboard')?.props.children, approved ? 'My people' : undefined);
-   assert.equal(navLink('/courses')?.props.children, approved ? 'My courses' : undefined);
+   assert.equal(navLink('/courses')?.props.children, approved ? 'My lessons' : undefined);
    assert.equal(navLink('/')?.props['aria-current'], approved ? 'page' : undefined);
    assert.equal(link('/dashboard?library=1')?.props.children, approved ? 'Browse caregiver lesson catalogue' : undefined);
    assert.equal(home.some(node => node.type === 'draft-start'), approved);

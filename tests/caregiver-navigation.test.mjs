@@ -21,7 +21,7 @@ test('caregiver header highlights exactly one destination and links the same thr
  }).default;
  for (const [active, expected] of [['explore','/'],['courses','/courses'],['people','/dashboard']]) {
    const items = nodes(Header({ active })).filter(node => node.type === 'a');
-   assert.deepEqual(items.map(node => node.props.children), ['Explore','My courses','My people']);
+   assert.deepEqual(items.map(node => node.props.children), ['Explore','My lessons','My people']);
    assert.deepEqual(items.filter(node => node.props['aria-current'] === 'page').map(node => node.props.href), [expected]);
  }
 });

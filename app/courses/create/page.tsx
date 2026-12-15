@@ -20,7 +20,7 @@ export default async function CreateLessonPage() {
     ? authoringTopics.filter(topic => lessonAuthoring.categories[topic.value as keyof typeof lessonAuthoring.categories]) : [];
   return <CourseFrame>
     <div className="pt-stack">
-      <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
+      <Link href="/courses" className="pt-back"><ArrowLeft />My lessons</Link>
       <div className="pt-stack is-tight">
         <h1 className="pt-h1">Create a lesson</h1>
         <p className="pt-lede">Each lesson is a short run of Yes/No checkpoints. Choose how you’d like to start.</p>

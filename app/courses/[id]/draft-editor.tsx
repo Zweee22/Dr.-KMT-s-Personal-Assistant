@@ -153,7 +153,7 @@ export default function DraftEditor({ initial, initialRevision, visuals, missing
   const unverified = unverifiedControlSteps(lesson.guide.steps);
   return <>
     <div className="pt-stack">
-      <Link href="/courses" className="pt-back"><ArrowLeft />My courses</Link>
+      <Link href="/courses" className="pt-back"><ArrowLeft />My lessons</Link>
       <div className="pt-stack is-tight">
         <h1 className="pt-h1">Edit lesson draft</h1>
         {sourceTitle && <p className="pt-meta">Adapted from {sourceTitle}, edition {sourceVersion}.</p>}
